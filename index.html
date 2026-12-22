@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2c1810">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Livro da Alma v4.2 — Compêndio Interativo de Personagem, Relíquias, 6 Bancadas, Oficina NPC v3.0, 150 Títulos e Arena 2D para D&D 5.5e.">
+  <title>Livro da Alma v4.2 — D&amp;D 5.5e</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ======================================================================
+       BARRA SUPERIOR (CABEÇALHO FIXO DO LIVRO DA ALMA v4.2)
+       ====================================================================== -->
+  <header id="app-header" class="app-header" role="banner">
+    <div class="header-brand">
+      <button type="button" id="btn-brand-home" class="brand-btn" title="Voltar ao Capítulo 0 (Perfis)">
+        <span class="brand-emblem" id="header-emblem">📖</span>
+        <span class="brand-text">
+          <strong>Livro da Alma</strong>
+          <small id="header-version-tag">v4.2 • D&amp;D 5.5e</small>
+        </span>
+      </button>
+    </div>
+
+    <div class="header-active-hero" id="header-active-hero">
+      <div class="hero-pill">
+        <span id="hdr-hero-name" class="hero-pill-name">Nenhum Personagem</span>
+        <span id="hdr-hero-sub" class="hero-pill-sub">Abra ou crie no Capítulo 0</span>
+      </div>
+      <div class="hero-quick-vitals" id="hdr-quick-vitals">
+        <span class="vital-chip" id="hdr-hp-chip" title="Pontos de Vida">❤️ —/—</span>
+        <span class="vital-chip" id="hdr-ac-chip" title="Classe de Armadura">🛡️ —</span>
+        <span class="vital-chip" id="hdr-spd-chip" title="Deslocamento">🧭 — m</span>
+        <button type="button" class="vital-chip clickable" id="btn-hdr-gold" title="Abrir Bolsa de 5 Moedas (PC/PP/PE/PO/PL)">💰 0 po</button>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="btn-hdr-time" class="btn btn-gold btn-sm" title="Relógio da Campanha, Descansos &amp; Fila de Encomendas">⏳ Dia 1 • 08:00</button>
+      <button type="button" id="btn-hdr-theme" class="btn btn-ink btn-sm" title="Alternar Tema (Pergaminho / Claro / Escuro)">🎨</button>
+      <button type="button" id="btn-hdr-contrast" class="btn btn-ink btn-sm" title="Alternar Alto Contraste (Acessibilidade)">👁️</button>
+      <button type="button" id="btn-hdr-audio" class="btn btn-ink btn-sm" title="Som Ambiente &amp; Efeitos">🔊</button>
+      <button type="button" id="btn-hdr-gm" class="btn btn-wax btn-sm" title="Modo Mestre (PIN)">🔒</button>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       NAVEGAÇÃO PRINCIPAL (ABAS DO LIVRO)
+       ====================================================================== -->
+  <nav id="main-nav" class="main-nav" role="navigation" aria-label="Navegação principal">
+    <button type="button" class="nav-tab active" data-view="view-home">📖 Cap. 0</button>
+    <button type="button" class="nav-tab" data-view="view-ficha">📜 Ficha</button>
+    <button type="button" class="nav-tab" data-view="view-arsenal">⚔️ Arsenal &amp; Bancadas</button>
+    <button type="button" class="nav-tab" data-view="view-oficina">🔨 Oficina NPC</button>
+    <button type="button" class="nav-tab" data-view="view-arena">🎯 Arena 2D</button>
+    <button type="button" class="nav-tab" data-view="view-codex">📚 Códex Vivo</button>
+    <button type="button" class="nav-tab gm-only-tab" data-view="view-mestre" id="nav-tab-mestre">👑 Mestre</button>
+  </nav>
+
+  <!-- ======================================================================
+       CONTEÚDO PRINCIPAL (8 VISÕES MODULARES)
+       ====================================================================== -->
+  <main id="app-main" class="app-main" role="main">
+
+    <!-- ==================== VISÃO 0: CAPÍTULO 0 (PERFIS & INÍCIO) ==================== -->
+    <section id="view-home" class="app-view active" aria-labelledby="home-title">
+      <div class="home-hero-card parchment-box">
+        <div class="home-hero-head">
+          <div>
+            <h1 id="home-title">📖 Livro da Alma v4.2</h1>
+            <p class="muted-note">Compêndio completo de D&amp;D 5.5e (19 Classes, 10 Espécies, 106 Talentos, 340+ Magias, 68 Materiais, 6 Bancadas, Oficina NPC v3.0 e 150 Títulos).</p>
+          </div>
+          <div class="home-cta-group">
+            <button type="button" id="btn-home-new-hero" class="btn btn-wax btn-cta">✨ Criar Novo Personagem</button>
+            <button type="button" id="btn-home-import-json" class="btn btn-gold btn-cta">📥 Importar Backup (.json)</button>
+            <button type="button" id="btn-home-export-json" class="btn btn-ink btn-cta">📤 Exportar Backup (.json)</button>
+            <input type="file" id="input-home-import-json" name="importBackupJson" accept=".json,application/json" class="hidden">
+          </div>
+        </div>
+      </div>
+
+      <div class="parchment-box" style="margin-top:0.8rem;">
+        <div class="box-header">
+          <h2>🧙 Personagens Salvos neste Dispositivo</h2>
+          <span id="home-profile-count" class="badge badge-ink">0 perfis</span>
+        </div>
+        <div id="home-profiles-grid" class="profiles-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VISÃO 1: WIZARD DE CRIAÇÃO DE PERSONAGEM ==================== -->
+    <section id="view-wizard" class="app-view" aria-labelledby="wizard-title">
+      <div class="parchment-box">
+        <div class="box-header">
+          <h2 id="wizard-title">✨ Forja de Personagem (5.5e)</h2>
+          <button type="button" id="btn-wizard-cancel" class="btn btn-ink btn-sm">✕ Cancelar</button>
+        </div>
+        <div id="wizard-stepper" class="wizard-stepper"></div>
+        <div id="wizard-body" class="wizard-body"></div>
+        <div id="wizard-footer" class="wizard-footer"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VISÃO 2: FICHA COMPLETA DO PERSONAGEM ==================== -->
+    <section id="view-ficha" class="app-view" aria-label="Ficha do Personagem">
+      <div class="char-subtabs" id="ficha-subtabs" role="tablist">
+        <button type="button" class="char-subtab active" data-ficha-sub="sub-ficha-status">🛡️ Status &amp; Combate</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-grimorio">🔮 Grimório</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-companheiros">🐾 Companheiros</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-inventario">🎒 Inventário</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-jornada">🌟 Jornada &amp; Evolução</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-cronica">✒️ Crônica &amp; Títulos</button>
+      </div>
+
+      <div id="sub-ficha-status" class="char-subpanel active"></div>
+      <div id="sub-ficha-grimorio" class="char-subpanel"></div>
+      <div id="sub-ficha-companheiros" class="char-subpanel"></div>
+      <div id="sub-ficha-inventario" class="char-subpanel"></div>
+      <div id="sub-ficha-jornada" class="char-subpanel"></div>
+      <div id="sub-ficha-cronica" class="char-subpanel"></div>
+    </section>
+
+    <!-- ==================== VISÃO 3: ARSENAL (RELÍQUIAS & 6 BANCADAS) ==================== -->
+    <section id="view-arsenal" class="app-view" aria-label="Arsenal e Bancadas">
+      <div class="char-subtabs" id="arsenal-subtabs" role="tablist">
+        <button type="button" class="char-subtab active" data-arsenal-sub="sub-arsenal-forja">✨ Despertar &amp; Relíquias (Graus I–V)</button>
+        <button type="button" class="char-subtab" data-arsenal-sub="sub-arsenal-bancada">⚒️ As 6 Bancadas do Jogador</button>
+      </div>
+
+      <!-- SUB-ABA 3.1: RELÍQUIAS -->
+      <div id="sub-arsenal-forja" class="char-subpanel active">
+        <div class="two-col-layout">
+          <div class="parchment-box">
+            <div class="box-header">
+              <h3>🎒 Seus Equipamentos Proficientes</h3>
+              <span id="shelf-count-badge" class="badge badge-ink">0</span>
+            </div>
+            <div class="shelf-controls-row">
+              <input type="text" id="shelf-search" name="shelfSearch" placeholder="🔍 Filtrar equipamento..." aria-label="Filtrar equipamento">
+              <select id="filter-group" name="shelfGroup" aria-label="Filtrar categoria">
+                <option value="all">Todas Categorias</option>
+                <option value="Espadas">Espadas</option>
+                <option value="Sutis">Sutis</option>
+                <option value="Haste">Haste</option>
+                <option value="Corporais">Corporais</option>
+                <option value="Colossais">Colossais</option>
+                <option value="Distância">Distância</option>
+                <option value="Armaduras">Armaduras</option>
+                <option value="Escudos">Escudos</option>
+                <option value="Focos">Focos</option>
+              </select>
+              <button type="button" id="btn-clear-filters" class="btn btn-ink btn-sm">✕</button>
+            </div>
+            <div id="weapon-shelf" class="weapon-shelf"></div>
+            <div class="box-header" style="margin-top:0.65rem;">
+              <h4>📦 Cofre de Relíquias</h4>
+              <button type="button" id="btn-save-vault" class="btn btn-gold btn-sm">💾 Arquivar</button>
+            </div>
+            <div id="vault-list" class="vault-list"></div>
+          </div>
+
+          <div class="parchment-box">
+            <div class="box-header">
+              <h3>✨ Inspeção &amp; Despertar</h3>
+              <div class="inline-controls">
+                <button type="button" id="btn-forja-equip-loadout" class="btn btn-emerald btn-sm">⚔️ Equipar</button>
+                <button type="button" id="btn-export-relic-png" class="btn btn-gold btn-sm">🖼️ Cartão PNG</button>
+              </div>
+            </div>
+            <div id="anticombo-banner" class="anticombo-banner hidden"></div>
+            <div id="relic-showcase-box" class="relic-showcase-box"></div>
+            <div id="relic-combat-box" class="relic-combat-grid"></div>
+            <div id="relic-physical-box" class="relic-physical-box"></div>
+
+            <div class="grau-tabs" id="grau-tabs">
+              <button type="button" class="grau-seal active" data-grau="1"><strong>Grau I</strong><span>Nv. 4</span></button>
+              <button type="button" class="grau-seal" data-grau="2"><strong>Grau II</strong><span>Nv. 8</span></button>
+              <button type="button" class="grau-seal" data-grau="3"><strong>Grau III</strong><span>Nv. 12</span></button>
+              <button type="button" class="grau-seal" data-grau="4"><strong>Grau IV</strong><span>Nv. 16</span></button>
+              <button type="button" class="grau-seal" data-grau="5"><strong>Grau V</strong><span>Nv. 19</span></button>
+            </div>
+            <div id="grau-detail-panel" class="grau-detail-panel"></div>
+            <div id="charges-panel" class="charges-panel"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-ABA 3.2: 6 BANCADAS MODULARES -->
+      <div id="sub-arsenal-bancada" class="char-subpanel">
+        <div class="parchment-box">
+          <div class="box-header">
+            <div class="segmented wrap" id="bancada-tabs">
+              <button type="button" class="seg-btn active" data-bancada="forja">⚒️ Forja (D–C)</button>
+              <button type="button" class="seg-btn" data-bancada="herbalismo">🌿 Herbalismo</button>
+              <button type="button" class="seg-btn" data-bancada="venenos" id="btn-ban-venenos">☠️ Venenos</button>
+              <button type="button" class="seg-btn" data-bancada="bombas">💣 Bombas</button>
+              <button type="button" class="seg-btn" data-bancada="cozinha">🍲 Cozinha</button>
+              <button type="button" class="seg-btn" data-bancada="artifice">⚙️ Artífice &amp; Xamã</button>
+            </div>
+            <span id="bancada-prof-badge" class="badge badge-ink">Verificando...</span>
+          </div>
+
+          <div class="two-col-layout" style="margin-top:0.55rem;">
+            <div id="bancada-left-panel" class="bancada-pane"></div>
+            <div class="bancada-pane">
+              <h3 id="bancada-right-title" style="margin-bottom:0.4rem;">📜 Receitas &amp; Preparos</h3>
+              <div id="bancada-right-panel"></div>
+            </div>
+          </div>
+
+          <div class="box-header" style="margin-top:0.65rem;">
+            <h4>📋 Registro da Bancada</h4>
+            <button type="button" id="btn-clear-bancada-log" class="btn btn-ink btn-sm">Limpar</button>
+          </div>
+          <div id="bancada-log" class="combat-log"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VISÃO 4: OFICINA DE ARTESÃOS NPC (PADRÃO v3.0) ==================== -->
+    <section id="view-oficina" class="app-view" aria-label="Oficina de Artesãos NPC">
+      <div class="two-col-layout">
+        <!-- Página Esquerda: NPCs, Perfil do Artesão, Fila de Encomendas & Editor GM -->
+        <div class="oficina-left-col">
+          <div class="parchment-box">
+            <div class="box-header">
+              <h2>🔨 Guilda de Artesãos NPC</h2>
+              <div class="inline-controls">
+                <span id="oficina-gm-badge" class="badge badge-ink">🔒 Modo Jogador</span>
+                <button type="button" id="btn-gm-unlock" class="btn btn-gold btn-sm">👑 Mestre</button>
+                <button type="button" id="btn-gm-lock" class="btn btn-ink btn-sm hidden">🔒 Travar</button>
+              </div>
+            </div>
+            <div id="npc-list" class="npc-grid"></div>
+            <div class="npc-spotlight" id="npc-spotlight">
+              <canvas id="npc-canvas" class="pixel-canvas" width="64" height="64"></canvas>
+              <div class="npc-spotlight-meta">
+                <h3 id="npc-name">Adrik Pedraferro</h3>
+                <div id="npc-role" class="muted-note">Mestre Ferreiro</div>
+                <p id="npc-quote" class="npc-quote"></p>
+                <div id="npc-tiers" class="tag-list"></div>
+                <div id="npc-capabilities" class="tag-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="gm-workshop-panel" class="parchment-box hidden" style="margin-top:0.6rem;">
+            <div class="box-header">
+              <h3>👑 Painel do Mestre — Oficina</h3>
+              <div class="inline-controls wrap">
+                <button type="button" id="btn-gm-new-npc" class="btn btn-gold btn-sm">+ Novo NPC</button>
+                <button type="button" id="btn-gm-export-npcs" class="btn btn-ink btn-sm">📤</button>
+                <button type="button" id="btn-gm-import-npcs" class="btn btn-ink btn-sm">📥</button>
+                <input type="file" id="input-gm-import-npcs" name="importNpcsJson" accept=".json,application/json" class="hidden">
+              </div>
+            </div>
+            <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
+              <label for="gm-gold-input" class="inline-field">PO:<input type="number" id="gm-gold-input" name="gmGoldInput" min="0" value="0" style="width:90px;"></label>
+              <button type="button" id="btn-gm-set-gold" class="btn btn-emerald btn-sm">Definir</button>
+              <button type="button" id="btn-gm-add-gold-1k" class="btn btn-gold btn-sm">+1.000 po</button>
+              <button type="button" id="btn-gm-toggle-mw" class="btn btn-ink btn-sm">★ Obra-Prima</button>
+              <button type="button" id="btn-gm-full-repair" class="btn btn-emerald btn-sm">✨ Reparar</button>
+            </div>
+            <div id="gm-npc-editor" class="gm-npc-editor"></div>
+          </div>
+
+          <div class="parchment-box" style="margin-top:0.6rem;">
+            <div class="box-header">
+              <h3>📋 Fila de Encomendas</h3>
+              <button type="button" id="btn-oficina-open-time" class="btn btn-ink btn-sm">⏳ Relógio</button>
+            </div>
+            <div id="oficina-orders-list"></div>
+          </div>
+        </div>
+
+        <!-- Página Direita: 5 Serviços de Balcão v3.0, Orçamento & Log -->
+        <div class="oficina-right-col">
+          <div class="parchment-box">
+            <div class="box-header">
+              <h3>⚒️ Balcão de Serviços</h3>
+              <span id="oficina-active-weapon" class="badge badge-gold">Selecione um item</span>
+            </div>
+
+            <div class="inline-controls wrap" style="margin-bottom:0.4rem;">
+              <label for="oficina-target-item-sel" class="inline-field" style="flex:1;">
+                Equipamento alvo:
+                <select id="oficina-target-item-sel" name="oficinaTargetItem" style="flex:1;"></select>
+              </label>
+            </div>
+
+            <div class="segmented wrap" id="service-tabs">
+              <button type="button" class="seg-btn active" data-service="srv-forjar">⛏️ Materiais</button>
+              <button type="button" class="seg-btn" data-service="srv-modificar">⚙️ 25 Modif.</button>
+              <button type="button" class="seg-btn" data-service="srv-encantar">✨ Encantar</button>
+              <button type="button" class="seg-btn" data-service="srv-municao">🏹 Munição &amp; Reparo</button>
+              <button type="button" class="seg-btn" data-service="srv-ferramentas">🛠️ Ferram. &amp; Inst.</button>
+            </div>
+
+            <div id="service-panel" class="service-panel"></div>
+
+            <div class="tactical-checks" style="margin-top:0.55rem;">
+              <label class="check-pill" for="chk-player-supplied">
+                <input type="checkbox" id="chk-player-supplied" name="oficinaSupplied">
+                <span id="lbl-player-supplied">🎒 Consumir matéria-prima do Inventário (−50%)</span>
+              </label>
+              <label class="check-pill" for="chk-helper">
+                <input type="checkbox" id="chk-helper" name="oficinaHelper">
+                <span>🤝 Ajudante (−50% tempo)</span>
+              </label>
+              <label class="check-pill" for="chk-haste">
+                <input type="checkbox" id="chk-haste" name="oficinaHaste">
+                <span>⚡ Pressa (−50% tempo, −1 bônus)</span>
+              </label>
+            </div>
+
+            <div id="order-summary" class="order-summary"></div>
+            <button type="button" id="btn-execute-order" class="btn btn-wax full-width" disabled>🔨 Contratar Serviço</button>
+          </div>
+
+          <div class="parchment-box" style="margin-top:0.6rem;">
+            <div class="box-header">
+              <h4>📜 Livro de Encomendas</h4>
+              <button type="button" id="btn-clear-workshop-log" class="btn btn-ink btn-sm">Limpar</button>
+            </div>
+            <div id="workshop-log" class="combat-log"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VISÃO 5: ARENA 2D & MEDITAÇÃO ==================== -->
+    <section id="view-arena" class="app-view" aria-label="Arena 2D e Meditação">
+      <div id="arena-root" class="parchment-box"></div>
+    </section>
+
+    <!-- ==================== VISÃO 6: GRANDE CÓDEX VIVO ==================== -->
+    <section id="view-codex" class="app-view" aria-label="Grande Códex Vivo">
+      <div id="codex-root" class="parchment-box"></div>
+    </section>
+
+    <!-- ==================== VISÃO 7: HUB DO MESTRE ==================== -->
+    <section id="view-mestre" class="app-view" aria-label="Hub do Mestre">
+      <div id="mestre-root" class="parchment-box"></div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       MODAL UNIVERSAL, GLOSSÁRIO INLINE & TOASTS
+       ====================================================================== -->
+  <div id="app-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+    <div id="app-modal-dialog" class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h3 id="app-modal-title">Diálogo</h3>
+        <button type="button" id="btn-app-modal-close" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
+      </div>
+      <div id="app-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ======================================================================
+       SCRIPTS DA v4.2 — ORDEM ESTRITA DE DEPENDÊNCIAS (ONDAS 1 A 9)
+       ====================================================================== -->
+
+  <!-- ONDA 1: NÚCLEO (js/core/) -->
+  <script src="js/core/store.js"></script>
+  <script src="js/core/economy-engine.js"></script>
+  <script src="js/core/encumbrance-engine.js"></script>
+  <script src="js/core/prereq-engine.js"></script>
+  <script src="js/core/time-engine.js"></script>
+  <script src="js/core/glossary-inline.js"></script>
+  <script src="js/core/audio-ambiente.js"></script>
+  <script src="js/core/qr-engine.js"></script>
+
+  <!-- ONDA 6 (PARTE CÓDEX BASE): REGRAS & GLOSSÁRIO -->
+  <script src="data/codex/regras-maestrias.js"></script>
+  <script src="data/codex/dmg-regras-tesouros.js"></script>
+  <script src="data/codex/dmg-itens-magicos.js"></script>
+  <script src="data/codex/phb-regras-economia.js"></script>
+  <script src="data/codex/regras-adicionais.js"></script>
+  <script src="data/codex/glossario-iniciante.js"></script>
+
+  <!-- ONDA 2: ARMAS, DEFESAS, ESPÉCIES, ORIGENS & TALENTOS -->
+  <script src="data/armas/registro.js"></script>
+  <script src="data/armas/titulos-escudos.js"></script>
+  <script src="data/armas/lote-01.js"></script>
+  <script src="data/armas/lote-02.js"></script>
+  <script src="data/armas/lote-03.js"></script>
+  <script src="data/armas/lote-04.js"></script>
+  <script src="data/armas/lote-05.js"></script>
+  <script src="data/armas/lote-06.js"></script>
+  <script src="data/armas/lote-07.js"></script>
+  <script src="data/armas/lote-08.js"></script>
+  <script src="data/armas/lote-09.js"></script>
+  <script src="data/armas/lote-10.js"></script>
+  <script src="data/armas/lote-11.js"></script>
+  <script src="data/armas/lote-12.js"></script>
+  <script src="data/armas/lote-13.js"></script>
+  <script src="data/armas/lote-14.js"></script>
+  <script src="data/armas/lote-15.js"></script>
+  <script src="data/armas/lote-16.js"></script>
+  <script src="data/armas/lote-17.js"></script>
+  <script src="data/armas/armaduras-leves-medias.js"></script>
+  <script src="data/armas/armaduras-pesadas.js"></script>
+  <script src="data/armas/focos-conjuracao.js"></script>
+
+  <script src="data/especies/registro-especies.js"></script>
+  <script src="data/especies/humano.js"></script>
+  <script src="data/especies/elfo.js"></script>
+  <script src="data/especies/anao.js"></script>
+  <script src="data/especies/halfling.js"></script>
+  <script src="data/especies/draconato.js"></script>
+  <script src="data/especies/gnomo.js"></script>
+  <script src="data/especies/golias.js"></script>
+  <script src="data/especies/orc.js"></script>
+  <script src="data/especies/tiefling.js"></script>
+  <script src="data/especies/aasimar.js"></script>
+
+  <script src="data/origens/registro-origens.js"></script>
+  <script src="data/origens/antecedentes.js"></script>
+  <script src="data/origens/ferramentas-instrumentos.js"></script>
+
+  <script src="data/talentos/registro-talentos.js"></script>
+  <script src="data/talentos/origem.js"></script>
+  <script src="data/talentos/estilos.js"></script>
+  <script src="data/talentos/gerais.js"></script>
+  <script src="data/talentos/guia.js"></script>
+  <script src="data/talentos/epicas.js"></script>
+
+  <!-- ONDAS 3 & 4: 19 CLASSES MODULARES -->
+  <script src="data/classes/registro-classes.js"></script>
+  <script src="data/classes/barbaro.js"></script>
+  <script src="data/classes/bardo.js"></script>
+  <script src="data/classes/bruxo.js"></script>
+  <script src="data/classes/clerigo.js"></script>
+  <script src="data/classes/druida.js"></script>
+  <script src="data/classes/feiticeiro.js"></script>
+  <script src="data/classes/guerreiro.js"></script>
+  <script src="data/classes/ladino.js"></script>
+  <script src="data/classes/mago.js"></script>
+  <script src="data/classes/monge.js"></script>
+  <script src="data/classes/paladino.js"></script>
+  <script src="data/classes/patrulheiro.js"></script>
+  <script src="data/classes/artifice.js"></script>
+  <script src="data/classes/martir.js"></script>
+  <script src="data/classes/xama.js"></script>
+  <script src="data/classes/shinobi.js"></script>
+  <script src="data/classes/curandeiro.js"></script>
+  <script src="data/classes/cozinheiro.js"></script>
+  <script src="data/classes/lutador.js"></script>
+
+  <!-- ONDA 5: MAGIAS & BESTIÁRIO -->
+  <script src="data/magias/motor-magias.js"></script>
+  <script src="data/magias/metamagia-invocacoes.js"></script>
+  <script src="data/magias/circulo-0.js"></script>
+  <script src="data/magias/circulo-1.js"></script>
+  <script src="data/magias/circulo-2.js"></script>
+  <script src="data/magias/circulo-3.js"></script>
+  <script src="data/magias/circulo-4.js"></script>
+  <script src="data/magias/circulo-5.js"></script>
+  <script src="data/magias/circulo-6.js"></script>
+  <script src="data/magias/circulo-7.js"></script>
+  <script src="data/magias/circulo-8.js"></script>
+  <script src="data/magias/circulo-9.js"></script>
+
+  <script src="data/monstros/registro-monstros.js"></script>
+  <script src="data/monstros/companheiros.js"></script>
+  <script src="data/monstros/nd-0-a-4.js"></script>
+  <script src="data/monstros/nd-5-a-10.js"></script>
+  <script src="data/monstros/nd-11-a-16.js"></script>
+  <script src="data/monstros/nd-17-a-30.js"></script>
+
+  <!-- ONDA 6: 6 BANCADAS, OFICINA NPC v3.0 & 150 TÍTULOS -->
+  <script src="data/bancadas/registro-bancadas.js"></script>
+  <script src="data/bancadas/forja-jogador.js"></script>
+  <script src="data/bancadas/herbalismo.js"></script>
+  <script src="data/bancadas/bombas.js"></script>
+  <script src="data/bancadas/venenos.js"></script>
+  <script src="data/bancadas/cozinha.js"></script>
+  <script src="data/bancadas/artifice-xama.js"></script>
+
+  <script src="data/oficina/registro-oficina.js"></script>
+  <script src="data/oficina/materiais.js"></script>
+  <script src="data/oficina/modificacoes.js"></script>
+  <script src="data/oficina/artesaos-npc.js"></script>
+  <script src="data/oficina/focos-municoes.js"></script>
+
+  <script src="data/titulos/registro-titulos.js"></script>
+  <script src="data/titulos/harpia.js"></script>
+  <script src="data/titulos/balgura.js"></script>
+  <script src="data/titulos/abolete.js"></script>
+  <script src="data/titulos/verme-purpura.js"></script>
+  <script src="data/titulos/leviata.js"></script>
+  <script src="data/titulos/marut.js"></script>
+
+  <!-- ONDA 7: CASCA, CRIAÇÃO & FICHA -->
+  <script src="js/ui/shell.js"></script>
+  <script src="js/ui/wizard.js"></script>
+  <script src="js/ui/personagem-status.js"></script>
+  <script src="js/ui/personagem-grimorio.js"></script>
+  <script src="js/ui/personagem-companheiros.js"></script>
+  <script src="js/ui/jornada.js"></script>
+  <script src="js/ui/cronica-diario.js"></script>
+
+  <!-- ONDA 8: INVENTÁRIO, RELÍQUIAS, 6 BANCADAS & OFICINA NPC v3.0 -->
+  <script src="js/ui/inventario.js"></script>
+  <script src="js/ui/reliquias-ui.js"></script>
+  <script src="js/ui/bancadas/hub-bancadas.js"></script>
+  <script src="js/ui/bancadas/forja-ui.js"></script>
+  <script src="js/ui/bancadas/herbalismo-ui.js"></script>
+  <script src="js/ui/bancadas/venenos-ui.js"></script>
+  <script src="js/ui/bancadas/bombas-ui.js"></script>
+  <script src="js/ui/bancadas/cozinha-ui.js"></script>
+  <script src="js/ui/bancadas/artifice-xama-ui.js"></script>
+  <script src="js/ui/oficina-npc-ui.js"></script>
+
+  <!-- ONDA 9: ARENA 2D, CÓDEX VIVO & HUB DO MESTRE -->
+  <script src="js/ui/arena-meditacao.js"></script>
+  <script src="js/ui/codex-ui.js"></script>
+  <script src="js/ui/mestre-hub.js"></script>
+</body>
+</html>

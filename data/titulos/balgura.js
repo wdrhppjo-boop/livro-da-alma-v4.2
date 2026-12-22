@@ -1,0 +1,117 @@
+/* ============================================================================
+   LIVRO DA ALMA v4.2 — ONDA 6, ENTREGA 82: TÍTULOS — PATAMAR BALGURA (28)
+   Arquivo: data/titulos/balgura.js
+   Dependência: data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
+   Conteúdo: Títulos #31 a #58 — "Aventureiros Famosos!" (Mestre Wellington)
+   ============================================================================ */
+
+(function (global) {
+  "use strict";
+
+  const hub = global.LIVRO_ALMA_TITULOS;
+  if (!hub || typeof hub.registerTitlePack !== "function") {
+    console.error("LIVRO_ALMA_TITULOS não encontrado. Carregue registro-titulos.js antes de balgura.js.");
+    return;
+  }
+
+  const t = hub.makeTitle;
+
+  hub.registerTitlePack("Patamar Balgura (28)", [
+    t(31, "abencoado", "Abençoado", "balgura", "recompensa", "divino", "ativo",
+      "1×/amanhecer conjura Bênção (5.5e) em si mesmo sem espaço nem materiais (oposto: Amaldiçoado).",
+      "1× por amanhecer, você pode conjurar a magia Bênção (5.5e) somente em si mesmo, sem gastar espaço de magia nem componentes materiais. Perde este título se adquirir Amaldiçoado.",
+      { innateSpell: { name: "Bênção", uses: "1", rest: "long" }, resourcePool: { id: "tit_abencoado", name: "Bênção (Título)", max: 1, rest: "long" } },
+      { opposites: ["amaldicoado"] }),
+    t(32, "negociador", "Negociador", "balgura", "recompensa", "economia", "evento",
+      "Persuasão vs Intuição do vendedor garante desconto proporcional à diferença.",
+      "Ao comprar itens, faça Carisma (Persuasão) contra Sabedoria (Intuição) do vendedor: em sucesso, recebe desconto proporcional à diferença entre os resultados."),
+    t(33, "desvirtuoso", "Desvirtuoso", "balgura", "misto", "furtividade", "passivo",
+      "+2 em qualquer teste de perícia feito com intenções desonestas ou maliciosas.",
+      "Sempre que realizar um teste de perícia com intenções desonestas ou maliciosas, recebe +2 de bônus."),
+    t(34, "azarado", "Azarado", "balgura", "punicao", "morte", "evento",
+      "Rola 1d20 no início da sessão e é obrigado a trocar seu 1º 20 natural por esse valor (oposto: Sortudo).",
+      "No início de cada sessão, role 1d20 e guarde o resultado. Na 1ª vez na sessão em que tirar 20 natural em qualquer Teste de d20, você é obrigado a trocá-lo pelo valor guardado. Perde se adquirir Sortudo.",
+      { roller: "sessao_d20" }, { opposites: ["sortudo"] }),
+    t(35, "lutador_titulo", "Lutador", "balgura", "recompensa", "combate", "passivo",
+      "+1 em todas as jogadas de ataque corpo a corpo (armas ou Ataques Desarmados).",
+      "Você recebe +1 em todas as jogadas de ataque corpo a corpo (com armas ou Ataques Desarmados).",
+      { meleeAtkBonus: 1 }),
+    t(36, "cuidador_das_arvores", "Cuidador das Árvores", "balgura", "recompensa", "exploracao", "passivo",
+      "Como guia em florestas, o grupo viaja 2× mais rápido e ignora Terreno Difícil natural.",
+      "Em florestas (fora de combate, atuando como guia), você e seu grupo viajam 2× mais rápido e ignoram Terreno Difícil natural (exceto sob condição diferente de Surdo, Invisível, Envenenado, Enfeitiçado ou Amedrontado)."),
+    t(37, "muralha", "Muralha", "balgura", "recompensa", "defesa", "passivo",
+      "Proficiência em Escudos e +1 CA adicional com qualquer Escudo empunhado.",
+      "Ganha Proficiência em Escudos (se não tiver) e qualquer Escudo empunhado por você concede +1 CA adicional (ex.: Escudo Padrão passa a dar +3 CA em vez de +2 CA).",
+      { shieldAcBonus: 1, grantProfArmor: ["Escudos"] }),
+    t(38, "guardiao", "Guardião", "balgura", "recompensa", "defesa", "ativo",
+      "Reação com Escudo reduz dano em aliado a 1,5 m em 1d6 + BP.",
+      "Empunhando um Escudo, quando uma criatura visível acertar um aliado a até 1,5 m de você, você pode usar sua Reação para reduzir o dano recebido pelo aliado em 1d6 + BP (mín. 0)."),
+    t(39, "estudioso", "Estudioso", "balgura", "recompensa", "magia", "passivo",
+      "+1 fixo em TODAS as perícias baseadas em Inteligência.",
+      "Você recebe +1 fixo em todos os testes de perícia baseados em Inteligência (Arcanismo, História, Investigação, Natureza e Religião).",
+      { skillBonus: { arcanismo: 1, historia: 1, investigacao: 1, natureza: 1, religiao: 1 } }),
+    t(40, "ardiloso", "Ardiloso", "balgura", "recompensa", "social", "passivo",
+      "Criaturas com Sabedoria menor que a sua têm Desvantagem em Intuição contra você.",
+      "Qualquer criatura com valor de Sabedoria menor que o seu tem Desvantagem em Sabedoria (Intuição) para ler suas ações ou palavras."),
+    t(41, "alpinista", "Alpinista", "balgura", "recompensa", "exploracao", "passivo",
+      "Deslocamento de Escalada igual ao de caminhada (2× com equipamento).",
+      "Ganha Deslocamento de Escalada igual ao de caminhada sem precisar de equipamento; usando equipamento de escalada, percorre o dobro da distância normal.",
+      { climbSpeedEqualWalk: true }),
+    t(42, "defesa_treinada", "Defesa Treinada", "balgura", "recompensa", "defesa", "passivo",
+      "Proficiência em Escudos e todas as Armaduras (ou remove Desv. Furtividade em Pesadas se já tiver).",
+      "Ganha Proficiência em Escudos e todas as Armaduras (Leves, Médias e Pesadas). Se já possuir todas essas proficiências, Armaduras Pesadas não impõem mais Desvantagem em Furtividade.",
+      { grantProfArmor: ["Leves", "Médias", "Pesadas", "Escudos"], noHeavyStealthDisIfAlreadyProf: true }),
+    t(43, "iluminado", "Iluminado", "balgura", "recompensa", "divino", "ativo",
+      "1×/sessão substitui o d20 de um teste seu (ou aliado a 9 m) pelo seu valor de SAB (máx. 19).",
+      "1× por sessão, pode substituir o valor base do d20 em qualquer Teste de d20 seu (ou de criatura visível a até 9 m, se você não estiver sob nenhuma Condição) pelo seu valor de Sabedoria (máx. 19).",
+      { resourcePool: { id: "tit_iluminado", name: "Iluminado (1×/Sessão)", max: 1, rest: "long" } }),
+    t(44, "arcanista", "Arcanista", "balgura", "recompensa", "magia", "ativo",
+      "Aprende 1 Truque de Mago (ou 1 magia de 1º círculo sempre preparada se já conjurador).",
+      "Se não for conjurador: aprende 1 Truque da lista de Mago (5.5e). Se já for conjurador: aprende o Truque OU 1 magia de 1º círculo de qualquer lista (sempre preparada, sem contar no limite).",
+      { grantsSpellcasting: true }, { choicePrompt: "Truque de Mago ou Magia de 1º círculo escolhida" }),
+    t(45, "foragido", "Foragido", "balgura", "punicao", "furtividade", "evento",
+      "Guardas de uma cidade específica reconhecem e perseguem você (matar guarda → Inimigo do Estado).",
+      "Em espaços públicos de uma cidade específica, há chance de guardas o avistarem e perseguirem (70%: 1 guarda • 50%: 2 • 30%: 3 • 15%: 4). Remove pagando a recompensa, cumprindo a pena ou obtendo perdão do líder. Matar um guarda evolui para Inimigo do Estado."),
+    t(46, "sortudo", "Sortudo", "balgura", "recompensa", "divino", "evento",
+      "Rola 1d20 no início da sessão e troca seu 1º 1 natural por esse valor (oposto: Azarado).",
+      "No início de cada sessão, role 1d20 e guarde o resultado. Na 1ª vez na sessão em que tirar 1 natural em qualquer Teste de d20, você é obrigado a trocá-lo pelo valor guardado. Perde se adquirir Azarado.",
+      { roller: "sessao_d20" }, { opposites: ["azarado"] }),
+    t(47, "matador_de_bandos", "Matador de Bandos", "balgura", "recompensa", "combate", "passivo",
+      "Engajado contra mais de 3 inimigos, seus ataques CaC ganham Alcance (+1,5 m).",
+      "Enquanto estiver engajado em combate com mais de 3 inimigos focando ataques em você, todos os seus ataques corpo a corpo ganham a propriedade Alcance (+1,5 m)."),
+    t(48, "rastreador", "Rastreador", "balgura", "recompensa", "exploracao", "passivo",
+      "+2 em Inteligência (Investigação) para localizar ou rastrear criaturas.",
+      "Você recebe +2 em testes de Inteligência (Investigação) para localizar ou rastrear uma criatura."),
+    t(49, "maratonista", "Maratonista", "balgura", "recompensa", "exploracao", "passivo",
+      "Viajando sozinho fora de combate/perseguição, percorre 3× a distância normal.",
+      "Viajando sozinho fora de combate ou perseguição em longas distâncias, você percorre 3× a distância normal."),
+    t(50, "xerife", "Xerife", "balgura", "recompensa", "social", "evento",
+      "Guarda local confia em você e repassa contratos de criminosos procurados com recompensas.",
+      "A guarda de uma cidade específica confia em você e repassa avisos de criminosos procurados com recompensas proporcionais aos crimes e ao poder do alvo."),
+    t(51, "carrasco", "Carrasco", "balgura", "recompensa", "combate", "ativo",
+      "1ª vez/combate ao abater inimigo Mau, ganha 1 carga grátis de Destruição Colérica (1 min).",
+      "Na 1ª vez por combate em que reduzir uma criatura de tendência Má a 0 PV, você recebe uma carga gratuita de Destruição Colérica (5.5e, válida por 1 minuto: no próximo acerto CaC causa +1d6 Necrótico e TR SAB ou Amedrontado por 1 min, sem gastar espaço)."),
+    t(52, "pes_leves", "Pés Leves", "balgura", "recompensa", "furtividade", "passivo",
+      "Vantagem em Destreza (Furtividade) para se mover silenciosamente.",
+      "Você tem Vantagem em testes de Destreza (Furtividade) feitos para se mover silenciosamente."),
+    t(53, "pacifista", "Pacifista", "balgura", "recompensa", "social", "passivo",
+      "+2 em testes (Influenciar) para acalmar ânimos e encerrar discussões sem combate.",
+      "Você recebe +2 em qualquer teste (como a ação Influenciar 5.5e) cujo objetivo seja acalmar ânimos e encerrar discussões sem combate."),
+    t(54, "ratel", "Ratel", "balgura", "recompensa", "defesa", "passivo",
+      "Vantagem em Testes de Resistência de Constituição contra venenos.",
+      "Você tem Vantagem em Testes de Resistência de Constituição contra venenos (e para evitar/encerrar a condição Envenenado)."),
+    t(55, "malabarista", "Malabarista", "balgura", "recompensa", "exploracao", "passivo",
+      "Vantagem em testes de Destreza (Acrobacia) fora de combate.",
+      "Você tem Vantagem em testes de Destreza (Acrobacia) fora de combate."),
+    t(56, "benfeitor", "Benfeitor", "balgura", "recompensa", "divino", "ativo",
+      "Atos genuínos de bondade concedem PV Temporários = Nível Total + BP.",
+      "Sempre que realizar um ato genuíno de bondade, você ganha PV Temporários iguais a Nível Total + BP (duram até serem gastos, substituídos ou até o Descanso Longo)."),
+    t(57, "politico", "Político", "balgura", "recompensa", "social", "evento",
+      "Após 1 dia em uma cidade, descobre naturalmente as tramas políticas locais.",
+      "Após passar ao menos 1 dia em uma cidade, você descobre naturalmente as tramas políticas locais (informações inacessíveis por meios comuns)."),
+    t(58, "bilingue", "Bilíngue", "balgura", "recompensa", "social", "passivo",
+      "Aprende a falar, ler e escrever 1 idioma adicional à escolha.",
+      "Você aprende a falar, ler e escrever 1 idioma adicional à sua escolha.",
+      null, { choicePrompt: "Idioma adicional aprendido" })
+  ]);
+})(window);
