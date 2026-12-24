@@ -1,24 +1,14 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 8, ENTREGA 100: DESPERTAR & RELÍQUIAS (GRAUS I–V)
+   LIVRO DA ALMA v4.4 — PARTE 2: DESPERTAR & RELÍQUIAS (GRAUS I–V)
    Arquivo: js/ui/reliquias-ui.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
-     - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-   Correções consolidadas:
-     - B0.1: Todos os inputs/selects possuem `id` e `name` exclusivos
-     - B3.1: Despertar individual por ID do item (`relics.byItemId`) + Trilha
-       Evolutiva IRREVERSÍVEL após selagem (somente o Mestre destrava) + CA
-       reativa sincronizada ao evoluir armaduras/escudos
-     - Regra Anti-Combo (máx. 1 equipamento desperto em Grau II+) e Modo High
-       Loot ativo por padrão (sem +1 Atributo nos Graus II e IV)
-     - Terminologia oficial: "Patente de Maestria" (nunca "Título")
-     - Modificações estruturais exibidas em modo somente leitura com atalho
-       direto para a Oficina de Artesãos NPC
+     - data/oficina/modificacoes.js (GRIMORIO_MODS / GRIMORIO_MODIFICACOES)
    ============================================================================ */
 
 (function (global) {
@@ -26,36 +16,84 @@
 
   let shellRef = null;
   let initialized = false;
-  let selectedGrauTab = 1;
-  let shelfSearch = "";
-  let shelfGroup = "all";
 
-  const GRAU_MIN_LEVEL = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 19 };
+  const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
   const GRAU_ROMAN = ["0", "I", "II", "III", "IV", "V"];
-  const PATENTES = [
-    "Comum",
-    "Patente I — Desperta",
-    "Patente II — Forjada em Combate",
-    "Patente III — Renomada",
-    "Patente IV — Soberana",
-    "Patente V — Relíquia Ancestral"
-  ];
-  const ATTR_KEYS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
-  const ELEMENTS_LIST = ["Fogo", "Frio", "Elétrico", "Ácido", "Veneno", "Trovejante", "Necrótico", "Radiante", "Psíquico", "Energia"];
-
-  const TRILHAS_FALLBACK = [
-    { id: "vanguarda",  name: "Trilha da Vanguarda",   desc: "Foco em impacto consistente, postura firme e quebra de defesa." },
-    { id: "tempestade", name: "Trilha da Tempestade",  desc: "Foco em velocidade, golpes encadeados, alcance elemental e mobilidade." },
-    { id: "bastiao",    name: "Trilha do Bastião",     desc: "Foco em proteção, redução de dano, guarda reativa e controle de área." },
-    { id: "arcana",     name: "Trilha do Sábio Arcano",desc: "Foco em canalização mística, CD ampliada e efeitos elementais puros." }
+  const GRAU_META = [
+    null,
+    { grau: 1, minLvl: 4,  magic: 1, elemDie: "",    charges: 0, title: "Despertar Inicial",  desc: "+1 mágico em ataque/dano (ou CA/CD conforme o tipo), exige Sintonização e concede +1 em 1 Atributo (teto 20)." },
+    { grau: 2, minLvl: 8,  magic: 1, elemDie: "1d6", charges: 1, title: "Afinidade Elemental", desc: "Desperta +1d6 de dano/proteção elemental e abre a escolha IRREVERSÍVEL da Trilha Evolutiva (1 Carga/Descanso Curto)." },
+    { grau: 3, minLvl: 12, magic: 2, elemDie: "1d6", charges: 2, title: "Maestria Desperta",  desc: "Bônus mágico sobe para +2, +1 Carga de Trilha (2/Curto) e +1 em 1 Atributo (teto 20)." },
+    { grau: 4, minLvl: 16, magic: 2, elemDie: "1d8", charges: 2, title: "Poder Elevado",      desc: "Dado elemental evolui para 1d8 e libera a técnica avançada da sua Trilha Evolutiva." },
+    { grau: 5, minLvl: 19, magic: 3, elemDie: "1d8", charges: 3, title: "Relíquia Ancestral", desc: "Bônus mágico +3, 3 Cargas de Trilha, +1 em 1 Atributo (teto 30) e Técnica Suprema da Trilha." }
   ];
 
+  const ELEMENTS = [
+    { id: "Fogo",       icon: "🔥", color: "#ea580c" },
+    { id: "Frio",       icon: "❄️", color: "#0284c7" },
+    { id: "Elétrico",   icon: "⚡", color: "#eab308" },
+    { id: "Ácido",      icon: "🧪", color: "#65a30d" },
+    { id: "Trovejante", icon: "🌩️", color: "#4f46e5" },
+    { id: "Radiante",   icon: "☀️", color: "#f59e0b" },
+    { id: "Necrótico",  icon: "💀", color: "#7e22ce" },
+    { id: "Energia",    icon: "✨", color: "#ec4899" },
+    { id: "Psíquico",   icon: "🔮", color: "#9333ea" }
+  ];
+
+  const DEFAULT_TRILHAS = [
+    {
+      id: "vanguarda",
+      name: "Trilha da Vanguarda",
+      desc: "Impacto direto, quebra de postura e pressão implacável em combate.",
+      t2: "1 Carga: adiciona +1d8 elemental extra no acerto e empurra o alvo 3 m.",
+      t4: "Ao acertar crítico ou derrubar um alvo, recupera 1 Carga (1×/Curto).",
+      t5: "Suprema (2 Cargas): golpe devastador com +4d8 elemental e alvo Caído (TR FOR)."
+    },
+    {
+      id: "tempestade",
+      name: "Trilha da Tempestade",
+      desc: "Velocidade, golpes encadeados, alcance elemental e mobilidade tática.",
+      t2: "1 Carga: +3 m de deslocamento no turno e golpe em arco atingindo 1 alvo adjacente.",
+      t4: "Seu primeiro ataque do turno ganha alcance +1,5 m (ou +9 m à distância) com rastro elemental.",
+      t5: "Suprema (2 Cargas): investida relâmpago de até 9 m sem provocar ataques de oportunidade com 2 golpes energizados."
+    },
+    {
+      id: "bastiao",
+      name: "Trilha do Bastião",
+      desc: "Proteção reativa, redução de dano elemental e controle de espaço.",
+      t2: "1 Carga (Reação): reduz dano recebido em 1d10 + BP ou concede +2 CA contra 1 ataque.",
+      t4: "Enquanto empunhar/vestir a Relíquia, ganha Resistência ao Elemento escolhido.",
+      t5: "Suprema (2 Cargas): cúpula de 4,5 m por 1 turno concedendo meia cobertura e Resistência elemental a aliados."
+    },
+    {
+      id: "arcana",
+      name: "Trilha do Sábio Arcano",
+      desc: "Canalização mística pura, amplificação elemental e controle arcano.",
+      t2: "1 Carga: projeta onda elemental de 9 m causando 2d8 + BP do elemento (TR DES ½).",
+      t4: "+1 na CD de resistências de efeitos da Relíquia e ignora resistência ao elemento escolhido.",
+      t5: "Suprema (2 Cargas): explosão rúnica em raio de 6 m (5d8 elemental + condição do elemento)."
+    }
+  ];
+
+  const ui = {
+    search: "",
+    groupFilter: "all",
+    activeGrauTab: 1,
+    attrDraftByKey: {},    // { [itemId_grau]: "FOR" }
+    trilhaDraftByItem: {}, // { [itemId]: trilhaId }
+    elemDraftByItem: {}    // { [itemId]: "Fogo" }
+  };
+
+  /* --------------------------------------------------------------------------
+     1. ACESSORES SEGUROS & UTILITÁRIOS
+     -------------------------------------------------------------------------- */
   function getStore()  { return global.LIVRO_ALMA_STORE || null; }
   function getPrereq() { return global.LIVRO_ALMA_PREREQ || null; }
   function getShell()  { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getInv()    { return global.LIVRO_ALMA_INVENTARIO || null; }
   function getArmas()  { return global.GRIMORIO_ARMAS || null; }
   function getMats()   { return global.GRIMORIO_MATERIAIS || null; }
-  function getAudio()  { return global.LIVRO_ALMA_AUDIO || global.GRIMORIO_VISUAL_AUDIO || null; }
+  function getMods()   { return global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -69,18 +107,13 @@
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   }
 
-  function getMod(score) {
-    return Math.floor(((Number(score) || 10) - 10) / 2);
-  }
-
   function fmtMod(n) {
     const v = Math.round(Number(n) || 0);
     return v >= 0 ? `+${v}` : `${v}`;
   }
 
-  function isGm() {
-    const st = getStore();
-    return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+  function getMod(score) {
+    return Math.floor(((Number(score) || 10) - 10) / 2);
   }
 
   function playSfx(name) {
@@ -93,682 +126,933 @@
     if (sh && typeof sh.toast === "function") sh.toast(html);
   }
 
-  function ensureRelicsContainer(prof) {
-    if (!prof.relics || typeof prof.relics !== "object") {
-      prof.relics = { activeItemId: null, byItemId: {}, vault: [] };
-    }
-    if (!prof.relics.byItemId || typeof prof.relics.byItemId !== "object") prof.relics.byItemId = {};
-    if (!Array.isArray(prof.relics.vault)) prof.relics.vault = [];
-    return prof.relics;
+  function isGm() {
+    const st = getStore();
+    return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
   }
 
-  function getOrCreateRelicRecord(prof, item) {
-    const rels = ensureRelicsContainer(prof);
-    if (!item) return null;
-    if (!rels.byItemId[item.id]) {
-      rels.byItemId[item.id] = {
-        itemInstanceId: item.id,
-        customName: item.name,
-        grau: 0,
-        trilhaId: null,
-        trilhaSealed: false,
-        element: null,
-        dcAttr: "FOR",
-        grauAttrs: {},
-        materials: Array.isArray(item.materials) && item.materials.length ? item.materials.slice() : [item.materialId || "ferro"],
-        modifications: Array.isArray(item.modifications) ? item.modifications.slice() : [],
-        isMasterwork: Boolean(item.isMasterwork),
-        durabilityPenalty: Number(item.durabilityPenalty) || 0,
-        oilProtected: false,
-        oilHoursLeft: 0,
-        charges: { trilha: 0, supreme: 0 }
-      };
-    }
-    return rels.byItemId[item.id];
+  function isHighLoot() {
+    const st = getStore();
+    return Boolean(st && typeof st.isRuleEnabled === "function" ? st.isRuleEnabled("highLoot") : true);
   }
 
-  function getAwakenableItems(prof) {
-    const prereq = getPrereq();
-    if (prereq && typeof prereq.getAwakenableInventoryItems === "function") {
-      return prereq.getAwakenableInventoryItems(prof);
-    }
-    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
-    return items.filter((it) => it && (Number(it.qty) || 0) > 0 && (
-      it.weaponId || it.armorId || it.shieldId || it.focusId ||
-      ["weapon", "armor", "shield", "focus"].includes(it.category)
-    ));
+  function grauGrantsAttribute(grau) {
+    if (grau === 1 || grau === 3 || grau === 5) return true;
+    if ((grau === 2 || grau === 4) && !isHighLoot()) return true;
+    return false;
   }
 
-  function resolveItemDef(invItem) {
+  function resolveCatalogDef(invItem) {
     const armApi = getArmas();
-    const refId = invItem && (invItem.weaponId || invItem.armorId || invItem.shieldId || invItem.focusId);
-    if (armApi && refId) {
-      if (typeof armApi.resolveItem === "function") {
-        const f = armApi.resolveItem(refId);
-        if (f) return f;
-      }
-      if (typeof armApi.getById === "function") {
-        const f = armApi.getById(refId);
-        if (f) return f;
-      }
-    }
-    return {
-      id: refId || invItem.id,
-      name: invItem.name,
-      group: invItem.armorId || invItem.category === "armor" ? "Armaduras" : (invItem.shieldId || invItem.category === "shield" ? "Escudos" : (invItem.focusId || invItem.category === "focus" ? "Focos" : "Outras")),
-      damageDie: invItem.dmg || "1d6",
-      damageType: "Físico",
-      weightKg: Number(invItem.weightKg) || 1,
-      costPo: Number(invItem.valuePo) || 10,
-      properties: [],
-      baseMastery: ""
-    };
+    if (!armApi || !invItem) return null;
+    const refId = invItem.weaponId || invItem.armorId || invItem.shieldId || invItem.focusId;
+    if (!refId) return null;
+    if (typeof armApi.resolveItem === "function") return armApi.resolveItem(refId);
+    if (typeof armApi.getById === "function") return armApi.getById(refId);
+    return null;
   }
 
-  function getTrilhasForDef(wDef) {
-    if (wDef && Array.isArray(wDef.trilhas) && wDef.trilhas.length) return wDef.trilhas;
-    if (wDef && Array.isArray(wDef.paths) && wDef.paths.length) return wDef.paths;
-    return TRILHAS_FALLBACK;
+  function inferItemKind(invItem, def) {
+    if (invItem.armorId || (def && norm(def.group || def.category).includes("armadura"))) return "armor";
+    if (invItem.shieldId || (def && norm(def.group || def.category).includes("escudo"))) return "shield";
+    if (invItem.focusId || (def && norm(def.group || def.category).includes("foco"))) return "focus";
+    return "weapon";
   }
 
-  function getAntiComboOthers(prof, excludeItemId) {
-    const rels = ensureRelicsContainer(prof);
-    const out = [];
-    Object.keys(rels.byItemId).forEach((iid) => {
-      if (iid === excludeItemId) return;
-      const r = rels.byItemId[iid];
-      if (r && Number(r.grau) >= 2) out.push(r);
+  function inferItemGroup(invItem, def) {
+    if (def && def.group) return def.group;
+    const kind = inferItemKind(invItem, def);
+    if (kind === "armor") return "Armaduras";
+    if (kind === "shield") return "Escudos";
+    if (kind === "focus") return "Focos";
+    return (def && def.category) || "Espadas";
+  }
+
+  function getEligibleInventoryEquipment(prof) {
+    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    return items.filter((it) => {
+      if (!it || (Number(it.qty) || 0) <= 0) return false;
+      if (it.weaponId || it.armorId || it.shieldId || it.focusId) return true;
+      return ["weapon", "armor", "shield", "focus", "equip"].includes(it.category);
     });
-    return out;
+  }
+
+  function getTrilhasForDef(def) {
+    if (def && Array.isArray(def.trilhas) && def.trilhas.length) return def.trilhas;
+    if (def && Array.isArray(def.paths) && def.paths.length) return def.paths;
+    return DEFAULT_TRILHAS;
+  }
+
+  function isItemEquipped(prof, invItem) {
+    if (!prof || !invItem) return false;
+    if (invItem.equipped) return true;
+    const lo = (prof.inventory && prof.inventory.loadout) || {};
+    return Object.values(lo).includes(invItem.id);
+  }
+
+  function getMaterialInfo(matId) {
+    const matApi = getMats();
+    if (!matApi) return { id: matId || "ferro", name: matId || "Ferro", tier: "C", hardness: "d6", palette: { base: "#8b9bb4" } };
+    if (typeof matApi.getById === "function") return matApi.getById(matId) || matApi.getById("ferro");
+    const hit = (matApi.LIST || []).find((m) => m && m.id === matId);
+    return hit || { id: matId || "ferro", name: matId || "Ferro", tier: "C", hardness: "d6", palette: { base: "#8b9bb4" } };
   }
 
   /* --------------------------------------------------------------------------
-     RENDER PRINCIPAL DA VITRINE DE RELÍQUIAS
+     2. ARTE PROCEDURAL 64×64 DO EQUIPAMENTO / RELÍQUIA & EXPORTAÇÃO PNG
+     -------------------------------------------------------------------------- */
+  function drawRelicIconCanvas(canvas, kind, matColor, elemColor, grau) {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Fundo com aura proporcional ao Grau
+    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, W * 0.52);
+    if (grau >= 2 && elemColor) {
+      bgGrad.addColorStop(0, elemColor);
+      bgGrad.addColorStop(0.55, "rgba(28, 20, 16, 0.85)");
+      bgGrad.addColorStop(1, "#120c09");
+    } else if (grau >= 1) {
+      bgGrad.addColorStop(0, "rgba(223, 177, 79, 0.45)");
+      bgGrad.addColorStop(1, "#140e0b");
+    } else {
+      bgGrad.addColorStop(0, "#2b211b");
+      bgGrad.addColorStop(1, "#140e0b");
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const primary = matColor || "#a8b4c4";
+    const accent = grau >= 1 ? "#dfb14f" : "#7c5c38";
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+
+    if (kind === "shield") {
+      ctx.beginPath();
+      ctx.moveTo(0, -21);
+      ctx.lineTo(18, -14);
+      ctx.lineTo(15, 7);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(-15, 7);
+      ctx.lineTo(-18, -14);
+      ctx.closePath();
+      ctx.fillStyle = primary;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+      ctx.fillStyle = elemColor || accent;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === "armor") {
+      ctx.fillStyle = primary;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-14, -18);
+      ctx.lineTo(14, -18);
+      ctx.lineTo(19, -4);
+      ctx.lineTo(13, 18);
+      ctx.lineTo(-13, 18);
+      ctx.lineTo(-19, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = elemColor || accent;
+      ctx.fillRect(-3, -12, 6, 22);
+    } else if (kind === "focus") {
+      ctx.strokeStyle = "#8a5a2b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-14, 20);
+      ctx.lineTo(10, -8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, -11, 9, 0, Math.PI * 2);
+      ctx.fillStyle = elemColor || "#a855f7";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fef08a";
+      ctx.stroke();
+    } else {
+      // Espada / Arma diagonal
+      ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = primary;
+      ctx.fillRect(-4, -24, 8, 32);
+      ctx.beginPath();
+      ctx.moveTo(-4, -24);
+      ctx.lineTo(0, -31);
+      ctx.lineTo(4, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.fillRect(-13, 7, 26, 5);
+      ctx.fillStyle = "#5c3a21";
+      ctx.fillRect(-2.5, 12, 5, 11);
+      ctx.fillStyle = elemColor || accent;
+      ctx.beginPath();
+      ctx.arc(0, 24, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Estrelas de Grau na base
+    if (grau > 0) {
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("★".repeat(Math.min(5, grau)), W / 2, H - 4);
+    }
+  }
+
+  function exportRelicCardPng(prof, invItem, rec, def, statsSummary) {
+    const cv = global.document.createElement("canvas");
+    cv.width = 560;
+    cv.height = 360;
+    const ctx = cv.getContext("2d");
+
+    const bg = ctx.createLinearGradient(0, 0, 0, 360);
+    bg.addColorStop(0, "#f9f1de");
+    bg.addColorStop(1, "#e4cfa3");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 560, 360);
+
+    ctx.strokeStyle = "#8f1d24";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, 540, 340);
+    ctx.strokeStyle = "#b58328";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, 524, 324);
+
+    // Miniatura
+    const iconCv = global.document.createElement("canvas");
+    iconCv.width = 84;
+    iconCv.height = 84;
+    const mat = getMaterialInfo((rec.materials && rec.materials[0]) || invItem.materialId || "ferro");
+    const elemMeta = ELEMENTS.find((e) => e.id === rec.element);
+    drawRelicIconCanvas(iconCv, inferItemKind(invItem, def), mat.palette && mat.palette.base, elemMeta && elemMeta.color, rec.grau || 0);
+    ctx.drawImage(iconCv, 34, 36);
+    ctx.strokeStyle = "#b58328";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(34, 36, 84, 84);
+
+    const title = rec.customName || invItem.name || "Relíquia";
+    ctx.fillStyle = "#24180e";
+    ctx.font = "bold 22px Georgia, serif";
+    ctx.fillText(title.slice(0, 32), 134, 62);
+
+    ctx.fillStyle = "#8f1d24";
+    ctx.font = "bold 14px sans-serif";
+    const sub = `Grau ${GRAU_ROMAN[rec.grau || 0]}${rec.trilhaName ? ` • ${rec.trilhaName}` : ""}${rec.element ? ` (${rec.element})` : ""}`;
+    ctx.fillText(sub, 134, 86);
+
+    ctx.fillStyle = "#4c3623";
+    ctx.font = "13px sans-serif";
+    ctx.fillText(`Portador: ${(prof.character && prof.character.name) || "Herói"} • Material: ${mat.name} (Tier ${mat.tier})`, 134, 110);
+
+    ctx.strokeStyle = "#bfa273";
+    ctx.beginPath();
+    ctx.moveTo(34, 136);
+    ctx.lineTo(526, 136);
+    ctx.stroke();
+
+    ctx.fillStyle = "#24180e";
+    ctx.font = "14px sans-serif";
+    let y = 164;
+    statsSummary.forEach((line) => {
+      ctx.fillText(String(line).slice(0, 68), 36, y);
+      y += 24;
+    });
+
+    ctx.fillStyle = "#6e543b";
+    ctx.font = "italic 12px Georgia, serif";
+    ctx.fillText("Livro da Alma v4.4 • D&D 5.5e", 36, 326);
+
+    const a = global.document.createElement("a");
+    a.href = cv.toDataURL("image/png");
+    a.download = `reliquia-${norm(title).replace(/[^a-z0-9]+/g, "-") || "item"}.png`;
+    a.click();
+    playSfx("coin");
+    toast(`🖼️ Cartão PNG de <strong>${esc(title)}</strong> exportado!`);
+  }
+
+  /* --------------------------------------------------------------------------
+     3. CÁLCULO DE STATUS REAIS DO ITEM SELECIONADO
+     -------------------------------------------------------------------------- */
+  function computeItemStats(prof, invItem, rec, def) {
+    const st = getStore();
+    const prereq = getPrereq();
+    const matApi = getMats();
+    const modApi = getMods();
+
+    const totalLvl = st && typeof st.getProfileTotalLevel === "function" ? st.getProfileTotalLevel(prof) : 1;
+    const bp = st && typeof st.getBP === "function" ? st.getBP(totalLvl) : (Math.ceil(totalLvl / 4) + 1);
+    const finals = (prereq && typeof prereq.getEffectiveAttributes === "function")
+      ? prereq.getEffectiveAttributes(prof).finals
+      : ((prof.character && prof.character.baseAttrs) || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 });
+
+    const kind = inferItemKind(invItem, def);
+    const grau = Number(rec.grau) || 0;
+    const meta = GRAU_META[grau] || { magic: 0, elemDie: "", charges: 0 };
+    const mods = (Array.isArray(rec.modifications) && rec.modifications.length) ? rec.modifications : (invItem.modifications || []);
+    const matIds = (Array.isArray(rec.materials) && rec.materials.length) ? rec.materials : [invItem.materialId || "ferro"];
+    const primaryMat = getMaterialInfo(matIds[0]);
+    const durPen = Number(rec.durabilityPenalty || invItem.durabilityPenalty || 0);
+
+    const props = (modApi && def && typeof modApi.getEffectiveProperties === "function")
+      ? modApi.getEffectiveProperties(def, mods)
+      : ((def && def.properties) || []);
+
+    const matCombat = (matApi && typeof matApi.getCombatModifiersForItem === "function")
+      ? matApi.getCombatModifiersForItem(matIds, {
+          heroLevel: totalLvl,
+          isMasterwork: Boolean(rec.isMasterwork || invItem.isMasterwork),
+          weaponDmgTypes: [def ? (def.damageType || def.dmgType || "Cortante") : "Cortante"]
+        })
+      : null;
+
+    if (kind === "weapon") {
+      const pNorm = props.map(norm);
+      const isFinesse = pNorm.some((p) => p.includes("acuidade"));
+      const isRanged = (def && def.category === "Distância") || pNorm.some((p) => p.includes("municao"));
+      const attrKey = isRanged ? "DES" : (isFinesse && getMod(finals.DES) > getMod(finals.FOR) ? "DES" : "FOR");
+      const attrMod = getMod(finals[attrKey]);
+      const matAtk = matCombat ? (Number(matCombat.weapon.attackBonus) || 0) : 0;
+      const matDmg = matCombat ? (Number(matCombat.weapon.damageBonus) || 0) : 0;
+      const dmgDie = (modApi && def && typeof modApi.getEffectiveDamageDie === "function")
+        ? modApi.getEffectiveDamageDie(def, mods, false)
+        : ((def && (def.damageDie || def.dmg)) || "1d6");
+      const dmgType = (def && (def.damageType || def.dmgType)) || "Cortante";
+      const atkTotal = attrMod + bp + meta.magic + matAtk + durPen;
+      const dmgTotal = attrMod + meta.magic + matDmg + durPen;
+
+      return {
+        kind,
+        primaryMat,
+        matIds,
+        mods,
+        props,
+        durPen,
+        mastery: (def && def.baseMastery) || "",
+        badges: [
+          { cls: "badge-wax",     text: `🎯 Acerto ${fmtMod(atkTotal)} (${attrKey})` },
+          { cls: "badge-gold",    text: `💥 Dano ${dmgDie}${fmtMod(dmgTotal)} ${dmgType}` },
+          ...(meta.elemDie && rec.element ? [{ cls: "badge-arcane", text: `+${meta.elemDie} ${rec.element}` }] : []),
+          ...(meta.magic > 0 ? [{ cls: "badge-emerald", text: `Mágico +${meta.magic}` }] : [])
+        ],
+        summaryLines: [
+          `Ataque: ${fmtMod(atkTotal)} (${attrKey} + BP +${bp}${meta.magic ? ` + Mágico +${meta.magic}` : ""})`,
+          `Dano: ${dmgDie}${fmtMod(dmgTotal)} ${dmgType}${meta.elemDie && rec.element ? ` + ${meta.elemDie} ${rec.element}` : ""}`,
+          `Maestria: ${(def && def.baseMastery) || "—"} • Propriedades: ${props.join(", ") || "Padrão"}`,
+          `Modificações: ${mods.length ? mods.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
+        ]
+      };
+    }
+
+    if (kind === "armor" || kind === "shield") {
+      const baseAc = Number((def && (def.baseAC || def.acBonus)) || (kind === "shield" ? 2 : 11));
+      const acLabel = kind === "shield" ? `+${baseAc + meta.magic} CA` : `CA Base ${baseAc + meta.magic}`;
+      return {
+        kind,
+        primaryMat,
+        matIds,
+        mods,
+        props,
+        durPen,
+        mastery: "",
+        badges: [
+          { cls: "badge-steel", text: `🛡️ ${acLabel}` },
+          ...(meta.magic > 0 ? [{ cls: "badge-emerald", text: `Defesa Mágica +${meta.magic}` }] : []),
+          ...(rec.element && grau >= 2 ? [{ cls: "badge-arcane", text: `Afinidade: ${rec.element}` }] : [])
+        ],
+        summaryLines: [
+          `Defesa: ${acLabel}${meta.magic ? ` (inclui +${meta.magic} mágico)` : ""}`,
+          `Propriedades: ${props.join(", ") || "Padrão"}`,
+          `Modificações: ${mods.length ? mods.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
+        ]
+      };
+    }
+
+    // Foco de Conjuração
+    return {
+      kind: "focus",
+      primaryMat,
+      matIds,
+      mods,
+      props,
+      durPen,
+      mastery: "",
+      badges: [
+        { cls: "badge-arcane", text: `🔮 Ataque/CD Mágica ${fmtMod(meta.magic)}` },
+        ...(meta.elemDie && rec.element ? [{ cls: "badge-gold", text: `Canalização +${meta.elemDie} ${rec.element}` }] : [])
+      ],
+      summaryLines: [
+        `Bônus de Foco Arcano/Divino: ${fmtMod(meta.magic)} em ataques e CD de magia`,
+        `Elemento Sintonizado: ${rec.element || "Nenhum"}`,
+        `Modificações: ${mods.length ? mods.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
+      ]
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     4. RENDERIZADOR PRINCIPAL DA SUB-ABA DESPERTAR & RELÍQUIAS
      -------------------------------------------------------------------------- */
   function render(profOverride) {
     const st = getStore();
     const sh = getShell();
-    const matApi = getMats();
-    const audio = getAudio();
-    const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
+    const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
 
-    const shelfEl = global.document.getElementById("weapon-shelf");
+    const shelfEl    = global.document.getElementById("weapon-shelf");
     const countBadge = global.document.getElementById("shelf-count-badge");
-    const showcaseEl = global.document.getElementById("relic-showcase-box");
-    const physEl = global.document.getElementById("relic-physical-box");
-    const combatEl = global.document.getElementById("relic-combat-box");
-    const antiBanner = global.document.getElementById("anticombo-banner");
-    const grauDetailEl = global.document.getElementById("grau-detail-panel");
-    const chargesEl = global.document.getElementById("charges-panel");
-    if (!prof || !shelfEl || !st) return;
+    const vaultEl    = global.document.getElementById("vault-list");
+    const antiEl     = global.document.getElementById("anticombo-banner");
+    const showEl     = global.document.getElementById("relic-showcase-box");
+    const combatEl   = global.document.getElementById("relic-combat-box");
+    const physEl     = global.document.getElementById("relic-physical-box");
+    const grauPanel  = global.document.getElementById("grau-detail-panel");
+    const chargesEl  = global.document.getElementById("charges-panel");
+    const btnEquip   = global.document.getElementById("btn-forja-equip-loadout");
+    const btnPng     = global.document.getElementById("btn-export-relic-png");
+    const btnSaveV   = global.document.getElementById("btn-save-vault");
+    if (!shelfEl || !showEl || !grauPanel) return;
 
-    const rels = ensureRelicsContainer(prof);
-    const eligible = getAwakenableItems(prof);
-    const totalLvl = typeof st.getProfileTotalLevel === "function" ? st.getProfileTotalLevel(prof) : 1;
-    const bp = Math.ceil(totalLvl / 4) + 1;
-    const prereq = getPrereq();
-    const finals = (prereq && typeof prereq.getEffectiveAttributes === "function")
-      ? prereq.getEffectiveAttributes(prof).finals
-      : ((prof.character && (prof.character.finalAttrs || prof.character.baseAttrs)) || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 });
-    const highLoot = typeof st.isRuleEnabled === "function" ? st.isRuleEnabled("highLoot") : true;
-    const gmMode = isGm();
-
-    if (eligible.length && (!rels.activeItemId || !eligible.some((x) => x.id === rels.activeItemId))) {
-      rels.activeItemId = eligible[0].id;
+    if (!prof || !prof.character) {
+      shelfEl.innerHTML = `<div class="muted-note">Selecione um personagem no Capítulo 0.</div>`;
+      showEl.innerHTML = "";
+      combatEl.innerHTML = "";
+      physEl.innerHTML = "";
+      grauPanel.innerHTML = "";
+      chargesEl.innerHTML = "";
+      if (vaultEl) vaultEl.innerHTML = "";
+      return;
     }
 
-    const q = norm(shelfSearch);
-    const filtered = eligible.filter((it) => {
-      const wDef = resolveItemDef(it);
-      if (shelfGroup !== "all" && wDef.group !== shelfGroup) return false;
-      if (q && !norm(`${it.name} ${wDef.name} ${wDef.group}`).includes(q)) return false;
+    const gmMode = isGm();
+    const totalLvl = st && typeof st.getProfileTotalLevel === "function" ? st.getProfileTotalLevel(prof) : 1;
+    const relBud = st && typeof st.getRelicAwakeningBudget === "function"
+      ? st.getRelicAwakeningBudget(prof)
+      : { purchasedCredits: 0, usedGraus: 0, reservedAvailable: 0, ascensionRemaining: 0, totalAvailable: 0 };
+    const summary = st && typeof st.getAwakenedItemsSummary === "function"
+      ? st.getAwakenedItemsSummary(prof)
+      : { awakenedIds: [], grau2PlusIds: [], countAwakened: 0, countGrau2Plus: 0 };
+
+    const allEquip = getEligibleInventoryEquipment(prof);
+    const q = norm(ui.search);
+    const filtered = allEquip.filter((it) => {
+      const def = resolveCatalogDef(it);
+      const grp = inferItemGroup(it, def);
+      if (ui.groupFilter !== "all" && norm(grp) !== norm(ui.groupFilter)) return false;
+      if (q && !norm(`${it.name} ${grp} ${(def && def.baseMastery) || ""}`).includes(q)) return false;
       return true;
     });
 
-    if (countBadge) countBadge.textContent = `${filtered.length} no Inventário`;
+    if (countBadge) countBadge.textContent = String(filtered.length);
 
-    if (!filtered.length) {
+    if (!prof.relics) prof.relics = { activeItemId: null, byItemId: {}, vault: [] };
+    if (!prof.relics.activeItemId || !allEquip.some((it) => it.id === prof.relics.activeItemId)) {
+      prof.relics.activeItemId = (filtered[0] && filtered[0].id) || (allEquip[0] && allEquip[0].id) || null;
+    }
+
+    // 1. Prateleira de Equipamentos
+    if (!allEquip.length) {
       shelfEl.innerHTML = `
-        <div class="muted-note" style="grid-column:1/-1; text-align:center; padding:0.75rem;">
-          <strong>Nenhum equipamento encontrado no Inventário.</strong><br>
-          Adicione uma arma, armadura, escudo ou foco no Inventário para despertar sua Relíquia.
+        <div class="feature-card" style="grid-column:1/-1; border-left-color:var(--gold);">
+          <strong>🎒 Nenhum equipamento encontrado</strong>
+          <p class="muted-note" style="font-size:0.78rem;">Adicione ou compre uma arma, armadura, escudo ou foco no Inventário para despertá-lo aqui.</p>
+          <button type="button" id="btn-rel-goto-inv" class="btn btn-gold btn-sm" style="margin-top:0.3rem;">🎒 Abrir Inventário</button>
         </div>`;
+      const bInv = shelfEl.querySelector("#btn-rel-goto-inv");
+      if (bInv && sh) bInv.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-inventario"); };
+    } else if (!filtered.length) {
+      shelfEl.innerHTML = `<div class="muted-note" style="grid-column:1/-1;">Nenhum equipamento corresponde aos filtros atuais.</div>`;
     } else {
       shelfEl.innerHTML = filtered.map((it) => {
-        const rec = getOrCreateRelicRecord(prof, it);
-        const g = Number(rec && rec.grau) || 0;
+        const def = resolveCatalogDef(it);
+        const rec = st && typeof st.getRelicRecord === "function" ? st.getRelicRecord(it.id, prof) : null;
+        const g = Number((rec && rec.grau) || 0);
+        const isSel = prof.relics.activeItemId === it.id;
+        const eq = isItemEquipped(prof, it);
+        const kind = inferItemKind(it, def);
+        const glyph = kind === "armor" ? "🛡️" : (kind === "shield" ? "🔰" : (kind === "focus" ? "🔮" : "⚔️"));
         return `
-          <button type="button" class="shelf-item ${rels.activeItemId === it.id ? "active" : ""}" data-rel-pick="${esc(it.id)}">
-            <canvas class="pixel-canvas" width="64" height="64" style="width:44px;height:44px;" data-rel-cv="${esc(it.id)}"></canvas>
-            <div class="shelf-name">${esc(rec.customName || it.name)}</div>
-            <div class="shelf-sub">${g > 0 ? `✨ Grau ${GRAU_ROMAN[g]}` : "Grau 0"}</div>
+          <button type="button" class="shelf-item ${isSel ? "active" : ""}" data-rel-pick="${esc(it.id)}">
+            <span style="font-size:1.25rem;">${glyph}</span>
+            <span class="shelf-name">${esc((rec && rec.customName) || it.name)}</span>
+            <span class="shelf-sub">
+              ${g > 0 ? `<strong style="color:var(--wax);">Grau ${GRAU_ROMAN[g]}</strong>` : esc(inferItemGroup(it, def))}
+              ${eq ? " • Equip." : ""}
+            </span>
           </button>`;
       }).join("");
 
       shelfEl.querySelectorAll("[data-rel-pick]").forEach((btn) => {
-        btn.onclick = () => { rels.activeItemId = btn.dataset.relPick; playSfx("click"); render(prof); };
+        btn.onclick = () => {
+          prof.relics.activeItemId = btn.dataset.relPick;
+          const rec = st.getRelicRecord(prof.relics.activeItemId, prof);
+          ui.activeGrauTab = Math.min(5, Math.max(1, (Number(rec && rec.grau) || 0) + 1));
+          playSfx("click");
+          render(prof);
+        };
       });
-
-      if (audio && typeof audio.drawWeapon64 === "function") {
-        shelfEl.querySelectorAll("[data-rel-cv]").forEach((cv) => {
-          const it = filtered.find((x) => x.id === cv.dataset.relCv);
-          if (!it) return;
-          const rec = getOrCreateRelicRecord(prof, it);
-          audio.drawWeapon64(cv, {
-            weapon: resolveItemDef(it),
-            materialIds: rec.materials || ["ferro"],
-            grau: Number(rec.grau) || 0,
-            element: rec.element,
-            isMasterwork: Boolean(it.isMasterwork || rec.isMasterwork),
-            durabilityPenalty: Number(rec.durabilityPenalty) || 0
-          });
-        });
-      }
     }
 
-    const selectedItem = eligible.find((x) => x.id === rels.activeItemId) || null;
-    const relic = selectedItem ? getOrCreateRelicRecord(prof, selectedItem) : null;
+    // 2. Cofre de Relíquias
+    renderVaultList(prof, vaultEl, st);
 
-    if (!selectedItem || !relic) {
-      if (showcaseEl) showcaseEl.innerHTML = `<div class="muted-note" style="grid-column:1/-1; text-align:center;">Selecione ou adicione um equipamento no Inventário.</div>`;
-      if (combatEl) combatEl.innerHTML = "";
-      if (physEl) physEl.innerHTML = "";
-      if (grauDetailEl) grauDetailEl.innerHTML = "";
-      if (chargesEl) chargesEl.innerHTML = "";
-      renderVault(prof);
+    const activeItem = allEquip.find((it) => it.id === prof.relics.activeItemId) || null;
+    if (!activeItem) {
+      if (antiEl) antiEl.classList.add("hidden");
+      showEl.innerHTML = `<div class="muted-note" style="grid-column:1/-1;">Selecione um equipamento à esquerda para inspecionar e despertar.</div>`;
+      combatEl.innerHTML = "";
+      physEl.innerHTML = "";
+      grauPanel.innerHTML = "";
+      chargesEl.innerHTML = "";
+      if (btnEquip) btnEquip.disabled = true;
+      if (btnPng) btnPng.disabled = true;
+      if (btnSaveV) btnSaveV.disabled = true;
       return;
     }
 
-    const wDef = resolveItemDef(selectedItem);
-    const curGrau = Math.max(0, Math.min(5, Number(relic.grau) || 0));
-    const othersG2 = getAntiComboOthers(prof, selectedItem.id);
+    if (btnEquip) btnEquip.disabled = false;
+    if (btnPng) btnPng.disabled = false;
+    if (btnSaveV) btnSaveV.disabled = false;
 
-    // 1. Banner Anti-Combo & High Loot
-    if (antiBanner) {
-      antiBanner.classList.remove("hidden");
-      antiBanner.innerHTML = `
-        <div class="box-header" style="margin-bottom:0.4rem;">
-          <span style="font-size:0.8rem;">
-            ${othersG2.length
-              ? `🔒 <strong>Anti-Combo:</strong> "${esc(othersG2[0].customName)}" já ocupa seu espaço de Grau II+ (Grau ${GRAU_ROMAN[othersG2[0].grau]}).`
-              : `✅ <strong>Anti-Combo Regular:</strong> ${curGrau >= 2 ? "1/1" : "0/1"} equipamento em Grau II+.`}
-          </span>
-          <span class="badge ${highLoot ? "badge-gold" : "badge-ink"}">${highLoot ? "⚡ High Loot ATIVO" : "Padrão"}</span>
+    const def = resolveCatalogDef(activeItem);
+    const rec = st.ensureRelicRecord(activeItem.id, prof, activeItem.materialId || "ferro");
+    const curGrau = Number(rec.grau) || 0;
+    const stats = computeItemStats(prof, activeItem, rec, def);
+    const equippedNow = isItemEquipped(prof, activeItem);
+    const isAttuned = Array.isArray(prof.inventory.attunedIds) && prof.inventory.attunedIds.includes(activeItem.id);
+    const maxAttune = st && typeof st.getMaxAttunementSlots === "function" ? st.getMaxAttunementSlots(prof) : 3;
+
+    // Banner de Créditos de Despertar & Regra Anti-Combo
+    if (antiEl) {
+      const otherG2Id = summary.grau2PlusIds.find((id) => id !== activeItem.id);
+      const otherG2Item = otherG2Id ? allEquip.find((i) => i.id === otherG2Id) : null;
+      antiEl.classList.remove("hidden");
+      antiEl.innerHTML = `
+        <div class="feature-card" style="margin-bottom:0.55rem; border-left-color:${relBud.totalAvailable > 0 || gmMode ? "var(--emerald)" : "var(--gold)"};">
+          <div class="inline-controls wrap" style="justify-content:space-between; font-size:0.8rem;">
+            <div>
+              <strong>✨ Créditos de Despertar:</strong>
+              <span class="badge ${relBud.reservedAvailable > 0 ? "badge-emerald" : "badge-ink"}">${relBud.reservedAvailable} reservado(s)</span>
+              <span class="badge ${relBud.ascensionRemaining > 0 ? "badge-gold" : "badge-ink"}">${relBud.ascensionRemaining} Ponto(s) de Evolução</span>
+              ${gmMode ? `<span class="badge badge-arcane">👑 Livre (GM)</span>` : ""}
+            </div>
+            <span class="muted-note" style="font-size:0.74rem;">${isHighLoot() ? "⚡ High Loot (+1 Atrib. em G. I, III, V)" : "Padrão (+1 Atrib. em G. I–V)"}</span>
+          </div>
+          ${otherG2Item ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;">⚠️ <strong>Regra Anti-Combo:</strong> <em>${esc(otherG2Item.name)}</em> já está em Grau II+. Este equipamento só pode ir até o Grau I.</div>` : ""}
         </div>`;
     }
 
-    // 2. Vitrine Principal
-    if (showcaseEl) {
-      const matNames = (relic.materials || ["ferro"]).map((mid) => {
-        const m = matApi && matApi.getById ? matApi.getById(mid) : null;
-        return m ? `${m.name} (T${m.tier})` : mid;
-      }).join(" + ");
-
-      showcaseEl.innerHTML = `
-        <div class="canvas-frame">
-          <canvas id="relic-main-canvas" class="pixel-canvas" width="64" height="64"></canvas>
-          <span class="tier-ribbon tier-${curGrau >= 5 ? "SS" : curGrau >= 4 ? "S" : curGrau >= 3 ? "A" : curGrau >= 2 ? "B" : curGrau >= 1 ? "C" : "D"}">GRAU ${GRAU_ROMAN[curGrau]}</span>
+    // 3. Vitrine da Relíquia (Canvas + Nome Customizável + Sintonização)
+    const elemMeta = ELEMENTS.find((e) => e.id === rec.element);
+    showEl.innerHTML = `
+      <div class="canvas-frame">
+        <canvas id="relic-icon-canvas" class="pixel-canvas" width="64" height="64"></canvas>
+        <span class="tier-ribbon tier-${esc(stats.primaryMat.tier)}" style="margin-top:0.25rem;">T${esc(stats.primaryMat.tier)}</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:0.35rem; min-width:0;">
+        <div class="inline-controls wrap">
+          <input type="text" id="relic-custom-name" name="relicCustomName" value="${esc(rec.customName || activeItem.name)}" placeholder="Nome lendário da Relíquia..." style="flex:1; font-weight:700;">
+          <span class="badge ${curGrau > 0 ? "badge-wax" : "badge-ink"}">Grau ${GRAU_ROMAN[curGrau]}</span>
         </div>
-        <div style="display:flex; flex-direction:column; gap:0.35rem; min-width:0;">
-          <div class="field-pair">
-            <label for="rel-custom-name">Nome &amp; ${esc(PATENTES[curGrau])}
-              <input type="text" id="rel-custom-name" name="relicCustomName" value="${esc(relic.customName || selectedItem.name)}">
-            </label>
-            <label for="rel-dc-attr">Atributo de CD
-              <select id="rel-dc-attr" name="relicDcAttr">
-                ${ATTR_KEYS.map((k) => `<option value="${k}" ${(relic.dcAttr || "FOR") === k ? "selected" : ""}>${k} (${fmtMod(getMod(finals[k]))})</option>`).join("")}
-              </select>
-            </label>
-          </div>
-          <div class="tag-list">
-            <span class="tag-chip">💎 ${esc(matNames)}</span>
-            <span class="tag-chip">⚖️ ${selectedItem.weightKg || wDef.weightKg || 1} kg</span>
-            ${(selectedItem.isMasterwork || relic.isMasterwork) ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
-            ${relic.oilProtected ? `<span class="badge badge-emerald">🧴 Óleo (7d)</span>` : ""}
-          </div>
-        </div>`;
+        <div class="tag-list">
+          <span class="tag-chip">${esc(inferItemGroup(activeItem, def))}</span>
+          <span class="tag-chip">💎 ${esc(stats.primaryMat.name)}</span>
+          ${rec.trilhaName ? `<span class="badge badge-gold">🔱 ${esc(rec.trilhaName)}</span>` : ""}
+          ${elemMeta ? `<span class="badge badge-arcane">${elemMeta.icon} ${esc(elemMeta.id)}</span>` : ""}
+        </div>
+        <div class="inline-controls wrap">
+          <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}">
+            ${isAttuned ? `🔮 Sintonizado (${(prof.inventory.attunedIds || []).length}/${maxAttune})` : `○ Sintonizar (${(prof.inventory.attunedIds || []).length}/${maxAttune})`}
+          </button>
+          <span class="muted-note" style="font-size:0.75rem;">${equippedNow ? "✅ Equipado no Loadout" : "Na mochila"}</span>
+        </div>
+      </div>`;
 
-      if (audio && typeof audio.drawWeapon64 === "function") {
-        audio.drawWeapon64(showcaseEl.querySelector("#relic-main-canvas"), {
-          weapon: wDef,
-          materialIds: relic.materials || ["ferro"],
-          grau: curGrau,
-          element: relic.element,
-          isMasterwork: Boolean(selectedItem.isMasterwork || relic.isMasterwork),
-          durabilityPenalty: Number(relic.durabilityPenalty) || 0
-        });
-      }
+    drawRelicIconCanvas(
+      showEl.querySelector("#relic-icon-canvas"),
+      stats.kind,
+      stats.primaryMat.palette && stats.primaryMat.palette.base,
+      elemMeta && elemMeta.color,
+      curGrau
+    );
 
-      showcaseEl.querySelector("#rel-custom-name").onchange = (e) => {
-        const nv = e.target.value.trim() || selectedItem.name;
-        relic.customName = nv;
-        selectedItem.name = nv;
+    const nameInp = showEl.querySelector("#relic-custom-name");
+    if (nameInp) {
+      nameInp.onchange = (e) => {
+        rec.customName = e.target.value.trim() || activeItem.name;
         st.save("relic:rename");
         render(prof);
       };
-      showcaseEl.querySelector("#rel-dc-attr").onchange = (e) => {
-        relic.dcAttr = e.target.value;
-        st.save("relic:attr");
+    }
+
+    const btnAtt = showEl.querySelector("#btn-rel-attune");
+    if (btnAtt) {
+      btnAtt.onclick = () => {
+        const res = st.toggleAttunement(activeItem.id, prof);
+        if (!res.ok) { playSfx("jam"); toast(`⚠️ ${esc(res.reason)}`); return; }
+        playSfx(res.attuned ? "unlock" : "click");
+        if (sh) sh.renderHeaderAndChrome();
         render(prof);
       };
     }
 
-    // 3. Estatísticas de Combate ao Vivo
-    if (combatEl) {
-      const magicBonus = curGrau >= 5 ? 3 : (curGrau >= 3 ? 2 : (curGrau >= 1 ? 1 : 0));
-      const durPen = Number(relic.durabilityPenalty) || 0;
-      const dcAttr = relic.dcAttr || "FOR";
-      const relicDC = 8 + bp + getMod(finals[dcAttr]) + magicBonus;
-      const isArmor = Boolean(selectedItem.armorId || selectedItem.shieldId || selectedItem.category === "armor" || selectedItem.category === "shield");
-      const isFocus = Boolean(selectedItem.focusId || selectedItem.category === "focus");
+    // 4. Painel de Combate & Físico
+    combatEl.innerHTML = `
+      <div class="tag-list" style="margin-bottom:0.45rem;">
+        ${stats.badges.map((b) => `<span class="badge ${b.cls}">${esc(b.text)}</span>`).join("")}
+        ${stats.mastery ? `<span class="tag-chip">⚔️ Maestria: ${esc(stats.mastery)}</span>` : ""}
+      </div>`;
 
-      combatEl.innerHTML = `
-        <div class="tag-list" style="margin-bottom:0.45rem;">
-          ${isArmor
-            ? `<span class="badge badge-steel">🛡️ Bônus Relíquia: +${magicBonus} CA</span>`
-            : isFocus
-              ? `<span class="badge badge-arcane">🔮 Bônus Mágico Foco: +${magicBonus}</span>`
-              : `<span class="badge badge-wax">⚔️ Ataque (${dcAttr}): ${fmtMod(getMod(finals[dcAttr]) + bp + magicBonus + durPen)}</span>
-                 <span class="badge badge-gold">💥 ${esc(wDef.damageDie || "1d8")} ${fmtMod(getMod(finals[dcAttr]) + magicBonus + durPen)} ${esc(wDef.damageType || "")}${curGrau >= 2 && relic.element ? ` + 1d${curGrau >= 4 ? 8 : 6} ${relic.element}` : ""}</span>`}
-          <span class="badge badge-arcane">🎯 CD Relíquia (${dcAttr}): ${relicDC}</span>
-          ${wDef.baseMastery ? `<span class="badge badge-ink">Maestria: ${esc(wDef.baseMastery)}</span>` : ""}
-        </div>`;
-    }
+    physEl.innerHTML = `
+      <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.79rem;">
+        <div class="tag-list">
+          <span class="tag-chip">Dureza: ${esc(stats.primaryMat.hardness || "d6")}</span>
+          <span class="tag-chip">Desgaste: <strong style="color:${stats.durPen < 0 ? "var(--wax)" : "var(--emerald)"};">${stats.durPen}</strong></span>
+          ${rec.isMasterwork || activeItem.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
+          ${rec.oilProtected ? `<span class="badge badge-emerald">🧴 Óleo de Linhaça</span>` : ""}
+        </div>
+        ${stats.props.length ? `<div class="muted-note" style="margin-top:0.2rem;">Propriedades: ${esc(stats.props.join(", "))}</div>` : ""}
+        ${stats.mods.length ? `<div class="muted-note" style="margin-top:0.15rem;">Modificações NPC: <strong>${esc(stats.mods.join(", "))}</strong></div>` : ""}
+      </div>`;
 
-    // 4. Integridade, Óleo & Modificações NPC (Somente Leitura aqui)
-    if (physEl) {
-      const durPen = Math.max(-5, Math.min(0, Number(relic.durabilityPenalty) || 0));
-      const modsList = (Array.isArray(selectedItem.modifications) && selectedItem.modifications.length)
-        ? selectedItem.modifications
-        : (Array.isArray(relic.modifications) ? relic.modifications : []);
-      const modTxt = modsList.length
-        ? modsList.map((m) => (typeof m === "string" ? m : (m.name || m.id))).join(" • ")
-        : "Nenhuma (exclusivo dos Artesãos NPC na Oficina)";
-
-      physEl.innerHTML = `
-        <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.5rem;">
-          <div class="inline-controls wrap" style="justify-content:space-between;">
-            <div class="inline-controls">
-              <span class="mini-label">Desgaste:</span>
-              <button type="button" id="btn-rel-dur-dec" class="btn btn-ink btn-sm">−</button>
-              <strong>${durPen}</strong>
-              <button type="button" id="btn-rel-dur-inc" class="btn btn-ink btn-sm">+</button>
-            </div>
-            <div class="inline-controls wrap">
-              <button type="button" id="btn-rel-oil" class="btn btn-sm ${relic.oilProtected ? "btn-emerald" : "btn-ink"}">${relic.oilProtected ? "🧴 Óleo ATIVO" : "🧴 Óleo de Linhaça"}</button>
-              <button type="button" id="btn-rel-oficina" class="btn btn-gold btn-sm">🔨 Oficina NPC</button>
-            </div>
-          </div>
-          <div class="muted-note" style="font-size:0.78rem; margin-top:0.25rem;"><strong>Modificações NPC:</strong> ${esc(modTxt)}</div>
-        </div>`;
-
-      physEl.querySelector("#btn-rel-dur-dec").onclick = () => {
-        relic.durabilityPenalty = Math.max(-5, durPen - 1);
-        selectedItem.durabilityPenalty = relic.durabilityPenalty;
-        st.save("relic:durability");
-        playSfx("jam");
-        render(prof);
-      };
-      physEl.querySelector("#btn-rel-dur-inc").onclick = () => {
-        relic.durabilityPenalty = Math.min(0, durPen + 1);
-        selectedItem.durabilityPenalty = relic.durabilityPenalty;
-        st.save("relic:durability");
-        playSfx("anvil");
-        render(prof);
-      };
-      physEl.querySelector("#btn-rel-oil").onclick = () => {
-        relic.oilProtected = !relic.oilProtected;
-        relic.oilHoursLeft = relic.oilProtected ? 168 : 0;
-        st.save("relic:oil");
-        playSfx("herb");
-        render(prof);
-      };
-      physEl.querySelector("#btn-rel-oficina").onclick = () => {
-        if (sh) sh.switchView("view-oficina");
-      };
-    }
-
-    // 5. Selos Graus I–V
+    // 5. Abas de Grau I–V
     global.document.querySelectorAll("#grau-tabs .grau-seal").forEach((seal) => {
       const g = parseInt(seal.dataset.grau, 10) || 1;
-      seal.classList.toggle("active", g === selectedGrauTab);
       seal.classList.toggle("forged", curGrau >= g);
+      seal.classList.toggle("active", ui.activeGrauTab === g);
     });
 
-    // 6. Painel do Grau Selecionado + Trilha IRREVERSÍVEL (B3.1)
-    if (grauDetailEl) {
-      const g = selectedGrauTab;
-      const isForged = curGrau >= g;
-      const minLvl = GRAU_MIN_LEVEL[g];
-      const reasons = [];
-      if (!gmMode) {
-        if (totalLvl < minLvl) reasons.push(`Exige Nível Total ${minLvl}+ (atual: ${totalLvl}).`);
-        if (g > curGrau + 1) reasons.push(`Desperte primeiro o Grau ${GRAU_ROMAN[g - 1]}.`);
-        if (g >= 2 && othersG2.length) reasons.push(`Regra Anti-Combo: "${othersG2[0].customName}" já ocupa seu espaço Grau II+.`);
-      }
-      const canAwaken = reasons.length === 0;
-      const skipAttrHighLoot = highLoot && (g === 2 || g === 4);
-      const trilhas = getTrilhasForDef(wDef);
-      const trilhaLocked = Boolean(relic.trilhaSealed && relic.trilhaId) && !gmMode;
-      const curAttrPick = (relic.grauAttrs && relic.grauAttrs[g]) || "";
+    renderGrauDetailPanel(prof, activeItem, rec, def, stats, grauPanel, totalLvl, relBud, summary, gmMode);
+    renderChargesPanel(prof, activeItem, rec, curGrau, chargesEl, st);
 
-      const grauDescMap = {
-        1: "Despertar Inicial: +1 mágico, exige Sintonização e +1 em 1 Atributo (teto 20).",
-        2: "Afinidade Elemental: +1d6 elemental nos golpes e escolha IRREVERSÍVEL da Trilha Evolutiva.",
-        3: "Maestria Desperta: +2 mágico e +1 Carga de Trilha recuperada em Descanso Curto.",
-        4: "Poder Elevado: dano elemental sobe para 1d8 e técnica avançada da Trilha.",
-        5: "Relíquia Ancestral: +3 mágico, +1 Atributo (teto 30) e Técnica Suprema (1×/Curto)."
+    // 6. Botões do cabeçalho da Inspeção (Equipar, PNG, Arquivar Cofre)
+    if (btnEquip) {
+      btnEquip.textContent = equippedNow ? "✓ Equipado" : "⚔️ Equipar";
+      btnEquip.className = `btn btn-sm ${equippedNow ? "btn-ink" : "btn-emerald"}`;
+      btnEquip.onclick = () => {
+        activeItem.equipped = !equippedNow;
+        const slot = stats.kind === "armor" ? "armorId" : (stats.kind === "shield" ? "shieldId" : (stats.kind === "focus" ? "focusId" : "mainHandId"));
+        st.equipItemToSlot(slot, activeItem.equipped ? activeItem.id : null, prof);
+        const invApi = getInv();
+        if (invApi && typeof invApi.syncLoadoutFromEquipped === "function") invApi.syncLoadoutFromEquipped(prof);
+        playSfx("click");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof);
+        toast(activeItem.equipped ? `⚔️ <strong>${esc(rec.customName || activeItem.name)}</strong> equipado!` : `🎒 Item guardado na mochila.`);
       };
-
-      grauDetailEl.innerHTML = `
-        <div class="feature-card" style="border-left-color:var(--gold);">
-          <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>✨ Grau ${GRAU_ROMAN[g]} — ${esc(PATENTES[g])} (Nv. ${minLvl}+)</strong>
-            <span class="badge ${isForged ? "badge-emerald" : (canAwaken ? "badge-gold" : "badge-wax")}">
-              ${isForged ? "✓ Desperto" : (canAwaken ? "Disponível" : "🔒 Bloqueado")}
-            </span>
-          </div>
-          <p style="font-size:0.82rem;">${esc(grauDescMap[g])}</p>
-
-          ${skipAttrHighLoot
-            ? `<div class="muted-note">⚡ <strong>High Loot ativo:</strong> o +1 de Atributo dos Graus II e IV fica desativado.</div>`
-            : `<label for="rel-grau-attr" class="inline-field" style="margin-top:0.3rem;">+1 Atributo do Grau ${GRAU_ROMAN[g]}:
-                 <select id="rel-grau-attr" name="relicGrauAttr">
-                   <option value="">— Escolher —</option>
-                   ${ATTR_KEYS.map((k) => `<option value="${k}" ${curAttrPick === k ? "selected" : ""}>+1 ${k}${g === 5 ? " (teto 30)" : ""}</option>`).join("")}
-                 </select>
-               </label>`}
-
-          ${g >= 2 ? `
-            <div class="field-pair" style="margin-top:0.4rem;">
-              <label for="rel-trilha-sel">Trilha Evolutiva ${trilhaLocked ? "🔒 (Irreversível)" : ""}
-                <select id="rel-trilha-sel" name="relicTrilhaSelect" ${trilhaLocked ? "disabled" : ""}>
-                  <option value="">— Escolher Trilha —</option>
-                  ${trilhas.map((tr) => `<option value="${esc(tr.id)}" ${relic.trilhaId === tr.id ? "selected" : ""}>${esc(tr.name)}</option>`).join("")}
-                </select>
-              </label>
-              <label for="rel-elem-sel">Elemento Desperto
-                <select id="rel-elem-sel" name="relicElementSelect">
-                  <option value="">— Escolher Elemento —</option>
-                  ${ELEMENTS_LIST.map((el) => `<option value="${el}" ${relic.element === el ? "selected" : ""}>${el}</option>`).join("")}
-                </select>
-              </label>
-            </div>
-            ${relic.trilhaId && !relic.trilhaSealed ? `
-              <div class="inline-controls wrap" style="margin-top:0.35rem;">
-                <button type="button" id="btn-rel-seal-trilha" class="btn btn-arcane btn-sm">🔒 Selar Trilha Definitivamente</button>
-                <span class="muted-note" style="font-size:0.75rem;">Após selar, apenas o Mestre pode alterar a Trilha.</span>
-              </div>` : ""}
-            ${relic.trilhaSealed && gmMode ? `
-              <div style="margin-top:0.3rem;">
-                <button type="button" id="btn-rel-unseal-gm" class="btn btn-gold btn-sm">👑 Destravar Trilha (GM)</button>
-              </div>` : ""}` : ""}
-
-          ${!isForged && !canAwaken ? `<div class="lock-notice" style="margin-top:0.35rem;">${esc(reasons.join(" • "))}</div>` : ""}
-
-          <div class="inline-controls wrap" style="margin-top:0.5rem; justify-content:space-between;">
-            ${isForged
-              ? `<button type="button" id="btn-rel-down" class="btn btn-ink btn-sm" ${!gmMode && curGrau >= 2 && relic.trilhaSealed && g <= 2 ? "disabled" : ""}>↩️ Reduzir p/ Grau ${GRAU_ROMAN[g - 1]}</button>`
-              : `<button type="button" id="btn-rel-up" class="btn btn-wax btn-sm" ${!canAwaken ? "disabled" : ""}>✨ Despertar Grau ${GRAU_ROMAN[g]}</button>`}
-            ${curGrau > 0 ? `<span class="badge badge-arcane">🔮 Requer Sintonização</span>` : ""}
-          </div>
-        </div>`;
-
-      const attrSel = grauDetailEl.querySelector("#rel-grau-attr");
-      if (attrSel) {
-        attrSel.onchange = () => {
-          if (!relic.grauAttrs) relic.grauAttrs = {};
-          relic.grauAttrs[g] = attrSel.value;
-          st.save("relic:grau-attr");
-          if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "relic:grau-attr");
-          if (sh) sh.renderHeaderAndChrome();
-        };
-      }
-      const trSel = grauDetailEl.querySelector("#rel-trilha-sel");
-      if (trSel) {
-        trSel.onchange = () => {
-          relic.trilhaId = trSel.value || null;
-          st.save("relic:trilha");
-          render(prof);
-        };
-      }
-      const elSel = grauDetailEl.querySelector("#rel-elem-sel");
-      if (elSel) {
-        elSel.onchange = () => {
-          relic.element = elSel.value || null;
-          st.save("relic:element");
-          render(prof);
-        };
-      }
-
-      const btnSeal = grauDetailEl.querySelector("#btn-rel-seal-trilha");
-      if (btnSeal) {
-        btnSeal.onclick = () => {
-          relic.trilhaSealed = true;
-          st.save("relic:seal-trilha");
-          playSfx("unlock");
-          toast("🔒 Trilha Evolutiva selada definitivamente neste equipamento!");
-          render(prof);
-        };
-      }
-      const btnUnseal = grauDetailEl.querySelector("#btn-rel-unseal-gm");
-      if (btnUnseal) {
-        btnUnseal.onclick = () => {
-          relic.trilhaSealed = false;
-          st.save("relic:unseal-trilha-gm");
-          playSfx("click");
-          render(prof);
-        };
-      }
-
-      const btnUp = grauDetailEl.querySelector("#btn-rel-up");
-      if (btnUp) {
-        btnUp.onclick = () => {
-          relic.grau = g;
-          if (g >= 2 && relic.trilhaId) relic.trilhaSealed = true;
-          selectedItem.relicGrau = g;
-          st.save("relic:awaken");
-          if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "relic:awaken");
-          playSfx("unlock");
-          if (sh) sh.renderHeaderAndChrome();
-          toast(`✨ <strong>${esc(relic.customName)}</strong> despertou para o <strong>Grau ${GRAU_ROMAN[g]}</strong>!`);
-          render(prof);
-        };
-      }
-      const btnDown = grauDetailEl.querySelector("#btn-rel-down");
-      if (btnDown) {
-        btnDown.onclick = () => {
-          relic.grau = Math.max(0, g - 1);
-          selectedItem.relicGrau = relic.grau;
-          st.save("relic:downgrade");
-          if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "relic:downgrade");
-          playSfx("click");
-          if (sh) sh.renderHeaderAndChrome();
-          render(prof);
-        };
-      }
     }
 
-    // 7. Cargas da Relíquia
-    if (chargesEl) {
-      if (!relic.charges) relic.charges = { trilha: 0, supreme: 0 };
-      const maxTrilha = curGrau >= 4 ? 4 : (curGrau >= 3 ? 3 : (curGrau >= 2 ? 2 : 0));
-      const maxSup = curGrau >= 5 ? 1 : 0;
-
-      if (!maxTrilha && !maxSup) {
-        chargesEl.innerHTML = `<div class="muted-note" style="margin-top:0.45rem;">Cargas de Trilha despertam no Grau II; Técnica Suprema no Grau V.</div>`;
-      } else {
-        const usedT = Math.max(0, Math.min(maxTrilha, Number(relic.charges.trilha) || 0));
-        const usedS = Math.max(0, Math.min(maxSup, Number(relic.charges.supreme) || 0));
-        chargesEl.innerHTML = `
-          <div class="inline-controls wrap" style="margin-top:0.5rem;">
-            ${maxTrilha ? `
-              <div class="check-pill">
-                <strong>⚡ Cargas Trilha: ${maxTrilha - usedT}/${maxTrilha}</strong>
-                <button type="button" class="btn btn-wax btn-sm" id="btn-rel-ch-t-use" ${usedT >= maxTrilha ? "disabled" : ""}>−1</button>
-                <button type="button" class="btn btn-emerald btn-sm" id="btn-rel-ch-t-rec" ${usedT <= 0 ? "disabled" : ""}>+1</button>
-              </div>` : ""}
-            ${maxSup ? `
-              <div class="check-pill">
-                <strong>👑 Suprema: ${maxSup - usedS}/${maxSup}</strong>
-                <button type="button" class="btn btn-wax btn-sm" id="btn-rel-ch-s-use" ${usedS >= maxSup ? "disabled" : ""}>−1</button>
-                <button type="button" class="btn btn-emerald btn-sm" id="btn-rel-ch-s-rec" ${usedS <= 0 ? "disabled" : ""}>+1</button>
-              </div>` : ""}
-          </div>`;
-
-        const bindCh = (id, fn) => { const el = chargesEl.querySelector(id); if (el) el.onclick = () => { fn(); st.save("relic:charges"); playSfx("click"); render(prof); }; };
-        bindCh("#btn-rel-ch-t-use", () => { relic.charges.trilha = Math.min(maxTrilha, usedT + 1); });
-        bindCh("#btn-rel-ch-t-rec", () => { relic.charges.trilha = Math.max(0, usedT - 1); });
-        bindCh("#btn-rel-ch-s-use", () => { relic.charges.supreme = Math.min(maxSup, usedS + 1); });
-        bindCh("#btn-rel-ch-s-rec", () => { relic.charges.supreme = Math.max(0, usedS - 1); });
-      }
+    if (btnPng) {
+      btnPng.onclick = () => exportRelicCardPng(prof, activeItem, rec, def, stats.summaryLines);
     }
 
-    renderVault(prof);
+    if (btnSaveV) {
+      btnSaveV.onclick = () => {
+        if (!Array.isArray(prof.relics.vault)) prof.relics.vault = [];
+        prof.relics.vault.unshift({
+          id: st.genId("vlt"),
+          itemId: activeItem.id,
+          name: rec.customName || activeItem.name,
+          grau: curGrau,
+          trilhaName: rec.trilhaName || "",
+          element: rec.element || "",
+          savedAt: st.nowShortBr()
+        });
+        st.save("relic:vault-save");
+        playSfx("seal");
+        render(prof);
+        toast(`💾 <strong>${esc(rec.customName || activeItem.name)}</strong> arquivado no Cofre!`);
+      };
+    }
   }
 
-  function renderVault(prof) {
-    const vaultEl = global.document.getElementById("vault-list");
+  /* --------------------------------------------------------------------------
+     5. PAINEL DE DETALHES DO GRAU (DESPERTAR COM ORÇAMENTO + TRILHA RASCUNHO)
+     -------------------------------------------------------------------------- */
+  function renderGrauDetailPanel(prof, activeItem, rec, def, stats, panelEl, totalLvl, relBud, summary, gmMode) {
     const st = getStore();
-    if (!vaultEl || !st) return;
-    const rels = ensureRelicsContainer(prof);
-    if (!rels.vault.length) {
-      vaultEl.innerHTML = `<span class="muted-note">Nenhuma relíquia arquivada no Cofre.</span>`;
+    const sh = getShell();
+    const g = ui.activeGrauTab;
+    const meta = GRAU_META[g] || GRAU_META[1];
+    const curGrau = Number(rec.grau) || 0;
+    const alreadyForged = curGrau >= g;
+    const needsAttr = grauGrantsAttribute(g);
+    const attrCap = g >= 5 ? 30 : 20;
+
+    const attrDraftKey = `${activeItem.id}_${g}`;
+    const chosenAttr = (rec.evoAttrChoices && rec.evoAttrChoices[g]) || ui.attrDraftByKey[attrDraftKey] || "FOR";
+    const lvlOk = totalLvl >= meta.minLvl;
+    const stepOk = g === curGrau + 1;
+    const antiComboBlocked = g >= 2 && summary.grau2PlusIds.some((id) => id !== activeItem.id);
+    const hasCredit = relBud.totalAvailable >= 1;
+    const canForgeNow = !alreadyForged && (gmMode || (lvlOk && stepOk && !antiComboBlocked && hasCredit));
+
+    const reasons = [];
+    if (!alreadyForged && !gmMode) {
+      if (!stepOk) reasons.push(`Desperte primeiro o Grau ${GRAU_ROMAN[g - 1]}`);
+      if (!lvlOk) reasons.push(`Exige Nível Total ${meta.minLvl}+ (você está no Nv. ${totalLvl})`);
+      if (antiComboBlocked) reasons.push("Regra Anti-Combo: já possui outra Relíquia em Grau II+");
+      if (!hasCredit) reasons.push("Sem Crédito de Despertar ou Ponto de Evolução disponível");
+    }
+
+    const creditSourceLabel = gmMode
+      ? "👑 Modo Mestre"
+      : (relBud.reservedAvailable > 0
+          ? "Consome 1 Crédito de Despertar reservado"
+          : "Consome 1 Ponto de Evolução (ASI/Talento/Relíquia)");
+
+    // Trilha Evolutiva (Grau II+)
+    const trilhas = getTrilhasForDef(def);
+    const trilhaSealed = Boolean(rec.sealedTrilhaId || rec.trilhaSealed);
+    const draftTrilhaId = trilhaSealed ? (rec.sealedTrilhaId || rec.trilhaId) : (ui.trilhaDraftByItem[activeItem.id] || rec.trilhaId || trilhas[0].id);
+    const draftElem = trilhaSealed ? (rec.element || "Fogo") : (ui.elemDraftByItem[activeItem.id] || rec.element || "Fogo");
+    const activeTrilhaObj = trilhas.find((t) => norm(t.id) === norm(draftTrilhaId)) || trilhas[0];
+
+    panelEl.innerHTML = `
+      <div class="feature-card" style="border-left-color:${alreadyForged ? "var(--emerald)" : "var(--gold)"}; margin-bottom:0.55rem;">
+        <div class="box-header" style="margin-bottom:0.25rem;">
+          <strong>✨ Grau ${GRAU_ROMAN[g]} — ${esc(meta.title)} (Nv. ${meta.minLvl}+)</strong>
+          <span class="badge ${alreadyForged ? "badge-emerald" : (canForgeNow ? "badge-gold" : "badge-ink")}">
+            ${alreadyForged ? "✓ Selado" : (canForgeNow ? "Pronto p/ Despertar" : "Bloqueado")}
+          </span>
+        </div>
+        <p style="font-size:0.81rem; margin:0 0 0.4rem;">${esc(meta.desc)}</p>
+
+        ${needsAttr ? `
+          <div style="margin-bottom:0.45rem;">
+            ${alreadyForged && rec.evoAttrChoices && rec.evoAttrChoices[g] ? `
+              <span class="badge badge-gold">📈 Atributo Selado: +1 ${esc(rec.evoAttrChoices[g])}</span>` : `
+              <label for="rel-attr-pick" class="inline-field">Atributo (+1 • teto ${attrCap}):
+                <select id="rel-attr-pick" name="relicAttrChoice" ${alreadyForged ? "disabled" : ""}>
+                  ${ATTRS.map((k) => `<option value="${k}" ${chosenAttr === k ? "selected" : ""}>+1 ${k}</option>`).join("")}
+                </select>
+              </label>`}
+          </div>` : ""}
+
+        ${!alreadyForged ? `
+          ${reasons.length ? `<div class="lock-notice" style="margin-bottom:0.45rem; font-size:0.78rem;">🔒 ${esc(reasons.join(" • "))}</div>` : ""}
+          <button type="button" id="btn-rel-seal-grau" class="btn ${canForgeNow ? "btn-wax" : "btn-ink"} full-width" ${!canForgeNow ? "disabled" : ""}>
+            🔏 Selar Grau ${GRAU_ROMAN[g]} (${esc(creditSourceLabel)})
+          </button>` : (gmMode ? `
+          <div style="text-align:right;">
+            <button type="button" id="btn-rel-gm-revert" class="btn btn-ink btn-sm">👑 Reverter para Grau ${GRAU_ROMAN[g - 1]}</button>
+          </div>` : "")}
+      </div>
+
+      ${g >= 2 ? `
+        <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
+          <div class="box-header" style="margin-bottom:0.25rem;">
+            <strong>🔱 Elemento &amp; Trilha Evolutiva (Grau II — Irreversível)</strong>
+            <span class="badge ${trilhaSealed ? "badge-emerald" : "badge-gold"}">${trilhaSealed ? "🔒 Trilha Selada" : "📝 Modo Rascunho"}</span>
+          </div>
+
+          ${curGrau < 2 && !gmMode ? `<p class="muted-note" style="font-size:0.78rem;">Desperte o <strong>Grau II</strong> acima para poder selar sua Trilha definitiva (você já pode pré-visualizar abaixo).</p>` : ""}
+
+          <div class="field-pair" style="margin-top:0.3rem;">
+            <label for="rel-elem-sel">Elemento da Relíquia
+              <select id="rel-elem-sel" name="relicElementSelect" ${trilhaSealed && !gmMode ? "disabled" : ""}>
+                ${ELEMENTS.map((e) => `<option value="${esc(e.id)}" ${draftElem === e.id ? "selected" : ""}>${e.icon} ${esc(e.id)}</option>`).join("")}
+              </select>
+            </label>
+            <label for="rel-trilha-sel">Trilha Evolutiva
+              <select id="rel-trilha-sel" name="relicTrilhaSelect" ${trilhaSealed && !gmMode ? "disabled" : ""}>
+                ${trilhas.map((t) => `<option value="${esc(t.id)}" ${norm(draftTrilhaId) === norm(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+
+          ${activeTrilhaObj ? `
+            <div style="margin-top:0.4rem; padding:0.45rem; border-radius:6px; background:rgba(90,36,122,0.08); border:1px solid var(--border); font-size:0.79rem;">
+              <strong>${esc(activeTrilhaObj.name)}</strong>
+              <p style="margin:0.15rem 0;">${esc(activeTrilhaObj.desc || "")}</p>
+              ${activeTrilhaObj.t2 ? `<div><strong>Grau II:</strong> ${esc(activeTrilhaObj.t2)}</div>` : ""}
+              ${activeTrilhaObj.t4 ? `<div><strong>Grau IV:</strong> ${esc(activeTrilhaObj.t4)}</div>` : ""}
+              ${activeTrilhaObj.t5 ? `<div><strong>Grau V:</strong> ${esc(activeTrilhaObj.t5)}</div>` : ""}
+            </div>` : ""}
+
+          <div class="inline-controls wrap" style="margin-top:0.45rem; justify-content:flex-end;">
+            ${!trilhaSealed ? `
+              <button type="button" id="btn-rel-seal-trilha" class="btn btn-gold btn-sm" ${(curGrau < 2 && !gmMode) ? "disabled" : ""}>
+                🔏 Selar Trilha &amp; Elemento Definitivamente
+              </button>` : (gmMode ? `
+              <button type="button" id="btn-rel-gm-unseal-trilha" class="btn btn-ink btn-sm">👑 Destravar Trilha (GM)</button>` : "")}
+          </div>
+        </div>` : ""}
+    `;
+
+    const attrSel = panelEl.querySelector("#rel-attr-pick");
+    if (attrSel) attrSel.onchange = (e) => { ui.attrDraftByKey[attrDraftKey] = e.target.value; };
+
+    const btnSealGrau = panelEl.querySelector("#btn-rel-seal-grau");
+    if (btnSealGrau) {
+      btnSealGrau.onclick = () => {
+        const attrVal = needsAttr ? (ui.attrDraftByKey[attrDraftKey] || chosenAttr) : null;
+        const res = st.sealRelicGrau(activeItem.id, g, attrVal, prof);
+        if (!res.ok) { playSfx("jam"); toast(`⚠️ ${esc(res.reason)}`); return; }
+        playSfx("ascension");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof);
+        toast(`✨ <strong>${esc(rec.customName || activeItem.name)}</strong> despertou para o <strong>Grau ${GRAU_ROMAN[g]}</strong>!`);
+      };
+    }
+
+    const btnRev = panelEl.querySelector("#btn-rel-gm-revert");
+    if (btnRev && gmMode) {
+      btnRev.onclick = () => {
+        const res = st.gmRevertRelicGrau(activeItem.id, g - 1, prof);
+        if (!res.ok) { toast(`⚠️ ${esc(res.reason)}`); return; }
+        playSfx("click");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof);
+        toast(`👑 Grau revertido para ${GRAU_ROMAN[g - 1]}.`);
+      };
+    }
+
+    const elemSel = panelEl.querySelector("#rel-elem-sel");
+    if (elemSel) elemSel.onchange = (e) => { ui.elemDraftByItem[activeItem.id] = e.target.value; playSfx("draft"); render(prof); };
+
+    const trSel = panelEl.querySelector("#rel-trilha-sel");
+    if (trSel) trSel.onchange = (e) => { ui.trilhaDraftByItem[activeItem.id] = e.target.value; playSfx("draft"); render(prof); };
+
+    const btnSealTr = panelEl.querySelector("#btn-rel-seal-trilha");
+    if (btnSealTr) {
+      btnSealTr.onclick = () => {
+        const res = st.sealRelicTrilha(activeItem.id, activeTrilhaObj.id, activeTrilhaObj.name, draftElem, prof);
+        if (!res.ok) { playSfx("jam"); toast(`⚠️ ${esc(res.reason)}`); return; }
+        playSfx("seal");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof);
+        toast(`🔱 Trilha <strong>${esc(activeTrilhaObj.name)} (${esc(draftElem)})</strong> selada na Relíquia!`);
+      };
+    }
+
+    const btnUnsealTr = panelEl.querySelector("#btn-rel-gm-unseal-trilha");
+    if (btnUnsealTr && gmMode) {
+      btnUnsealTr.onclick = () => {
+        st.unsealDecision(`relic_trilha:${activeItem.id}`, prof);
+        playSfx("click");
+        render(prof);
+        toast("👑 Trilha da Relíquia destravada pelo Mestre.");
+      };
+    }
+  }
+
+  function renderChargesPanel(prof, activeItem, rec, curGrau, chargesEl, st) {
+    const maxCh = (GRAU_META[curGrau] && GRAU_META[curGrau].charges) || 0;
+    if (maxCh <= 0) {
+      chargesEl.innerHTML = "";
       return;
     }
+    const spent = Math.max(0, Math.min(maxCh, Number(rec.chargesSpent) || 0));
+    const rem = maxCh - spent;
 
-    vaultEl.innerHTML = rels.vault.map((v, idx) => `
-      <div class="vault-item">
-        <div>
-          <strong>⚔️ ${esc(v.customName || "Relíquia")}</strong>
-          <span class="badge badge-gold">Grau ${GRAU_ROMAN[Number(v.grau) || 0]}</span>
+    chargesEl.innerHTML = `
+      <div class="feature-card" style="border-left-color:var(--gold);">
+        <div class="box-header" style="margin-bottom:0.25rem;">
+          <strong>⚡ Cargas da Trilha (Recupera em Descanso Curto)</strong>
+          <span class="badge ${rem > 0 ? "badge-emerald" : "badge-wax"}">${rem} / ${maxCh}</span>
         </div>
-        <div class="inline-controls">
-          ${v.itemInstanceId ? `<button type="button" class="btn btn-emerald btn-sm" data-vault-open="${esc(v.itemInstanceId)}">Abrir</button>` : ""}
-          <button type="button" class="btn btn-ink btn-sm" data-vault-del="${idx}">✕</button>
+        <div class="inline-controls wrap" style="justify-content:space-between;">
+          <div style="font-size:1.15rem; letter-spacing:0.2rem;">
+            ${"◆".repeat(rem)}${"◇".repeat(spent)}
+          </div>
+          <div class="inline-controls">
+            <button type="button" id="btn-rel-use-chg" class="btn btn-wax btn-sm" ${rem <= 0 ? "disabled" : ""}>−1 Carga</button>
+            <button type="button" id="btn-rel-rest-chg" class="btn btn-emerald btn-sm" ${spent <= 0 ? "disabled" : ""}>↺ Recarregar</button>
+          </div>
         </div>
-      </div>`).join("");
+      </div>`;
 
-    vaultEl.querySelectorAll("[data-vault-open]").forEach((b) => {
-      b.onclick = () => { rels.activeItemId = b.dataset.vaultOpen; playSfx("click"); render(prof); };
-    });
-    vaultEl.querySelectorAll("[data-vault-del]").forEach((b) => {
-      b.onclick = () => { rels.vault.splice(parseInt(b.dataset.vaultDel, 10), 1); st.save("relic:vault-del"); renderVault(prof); };
-    });
-  }
-
-  function openExportPngModal() {
-    const sh = getShell();
-    const st = getStore();
-    const audio = getAudio();
-    const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
-    if (!sh || !prof) return;
-    const rels = ensureRelicsContainer(prof);
-    const items = getAwakenableItems(prof);
-    const sel = items.find((x) => x.id === rels.activeItemId);
-    const relic = sel ? getOrCreateRelicRecord(prof, sel) : null;
-    if (!sel || !relic) { toast("ℹ️ Selecione um equipamento primeiro."); return; }
-
-    const body = sh.openDialog(`🖼️ Cartão da Relíquia — ${relic.customName}`, `
-      <div style="text-align:center;">
-        <canvas id="relic-png-cv" width="760" height="440" style="max-width:100%; height:auto; border-radius:8px; border:2px solid var(--gold);"></canvas>
-        <div style="margin-top:0.65rem;">
-          <button type="button" id="btn-rel-dl-png" class="btn btn-gold">⬇️ Baixar Cartão (.png)</button>
-        </div>
-      </div>`, "modal-lg");
-    if (!body) return;
-
-    const cv = body.querySelector("#relic-png-cv");
-    const wDef = resolveItemDef(sel);
-    if (audio && typeof audio.renderRelicCardPNG === "function") {
-      audio.renderRelicCardPNG(cv, {
-        weapon: wDef,
-        customName: relic.customName || sel.name,
-        bearerName: (prof.character && prof.character.name) || "Aventureiro",
-        classLabel: sh.getProfileClassSummary(prof),
-        grau: Number(relic.grau) || 0,
-        grauLabel: PATENTES[Number(relic.grau) || 0],
-        materialIds: relic.materials || ["ferro"],
-        materialLabel: (relic.materials || ["ferro"]).join(" + "),
-        element: relic.element,
-        isMasterwork: Boolean(sel.isMasterwork || relic.isMasterwork),
-        durabilityPenalty: Number(relic.durabilityPenalty) || 0,
-        weightText: `${sel.weightKg || wDef.weightKg || 1} kg`,
-        valueText: `${sel.valuePo || wDef.costPo || 0} po`,
-        masteries: wDef.baseMastery ? [wDef.baseMastery] : [],
-        props: wDef.properties || [],
-        dmgText: wDef.damageDie ? `${wDef.damageDie} ${wDef.damageType || ""}` : ""
-      });
-    } else {
-      const ctx = cv.getContext("2d");
-      ctx.fillStyle = "#2c1810";
-      ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = "#dfb14f";
-      ctx.font = "bold 32px Georgia, serif";
-      ctx.fillText(relic.customName || sel.name, 40, 80);
-      ctx.fillStyle = "#f9f1de";
-      ctx.font = "20px sans-serif";
-      ctx.fillText(`${PATENTES[Number(relic.grau) || 0]} • Portador: ${(prof.character && prof.character.name) || "Aventureiro"}`, 40, 130);
-    }
-
-    body.querySelector("#btn-rel-dl-png").onclick = () => {
-      const a = global.document.createElement("a");
-      a.download = `reliquia-${norm(relic.customName || "item").replace(/[^a-z0-9]+/g, "-")}.png`;
-      a.href = cv.toDataURL("image/png");
-      a.click();
-      playSfx("coin");
-      toast("🖼️ Cartão PNG baixado!");
+    chargesEl.querySelector("#btn-rel-use-chg").onclick = () => {
+      rec.chargesSpent = Math.min(maxCh, spent + 1);
+      st.save("relic:charge-use");
+      playSfx("focus");
+      render(prof);
+    };
+    chargesEl.querySelector("#btn-rel-rest-chg").onclick = () => {
+      rec.chargesSpent = 0;
+      st.save("relic:charge-rest");
+      playSfx("heal");
+      render(prof);
     };
   }
 
+  function renderVaultList(prof, vaultEl, st) {
+    if (!vaultEl) return;
+    const vault = (prof.relics && Array.isArray(prof.relics.vault)) ? prof.relics.vault : [];
+    if (!vault.length) {
+      vaultEl.innerHTML = `<div class="muted-note" style="font-size:0.78rem;">Nenhuma relíquia arquivada no Cofre ainda.</div>`;
+      return;
+    }
+    vaultEl.innerHTML = vault.slice(0, 12).map((v, idx) => `
+      <div class="vault-item">
+        <div>
+          <strong>${esc(v.name)}</strong>
+          <div class="muted-note" style="font-size:0.74rem;">Grau ${GRAU_ROMAN[v.grau || 0]}${v.trilhaName ? ` • ${esc(v.trilhaName)}` : ""}${v.element ? ` (${esc(v.element)})` : ""}</div>
+        </div>
+        <button type="button" class="btn btn-ink btn-sm" data-rel-del-vault="${idx}" title="Remover do Cofre">✕</button>
+      </div>`).join("");
+
+    vaultEl.querySelectorAll("[data-rel-del-vault]").forEach((btn) => {
+      btn.onclick = () => {
+        prof.relics.vault.splice(parseInt(btn.dataset.relDelVault, 10), 1);
+        st.save("relic:vault-del");
+        playSfx("click");
+        render(prof);
+      };
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     6. INICIALIZAÇÃO DE EVENTOS ESTÁTICOS DO DOM (`index.html`)
+     -------------------------------------------------------------------------- */
   function init(shell) {
     if (initialized) return;
     shellRef = shell || global.LIVRO_ALMA_SHELL || null;
     initialized = true;
 
-    const bind = (id, ev, fn) => { const el = global.document.getElementById(id); if (el) el[ev] = fn; };
-    bind("shelf-search", "oninput", (e) => { shelfSearch = e.target.value; render(); });
-    bind("filter-group", "onchange", (e) => { shelfGroup = e.target.value; render(); });
-    bind("btn-clear-filters", "onclick", () => {
-      shelfSearch = "";
-      shelfGroup = "all";
-      const s = global.document.getElementById("shelf-search"); if (s) s.value = "";
-      const g = global.document.getElementById("filter-group"); if (g) g.value = "all";
-      render();
-    });
+    const searchEl = global.document.getElementById("shelf-search");
+    if (searchEl) {
+      searchEl.oninput = (e) => {
+        ui.search = e.target.value;
+        render();
+      };
+    }
+
+    const groupEl = global.document.getElementById("filter-group");
+    if (groupEl) {
+      groupEl.onchange = (e) => {
+        ui.groupFilter = e.target.value;
+        render();
+      };
+    }
+
+    const clearBtn = global.document.getElementById("btn-clear-filters");
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        ui.search = "";
+        ui.groupFilter = "all";
+        if (searchEl) searchEl.value = "";
+        if (groupEl) groupEl.value = "all";
+        playSfx("click");
+        render();
+      };
+    }
 
     global.document.querySelectorAll("#grau-tabs .grau-seal").forEach((seal) => {
-      seal.onclick = () => { selectedGrauTab = parseInt(seal.dataset.grau, 10) || 1; playSfx("click"); render(); };
-    });
-
-    bind("btn-forja-equip-loadout", "onclick", () => {
-      const st = getStore();
-      const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
-      if (!prof) return;
-      const rels = ensureRelicsContainer(prof);
-      if (rels.activeItemId && global.LIVRO_ALMA_INVENTARIO) {
-        global.LIVRO_ALMA_INVENTARIO.equipInventoryItem(prof, rels.activeItemId);
-        render(prof);
-      }
-    });
-
-    bind("btn-export-relic-png", "onclick", openExportPngModal);
-
-    bind("btn-save-vault", "onclick", () => {
-      const st = getStore();
-      const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
-      if (!prof) return;
-      const rels = ensureRelicsContainer(prof);
-      const sel = getAwakenableItems(prof).find((x) => x.id === rels.activeItemId);
-      if (!sel) { toast("ℹ️ Selecione um equipamento primeiro."); return; }
-      const copy = JSON.parse(JSON.stringify(getOrCreateRelicRecord(prof, sel)));
-      const idx = rels.vault.findIndex((v) => v && v.itemInstanceId === sel.id);
-      if (idx >= 0) rels.vault[idx] = copy;
-      else rels.vault.unshift(copy);
-      st.save("relic:vault-save");
-      playSfx("coin");
-      renderVault(prof);
-      toast(`💾 <strong>${esc(copy.customName)}</strong> arquivada no Cofre!`);
+      seal.onclick = () => {
+        ui.activeGrauTab = parseInt(seal.dataset.grau, 10) || 1;
+        playSfx("click");
+        render();
+      };
     });
   }
 

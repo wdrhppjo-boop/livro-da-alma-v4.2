@@ -1,13 +1,12 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 7, ENTREGA 91: FOLHA DE ESTILOS PRINCIPAL
+   LIVRO DA ALMA v4.3 — LOTE 5, ENTREGA 5.2: FOLHA DE ESTILOS PRINCIPAL
    Arquivo: style.css
    Cobertura:
-     - Variáveis dinâmicas integradas aos 19 Temas de Classe (Claro/Escuro/Pergaminho)
-     - Fix B0.4: Modo Alto Contraste legível + Glossário Vivo Inline clicável
-     - Fix B1.2: Contorno e destaque nos botões de ação do Capítulo 0
-     - Fix B5.3: Zero overflow em cartões de magia, talentos e listas táticas
-     - Layout responsivo completo para Ficha, Relíquias, 6 Bancadas, Oficina v3.0,
-       Arena 2D, Códex Vivo e Hub do Mestre
+     - Temas Pergaminho, Claro, Escuro e Alto Contraste (acessibilidade total)
+     - 4 Patamares Físicos do Livro Vivo (data-book-tier="1..4")
+     - Pulsação do Ritual de Ascensão (.btn-ascend-pulse), .btn-steel e .tier-SA
+     - Zero overflow em cartões de magia, talentos, espécies, origens e críticos
+     - Layout responsivo + áreas seguras (safe-area-inset) p/ APK Android PWA
    ============================================================================ */
 
 :root {
@@ -20,6 +19,7 @@
   --emerald-dark: #15452b;
   --arcane: #5a247a;
   --steel: #364e68;
+  --steel-dark: #233547;
   --amber-warn: #c46b18;
 
   --leather-dark: #2c1810;
@@ -50,7 +50,58 @@
 }
 
 /* ==========================================================================
-   FIX B0.4 — MODO ALTO CONTRASTE (ACESSIBILIDADE TOTAL)
+   MODOS DE TEMA (CLARO & ESCURO) + 4 PATAMARES FÍSICOS DO LIVRO VIVO
+   ========================================================================== */
+html[data-theme-mode="light"] {
+  --bg-desk: #e9e4da;
+  --bg-desk-glow: #f7f4ee;
+  --parchment-light: #ffffff;
+  --parchment-base: #f5f2eb;
+  --parchment-warm: #eae3d5;
+  --parchment-card: rgba(255, 255, 255, 0.92);
+  --parchment-card-strong: #ffffff;
+  --ink: #1b1713;
+  --ink-soft: #3d352c;
+  --ink-muted: #61574c;
+  --border: #cfc4b0;
+  --border-strong: #9c8a6e;
+}
+
+html[data-theme-mode="dark"] {
+  --bg-desk: #0d0b0a;
+  --bg-desk-glow: #1d1613;
+  --leather-dark: #150e0b;
+  --leather-mid: #271710;
+  --leather-edge: #56321f;
+  --parchment-light: #221c18;
+  --parchment-base: #1a1512;
+  --parchment-warm: #2a221c;
+  --parchment-card: rgba(38, 31, 26, 0.9);
+  --parchment-card-strong: #27201b;
+  --ink: #f3e9d8;
+  --ink-soft: #d9cbb5;
+  --ink-muted: #b09e85;
+  --border: #5a4632;
+  --border-strong: #876846;
+  --wax-dark: #e06d74;
+  --emerald-dark: #58c98a;
+}
+
+/* Evolução visual sutil pelos 4 Patamares Físicos do Livro da Alma */
+html[data-book-tier="2"] .app-header {
+  border-bottom-color: #cbd5e1;
+}
+html[data-book-tier="3"] .app-header {
+  border-bottom-color: var(--gold-bright);
+  box-shadow: 0 6px 20px rgba(223, 177, 79, 0.22);
+}
+html[data-book-tier="4"] .app-header {
+  border-bottom-color: #c084fc;
+  box-shadow: 0 6px 24px rgba(168, 85, 247, 0.32);
+}
+
+/* ==========================================================================
+   MODO ALTO CONTRASTE (ACESSIBILIDADE TOTAL)
    ========================================================================== */
 html[data-high-contrast="true"] {
   --bg-desk: #000000 !important;
@@ -69,13 +120,14 @@ html[data-high-contrast="true"] {
   --border: #ffd700 !important;
   --border-strong: #ffffff !important;
   --wax: #ff3b47 !important;
-  --wax-dark: #cc1420 !important;
+  --wax-dark: #ff6b74 !important;
   --gold: #ffd700 !important;
   --gold-bright: #fff066 !important;
   --emerald: #2ee67a !important;
-  --emerald-dark: #169c4d !important;
+  --emerald-dark: #6bffa8 !important;
   --arcane: #c87dff !important;
   --steel: #66b8ff !important;
+  --steel-dark: #99d1ff !important;
 }
 
 html[data-high-contrast="true"] .btn,
@@ -122,6 +174,11 @@ p { margin: 0.25rem 0; }
 .mini-label { font-size: 0.78rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.03em; }
 .pixel-canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 
+details summary {
+  list-style-position: inside;
+  user-select: none;
+}
+
 /* ==========================================================================
    CABEÇALHO FIXO & NAVEGAÇÃO PRINCIPAL
    ========================================================================== */
@@ -134,7 +191,7 @@ p { margin: 0.25rem 0; }
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  padding: 0.55rem 0.9rem;
+  padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0.9rem 0.55rem;
   background: linear-gradient(180deg, var(--leather-mid), var(--leather-dark));
   border-bottom: 2px solid var(--gold);
   color: #f8f0e2;
@@ -245,7 +302,7 @@ p { margin: 0.25rem 0; }
 .app-main {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 0.9rem;
+  padding: 0.9rem 0.9rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
 }
 
 .app-view { display: none; }
@@ -290,7 +347,7 @@ p { margin: 0.25rem 0; }
 }
 
 /* ==========================================================================
-   BOTÕES, BADGES, INPUTS & CONTROLES (INCLUINDO FIX B1.2 CAPÍTULO 0)
+   BOTÕES, BADGES, INPUTS & CONTROLES (v4.3 + RITUAL DE ASCENSÃO)
    ========================================================================== */
 .btn {
   display: inline-flex;
@@ -315,9 +372,21 @@ p { margin: 0.25rem 0; }
 .btn-gold    { background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: var(--gold-dark); color: #1c1208; }
 .btn-emerald { background: var(--emerald); border-color: var(--emerald-dark); color: #ffffff; }
 .btn-arcane  { background: var(--arcane); border-color: #2f1042; color: #ffffff; }
+.btn-steel   { background: var(--steel); border-color: var(--steel-dark); color: #ffffff; }
 .btn-ink     { background: var(--parchment-card-strong); border-color: var(--border-strong); color: var(--ink); }
 
-/* Fix B1.2: Contorno e cor de destaque nítidos nos botões do Capítulo 0 */
+/* Pulsação dourada do botão de Ritual de Ascensão (v4.3) */
+.btn-ascend-pulse {
+  animation: ascendPulse 1.85s ease-in-out infinite;
+  box-shadow: 0 0 0 0 rgba(223, 177, 79, 0.75);
+}
+@keyframes ascendPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(223, 177, 79, 0.72); }
+  70%  { box-shadow: 0 0 0 11px rgba(223, 177, 79, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(223, 177, 79, 0); }
+}
+
+/* Destaque nos botões de ação do Capítulo 0 */
 .home-hero-head {
   display: flex;
   flex-wrap: wrap;
@@ -464,7 +533,7 @@ input:focus, select:focus, textarea:focus {
 .char-subpanel.active { display: block; }
 
 /* ==========================================================================
-   PERFIS (CAPÍTULO 0), WIZARD & CARTÕES DE MAGIA (FIX B5.3 — ZERO OVERFLOW)
+   PERFIS (CAPÍTULO 0), WIZARD & CARTÕES (ZERO OVERFLOW)
    ========================================================================== */
 .profiles-grid {
   display: grid;
@@ -512,7 +581,6 @@ input:focus, select:focus, textarea:focus {
   border-top: 1px solid var(--border);
 }
 
-/* Fix B5.3: Cartões de Magia, Talentos & Recursos com proteção total contra overflow */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
@@ -553,7 +621,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ==========================================================================
-   RELÍQUIAS, GRAUS I–V, BANCADAS & OFICINA NPC v3.0
+   RELÍQUIAS, GRAUS I–V, BANCADAS & OFICINA NPC v4.3
    ========================================================================== */
 .shelf-controls-row {
   display: flex;
@@ -634,6 +702,7 @@ input:focus, select:focus, textarea:focus {
 .tier-A  { background: #6b21a8; }
 .tier-S  { background: #b45309; }
 .tier-SS { background: #8f1d24; border: 1px solid #ffd700; }
+.tier-SA { background: linear-gradient(135deg, #4c1d95, #9d174d); border: 1px solid #f5d0fe; }
 
 .grau-tabs {
   display: grid;
@@ -725,6 +794,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--parchment-card-strong);
   border: 1px solid var(--border);
   margin-bottom: 0.35rem;
+  min-width: 0;
 }
 .lock-notice {
   padding: 0.55rem 0.7rem;
@@ -749,7 +819,7 @@ input:focus, select:focus, textarea:focus {
 .log-warn  { color: var(--wax-dark); font-weight: 600; }
 
 /* ==========================================================================
-   FIX B0.4 — GLOSSÁRIO VIVO INLINE CLICÁVEL
+   GLOSSÁRIO VIVO INLINE CLICÁVEL & CENTRAL QR
    ========================================================================== */
 .glossary-term {
   color: var(--wax);
@@ -765,6 +835,16 @@ input:focus, select:focus, textarea:focus {
 .glossary-term:hover {
   color: var(--arcane);
   text-decoration-style: solid;
+}
+
+#gm-qr-canvas-wrap canvas,
+.qr-canvas-frame canvas {
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--gold);
+  background: #ffffff;
+  padding: 6px;
+  max-width: 100%;
+  height: auto;
 }
 
 /* ==========================================================================
@@ -809,7 +889,7 @@ input:focus, select:focus, textarea:focus {
 .toast-container {
   position: fixed;
   right: 0.9rem;
-  bottom: 0.9rem;
+  bottom: calc(0.9rem + env(safe-area-inset-bottom, 0px));
   z-index: 300;
   display: flex;
   flex-direction: column;
@@ -837,11 +917,45 @@ input:focus, select:focus, textarea:focus {
   .field-pair {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-main { padding: 0.55rem; }
+  .app-main { padding: 0.55rem 0.55rem calc(0.9rem + env(safe-area-inset-bottom, 0px)); }
 }
 
 @media (max-width: 560px) {
   .grau-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .relic-showcase-box { grid-template-columns: minmax(0, 1fr); }
   .nav-tab { padding: 0.38rem 0.58rem; font-size: 0.76rem; }
+  .card-grid { grid-template-columns: minmax(0, 1fr); }
+  .toast-container { left: 0.6rem; right: 0.6rem; max-width: none; }
+}
+
+/* ==========================================================================
+   FIX v4.4 — CARTÕES SEM ESMAGAMENTO EM LISTAS & CHECKBOXES DE FILTRO
+   ========================================================================== */
+.feature-card,
+.spell-card,
+.feat-card,
+.vault-item {
+  flex-shrink: 0;
+}
+
+.feature-card,
+.spell-card,
+.feat-card {
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+
+.shelf-controls-row input[type="checkbox"],
+.shelf-controls-row input[type="radio"],
+.check-pill input[type="checkbox"],
+.check-pill input[type="radio"] {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  margin: 0;
+}
+
+.check-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

@@ -1,24 +1,39 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 9, ENTREGA 109: ARENA TÁTICA 2D & MEDITAÇÃO
+   LIVRO DA ALMA v4.3 — LOTE 4, ENTREGA 4.2: ARENA TÁTICA 2D & MEDITAÇÃO
    Arquivo: js/ui/arena-meditacao.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
+     - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
+     - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
      - data/oficina/modificacoes.js (GRIMORIO_MODS)
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
      - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
-   Correções consolidadas:
-     - B0.1: Todos os inputs/selects possuem `id` e `name` exclusivos
-     - B0.2: Apenas ícones 100% compatíveis com Windows 10
-     - B9: Arena 2D totalmente conectada aos motores modulares (92 armas,
-       Relíquias, Materiais, CA reativa, Deslocamento real e Bestiário)
-     - Modo Simulação Seguro por padrão (não altera PV real da ficha salvo
-       se marcado), grid clicável 12×7 (1,5 m/casa), números flutuantes e
-       Sala de Meditação (Sintonização 1h, Deep Crystal 10 min e Dureza)
+     - data/codex/regras-adicionais.js (LIVRO_ALMA_REGRAS_ADICIONAIS)
+   Evoluções & Correções v4.3:
+     - Compatibilidade total com `prereq.computeAC()` / `prereq.computeSpeed()`
+       e fallback para os aliases `computeArmorClass` / `computeSpeedMeters`
+     - Modos de deslocamento completos (Caminhada, Voo com trava de armadura
+       média/pesada, Natação e Escalada) exibidos no cabeçalho e no canvas
+     - Armas Naturais das 40 Espécies (Garras, Cascos, Chifres, Mordida,
+       Aríete, Presas), bônus de talentos (`rangedAttackBonus`, `unarmedMinDie`,
+       `heavyWeaponDamageAddBP`, `duelingDamageBonus`) e alcance +1,5 m do
+       Bugurso (Membros Longos) no próprio turno
+     - Regras Adicionais integradas na Arena (toggles pré-carregados da
+       campanha e ajustáveis para treino):
+         * Ataque de Raspão (igualar exatamente a CA causa metade do dano)
+         * Regra dos 50% (Ensanguentado → Vulnerável na rodada seguinte)
+         * Críticos Brutais (5 Efeitos Neutros + 13 Tabelas d100) com opção
+           de aplicar a condição rolada direto no alvo (Hemorragia e Queimando
+           causam 3 de dano contínuo por turno no alvo)
+     - Sincronização de PV real corrigida: atualiza `ch.hpTemp`, `ch.hpCurrent`
+       e `ch.vitals.hpCurrent` em conjunto e notifica o cabeçalho
+     - Sala de Meditação preservada (Sintonização +1h, Deep Crystal +10 min,
+       Teste de Dureza CSPRNG, status de Óleo de Linhaça e atalho p/ Relíquias)
    ============================================================================ */
 
 (function (global) {
@@ -54,17 +69,26 @@
     rollMode: "normal", // "normal" | "adv" | "dis"
     usePowerAttack: false,
     syncHeroHp: false,
-    round: 1,
 
+    tacticalOptsInitialized: false,
+    useGlancingBlow: true,
+    useRule50: false,
+    useBrutalCrits: true,
+
+    round: 1,
     heroPos: { x: 2, y: 3 },
     enemyPos: { x: 8, y: 3 },
     heroSimHp: 20,
     heroSimHpMax: 20,
+    heroSimTemp: 0,
+    heroBloodiedRound: null,
     enemyHp: 120,
     enemyHpMax: 120,
+    enemyBloodiedRound: null,
+    enemyConditions: [], // [{ id, name, icon }]
     heroMovedM: 0,
 
-    stats: { attacks: 0, hits: 0, crits: 0, totalDmg: 0, maxHit: 0 },
+    stats: { attacks: 0, hits: 0, glancing: 0, crits: 0, totalDmg: 0, maxHit: 0 },
     floaters: [],
     logs: [],
 
@@ -76,15 +100,18 @@
   /* --------------------------------------------------------------------------
      1. ACESSORES SEGUROS & CSPRNG
      -------------------------------------------------------------------------- */
-  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
-  function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
-  function getTime()     { return global.LIVRO_ALMA_TIME || null; }
-  function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
-  function getArmas()    { return global.GRIMORIO_ARMAS || null; }
-  function getMats()     { return global.GRIMORIO_MATERIAIS || null; }
-  function getMods()     { return global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null; }
-  function getMonsters() { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
-  function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
+  function getStore()      { return global.LIVRO_ALMA_STORE || null; }
+  function getPrereq()     { return global.LIVRO_ALMA_PREREQ || null; }
+  function getTime()       { return global.LIVRO_ALMA_TIME || null; }
+  function getShell()      { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getSpecies()    { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getFeats()      { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getArmas()      { return global.GRIMORIO_ARMAS || null; }
+  function getMats()       { return global.GRIMORIO_MATERIAIS || null; }
+  function getMods()       { return global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null; }
+  function getMonsters()   { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
+  function getTitles()     { return global.LIVRO_ALMA_TITULOS || null; }
+  function getExtraRules() { return global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.LIVRO_ALMA_REGRAS_CAMPANHA || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -132,8 +159,14 @@
 
   function rollD20Mode(mode) {
     const r1 = rollDie(20);
-    if (mode === "adv") { const r2 = rollDie(20); return { chosen: Math.max(r1, r2), rolls: [r1, r2] }; }
-    if (mode === "dis") { const r2 = rollDie(20); return { chosen: Math.min(r1, r2), rolls: [r1, r2] }; }
+    if (mode === "adv") {
+      const r2 = rollDie(20);
+      return { chosen: Math.max(r1, r2), rolls: [r1, r2] };
+    }
+    if (mode === "dis") {
+      const r2 = rollDie(20);
+      return { chosen: Math.min(r1, r2), rolls: [r1, r2] };
+    }
     return { chosen: r1, rolls: [r1] };
   }
 
@@ -153,7 +186,10 @@
         chunks.push(`${cnt}d${sides}=${sub}`);
       } else {
         const n = parseInt(p, 10);
-        if (Number.isFinite(n)) { total += n; chunks.push(String(n)); }
+        if (Number.isFinite(n)) {
+          total += n;
+          chunks.push(String(n));
+        }
       }
     });
     return { total: Math.max(1, total), text: chunks.join("+") };
@@ -165,7 +201,7 @@
       html,
       cls: cls || ""
     });
-    if (state.logs.length > 30) state.logs.length = 30;
+    if (state.logs.length > 35) state.logs.length = 35;
   }
 
   function addFloater(gridX, gridY, text, color) {
@@ -178,48 +214,216 @@
     });
   }
 
+  function syncTacticalDefaultsFromStore() {
+    if (state.tacticalOptsInitialized) return;
+    const st = getStore();
+    if (!st || typeof st.isRuleEnabled !== "function") return;
+    state.tacticalOptsInitialized = true;
+    state.useBrutalCrits = Boolean(st.isRuleEnabled("optCriticosBrutais"));
+    state.useGlancingBlow = Boolean(st.isRuleEnabled("optAtaqueRaspao"));
+    state.useRule50 = Boolean(st.isRuleEnabled("optRegra50"));
+  }
+
+  function addEnemyCondition(condObj) {
+    if (!condObj || !condObj.id) return;
+    if (!state.enemyConditions.some((c) => c.id === condObj.id)) {
+      state.enemyConditions.push({
+        id: condObj.id,
+        name: condObj.name || condObj.id,
+        icon: condObj.icon || "⚠️"
+      });
+    }
+  }
+
+  function enemyHasCondition(condId) {
+    return state.enemyConditions.some((c) => c.id === condId);
+  }
+
   /* --------------------------------------------------------------------------
-     2. RESOLUÇÃO DE HERÓI, ARMAS REAIS & ALVOS DO BESTIÁRIO
+     2. MODAL DE CRÍTICO BRUTAL INTEGRADO AO ALVO DA ARENA
      -------------------------------------------------------------------------- */
+  function openArenaBrutalCritModal(defaultDmgType, weaponName, prof, target) {
+    const sh = getShell();
+    const extra = getExtraRules();
+    if (!sh || !extra || typeof extra.rollBrutalCrit !== "function") {
+      toast("⚠️ Tabela de Críticos Brutais não carregada.");
+      return;
+    }
+
+    const types = extra.BRUTAL_CRIT_DAMAGE_TYPES || [];
+    const neutrals = extra.NEUTRAL_CRIT_EFFECTS || [];
+    let selectedType = extra.resolveDamageTypeKey(defaultDmgType || "cortante");
+    let lastResult = null;
+
+    const renderModal = () => {
+      const body = sh.openDialog(`💥 Crítico Brutal — ${weaponName || "Arena"}`, `
+        <div class="no-glossary">
+          <p class="muted-note" style="margin-bottom:0.5rem;">Escolha <strong>1 Efeito Crítico Neutro</strong> ou role <strong>1d100</strong> na tabela do tipo de dano causado. Condições roladas podem ser aplicadas diretamente ao alvo da Arena.</p>
+
+          <div class="parchment-box" style="margin-bottom:0.6rem;">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>🎲 Rolar Tabela d100 (13 Tipos de Dano)</strong>
+              <span class="badge badge-wax">Alvo: ${esc(target ? target.name : "Alvo")}</span>
+            </div>
+            <div class="inline-controls wrap">
+              <select id="ar-bc-dmg-type" name="arenaBrutalCritType" style="flex:1;">
+                ${types.map((t) => `<option value="${esc(t.id)}" ${t.id === selectedType ? "selected" : ""}>${t.icon} ${esc(t.name)} (${esc(t.group)})</option>`).join("")}
+              </select>
+              <button type="button" id="btn-ar-bc-roll" class="btn btn-wax">🎲 Rolar 1d100</button>
+            </div>
+
+            ${lastResult ? `
+              <div class="feature-card" style="margin-top:0.55rem; border-left-color:var(--wax); background:rgba(143,29,36,0.08);">
+                <div class="box-header" style="margin-bottom:0.15rem;">
+                  <strong>${lastResult.damageTypeIcon} ${esc(lastResult.title)}</strong>
+                  <span class="badge badge-gold">d100 = ${lastResult.roll} (${esc(lastResult.range)})</span>
+                </div>
+                <p style="margin:0; font-size:0.86rem;">${esc(lastResult.effect)}</p>
+                ${lastResult.conditionObj ? `
+                  <div class="inline-controls wrap" style="margin-top:0.4rem; justify-content:space-between;">
+                    <span class="muted-note">🩸 Condição: <strong>${lastResult.conditionObj.icon} ${esc(lastResult.conditionObj.name)}</strong></span>
+                    <button type="button" id="btn-ar-bc-apply-cond" class="btn btn-emerald btn-sm">+ Aplicar no Alvo</button>
+                  </div>` : ""}
+              </div>` : ""}
+          </div>
+
+          <div class="parchment-box">
+            <div class="box-header" style="margin-bottom:0.3rem;">
+              <strong>⚔️ Ou escolha 1 Efeito Crítico Neutro</strong>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:0.3rem;">
+              ${neutrals.map((n) => `
+                <button type="button" class="vault-item" style="cursor:pointer; text-align:left; margin:0;" data-ar-bc-neutral="${esc(n.id)}">
+                  <div>
+                    <strong>${esc(n.name)}</strong>
+                    <div class="muted-note" style="font-size:0.78rem;">${esc(n.summary)}</div>
+                  </div>
+                  <span class="badge badge-emerald">Aplicar</span>
+                </button>`).join("")}
+            </div>
+          </div>
+        </div>
+      `, "modal-md");
+
+      if (!body) return;
+      const sel = body.querySelector("#ar-bc-dmg-type");
+      if (sel) sel.onchange = (e) => { selectedType = e.target.value; };
+
+      body.querySelector("#btn-ar-bc-roll").onclick = () => {
+        lastResult = extra.rollBrutalCrit(selectedType);
+        playSfx("crit");
+        pushLog(
+          `💥 <strong>Crítico Brutal (${esc(lastResult.damageTypeName)} • d100=${lastResult.roll}):</strong> <strong>${esc(lastResult.title)}</strong> — ${esc(lastResult.effect)}`,
+          "log-warn"
+        );
+        renderModal();
+        render(prof);
+      };
+
+      const btnApply = body.querySelector("#btn-ar-bc-apply-cond");
+      if (btnApply && lastResult && lastResult.conditionObj) {
+        btnApply.onclick = () => {
+          addEnemyCondition(lastResult.conditionObj);
+          playSfx("seal");
+          pushLog(`🩸 Condição <strong>${esc(lastResult.conditionObj.name)}</strong> aplicada a ${esc(target ? target.name : "Alvo")}!`, "log-warn");
+          toast(`🩸 ${esc(lastResult.conditionObj.name)} aplicada no alvo!`);
+          sh.closeDialog();
+          render(prof);
+        };
+      }
+
+      body.querySelectorAll("[data-ar-bc-neutral]").forEach((btn) => {
+        btn.onclick = () => {
+          const picked = neutrals.find((x) => x.id === btn.dataset.arBcNeutral);
+          if (!picked) return;
+          playSfx("crit");
+          pushLog(`💥 <strong>Crítico Neutro (${esc(picked.name)}):</strong> ${esc(picked.summary)}`, "log-hit");
+          toast(`💥 Crítico Neutro: <strong>${esc(picked.name)}</strong>!`);
+          sh.closeDialog();
+          render(prof);
+        };
+      });
+    };
+
+    renderModal();
+  }
+
+  /* --------------------------------------------------------------------------
+     3. RESOLUÇÃO DE HERÓI, ARMAS REAIS (INCL. 40 ESPÉCIES) & ALVOS
+     -------------------------------------------------------------------------- */
+  function getClassLevel(prof, classId) {
+    const list = (prof && prof.character && Array.isArray(prof.character.classes)) ? prof.character.classes : [];
+    return list
+      .filter((c) => c && norm(c.classId) === norm(classId))
+      .reduce((acc, c) => acc + Math.max(0, parseInt(c.level, 10) || 0), 0);
+  }
+
   function getHeroCombatContext(prof) {
     const st = getStore();
     const prereq = getPrereq();
+    const spApi = getSpecies();
+    const featApi = getFeats();
     const armApi = getArmas();
     const matApi = getMats();
     const modApi = getMods();
     const titApi = getTitles();
+    const ch = prof.character || {};
 
     const totalLvl = (st && typeof st.getProfileTotalLevel === "function") ? st.getProfileTotalLevel(prof) : 1;
-    const bp = Math.ceil(totalLvl / 4) + 1;
+    const bp = (st && typeof st.getBP === "function") ? st.getBP(totalLvl) : (Math.ceil(totalLvl / 4) + 1);
     const finals = (prereq && typeof prereq.getEffectiveAttributes === "function")
       ? prereq.getEffectiveAttributes(prof).finals
-      : ((prof.character && (prof.character.finalAttrs || prof.character.baseAttrs)) || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 });
+      : (ch.finalAttrs || ch.baseAttrs || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 });
 
     const titleBon = (titApi && typeof titApi.computeTitleMechanicalBonuses === "function")
       ? titApi.computeTitleMechanicalBonuses(prof)
-      : { meleeAtkBonus: 0, unarmedDmgBonus: 0, slashingAtkBonus: 0, slashingThunderBonus: 0, weaponCritRange: 20, swordDoubleAttrMod: false };
+      : { acFlatBonus: 0, meleeAtkBonus: 0, unarmedDmgBonus: 0, slashingAtkBonus: 0, slashingThunderBonus: 0, weaponCritRange: 20, swordDoubleAttrMod: false };
+
+    const featMech = (featApi && typeof featApi.getFeatMechanicalBonuses === "function")
+      ? featApi.getFeatMechanicalBonuses(prof)
+      : {};
 
     let ac = 10 + getMod(finals.DES);
-    if (prereq && typeof prereq.computeArmorClass === "function") {
+    if (prereq && typeof prereq.computeAC === "function") {
+      const r = prereq.computeAC(prof);
+      if (r && Number.isFinite(Number(r.ac))) ac = Number(r.ac) + (Number(titleBon.acFlatBonus) || 0);
+    } else if (prereq && typeof prereq.computeArmorClass === "function") {
       const r = prereq.computeArmorClass(prof);
       if (r && Number.isFinite(Number(r.total))) ac = Number(r.total);
     }
 
     let speedM = 9;
-    if (prereq && typeof prereq.computeSpeedMeters === "function") {
+    let flySpeed = 0;
+    let swimSpeed = 0;
+    let climbSpeed = 0;
+    let flyBlocked = false;
+    if (prereq && typeof prereq.computeSpeed === "function") {
+      const r = prereq.computeSpeed(prof);
+      if (r && Number.isFinite(Number(r.speed))) {
+        speedM = Number(r.speed);
+        flySpeed = Number(r.flySpeed) || 0;
+        swimSpeed = Number(r.swimSpeed) || 0;
+        climbSpeed = Number(r.climbSpeed) || 0;
+        flyBlocked = Boolean(r.flyBlocked);
+      }
+    } else if (prereq && typeof prereq.computeSpeedMeters === "function") {
       const r = prereq.computeSpeedMeters(prof);
       if (r && Number.isFinite(Number(r.total))) speedM = Number(r.total);
     }
 
-    const vit = (prof.character && prof.character.vitals) || {};
-    const hpMax = Math.max(1, Number(vit.hpMax) || 10);
-    const hpReal = Math.max(0, Math.min(hpMax, vit.hpCurrent != null ? Number(vit.hpCurrent) : hpMax));
+    const vit = ch.vitals || {};
+    const hpMax = Math.max(1, Number(ch.hpMax != null ? ch.hpMax : vit.hpMax) || 10);
+    const hpRealRaw = ch.hpCurrent != null ? ch.hpCurrent : vit.hpCurrent;
+    const hpReal = Math.max(0, Math.min(hpMax, hpRealRaw != null ? Number(hpRealRaw) : hpMax));
+    const hpTemp = Math.max(0, Number(ch.hpTemp != null ? ch.hpTemp : vit.hpTemp) || 0);
 
-    // Armas reais do Inventário + Ataque Desarmado
+    const isBugbear = norm(ch.speciesId) === "bugurso";
     const invItems = (prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    const weaponItems = invItems.filter((it) => it && (Number(it.qty) || 0) > 0 && (it.weaponId || it.category === "weapon"));
+    const equippedWeaponCount = weaponItems.filter((it) => it.equipped).length;
     const weapons = [];
 
-    invItems.filter((it) => it && (Number(it.qty) || 0) > 0 && (it.weaponId || it.category === "weapon")).forEach((it) => {
+    weaponItems.forEach((it) => {
       const def = (armApi && it.weaponId && typeof armApi.resolveItem === "function")
         ? armApi.resolveItem(it.weaponId)
         : (armApi && it.weaponId && typeof armApi.getById === "function" ? armApi.getById(it.weaponId) : null);
@@ -237,6 +441,8 @@
       const isReach = propsNorm.some((p) => p.includes("alcance"));
       const isThrown = propsNorm.some((p) => p.includes("arremesso"));
       const isTension = propsNorm.some((p) => p.includes("tensao"));
+      const isHeavy = propsNorm.some((p) => p.includes("pesada"));
+      const isTwoHanded = propsNorm.some((p) => p.includes("duas maos"));
 
       let attrKey = "FOR";
       if (isRanged && !isTension) attrKey = "DES";
@@ -258,13 +464,24 @@
 
       const matAtk = matCombat ? Number(matCombat.weapon.attackBonus) || 0 : 0;
       const matDmg = matCombat ? Number(matCombat.weapon.damageBonus) || 0 : 0;
-      const dmgType = (matCombat && matCombat.weapon.dmgTypeOverride) || (def && (def.damageType || def.dmgType)) || "Físico";
+      const dmgType = (matCombat && matCombat.weapon.dmgTypeOverride) || (def && (def.damageType || def.dmgType)) || "Cortante";
       const isSlashing = norm(dmgType).includes("cortant");
       const isSword = def && norm(def.group) === "espadas";
 
       const extraAttr = (!isRanged && isSword && titleBon.swordDoubleAttrMod) ? attrMod : 0;
-      const atkBonus = attrMod + extraAttr + bp + magicBonus + matAtk + durPen + (!isRanged ? (titleBon.meleeAtkBonus || 0) : 0) + (isSlashing ? (titleBon.slashingAtkBonus || 0) : 0);
-      const dmgBonus = attrMod + extraAttr + magicBonus + matDmg + durPen;
+      const rangedFeatAtk = isRanged ? (Number(featMech.rangedAttackBonus) || 0) : 0;
+      const heavyFeatDmg = (isHeavy && featMech.heavyWeaponDamageAddBP) ? bp : 0;
+      const duelFeatDmg = (!isRanged && !isTwoHanded && equippedWeaponCount <= 1 && featMech.duelingDamageBonus)
+        ? Number(featMech.duelingDamageBonus)
+        : 0;
+      const thrownFeatDmg = (isThrown && featMech.thrownDamageBonus) ? Number(featMech.thrownDamageBonus) : 0;
+
+      const atkBonus = attrMod + extraAttr + bp + magicBonus + matAtk + durPen +
+        (!isRanged ? (titleBon.meleeAtkBonus || 0) : 0) +
+        (isSlashing ? (titleBon.slashingAtkBonus || 0) : 0) +
+        rangedFeatAtk;
+
+      const dmgBonus = attrMod + extraAttr + magicBonus + matDmg + durPen + heavyFeatDmg + duelFeatDmg + thrownFeatDmg;
       const dmgDie = (modApi && def && typeof modApi.getEffectiveDamageDie === "function")
         ? modApi.getEffectiveDamageDie(def, mods, false)
         : ((def && (def.damageDie || def.dmg)) || "1d6");
@@ -278,7 +495,8 @@
       if (isSlashing && titleBon.slashingThunderBonus) flatElem.push({ amount: titleBon.slashingThunderBonus, type: "Trovejante" });
 
       const critMin = Math.max(16, Math.min(titleBon.weaponCritRange || 20, 20 - ((matCombat && matCombat.weapon.critRangeBonus) || 0)));
-      const rangeM = isRanged ? 18 : (isThrown ? 6 : (isReach ? 3 : 1.5));
+      const baseMeleeRange = isReach ? 3 : 1.5;
+      const rangeM = isRanged ? 18 : (isThrown ? 6 : baseMeleeRange + (isBugbear ? 1.5 : 0));
 
       weapons.push({
         id: it.id,
@@ -296,6 +514,7 @@
         isRanged,
         hasPowerAttack: Boolean(matCombat && matCombat.resolved && matCombat.resolved.flags && matCombat.resolved.flags.powerAttack),
         hardness: (matCombat && matCombat.resolved && matCombat.resolved.hardness) || "d6",
+        oilProtected: Boolean(rel && rel.oilProtected),
         materials: matIds,
         grau
       });
@@ -303,27 +522,61 @@
 
     weapons.sort((a, b) => (b.equipped ? 1 : 0) - (a.equipped ? 1 : 0));
 
+    // Ataque Desarmado / Arma Natural das 40 Espécies
+    const monkLvl = getClassLevel(prof, "monge");
+    const lutLvl = getClassLevel(prof, "lutador");
+    const martialLvl = Math.max(monkLvl, lutLvl);
+    const dieRank = { "1": 1, "1d4": 4, "1d6": 6, "1d8": 8, "1d10": 10, "1d12": 12 };
+
+    let unarmedDie = martialLvl >= 17 ? "1d12" : (martialLvl >= 11 ? "1d10" : (martialLvl >= 5 ? "1d8" : (martialLvl >= 1 ? "1d6" : "1d4")));
+    if (featMech.unarmedMinDie && (dieRank[featMech.unarmedMinDie] || 0) > (dieRank[unarmedDie] || 0)) {
+      unarmedDie = featMech.unarmedMinDie;
+    }
+
+    const racialNatural = (spApi && typeof spApi.getEffectiveUnarmedAttack === "function")
+      ? spApi.getEffectiveUnarmedAttack(ch.speciesId, ch.subraceId)
+      : null;
+
+    let unarmedName = "Ataque Desarmado (5.5e)";
+    let unarmedDmgType = "Concussão";
+    if (racialNatural) {
+      unarmedName = `Natural: ${racialNatural.name}`;
+      unarmedDmgType = racialNatural.damageType || "Cortante";
+      if ((dieRank[racialNatural.die] || 0) > (dieRank[unarmedDie] || 0)) {
+        unarmedDie = racialNatural.die;
+      }
+    }
+
+    const unarmedAttr = (monkLvl >= 1 && getMod(finals.DES) > getMod(finals.FOR)) ? "DES" : "FOR";
+    const uMod = getMod(finals[unarmedAttr]);
+
     weapons.push({
       id: "unarmed_arena",
-      name: "Ataque Desarmado (5.5e)",
+      name: unarmedName,
       equipped: true,
-      attrKey: "FOR",
-      atkBonus: getMod(finals.FOR) + bp + (titleBon.meleeAtkBonus || 0),
-      dmgDie: "1d4",
-      dmgBonus: getMod(finals.FOR) + (titleBon.unarmedDmgBonus || 0),
-      dmgType: "Concussão",
+      attrKey: unarmedAttr,
+      atkBonus: uMod + bp + (titleBon.meleeAtkBonus || 0),
+      dmgDie: unarmedDie,
+      dmgBonus: uMod + (titleBon.unarmedDmgBonus || 0),
+      dmgType: unarmedDmgType,
       extraDice: [],
       flatElem: [],
       critMin: titleBon.weaponCritRange || 20,
-      rangeM: 1.5,
+      rangeM: 1.5 + (isBugbear ? 1.5 : 0),
       isRanged: false,
       hasPowerAttack: false,
       hardness: "∞",
+      oilProtected: false,
       materials: [],
       grau: 0
     });
 
-    return { totalLvl, bp, finals, ac, speedM, hpMax, hpReal, weapons };
+    return {
+      totalLvl, bp, finals, ac,
+      speedM, flySpeed, swimSpeed, climbSpeed, flyBlocked,
+      hpMax, hpReal, hpTemp, weapons,
+      isBugbear
+    };
   }
 
   function getAvailableTargets(prof) {
@@ -350,7 +603,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. DESENHO DO CANVAS TÁTICO 2D (12×7 CASAS = 18 m × 10,5 m)
+     4. DESENHO DO CANVAS TÁTICO 2D (12×7 CASAS = 18 m × 10,5 m)
      -------------------------------------------------------------------------- */
   function drawArenaCanvas(canvas, heroCtx, weapon, target) {
     if (!canvas) return;
@@ -362,21 +615,20 @@
       canvas.height = H;
     }
 
-    // Piso da arena (pedra tática com leve variação xadrez)
     for (let y = 0; y < GRID_ROWS; y++) {
       for (let x = 0; x < GRID_COLS; x++) {
         ctx.fillStyle = (x + y) % 2 === 0 ? "#241b16" : "#2b201a";
         ctx.fillRect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX);
 
-        // Destaque de alcance de movimento restante do herói
         const distHeroM = Math.max(Math.abs(x - state.heroPos.x), Math.abs(y - state.heroPos.y)) * CELL_METERS;
         const remMove = Math.max(0, heroCtx.speedM - state.heroMovedM);
         if (distHeroM > 0 && distHeroM <= remMove && !(x === state.enemyPos.x && y === state.enemyPos.y)) {
-          ctx.fillStyle = "rgba(46, 160, 100, 0.14)";
+          ctx.fillStyle = (heroCtx.flySpeed > 0 && !heroCtx.flyBlocked)
+            ? "rgba(168, 85, 247, 0.14)"
+            : "rgba(46, 160, 100, 0.14)";
           ctx.fillRect(x * CELL_PX + 1, y * CELL_PX + 1, CELL_PX - 2, CELL_PX - 2);
         }
 
-        // Destaque de alcance da arma selecionada
         if (weapon && distHeroM > 0 && distHeroM <= weapon.rangeM) {
           ctx.strokeStyle = "rgba(223, 177, 79, 0.35)";
           ctx.lineWidth = 1;
@@ -389,7 +641,6 @@
       }
     }
 
-    // Linha de distância tática
     const hx = state.heroPos.x * CELL_PX + CELL_PX / 2;
     const hy = state.heroPos.y * CELL_PX + CELL_PX / 2;
     const ex = state.enemyPos.x * CELL_PX + CELL_PX / 2;
@@ -407,7 +658,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Etiqueta de distância no ponto médio
     const mx = (hx + ex) / 2;
     const my = (hy + ey) / 2;
     ctx.fillStyle = "rgba(18, 12, 8, 0.85)";
@@ -417,14 +667,28 @@
     ctx.textAlign = "center";
     ctx.fillText(`${distM.toFixed(1)} m`, mx, my + 3);
 
-    // Token do Herói
-    drawToken(ctx, hx, hy, "#266b47", "#dfb14f", "🧙", state.heroSimHp, state.heroSimHpMax, "Herói");
+    const heroBloodied = state.heroSimHp > 0 && state.heroSimHp <= Math.floor(state.heroSimHpMax / 2);
+    const enemyBloodied = state.enemyHp > 0 && state.enemyHp <= Math.floor(state.enemyHpMax / 2);
+    const enemyVuln = enemyHasCondition("vulneravel") || (state.useRule50 && state.enemyBloodiedRound != null && state.round > state.enemyBloodiedRound);
 
-    // Token do Alvo
+    drawToken(
+      ctx, hx, hy,
+      "#266b47",
+      heroBloodied ? "#ef4444" : "#dfb14f",
+      (heroCtx.flySpeed > 0 && !heroCtx.flyBlocked) ? "🦅" : "🧙",
+      state.heroSimHp, state.heroSimHpMax, "Herói"
+    );
+
     const enemyAlive = state.enemyHp > 0;
-    drawToken(ctx, ex, ey, enemyAlive ? "#8f1d24" : "#444444", "#f5d08a", enemyAlive ? "🎯" : "💀", state.enemyHp, state.enemyHpMax, target ? target.name.slice(0, 14) : "Alvo");
+    drawToken(
+      ctx, ex, ey,
+      enemyAlive ? "#8f1d24" : "#444444",
+      enemyVuln ? "#ff5252" : (enemyBloodied ? "#f97316" : "#f5d08a"),
+      enemyAlive ? (enemyVuln ? "💥" : "🎯") : "💀",
+      state.enemyHp, state.enemyHpMax,
+      target ? target.name.slice(0, 14) : "Alvo"
+    );
 
-    // Textos flutuantes recentes
     state.floaters.forEach((fl) => {
       ctx.save();
       ctx.font = "bold 14px sans-serif";
@@ -451,7 +715,6 @@
     ctx.textBaseline = "middle";
     ctx.fillText(glyph, cx, cy + 1);
 
-    // Barra de PV acima
     const pct = Math.max(0, Math.min(1, hp / Math.max(1, hpMax)));
     const bw = 38;
     ctx.fillStyle = "rgba(0,0,0,0.75)";
@@ -459,7 +722,6 @@
     ctx.fillStyle = pct > 0.5 ? "#2ecc71" : (pct > 0.25 ? "#f1c40f" : "#e74c3c");
     ctx.fillRect(cx - bw / 2 + 1, cy - 25, Math.round((bw - 2) * pct), 4);
 
-    // Legenda abaixo
     ctx.font = "bold 10px sans-serif";
     ctx.fillStyle = "#f9f1de";
     ctx.textBaseline = "alphabetic";
@@ -467,15 +729,15 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. AÇÕES DE COMBATE (GOLPE DO HERÓI, TURNO DO INIMIGO & RESET)
+     5. AÇÕES DE COMBATE (RASPÃO, REGRA 50%, CRÍTICOS BRUTAIS & TURNO DO ALVO)
      -------------------------------------------------------------------------- */
   function performHeroAttack(prof, heroCtx, weapon, target) {
-    if (!weapon || !target) return;
+    if (!weapon || !target) return null;
     const distM = getDistanceMeters();
     if (distM > weapon.rangeM) {
       playSfx("jam");
       toast(`📏 Alvo fora de alcance (${distM.toFixed(1)} m > ${weapon.rangeM} m). Clique no grid para aproximar-se!`);
-      return;
+      return null;
     }
 
     const r = rollD20Mode(state.rollMode);
@@ -485,6 +747,7 @@
     const isFumble = r.chosen === 1;
     const atkTotal = r.chosen + weapon.atkBonus + paAtk;
     const targetAc = target.id === "dummy_treino" ? state.dummyAc : (Number(target.ac) || 12);
+    const isGlancing = !isCrit && !isFumble && state.useGlancingBlow && atkTotal === targetAc;
     const hit = isCrit || (!isFumble && atkTotal >= targetAc);
 
     state.stats.attacks += 1;
@@ -493,12 +756,16 @@
     if (!hit) {
       playSfx(isFumble ? "jam" : "click");
       addFloater(state.enemyPos.x, state.enemyPos.y, isFumble ? "FALHA CRÍTICA!" : "ERROU", "#ff8a8a");
-      pushLog(`💨 <strong>${esc(weapon.name)}</strong> errou ${esc(target.name)} (Acerto ${atkTotal} vs CA ${targetAc} • d20=${r.rolls.join("/")}).`, "log-warn");
-      return;
+      pushLog(
+        `💨 <strong>${esc(weapon.name)}</strong> errou ${esc(target.name)} (Acerto ${atkTotal} vs CA ${targetAc} • d20=${r.rolls.join("/")}).`,
+        "log-warn"
+      );
+      return null;
     }
 
     state.stats.hits += 1;
     if (isCrit) state.stats.crits += 1;
+    if (isGlancing) state.stats.glancing += 1;
 
     const baseRoll = rollExpr(weapon.dmgDie, isCrit);
     let dmgTotal = Math.max(1, baseRoll.total + weapon.dmgBonus + paDmg);
@@ -514,32 +781,65 @@
       extras.push(`+${fl.amount} ${fl.type}`);
     });
 
+    const tags = [];
+    if (isCrit) tags.push("🌟 <strong>CRÍTICO!</strong>");
+    if (isGlancing) {
+      dmgTotal = Math.max(1, Math.floor(dmgTotal / 2));
+      tags.push("⚡ <strong>RASPÃO (½)</strong>");
+    }
+
+    const enemyIsVuln = enemyHasCondition("vulneravel") || (state.useRule50 && state.enemyBloodiedRound != null && state.round > state.enemyBloodiedRound);
+    if (enemyIsVuln) {
+      dmgTotal *= 2;
+      tags.push("🎯 <strong>VULNERÁVEL (×2)</strong>");
+    }
+
     state.stats.totalDmg += dmgTotal;
     if (dmgTotal > state.stats.maxHit) state.stats.maxHit = dmgTotal;
     state.enemyHp = Math.max(0, state.enemyHp - dmgTotal);
 
+    const floaterLabel = isCrit ? `CRÍTICO −${dmgTotal}!` : (isGlancing ? `RASPÃO −${dmgTotal}` : `−${dmgTotal}`);
+    const floaterCol = isCrit ? "#ffd700" : (isGlancing ? "#f5c26b" : "#ff6b6b");
     playSfx(isCrit ? "crit" : "hit");
-    addFloater(state.enemyPos.x, state.enemyPos.y, isCrit ? `CRÍTICO −${dmgTotal}!` : `−${dmgTotal}`, isCrit ? "#ffd700" : "#ff6b6b");
+    addFloater(state.enemyPos.x, state.enemyPos.y, floaterLabel, floaterCol);
     pushLog(
-      `⚔️ ${isCrit ? "🌟 <strong>CRÍTICO!</strong> " : ""}<strong>${esc(weapon.name)}</strong> acertou ${esc(target.name)} (${atkTotal} vs CA ${targetAc}) → <strong>${dmgTotal} de dano</strong> [${baseRoll.text}${fmtMod(weapon.dmgBonus + paDmg)} ${esc(weapon.dmgType)} ${esc(extras.join(" "))}]!`,
+      `⚔️ ${tags.join(" ")}${tags.length ? " " : ""}<strong>${esc(weapon.name)}</strong> acertou ${esc(target.name)} (${atkTotal} vs CA ${targetAc}) → <strong>${dmgTotal} de dano</strong> [${baseRoll.text}${fmtMod(weapon.dmgBonus + paDmg)} ${esc(weapon.dmgType)} ${esc(extras.join(" "))}]!`,
       "log-hit"
     );
+
+    if (state.enemyHp > 0 && state.enemyHp <= Math.floor(state.enemyHpMax / 2) && state.enemyBloodiedRound == null) {
+      state.enemyBloodiedRound = state.round;
+      pushLog(`🩸 <strong>${esc(target.name)}</strong> ficou <strong>Ensanguentado (≤50% PV)</strong>${state.useRule50 ? " — ficará Vulnerável (×2 dano) na próxima rodada!" : "!"}`, "log-warn");
+    }
 
     if (state.enemyHp === 0) {
       pushLog(`🏆 <strong>${esc(target.name)}</strong> caiu a 0 PV na Rodada ${state.round}!`, "log-hit");
     }
+
+    return isCrit ? { dmgType: weapon.dmgType, name: weapon.name } : null;
   }
 
   function performEnemyTurn(prof, heroCtx, target) {
-    if (!target || state.enemyHp <= 0) { toast("ℹ️ O alvo já está a 0 PV — reinicie a Arena para novo duelo."); return; }
+    if (!target || state.enemyHp <= 0) {
+      toast("ℹ️ O alvo já está a 0 PV — reinicie a Arena para novo duelo.");
+      return;
+    }
+
+    // Dano contínuo no início do turno do alvo (Hemorragia / Queimando)
+    let dotTotal = 0;
+    if (enemyHasCondition("hemorragia")) { dotTotal += 3; pushLog(`🩸 <strong>Hemorragia:</strong> ${esc(target.name)} perde 3 PV.`, "log-hit"); }
+    if (enemyHasCondition("queimando"))  { dotTotal += 3; pushLog(`🔥 <strong>Queimando:</strong> ${esc(target.name)} sofre 3 de dano de Fogo.`, "log-hit"); }
+    if (dotTotal > 0) {
+      state.enemyHp = Math.max(0, state.enemyHp - dotTotal);
+      if (state.enemyHp === 0) {
+        pushLog(`🏆 <strong>${esc(target.name)}</strong> caiu a 0 PV pelos ferimentos contínuos!`, "log-hit");
+        return;
+      }
+    }
 
     // Aproxima-se automaticamente se fora de 1,5 m
-    const dx = state.heroPos.x - state.enemyPos.x;
-    const dy = state.heroPos.y - state.enemyPos.y;
-    const distCells = Math.max(Math.abs(dx), Math.abs(dy));
+    const distCells = Math.max(Math.abs(state.heroPos.x - state.enemyPos.x), Math.abs(state.heroPos.y - state.enemyPos.y));
     if (distCells > 1) {
-      const stepX = dx === 0 ? 0 : (dx > 0 ? 1 : -1);
-      const stepY = dy === 0 ? 0 : (dy > 0 ? 1 : -1);
       const moveSteps = Math.min(distCells - 1, 4);
       for (let i = 0; i < moveSteps; i++) {
         const nx = state.enemyPos.x + (state.heroPos.x > state.enemyPos.x ? 1 : (state.heroPos.x < state.enemyPos.x ? -1 : 0));
@@ -549,29 +849,59 @@
           state.enemyPos.y = ny;
         }
       }
-      void stepX; void stepY;
     }
 
     const act = (Array.isArray(target.actions) && target.actions.find((a) => a && (a.atkBonus != null || a.dmg))) || TRAINING_DUMMY.actions[0];
     const d20 = rollDie(20);
     const isCrit = d20 === 20;
+    const isGlancing = !isCrit && d20 !== 1 && state.useGlancingBlow && (d20 + (Number(act.atkBonus) || 4)) === heroCtx.ac;
     const atkBonus = Number(act.atkBonus) || 4;
     const atkTotal = d20 + atkBonus;
     state.floaters = [];
 
     if (isCrit || (d20 !== 1 && atkTotal >= heroCtx.ac)) {
       const dr = rollExpr(act.dmg || "1d6+2", isCrit);
-      state.heroSimHp = Math.max(0, state.heroSimHp - dr.total);
+      let dmg = dr.total;
+      const tags = [];
+      if (isCrit) tags.push("🌟 CRÍTICO!");
+      if (isGlancing) { dmg = Math.max(1, Math.floor(dmg / 2)); tags.push("Raspão ½"); }
+      if (state.useRule50 && state.heroBloodiedRound != null && state.round > state.heroBloodiedRound) {
+        dmg *= 2;
+        tags.push("Vulnerável ×2");
+      }
 
-      if (state.syncHeroHp && prof && prof.character && prof.character.vitals) {
-        prof.character.vitals.hpCurrent = Math.max(0, (Number(prof.character.vitals.hpCurrent) || 0) - dr.total);
-        if (getStore()) getStore().save("arena:sync-hp");
+      const tempAbsorb = Math.min(state.heroSimTemp, dmg);
+      state.heroSimTemp = Math.max(0, state.heroSimTemp - tempAbsorb);
+      const hpDmg = Math.max(0, dmg - tempAbsorb);
+      state.heroSimHp = Math.max(0, state.heroSimHp - hpDmg);
+
+      if (state.heroSimHp > 0 && state.heroSimHp <= Math.floor(state.heroSimHpMax / 2) && state.heroBloodiedRound == null) {
+        state.heroBloodiedRound = state.round;
+      }
+
+      if (state.syncHeroHp && prof && prof.character) {
+        const ch = prof.character;
+        const st = getStore();
+        const absReal = Math.min(Number(ch.hpTemp) || 0, dmg);
+        ch.hpTemp = Math.max(0, (Number(ch.hpTemp) || 0) - absReal);
+        ch.hpCurrent = Math.max(0, (Number(ch.hpCurrent) || 0) - Math.max(0, dmg - absReal));
+        if (!ch.vitals) ch.vitals = {};
+        ch.vitals.hpTemp = ch.hpTemp;
+        ch.vitals.hpCurrent = ch.hpCurrent;
+        if (st) {
+          if (typeof st.syncCharacterCompatibility === "function") st.syncCharacterCompatibility(prof);
+          st.save("arena:sync-hp");
+          if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "arena:sync-hp");
+        }
         if (getShell()) getShell().renderHeaderAndChrome();
       }
 
       playSfx("hit");
-      addFloater(state.heroPos.x, state.heroPos.y, `−${dr.total}`, "#ff6b6b");
-      pushLog(`🎯 <strong>${esc(target.name)}</strong> usou ${esc(act.name)} (${atkTotal} vs CA ${heroCtx.ac}) → <strong>${dr.total} ${esc(act.dmgType || "")}</strong>!`, "log-warn");
+      addFloater(state.heroPos.x, state.heroPos.y, `−${dmg}`, "#ff6b6b");
+      pushLog(
+        `🎯 <strong>${esc(target.name)}</strong> usou ${esc(act.name)} (${atkTotal} vs CA ${heroCtx.ac})${tags.length ? ` [${tags.join(", ")}]` : ""} → <strong>${dmg} ${esc(act.dmgType || "")}</strong>!`,
+        "log-warn"
+      );
     } else {
       playSfx("click");
       addFloater(state.heroPos.x, state.heroPos.y, "BLOQUEADO!", "#66d9ef");
@@ -589,15 +919,19 @@
     state.heroMovedM = 0;
     state.heroSimHpMax = heroCtx.hpMax;
     state.heroSimHp = heroCtx.hpReal;
+    state.heroSimTemp = heroCtx.hpTemp;
+    state.heroBloodiedRound = heroCtx.hpReal <= Math.floor(heroCtx.hpMax / 2) ? 0 : null;
     state.enemyHpMax = Number(target && target.hp) || 120;
     state.enemyHp = state.enemyHpMax;
-    state.stats = { attacks: 0, hits: 0, crits: 0, totalDmg: 0, maxHit: 0 };
+    state.enemyBloodiedRound = null;
+    state.enemyConditions = [];
+    state.stats = { attacks: 0, hits: 0, glancing: 0, crits: 0, totalDmg: 0, maxHit: 0 };
     state.floaters = [];
     state.logs = [];
   }
 
   /* --------------------------------------------------------------------------
-     5. SALA DE MEDITAÇÃO (SINTONIZAÇÃO 1H, DEEP CRYSTAL & DUREZA)
+     6. SALA DE MEDITAÇÃO (SINTONIZAÇÃO 1H, DEEP CRYSTAL & DUREZA)
      -------------------------------------------------------------------------- */
   function renderMeditationHtml(prof, heroCtx) {
     const activeWeapon = heroCtx.weapons.find((w) => w.id === state.selectedWeaponId) || heroCtx.weapons[0];
@@ -632,10 +966,14 @@
               <div class="tag-list" style="margin-top:0.25rem;">
                 <span class="badge badge-steel">Dureza: ${esc(activeWeapon.hardness)}</span>
                 <span class="badge badge-arcane">Grau ${activeWeapon.grau}</span>
+                ${activeWeapon.oilProtected ? `<span class="badge badge-emerald">🧴 Óleo de Linhaça ATIVO</span>` : ""}
                 <span class="badge badge-ink">Materiais: ${esc((activeWeapon.materials || []).join(", ") || "Padrão")}</span>
               </div>
             </div>
-            <button type="button" id="btn-med-hardness" class="btn btn-wax full-width">🎲 Rolar Teste de Dureza (${esc(activeWeapon.hardness)})</button>` : ""}
+            <div class="inline-controls wrap">
+              <button type="button" id="btn-med-hardness" class="btn btn-wax" style="flex:1;">🎲 Rolar Teste de Dureza (${esc(activeWeapon.hardness)})</button>
+              <button type="button" id="btn-med-goto-relics" class="btn btn-gold btn-sm">✨ Abrir Relíquias</button>
+            </div>` : ""}
         </div>
       </div>`;
   }
@@ -681,11 +1019,12 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. RENDER PRINCIPAL DA VISÃO ARENA 2D & MEDITAÇÃO
+     7. RENDER PRINCIPAL DA VISÃO ARENA 2D & MEDITAÇÃO (v4.3)
      -------------------------------------------------------------------------- */
   function render(profOverride) {
     const root = global.document.getElementById("arena-root");
     const st = getStore();
+    const sh = getShell();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
     if (!root) return;
 
@@ -695,6 +1034,7 @@
       return;
     }
 
+    syncTacticalDefaultsFromStore();
     const heroCtx = getHeroCombatContext(prof);
     if (!state.selectedWeaponId || !heroCtx.weapons.some((w) => w.id === state.selectedWeaponId)) {
       state.selectedWeaponId = heroCtx.weapons[0] ? heroCtx.weapons[0].id : null;
@@ -708,23 +1048,33 @@
     if (state.heroSimHpMax !== heroCtx.hpMax) {
       state.heroSimHpMax = heroCtx.hpMax;
       state.heroSimHp = heroCtx.hpReal;
+      state.heroSimTemp = heroCtx.hpTemp;
     }
 
     const distM = getDistanceMeters();
     const avgDps = state.stats.attacks > 0 ? (state.stats.totalDmg / Math.max(1, state.round)).toFixed(1) : "0.0";
+    const enemyBloodied = state.enemyHp > 0 && state.enemyHp <= Math.floor(state.enemyHpMax / 2);
 
     root.innerHTML = `
       <div class="box-header">
         <div>
           <h2>🎯 Arena Tática 2D &amp; Meditação</h2>
           <div class="tag-list" style="margin-top:0.2rem;">
-            <span class="badge badge-emerald">🧙 ${esc(prof.character.name)} • CA ${heroCtx.ac} • Desl. ${heroCtx.speedM} m</span>
+            <span class="badge badge-emerald">🧙 ${esc(prof.character.name)} • CA ${heroCtx.ac} • ${heroCtx.speedM} m</span>
+            ${heroCtx.flySpeed > 0 ? `<span class="badge badge-arcane">🦅 Voo ${heroCtx.flySpeed} m</span>` : ""}
+            ${heroCtx.flyBlocked ? `<span class="badge badge-wax">🚫 Voo Bloqueado</span>` : ""}
+            ${heroCtx.swimSpeed > 0 ? `<span class="badge badge-steel">🌊 Natação ${heroCtx.swimSpeed} m</span>` : ""}
+            ${heroCtx.climbSpeed > 0 ? `<span class="badge badge-ink">🧗 Escalada ${heroCtx.climbSpeed} m</span>` : ""}
+            ${heroCtx.isBugbear ? `<span class="badge badge-gold">Membros Longos (+1,5 m)</span>` : ""}
             <span class="badge badge-ink">Rodada ${state.round} • Distância: ${distM.toFixed(1)} m</span>
           </div>
         </div>
-        <div class="segmented">
-          <button type="button" class="seg-btn ${state.mode === "arena" ? "active" : ""}" id="btn-ar-mode-arena">⚔️ Arena 2D</button>
-          <button type="button" class="seg-btn ${state.mode === "meditacao" ? "active" : ""}" id="btn-ar-mode-med">🧘 Meditação</button>
+        <div class="inline-controls wrap">
+          <button type="button" id="btn-ar-brutal-manual" class="btn btn-gold btn-sm">💥 Crítico Brutal</button>
+          <div class="segmented">
+            <button type="button" class="seg-btn ${state.mode === "arena" ? "active" : ""}" id="btn-ar-mode-arena">⚔️ Arena 2D</button>
+            <button type="button" class="seg-btn ${state.mode === "meditacao" ? "active" : ""}" id="btn-ar-mode-med">🧘 Meditação</button>
+          </div>
         </div>
       </div>
 
@@ -736,7 +1086,7 @@
               <canvas id="arena-grid-canvas" style="display:block; cursor:crosshair;"></canvas>
             </div>
             <div class="inline-controls wrap" style="margin-top:0.45rem; justify-content:space-between;">
-              <span class="muted-note" style="font-size:0.78rem;">Clique em qualquer casa verde para mover seu herói (movido: ${state.heroMovedM.toFixed(1)}/${heroCtx.speedM} m).</span>
+              <span class="muted-note" style="font-size:0.78rem;">Clique em qualquer casa destacada para mover (movido: ${state.heroMovedM.toFixed(1)}/${heroCtx.speedM} m).</span>
               <div class="inline-controls">
                 <button type="button" id="btn-ar-next-turn" class="btn btn-gold btn-sm">⏭️ Turno do Alvo</button>
                 <button type="button" id="btn-ar-reset" class="btn btn-ink btn-sm">↺ Reiniciar</button>
@@ -744,13 +1094,22 @@
             </div>
 
             <div class="tag-list" style="margin-top:0.5rem;">
-              <span class="badge badge-ink">Ataques: ${state.stats.attacks} (${state.stats.hits} acertos • ${state.stats.crits} críticos)</span>
+              <span class="badge badge-ink">Ataques: ${state.stats.attacks} (${state.stats.hits} acertos • ${state.stats.glancing} raspões • ${state.stats.crits} críticos)</span>
               <span class="badge badge-wax">Dano Total: ${state.stats.totalDmg}</span>
               <span class="badge badge-gold">Maior Golpe: ${state.stats.maxHit} • Média/Rod.: ${avgDps}</span>
             </div>
+
+            ${(enemyBloodied || state.enemyConditions.length) ? `
+              <div class="tag-list" style="margin-top:0.4rem;">
+                ${enemyBloodied ? `<span class="badge badge-wax">🩸 Alvo Ensanguentado (${state.enemyHp}/${state.enemyHpMax})</span>` : ""}
+                ${state.enemyConditions.map((c) => `
+                  <button type="button" class="badge badge-gold" style="cursor:pointer; border:none;" data-ar-rm-econd="${esc(c.id)}" title="Clique para remover condição do alvo">
+                    ${esc(c.icon)} ${esc(c.name)} ✕
+                  </button>`).join("")}
+              </div>` : ""}
           </div>
 
-          <!-- DIREITA: CONTROLES TÁTICOS, ARMA, ALVO & LOG -->
+          <!-- DIREITA: CONTROLES TÁTICOS, REGRAS ADICIONAIS, ARMA, ALVO & LOG -->
           <div style="display:flex; flex-direction:column; gap:0.55rem;">
             <div class="field-pair">
               <label for="ar-weapon-sel">Arma / Ataque Real
@@ -770,7 +1129,7 @@
                 <input type="number" id="ar-dummy-ac" name="arenaDummyAc" min="8" max="26" value="${state.dummyAc}" style="width:72px;">
               </label>` : ""}
 
-            <div class="inline-controls wrap">
+            <div class="tactical-checks">
               <div class="segmented">
                 <button type="button" class="seg-btn ${state.rollMode === "normal" ? "active" : ""}" data-ar-rm="normal">Normal</button>
                 <button type="button" class="seg-btn ${state.rollMode === "adv" ? "active" : ""}" data-ar-rm="adv">Vant.</button>
@@ -781,9 +1140,21 @@
                   <input type="checkbox" id="ar-power-atk" name="arenaPowerAttack" ${state.usePowerAttack ? "checked" : ""}>
                   <span>💥 −5/+10</span>
                 </label>` : ""}
+              <label class="check-pill" for="ar-opt-glance" title="Igualar exatamente a CA causa metade do dano">
+                <input type="checkbox" id="ar-opt-glance" name="arenaGlancingBlow" ${state.useGlancingBlow ? "checked" : ""}>
+                <span>⚡ Raspão (½)</span>
+              </label>
+              <label class="check-pill" for="ar-opt-r50" title="≤ 50% PV aplica Vulnerável (×2 dano) na rodada seguinte">
+                <input type="checkbox" id="ar-opt-r50" name="arenaRule50" ${state.useRule50 ? "checked" : ""}>
+                <span>🩸 Regra 50%</span>
+              </label>
+              <label class="check-pill" for="ar-opt-bc" title="20 natural abre as 13 Tabelas d100 de Críticos Brutais">
+                <input type="checkbox" id="ar-opt-bc" name="arenaBrutalCrits" ${state.useBrutalCrits ? "checked" : ""}>
+                <span>💥 Brutal</span>
+              </label>
               <label class="check-pill" for="ar-sync-hp" title="Se desmarcado, a Arena funciona em modo simulação seguro">
                 <input type="checkbox" id="ar-sync-hp" name="arenaSyncHeroHp" ${state.syncHeroHp ? "checked" : ""}>
-                <span>🩸 Sincronizar PV real</span>
+                <span>❤️ Sync PV</span>
               </label>
             </div>
 
@@ -800,6 +1171,9 @@
         </div>`}
     `;
 
+    root.querySelector("#btn-ar-brutal-manual").onclick = () => {
+      openArenaBrutalCritModal(activeWeapon ? activeWeapon.dmgType : "cortante", activeWeapon ? activeWeapon.name : "", prof, activeTarget);
+    };
     root.querySelector("#btn-ar-mode-arena").onclick = () => { state.mode = "arena"; stopMeditationLoop(); playSfx("click"); render(prof); };
     root.querySelector("#btn-ar-mode-med").onclick = () => { state.mode = "meditacao"; playSfx("click"); render(prof); };
 
@@ -821,7 +1195,7 @@
           const tApi = getTime();
           if (tApi && typeof tApi.advanceHours === "function") tApi.advanceHours(1, { reason: "meditation:attune" });
           playSfx("unlock");
-          if (getShell()) getShell().renderHeaderAndChrome();
+          if (sh) sh.renderHeaderAndChrome();
           toast("✨ <strong>1 hora de Meditação</strong> concluída — Sintonização / Descanso sincronizado com o Relógio!");
         };
       }
@@ -831,12 +1205,21 @@
           const tApi = getTime();
           if (tApi && typeof tApi.advanceMinutes === "function") tApi.advanceMinutes(10, { reason: "meditation:crystal" });
           playSfx("focus");
-          if (getShell()) getShell().renderHeaderAndChrome();
+          if (sh) sh.renderHeaderAndChrome();
           toast("🔮 <strong>10 min de Meditação Psiônica</strong> concluídos (Deep Crystal recarregado)!");
         };
       }
       const medSel = root.querySelector("#med-weapon-sel");
       if (medSel) medSel.onchange = (e) => { state.selectedWeaponId = e.target.value; render(prof); };
+
+      const btnRel = root.querySelector("#btn-med-goto-relics");
+      if (btnRel && sh) {
+        btnRel.onclick = () => {
+          sh.switchView("view-arsenal");
+          sh.switchArsenalSub("sub-arsenal-forja");
+        };
+      }
+
       const btnHard = root.querySelector("#btn-med-hardness");
       if (btnHard && activeWeapon) {
         btnHard.onclick = () => {
@@ -853,7 +1236,6 @@
       return;
     }
 
-    // Bindings Arena 2D
     const cv = root.querySelector("#arena-grid-canvas");
     drawArenaCanvas(cv, heroCtx, activeWeapon, activeTarget);
 
@@ -886,6 +1268,8 @@
       const nextT = targets.find((t) => t.id === state.selectedTargetId) || targets[0];
       state.enemyHpMax = Number(nextT.hp) || 120;
       state.enemyHp = state.enemyHpMax;
+      state.enemyBloodiedRound = null;
+      state.enemyConditions = [];
       state.floaters = [];
       playSfx("click");
       render(prof);
@@ -897,15 +1281,31 @@
     root.querySelectorAll("[data-ar-rm]").forEach((b) => {
       b.onclick = () => { state.rollMode = b.dataset.arRm; playSfx("click"); render(prof); };
     });
+    root.querySelectorAll("[data-ar-rm-econd]").forEach((b) => {
+      b.onclick = () => {
+        state.enemyConditions = state.enemyConditions.filter((c) => c.id !== b.dataset.arRmEcond);
+        playSfx("click");
+        render(prof);
+      };
+    });
 
     const paChk = root.querySelector("#ar-power-atk");
     if (paChk) paChk.onchange = (e) => { state.usePowerAttack = e.target.checked; };
+    const glChk = root.querySelector("#ar-opt-glance");
+    if (glChk) glChk.onchange = (e) => { state.useGlancingBlow = e.target.checked; };
+    const r50Chk = root.querySelector("#ar-opt-r50");
+    if (r50Chk) r50Chk.onchange = (e) => { state.useRule50 = e.target.checked; render(prof); };
+    const bcChk = root.querySelector("#ar-opt-bc");
+    if (bcChk) bcChk.onchange = (e) => { state.useBrutalCrits = e.target.checked; };
     const syChk = root.querySelector("#ar-sync-hp");
     if (syChk) syChk.onchange = (e) => { state.syncHeroHp = e.target.checked; };
 
     root.querySelector("#btn-ar-attack").onclick = () => {
-      performHeroAttack(prof, heroCtx, activeWeapon, activeTarget);
+      const critInfo = performHeroAttack(prof, heroCtx, activeWeapon, activeTarget);
       render(prof);
+      if (critInfo && state.useBrutalCrits) {
+        openArenaBrutalCritModal(critInfo.dmgType, critInfo.name, prof, activeTarget);
+      }
     };
     root.querySelector("#btn-ar-next-turn").onclick = () => {
       performEnemyTurn(prof, heroCtx, activeTarget);

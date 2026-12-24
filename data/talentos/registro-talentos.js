@@ -1,18 +1,17 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 2, ENTREGA 24: REGISTRADOR MODULAR DE TALENTOS
+   LIVRO DA ALMA v4.3 — LOTE 2, ENTREGA 2.9: REGISTRADOR MODULAR DE TALENTOS
    Arquivo: data/talentos/registro-talentos.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
-   Responsabilidades (Fix B4.4):
-     - Registrar os 5 lotes modulares de Talentos (origem.js, estilos.js,
-       gerais.js, guia.js e epicas.js) sob `LIVRO_ALMA_TALENTOS`
-     - Avaliar todos os pré-requisitos com rigor: nível total, atributos efetivos
-       (AND/OR), conjuração, Estilo de Luta, Subclasse, proficiências de
-       armadura/escudo/arma, talentos anteriores, não-repetibilidade e
-       exceções autorizadas pelo Mestre (`gmOverrides` / Modo Mestre)
-     - Extrair automaticamente bônus mecânicos passivos para Ficha, CA e Carga
+   Novidades v4.3:
+     - Adiciona `getByCategory(cat)` e `getAll()` (consumidos pelo Wizard e UI)
+     - Suporte a pré-requisitos `reqClass` (classe + nível mínimo), `forbidClasses`
+       e `species` em `evaluateFeatForProfile()`
+     - Contagem detalhada por categoria e fonte (PHB 2024, Guia e Livro v4.3)
+     - Extrator mecânico ampliado (`unarmedMinDie`, `bombDcAddBP`, `grantTools`,
+       `grantArmorProfs`, `grantWeaponProfs`, `resourcePool`, `speedBonusM`)
    ============================================================================ */
 
 (function (global) {
@@ -31,7 +30,7 @@
   const FEATS_BY_NORM_NAME = {};
   const LOADED_PACKS = [];
 
-  const COUNTS = { total: 0, origem: 0, estilo: 0, geral: 0, epica: 0, phb: 0, guia: 0 };
+  const COUNTS = { total: 0, origem: 0, estilo: 0, geral: 0, epica: 0, phb: 0, guia: 0, v43: 0 };
 
   function norm(str) {
     return String(str || "")
@@ -98,10 +97,13 @@
     COUNTS.epica = 0;
     COUNTS.phb = 0;
     COUNTS.guia = 0;
+    COUNTS.v43 = 0;
 
     FEATS_LIST.forEach((f) => {
       if (f.category in COUNTS) COUNTS[f.category] += 1;
-      if (norm(f.source).includes("guia")) COUNTS.guia += 1;
+      const src = norm(f.source);
+      if (src.includes("guia") || src.includes("regras adicionais")) COUNTS.guia += 1;
+      else if (src.includes("v4.3") || src.includes("livro da alma")) COUNTS.v43 += 1;
       else COUNTS.phb += 1;
     });
   }
@@ -134,8 +136,18 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. BUSCA & POSSE NO PERFIL
+     2. BUSCA, LISTAGEM POR CATEGORIA & POSSE NO PERFIL
      -------------------------------------------------------------------------- */
+  function getAll() {
+    return FEATS_LIST.slice();
+  }
+
+  function getByCategory(category) {
+    if (!category || category === "all") return FEATS_LIST.slice();
+    const key = norm(category);
+    return FEATS_LIST.filter((f) => f && norm(f.category) === key);
+  }
+
   function getById(id) {
     if (!id) return null;
     if (FEATS_BY_ID[id]) return FEATS_BY_ID[id];
@@ -168,7 +180,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. AVALIADOR RIGOROSO DE PRÉ-REQUISITOS (INTEGRADO AO PREREQ-ENGINE v4.2)
+     3. AVALIADOR RIGOROSO DE PRÉ-REQUISITOS (INTEGRADO AO PREREQ-ENGINE v4.3)
      -------------------------------------------------------------------------- */
   function collectProfileProfText(profile) {
     const ch = (profile && profile.character) || {};
@@ -178,12 +190,9 @@
     (ch.classes || []).forEach((ce) => {
       if (!ce || !ce.classId) return;
       const co = clsApi && typeof clsApi.getClassById === "function" ? clsApi.getClassById(ce.classId) : null;
-      if (co) {
-        parts.push(co.armorProf || "", co.weaponProf || "");
-      }
+      if (co) parts.push(co.armorProf || "", co.weaponProf || "");
     });
 
-    // Proficiências extras vindas de talentos já adquiridos
     const mech = getFeatMechanicalBonuses(profile);
     if (mech.grantArmorProfs.length) parts.push(mech.grantArmorProfs.join(" "));
     if (mech.grantWeaponProfs.length) parts.push(mech.grantWeaponProfs.join(" "));
@@ -214,7 +223,6 @@
       };
     }
 
-    // Exceção de Mesa ("Decisão do Mestre") ou Modo Mestre ativo
     const prereqApi = getPrereq();
     const overridden = Boolean(
       profile && prereqApi && typeof prereqApi.hasGmOverride === "function" &&
@@ -234,7 +242,8 @@
     if (!profile || !profile.character) {
       const hasReq = Boolean(
         rule.minLevel > 1 || rule.attrs || rule.attrsAny || rule.spellcasting ||
-        rule.fightingStyleFeature || rule.requiresSubclass || rule.proficiencies || rule.feats
+        rule.fightingStyleFeature || rule.requiresSubclass || rule.proficiencies ||
+        rule.feats || rule.reqClass || rule.forbidClasses || rule.species
       );
       if (hasReq) reasons.push("Selecione um personagem primeiro.");
       const ok = reasons.length === 0;
@@ -262,14 +271,35 @@
       else reasons.push(`Requer Nível ${rule.minLevel}+ (atual: Nv. ${totalLvl})`);
     }
 
-    // 2. Exigência de Subclasse
+    // 2. Exigência de Classe específica (reqClass) e Proibição de Classe (forbidClasses)
+    if (rule.reqClass) {
+      const targetCid = norm(typeof rule.reqClass === "string" ? rule.reqClass : rule.reqClass.classId);
+      const minClsLvl = (typeof rule.reqClass === "object" && rule.reqClass.minLevel) ? Number(rule.reqClass.minLevel) : 1;
+      const found = classes.find((c) => c && norm(c.classId) === targetCid && (parseInt(c.level, 10) || 0) >= minClsLvl);
+      if (found) met.push(`Classe ${targetCid} Nv.${minClsLvl}+`);
+      else reasons.push(`Requer classe ${targetCid} (Nv. ${minClsLvl}+)`);
+    }
+
+    if (Array.isArray(rule.forbidClasses) && rule.forbidClasses.length) {
+      const blocked = rule.forbidClasses.find((fc) => classes.some((c) => c && norm(c.classId) === norm(fc) && (parseInt(c.level, 10) || 0) > 0));
+      if (blocked) reasons.push(`Indisponível para personagens com níveis na classe ${blocked}`);
+    }
+
+    // 3. Exigência de Espécie específica
+    if (Array.isArray(rule.species) && rule.species.length) {
+      const spId = norm(ch.speciesId);
+      if (rule.species.some((s) => norm(s) === spId)) met.push("Espécie elegível");
+      else reasons.push(`Requer Espécie: ${rule.species.join(" ou ")}`);
+    }
+
+    // 4. Exigência de Subclasse
     if (rule.requiresSubclass) {
       const hasSub = classes.some((c) => c && String(c.subclass || "").trim().length > 0);
       if (hasSub) met.push("Possui Subclasse");
       else reasons.push("Requer possuir uma Subclasse escolhida");
     }
 
-    // 3. Atributos mínimos (AND)
+    // 5. Atributos mínimos (AND)
     if (rule.attrs && typeof rule.attrs === "object") {
       Object.keys(rule.attrs).forEach((k) => {
         const minV = Number(rule.attrs[k]) || 13;
@@ -279,15 +309,15 @@
       });
     }
 
-    // 4. Atributos mínimos (OR)
+    // 6. Atributos mínimos (OR)
     if (rule.attrsAny && typeof rule.attrsAny === "object") {
       const keys = Object.keys(rule.attrsAny);
       const passed = keys.find((k) => (Number(attrs[k]) || 10) >= (Number(rule.attrsAny[k]) || 13));
       if (passed) met.push(`${passed} ${rule.attrsAny[passed]}+`);
-      else if (keys.length) reasons.push(`Requer ${keys.map((k) => `${k}${rule.attrsAny[k]}+`).join(" ou ")}`);
+      else if (keys.length) reasons.push(`Requer ${keys.map((k) => `${k} ${rule.attrsAny[k]}+`).join(" ou ")}`);
     }
 
-    // 5. Característica Estilo de Luta
+    // 7. Característica Estilo de Luta
     if (rule.fightingStyleFeature) {
       const hasStyle = classes.some((c) => {
         if (!c) return false;
@@ -301,17 +331,9 @@
       else reasons.push("Requer característica Estilo de Luta");
     }
 
-    // 6. Conjuração ou Magia de Pacto
+    // 8. Conjuração ou Magia de Pacto
     if (rule.spellcasting) {
-      const clsApi = getClassesApi();
-      const manual = Boolean(profile.spells && profile.spells.manualCaster);
-      let canCast = manual;
-      if (!canCast && clsApi && typeof clsApi.isSpellcastingCharacter === "function") {
-        canCast = clsApi.isSpellcastingCharacter(classes, manual);
-      } else if (!canCast) {
-        const casterIds = ["bardo", "bruxo", "clerigo", "druida", "feiticeiro", "mago", "paladino", "patrulheiro", "artifice", "martir", "xama", "cozinheiro"];
-        canCast = classes.some((c) => c && casterIds.includes(norm(c.classId)) && (parseInt(c.level, 10) || 0) > 0);
-      }
+      let canCast = Boolean(prereqApi && typeof prereqApi.hasSpellcastingAccess === "function" && prereqApi.hasSpellcastingAccess(profile));
       if (!canCast) {
         const mech = getFeatMechanicalBonuses(profile);
         if (mech.grantsSpellcasting) canCast = true;
@@ -320,7 +342,7 @@
       else reasons.push("Requer Conjuração ou Magia de Pacto");
     }
 
-    // 7. Proficiências de Armadura/Escudo/Arma
+    // 9. Proficiências de Armadura/Escudo/Arma
     if (rule.proficiencies && typeof rule.proficiencies === "object") {
       const profTxt = collectProfileProfText(profile);
       if (Array.isArray(rule.proficiencies.armor) && rule.proficiencies.armor.length) {
@@ -338,16 +360,12 @@
       }
     }
 
-    // 8. Talentos anteriores exigidos
+    // 10. Talentos anteriores exigidos
     if (Array.isArray(rule.feats) && rule.feats.length) {
       rule.feats.forEach((fid) => {
-        if (profileHasFeat(profile, fid)) {
-          const fDef = getById(fid);
-          met.push(`Talento: ${fDef ? fDef.name : fid}`);
-        } else {
-          const fDef = getById(fid);
-          reasons.push(`Requer o Talento: ${fDef ? fDef.name : fid}`);
-        }
+        const fDef = getById(fid);
+        if (profileHasFeat(profile, fid)) met.push(`Talento: ${fDef ? fDef.name : fid}`);
+        else reasons.push(`Requer o Talento: ${fDef ? fDef.name : fid}`);
       });
     }
 
@@ -486,7 +504,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_TALENTOS v4.2)
+     5. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_TALENTOS v4.3)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_TALENTOS = {
     CATEGORIES,
@@ -495,6 +513,8 @@
     COUNTS,
     LOADED_PACKS,
     registerFeatPack,
+    getAll,
+    getByCategory,
     getById,
     findByName,
     profileHasFeat,

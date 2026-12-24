@@ -1,27 +1,28 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 8, ENTREGA 99: INVENTÁRIO UNIFICADO & ESTOQUES
+   LIVRO DA ALMA v5.0 — INVENTÁRIO UNIFICADO: PACOTES-RECIPIENTE, ROUPAS & ORBES
    Arquivo: js/ui/inventario.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
      - js/core/encumbrance-engine.js (LIVRO_ALMA_ENCUMBRANCE)
+     - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/qr-engine.js (LIVRO_ALMA_QR)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
+     - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
      - data/codex/phb-regras-economia.js (LIVRO_ALMA_PHB_REGRAS)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-   Responsabilidades (v4.2):
-     - Gestão completa de equipamentos (Equipar/Desequipar com recálculo de CA),
-       consumíveis (com aviso de validade 24h), munições, pólvoras, ferramentas,
-       instrumentos musicais, Ramos (trava Ramo Marrom Curandeiro Nv.10+),
-       Matérias-Primas (desconto −50% na Oficina) e Orbes de Essência (1×)
-     - Barra de Carga real: 10 × (FOR + CON) × multiplicador + Mochila de Carga
-       450 kg (sem somar peso interno) + peso físico de moedas (100 = 1 kg)
-     - Alerta preventivo para porte dos 8 Venenos Ilegais (mesa presencial)
-     - API completa de ponte (`LIVRO_ALMA_INVENTARIO`) para Oficina NPC v3.0
+   Novidades v5.0:
+     - Pacotes de Equipamento (7 PHB 2024) exibidos como Recipientes separados
+       que dividem a carga com a Mochila, com itens individualizados
+     - Categoria 🧥 Roupas & Vestes (Robes, Capas, Mantos, Trajes) equipável
+       e encantável na Oficina NPC com Orbe de Roupas
+     - Gestão limpa dos 65 Orbes Tipados (5 Raridades × 13 Subtipos) exibindo
+       apenas orbes em posse + seletor rápido para adicionar
    ============================================================================ */
 
 (function (global) {
@@ -31,6 +32,7 @@
     all:        { id: "all",        label: "Todos",           icon: "📦" },
     weapon:     { id: "weapon",     label: "Armas",           icon: "⚔️" },
     armor:      { id: "armor",      label: "Armaduras/Esc.",  icon: "🛡️" },
+    clothing:   { id: "clothing",   label: "Roupas/Vestes",   icon: "🧥" },
     focus:      { id: "focus",      label: "Focos",           icon: "🔮" },
     tool:       { id: "tool",       label: "Ferram./Inst.",   icon: "🛠️" },
     consumable: { id: "consumable", label: "Consumíveis",     icon: "🧪" },
@@ -39,25 +41,23 @@
     quest:      { id: "quest",      label: "Geral/Aventura",  icon: "🎒" }
   };
 
-  const ORB_TIERS = [
-    { id: "comum",      label: "Orbe Comum",      badge: "badge-ink" },
-    { id: "incomum",    label: "Orbe Incomum",    badge: "badge-emerald" },
-    { id: "raro",       label: "Orbe Raro",       badge: "badge-steel" },
-    { id: "muito_raro", label: "Orbe Muito Raro", badge: "badge-arcane" },
-    { id: "lendario",   label: "Orbe Lendário",   badge: "badge-gold" }
-  ];
-
   const DEFAULT_CONTAINERS = [
-    { id: "cont_mochila", name: "Mochila",      capacityKg: 30,  weightKg: 2.5, extradimensional: false },
-    { id: "cont_cinto",   name: "Cinto Tático", capacityKg: 6,   weightKg: 0.5, extradimensional: false },
-    { id: "cont_corpo",   name: "No Corpo",     capacityKg: 999, weightKg: 0,   extradimensional: false }
+    { id: "cont_mochila", name: "Mochila",      icon: "🎒", capacityKg: 35,  weightKg: 2.5, extradimensional: false },
+    { id: "cont_cinto",   name: "Cinto Tático", icon: "💼", capacityKg: 10,  weightKg: 0.5, extradimensional: false },
+    { id: "cont_corpo",   name: "No Corpo",     icon: "🛡️", capacityKg: 999, weightKg: 0,   extradimensional: false }
   ];
 
   const ui = {
-    activeSub: "itens", // itens | ramos | estoque | recipientes
+    activeSub: "itens", // itens | mercado | ramos | estoque | recipientes
     catFilter: "all",
     contFilter: "all",
-    search: ""
+    search: "",
+    marketMode: "buy",  // buy | sell
+    marketGroup: "ALL",
+    marketSearch: "",
+    addOrbTier: "comum",
+    addOrbCat: "universal",
+    addPackId: "pk_explorador"
   };
 
   /* --------------------------------------------------------------------------
@@ -66,7 +66,10 @@
   function getStore()   { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
   function getEncumb()  { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
+  function getPrereq()  { return global.LIVRO_ALMA_PREREQ || null; }
+  function getQr()      { return global.LIVRO_ALMA_QR || null; }
   function getShell()   { return global.LIVRO_ALMA_SHELL || null; }
+  function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
   function getArmas()   { return global.GRIMORIO_ARMAS || null; }
   function getOrigins() { return global.LIVRO_ALMA_ORIGENS || null; }
   function getMats()    { return global.GRIMORIO_MATERIAIS || null; }
@@ -84,6 +87,13 @@
 
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  }
+
+  function fmtPo(val) {
+    const econ = getEconomy();
+    if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
+    const n = Math.round((Number(val) || 0) * 100) / 100;
+    return `${n.toLocaleString("pt-BR")} po`;
   }
 
   function playSfx(name) {
@@ -105,9 +115,7 @@
   function ensureInventory(prof) {
     const p = getActiveProfile(prof);
     if (!p) return null;
-    if (!p.inventory || typeof p.inventory !== "object") {
-      p.inventory = {};
-    }
+    if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
     const inv = p.inventory;
     if (!inv.currencies || typeof inv.currencies !== "object") {
       inv.currencies = { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 };
@@ -116,14 +124,24 @@
     if (!Array.isArray(inv.containers) || !inv.containers.length) {
       inv.containers = DEFAULT_CONTAINERS.map((c) => Object.assign({}, c));
     }
+    if (!inv.loadout || typeof inv.loadout !== "object") {
+      inv.loadout = { armorItemId: null, shieldItemId: null, mainHandId: null, offHandId: null, focusItemId: null };
+    }
     if (!inv.herbs || typeof inv.herbs !== "object") {
       inv.herbs = { amarelo: 0, verde: 0, laranja: 0, roxo: 0, vermelho: 0, azul: 0, branco: 0, preto: 0, marrom: 0 };
     }
-    if (!inv.orbs || typeof inv.orbs !== "object") {
-      inv.orbs = { comum: 0, incomum: 0, raro: 0, muito_raro: 0, lendario: 0 };
+    const econ = getEconomy();
+    if (econ && typeof econ.ensureOrbs === "function") {
+      econ.ensureOrbs(p);
+    } else if (!inv.orbs || typeof inv.orbs !== "object") {
+      inv.orbs = {};
     }
     if (!inv.rawMaterials || typeof inv.rawMaterials !== "object") {
       inv.rawMaterials = {};
+    }
+    const st = getStore();
+    if (st && typeof st.unpackPendingPackItems === "function") {
+      st.unpackPendingPackItems(p);
     }
     return inv;
   }
@@ -137,11 +155,38 @@
     if (it.category === "ammo" || it.powderId || it.ammoTypeId) return "ammo";
     if (it.category === "material" || it.subType === "poison_ingredient" || it.subType === "raw_material") return "material";
     if (it.category === "consumable" || it.category === "bomb" || it.poisonId) return "consumable";
+    const econ = getEconomy();
+    if (it.category === "clothing" || (econ && typeof econ.isClothingItem === "function" && econ.isClothingItem(it))) {
+      return "clothing";
+    }
     return "quest";
   }
 
+  function isItemShield(it) {
+    return Boolean(it && (it.shieldId || it.category === "shield" || norm(it.name).includes("escudo")));
+  }
+
+  function isItemArmorOnly(it) {
+    return Boolean(it && (it.armorId || it.category === "armor") && !isItemShield(it));
+  }
+
+  function syncLoadoutFromEquipped(prof) {
+    const inv = ensureInventory(prof);
+    if (!inv) return;
+    const eqArmor  = inv.items.find((x) => x && x.equipped && isItemArmorOnly(x));
+    const eqShield = inv.items.find((x) => x && x.equipped && isItemShield(x));
+    const eqFocus  = inv.items.find((x) => x && x.equipped && classifyItemCategory(x) === "focus");
+    const eqWeapons = inv.items.filter((x) => x && x.equipped && classifyItemCategory(x) === "weapon");
+
+    inv.loadout.armorItemId  = eqArmor  ? eqArmor.id  : null;
+    inv.loadout.shieldItemId = eqShield ? eqShield.id : null;
+    inv.loadout.focusItemId  = eqFocus  ? eqFocus.id  : null;
+    inv.loadout.mainHandId   = eqWeapons[0] ? eqWeapons[0].id : null;
+    inv.loadout.offHandId    = eqWeapons[1] ? eqWeapons[1].id : null;
+  }
+
   /* --------------------------------------------------------------------------
-     2. CÁLCULO DE CARGA (10 × (FOR + CON), MOCHILA 450 KG & MOEDAS)
+     2. CÁLCULO DE CARGA (MOCHILA + PACOTES-RECIPIENTE + PORTE PODEROSO)
      -------------------------------------------------------------------------- */
   function computeWeightSummary(prof) {
     const enc = getEncumb();
@@ -151,31 +196,43 @@
     }
 
     const inv = ensureInventory(prof);
+    const st = getStore();
+    const prereq = getPrereq();
+    const spApi = getSpecies();
     const ch = (prof && prof.character) || {};
-    const attrs = ch.finalAttrs || ch.baseAttrs || { FOR: 10, CON: 10 };
-    const sizeMultMap = { "Miúdo": 0.5, "Pequeno": 1, "Médio": 1, "Grande": 2, "Enorme": 4, "Imenso": 8 };
-    const mult = sizeMultMap[ch.size || "Médio"] || 1;
-    const maxKg = Math.max(10, Math.round(10 * ((Number(attrs.FOR) || 10) + (Number(attrs.CON) || 10)) * mult));
 
-    const extraDimIds = new Set(
-      inv.containers.filter((c) => c && c.extradimensional).map((c) => c.id)
-    );
+    const eff = prereq && typeof prereq.getEffectiveAttributes === "function"
+      ? prereq.getEffectiveAttributes(prof)
+      : null;
+    const attrs = (eff && eff.finals) || ch.finalAttrs || ch.baseAttrs || { FOR: 10, CON: 10 };
+
+    const sp = spApi && spApi.getById ? spApi.getById(ch.speciesId) : null;
+    const sizeMultMap = { "Miúdo": 0.5, "Pequeno": 1, "Médio": 1, "Grande": 2, "Enorme": 4, "Imenso": 8 };
+    const sizeMult = sizeMultMap[ch.size || "Médio"] || 1;
+    const spCarryMult = (sp && Number(sp.carryMultiplier) > 1) ? Number(sp.carryMultiplier) : 1;
+    const maxKg = Math.max(10, Math.round(10 * ((Number(attrs.FOR) || 10) + (Number(attrs.CON) || 10)) * sizeMult * spCarryMult));
+
+    const extraDimIds = new Set(inv.containers.filter((c) => c && c.extradimensional).map((c) => c.id));
+    const uncarriedIds = new Set(inv.containers.filter((c) => c && c.carried === false).map((c) => c.id));
 
     let itemsKg = 0;
     inv.items.forEach((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return;
-      if (it.containerId && extraDimIds.has(it.containerId)) return; // Conteúdo extradimensional não pesa
+      const cid = it.containerId || "cont_mochila";
+      if (extraDimIds.has(cid) || uncarriedIds.has(cid)) return;
       itemsKg += (Number(it.weightKg) || 0) * Math.max(1, Number(it.qty) || 1);
     });
 
-    // Peso próprio dos recipientes extradimensionais (ex.: Mochila de Carga = 7,5 kg)
     inv.containers.forEach((c) => {
-      if (c && c.extradimensional) itemsKg += Number(c.weightKg) || 7.5;
+      if (!c || c.carried === false) return;
+      if (c.extradimensional) itemsKg += Number(c.weightKg) || 7.5;
+      else if (c.isPackContainer) itemsKg += Number(c.weightKg) || 0;
     });
 
     const cur = inv.currencies || {};
     const coinCount = (Number(cur.pc) || 0) + (Number(cur.pp) || 0) + (Number(cur.pe) || 0) + (Number(cur.po) || 0) + (Number(cur.pl) || 0);
-    const coinsKg = Math.round((coinCount / 100) * 100) / 100;
+    const countCoinWeight = !st || typeof st.isRuleEnabled !== "function" || st.isRuleEnabled("optPesoMoedas") !== false;
+    const coinsKg = countCoinWeight ? Math.round((coinCount / 100) * 100) / 100 : 0;
     const currentKg = Math.round((itemsKg + coinsKg) * 100) / 100;
     const pct = Math.round((currentKg / maxKg) * 100);
 
@@ -185,35 +242,40 @@
       coinsKg,
       maxKg,
       pct,
+      powerfulBuild: spCarryMult > 1,
       overloaded: currentKg > maxKg
     };
   }
 
   /* --------------------------------------------------------------------------
-     3. PONTE ECONÔMICA & ESTOQUE PARA OFICINA NPC v3.0 & RELÍQUIAS
+     3. PONTE ECONÔMICA & ESTOQUE (ORBES TIPADOS v5.0 & MATERIAIS)
      -------------------------------------------------------------------------- */
   function getTotalGoldPo(profOverride) {
     const p = getActiveProfile(profOverride);
     const inv = ensureInventory(p);
     if (!inv) return 0;
     const econ = getEconomy();
-    if (econ && typeof econ.getTotalGoldPo === "function") return econ.getTotalGoldPo(inv.currencies);
+    if (econ && typeof econ.getTotalGoldPo === "function") return econ.getTotalGoldPo(p);
     const c = inv.currencies;
     const copper = (Number(c.pc) || 0) + (Number(c.pp) || 0) * 10 + (Number(c.pe) || 0) * 50 + (Number(c.po) || 0) * 100 + (Number(c.pl) || 0) * 1000;
     return Math.round((copper / 100) * 100) / 100;
   }
 
   function canAffordPo(costPo, profOverride) {
-    return getTotalGoldPo(profOverride) + 0.0001 >= (Number(costPo) || 0);
+    const p = getActiveProfile(profOverride);
+    const econ = getEconomy();
+    if (econ && typeof econ.canAffordPo === "function") return econ.canAffordPo(costPo, p);
+    return getTotalGoldPo(p) + 0.0001 >= (Number(costPo) || 0);
   }
 
-  function spendPo(costPo, profOverride) {
+  function spendPo(costPo, profOverride, label) {
     const p = getActiveProfile(profOverride);
+    const econ = getEconomy();
+    if (econ && typeof econ.spendMoney === "function") {
+      return econ.spendMoney(Number(costPo) || 0, "po", { profile: p, reason: "inventory:spend", label: label || "Compra no Inventário" });
+    }
     const st = getStore();
     if (!p || !st) return { ok: false, reason: "Nenhum perfil ativo." };
-    if (typeof st.spendMoney === "function") {
-      return st.spendMoney(Number(costPo) || 0, "po", { profile: p, reason: "oficina:spend" });
-    }
     const inv = ensureInventory(p);
     const needCopper = Math.round((Number(costPo) || 0) * 100);
     const cur = inv.currencies;
@@ -231,6 +293,8 @@
 
   function setCurrency(coinKey, amount, profOverride) {
     const p = getActiveProfile(profOverride);
+    const econ = getEconomy();
+    if (econ && typeof econ.setCurrency === "function") return econ.setCurrency(coinKey, amount, p);
     const inv = ensureInventory(p);
     if (!inv || !["pc", "pp", "pe", "po", "pl"].includes(coinKey)) return false;
     inv.currencies[coinKey] = Math.max(0, parseInt(amount, 10) || 0);
@@ -240,6 +304,8 @@
 
   function addCurrency(deltaObj, profOverride) {
     const p = getActiveProfile(profOverride);
+    const econ = getEconomy();
+    if (econ && typeof econ.addCurrencies === "function") return econ.addCurrencies(deltaObj, p, "inventory:add-currency");
     const inv = ensureInventory(p);
     if (!inv || !deltaObj) return false;
     ["pc", "pp", "pe", "po", "pl"].forEach((k) => {
@@ -253,20 +319,20 @@
     const p = getActiveProfile(profOverride);
     const st = getStore();
     if (!p || !st) return null;
-    if (typeof st.addItemToInventory === "function") {
-      return st.addItemToInventory(itemObj, p);
+    const res = typeof st.addItemToInventory === "function" ? st.addItemToInventory(itemObj, p) : null;
+    if (!res) {
+      const inv = ensureInventory(p);
+      const entry = Object.assign({
+        id: `itm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        qty: 1, weightKg: 0.5, valuePo: 0, containerId: "cont_mochila"
+      }, itemObj);
+      inv.items.unshift(entry);
+      st.save("inventory:add-item");
+      st.evaluateBloomUnlocks(p, { silent: false });
+      return entry;
     }
-    const inv = ensureInventory(p);
-    const entry = Object.assign({
-      id: `itm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-      qty: 1,
-      weightKg: 0.5,
-      valuePo: 0,
-      containerId: "cont_mochila"
-    }, itemObj);
-    inv.items.unshift(entry);
-    st.save("inventory:add-item");
-    return entry;
+    st.evaluateBloomUnlocks(p, { silent: false });
+    return res.item || res;
   }
 
   function getMaterialStockCount(matId, profOverride) {
@@ -307,21 +373,31 @@
     return rem === 0;
   }
 
-  function getOrbStockCount(rarityId, profOverride) {
-    const inv = ensureInventory(profOverride);
-    return inv ? Math.max(0, parseInt(inv.orbs[rarityId], 10) || 0) : 0;
+  function getOrbStockCount(rarityId, categoryOrProf, profOverride) {
+    const econ = getEconomy();
+    if (econ && typeof econ.getOrbCount === "function") {
+      if (categoryOrProf && typeof categoryOrProf === "object") return econ.getOrbCount(rarityId, "all", categoryOrProf);
+      return econ.getOrbCount(rarityId, categoryOrProf || "all", profOverride);
+    }
+    return 0;
   }
 
-  function hasOrbStock(rarityId, profOverride) {
-    return getOrbStockCount(rarityId, profOverride) >= 1;
+  function hasOrbStock(rarityId, categoryOrProf, profOverride) {
+    const econ = getEconomy();
+    if (econ) {
+      if (typeof categoryOrProf === "string") return econ.hasOrbForCategory(rarityId, categoryOrProf, 1, profOverride);
+      return econ.hasOrb(rarityId, 1, categoryOrProf);
+    }
+    return false;
   }
 
-  function consumeOrbStock(rarityId, profOverride) {
-    const inv = ensureInventory(profOverride);
-    if (!inv || getOrbStockCount(rarityId, profOverride) < 1) return false;
-    inv.orbs[rarityId] = Math.max(0, (parseInt(inv.orbs[rarityId], 10) || 0) - 1);
-    if (getStore()) getStore().save("inventory:consume-orb");
-    return true;
+  function consumeOrbStock(rarityId, categoryOrProf, profOverride) {
+    const econ = getEconomy();
+    if (econ && typeof econ.consumeOrb === "function") {
+      if (typeof categoryOrProf === "string") return econ.consumeOrb(rarityId, 1, profOverride, categoryOrProf).ok;
+      return econ.consumeOrb(rarityId, 1, categoryOrProf).ok;
+    }
+    return false;
   }
 
   function getPowderCount(powderId, profOverride) {
@@ -336,23 +412,31 @@
     const p = getActiveProfile(prof);
     const inv = ensureInventory(p);
     const st = getStore();
+    const spApi = getSpecies();
     if (!p || !inv || !item || !st) return;
 
     const target = typeof item === "string" ? inv.items.find((x) => x && x.id === item) : item;
     if (!target) return;
 
     const nextEquipped = !target.equipped;
-    const cat = classifyItemCategory(target);
 
-    // Somente 1 Armadura e 1 Escudo equipados por vez (mantém CA reativa B3.1 sempre coerente)
-    if (nextEquipped && cat === "armor") {
-      const isShield = Boolean(target.shieldId || target.category === "shield");
+    // Trava mecânica do Tortuga: bloqueia Armaduras (Escudos e Roupas/Capas são permitidos!)
+    if (nextEquipped && isItemArmorOnly(target)) {
+      const sp = spApi && spApi.getById ? spApi.getById(p.character.speciesId) : null;
+      const blocksArmor = Boolean((sp && sp.mechanics && sp.mechanics.blocksArmor) || norm(p.character.speciesId) === "tortuga");
+      if (blocksArmor) {
+        playSfx("jam");
+        toast("🐢 <strong>Tortugas não podem vestir armaduras</strong> devido ao casco natural (CA 17 fixa). Escudos e Roupas/Capas são permitidos!");
+        return;
+      }
+    }
+
+    if (nextEquipped && (isItemArmorOnly(target) || isItemShield(target))) {
+      const targetIsShield = isItemShield(target);
       inv.items.forEach((other) => {
         if (!other || other.id === target.id || !other.equipped) return;
-        const otherIsShield = Boolean(other.shieldId || other.category === "shield");
-        const otherIsArmor = Boolean(other.armorId || other.category === "armor");
-        if (isShield && otherIsShield) other.equipped = false;
-        if (!isShield && otherIsArmor) other.equipped = false;
+        if (targetIsShield && isItemShield(other)) other.equipped = false;
+        if (!targetIsShield && isItemArmorOnly(other)) other.equipped = false;
       });
     }
 
@@ -360,15 +444,111 @@
     if (nextEquipped) target.containerId = "cont_corpo";
     else if (target.containerId === "cont_corpo") target.containerId = "cont_mochila";
 
+    syncLoadoutFromEquipped(p);
     st.save("inventory:equip");
-    if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(p, "inventory:equip");
+    st.notifyVitalsRecalc(p, "inventory:equip");
     playSfx("click");
     if (getShell()) getShell().renderHeaderAndChrome();
     toast(`${nextEquipped ? "⚔️ Equipou" : "🎒 Guardou"} <strong>${esc(target.name)}</strong>!`);
   }
 
   /* --------------------------------------------------------------------------
-     4. MODAL "+ ADICIONAR ITEM DO CATÁLOGO OU CUSTOM"
+     4. MODAL DE TRANSFERÊNCIA QR ENTRE JOGADORES (`LA4:XFER`)
+     -------------------------------------------------------------------------- */
+  function openTransferQrModal(prof, container) {
+    const sh = getShell();
+    const qr = getQr();
+    const st = getStore();
+    if (!sh || !qr || !st) { toast("⚠️ Motor QR indisponível."); return; }
+
+    const inv = ensureInventory(prof);
+    const cur = inv.currencies || {};
+    const sendableItems = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && !it.equipped);
+
+    const body = sh.openDialog("🤝 Transferir Itens / Moedas via QR (LA4:XFER)", `
+      <div class="no-glossary">
+        <p class="muted-note" style="margin-bottom:0.5rem;">Escolha moedas e/ou itens não equipados para enviar a outro jogador na mesa.</p>
+        <div class="parchment-box" style="margin-bottom:0.55rem;">
+          <div class="mini-label" style="margin-bottom:0.3rem;">💰 Moedas a Enviar</div>
+          <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));">
+            <label for="xf-pl">PL (${cur.pl || 0})<input type="number" id="xf-pl" min="0" max="${cur.pl || 0}" value="0"></label>
+            <label for="xf-po">PO (${cur.po || 0})<input type="number" id="xf-po" min="0" max="${cur.po || 0}" value="0"></label>
+            <label for="xf-pe">PE (${cur.pe || 0})<input type="number" id="xf-pe" min="0" max="${cur.pe || 0}" value="0"></label>
+            <label for="xf-pp">PP (${cur.pp || 0})<input type="number" id="xf-pp" min="0" max="${cur.pp || 0}" value="0"></label>
+            <label for="xf-pc">PC (${cur.pc || 0})<input type="number" id="xf-pc" min="0" max="${cur.pc || 0}" value="0"></label>
+          </div>
+        </div>
+        <div class="parchment-box" style="margin-bottom:0.55rem;">
+          <div class="mini-label" style="margin-bottom:0.3rem;">📦 Itens a Enviar</div>
+          ${sendableItems.length ? `
+            <div style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:0.25rem;">
+              ${sendableItems.map((it) => `
+                <label class="vault-item" for="xf-it-${esc(it.id)}" style="margin:0; cursor:pointer;">
+                  <span><input type="checkbox" id="xf-it-${esc(it.id)}" name="xferItem" value="${esc(it.id)}"> <strong>${esc(it.name)}</strong> (disp.: ${it.qty})</span>
+                  <input type="number" id="xf-qty-${esc(it.id)}" min="1" max="${it.qty}" value="1" style="width:60px;" onclick="event.stopPropagation();">
+                </label>`).join("")}
+            </div>` : `<div class="muted-note">Nenhum item guardado disponível para envio.</div>`}
+        </div>
+        <label for="xf-note" class="mini-label" style="display:block;">Bilhete / Motivo (opcional)
+          <input type="text" id="xf-note" placeholder="Ex.: Divisão do saque" style="width:100%; margin-top:0.2rem;">
+        </label>
+        <div style="text-align:right; margin-top:0.7rem;">
+          <button type="button" id="btn-xf-generate" class="btn btn-gold">📷 Gerar QR de Transferência</button>
+        </div>
+      </div>
+    `, "modal-md");
+    if (!body) return;
+
+    body.querySelector("#btn-xf-generate").onclick = () => {
+      const coins = {
+        pl: Math.min(cur.pl || 0, Math.max(0, parseInt(body.querySelector("#xf-pl").value, 10) || 0)),
+        po: Math.min(cur.po || 0, Math.max(0, parseInt(body.querySelector("#xf-po").value, 10) || 0)),
+        pe: Math.min(cur.pe || 0, Math.max(0, parseInt(body.querySelector("#xf-pe").value, 10) || 0)),
+        pp: Math.min(cur.pp || 0, Math.max(0, parseInt(body.querySelector("#xf-pp").value, 10) || 0)),
+        pc: Math.min(cur.pc || 0, Math.max(0, parseInt(body.querySelector("#xf-pc").value, 10) || 0))
+      };
+      const hasCoins = Object.values(coins).some((v) => v > 0);
+      const pickedItems = [];
+      body.querySelectorAll("input[name='xferItem']:checked").forEach((chk) => {
+        const it = inv.items.find((x) => x && x.id === chk.value);
+        if (!it) return;
+        const qEl = body.querySelector(`#xf-qty-${it.id}`);
+        pickedItems.push({ ref: it, qty: Math.min(Number(it.qty) || 1, Math.max(1, parseInt(qEl && qEl.value, 10) || 1)) });
+      });
+
+      if (!hasCoins && !pickedItems.length) { playSfx("jam"); toast("⚠️ Selecione moedas ou itens."); return; }
+
+      ["pl", "po", "pe", "pp", "pc"].forEach((k) => { cur[k] = Math.max(0, (Number(cur[k]) || 0) - coins[k]); });
+      const payloadItems = [];
+      pickedItems.forEach(({ ref, qty }) => {
+        const cleanCopy = Object.assign({}, ref, { id: undefined, qty, equipped: false, containerId: "cont_mochila" });
+        delete cleanCopy.id;
+        payloadItems.push(cleanCopy);
+        ref.qty = (Number(ref.qty) || 1) - qty;
+      });
+      inv.items = inv.items.filter((x) => x && (Number(x.qty) || 0) > 0);
+
+      syncLoadoutFromEquipped(prof);
+      st.save("inventory:xfer-out");
+      st.emit("economy:changed", { profileId: prof.id });
+      playSfx("coin");
+
+      const rawCode = qr.buildTransferPacket({
+        from: prof.character.name || "Aliado",
+        coins: hasCoins ? coins : null,
+        items: payloadItems,
+        note: body.querySelector("#xf-note").value.trim()
+      });
+
+      sh.closeDialog();
+      sh.renderHeaderAndChrome();
+      render(prof, container);
+      qr.showQrModal({ type: "XFER", rawCode, title: `🤝 Transferência de ${prof.character.name}`, subtitle: "Peça ao destinatário para ler pelo botão 📷 no topo." });
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     5. MODAL "+ ADICIONAR ITEM" (COM ABA DE 7 PACOTES-RECIPIENTE & ROUPAS)
      -------------------------------------------------------------------------- */
   function openAddItemModal(prof, container) {
     const sh = getShell();
@@ -376,6 +556,7 @@
     const armApi = getArmas();
     const origApi = getOrigins();
     const phbApi = getPhb();
+    const econ = getEconomy();
     if (!sh || !st) return;
 
     const weaponsAll = armApi && typeof armApi.getAll === "function" ? armApi.getAll() : [];
@@ -383,14 +564,18 @@
       (origApi && Array.isArray(origApi.TOOLS_DB)) ? origApi.TOOLS_DB : [],
       (origApi && Array.isArray(origApi.INSTRUMENTS_DB)) ? origApi.INSTRUMENTS_DB : []
     );
-    const gearAll = (phbApi && Array.isArray(phbApi.ADVENTURING_GEAR_DB)) ? phbApi.ADVENTURING_GEAR_DB : [];
+    const gearAll = (phbApi && Array.isArray(phbApi.ADVENTURING_GEAR_DB))
+      ? phbApi.ADVENTURING_GEAR_DB
+      : ((econ && Array.isArray(econ.ADVENTURING_GEAR_DB)) ? econ.ADVENTURING_GEAR_DB : []);
+    const packsAll = Array.isArray(st.EQUIPMENT_PACKS_DB) ? st.EQUIPMENT_PACKS_DB : [];
 
-    const body = sh.openDialog("🎒 Adicionar Item ao Inventário", `
+    const body = sh.openDialog("🎒 Adicionar Item ou Pacote (Espólio / Livre)", `
       <div class="segmented wrap" id="inv-add-tabs" style="margin-bottom:0.65rem;">
-        <button type="button" class="seg-btn active" data-add-mode="equip">⚔️ Armas, Armaduras &amp; Focos (${weaponsAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="tool">🛠️ Ferram. &amp; Inst. (${toolsAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="gear">⛺ Aventura (${gearAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="custom">✏️ Item Livre</button>
+        <button type="button" class="seg-btn active" data-add-mode="equip">⚔️ Armas/Arm./Focos (${weaponsAll.length})</button>
+        <button type="button" class="seg-btn" data-add-mode="pack">🎒 Pacotes (${packsAll.length})</button>
+        <button type="button" class="seg-btn" data-add-mode="tool">🛠️ Ferram./Inst. (${toolsAll.length})</button>
+        <button type="button" class="seg-btn" data-add-mode="gear">⛺ Aventura &amp; Roupas (${gearAll.length})</button>
+        <button type="button" class="seg-btn" data-add-mode="custom">✏️ Livre</button>
       </div>
       <div id="inv-add-body"></div>
     `, "modal-md");
@@ -403,8 +588,8 @@
 
       if (mode === "equip") {
         box.innerHTML = `
-          <label for="inv-pick-equip" class="mini-label" style="display:block;">Equipamento (Catálogo Completo 5.5e + Guia):
-            <select id="inv-pick-equip" name="invAddEquip" style="width:100%; margin-top:0.2rem;">
+          <label for="inv-pick-equip" class="mini-label" style="display:block;">Equipamento:
+            <select id="inv-pick-equip" style="width:100%; margin-top:0.2rem;">
               ${weaponsAll.map((w) => `<option value="${esc(w.id)}">[${esc(w.group)}] ${esc(w.name)} (${w.costPo || w.pricePo || 0} po • ${w.weightKg || 1} kg)</option>`).join("")}
             </select>
           </label>
@@ -417,31 +602,55 @@
           if (!w) return;
           const kind = w.itemKind || (w.group === "Armaduras" ? "armor" : (w.group === "Escudos" ? "shield" : (w.group === "Focos" ? "focus" : "weapon")));
           addItem({
-            name: w.name,
-            category: kind,
-            weaponId: kind === "weapon" ? w.id : null,
-            armorId: kind === "armor" ? w.id : null,
-            shieldId: kind === "shield" ? w.id : null,
-            focusId: kind === "focus" ? w.id : null,
-            armorCategory: w.armorCategory || "",
-            baseAC: w.baseAC || null,
-            acBonus: w.acBonus || null,
-            materials: [w.defaultMaterial || "ferro"],
-            qty: 1,
-            weightKg: Number(w.weightKg) || 1,
-            valuePo: Number(w.costPo || w.pricePo) || 5,
-            nonStackable: true,
+            name: w.name, category: kind,
+            weaponId: kind === "weapon" ? w.id : null, armorId: kind === "armor" ? w.id : null,
+            shieldId: kind === "shield" ? w.id : null, focusId: kind === "focus" ? w.id : null,
+            armorCategory: w.armorCategory || "", baseAC: w.baseAC || null, acBonus: w.acBonus || null,
+            materials: [w.defaultMaterial || "ferro"], qty: 1, weightKg: Number(w.weightKg) || 1,
+            valuePo: Number(w.costPo || w.pricePo) || 5, nonStackable: true,
             desc: w.damageDie ? `${w.damageDie} ${w.damageType || ""}${w.baseMastery ? ` • Maestria: ${w.baseMastery}` : ""}` : (w.desc || "")
           }, prof);
-          playSfx("coin");
-          sh.closeDialog();
-          render(prof, container);
-          toast(`⚔️ <strong>${esc(w.name)}</strong> adicionado ao Inventário!`);
+          playSfx("coin"); sh.closeDialog(); sh.renderHeaderAndChrome(); render(prof, container);
+          toast(`⚔️ <strong>${esc(w.name)}</strong> adicionado!`);
+        };
+      } else if (mode === "pack") {
+        box.innerHTML = `
+          <p class="muted-note" style="margin-bottom:0.45rem;">O Pacote escolhido vira um <strong>Recipiente separado</strong> que divide a carga total com a Mochila, com todos os seus itens já listados individualmente dentro dele.</p>
+          <label for="inv-pick-pack" class="mini-label" style="display:block;">Pacote de Equipamento (PHB 2024):
+            <select id="inv-pick-pack" style="width:100%; margin-top:0.2rem;">
+              ${packsAll.map((pk) => `<option value="${esc(pk.id)}">${pk.icon} ${esc(pk.name)} (${pk.valuePo} po • ${pk.contents.length} itens)</option>`).join("")}
+            </select>
+          </label>
+          <div id="inv-pack-preview" class="feature-card" style="margin-top:0.5rem; font-size:0.78rem;"></div>
+          <div style="text-align:right; margin-top:0.75rem;">
+            <button type="button" id="btn-inv-confirm-pack" class="btn btn-gold">+ Adicionar como Recipiente</button>
+          </div>`;
+
+        const renderPrev = () => {
+          const pk = packsAll.find((p) => p.id === box.querySelector("#inv-pick-pack").value) || packsAll[0];
+          const prevEl = box.querySelector("#inv-pack-preview");
+          if (pk && prevEl) {
+            prevEl.innerHTML = `<strong>${pk.icon} Conteúdo de ${esc(pk.name)}:</strong><br>${pk.contents.map((c) => `${c.qty}× ${esc(c.name)}`).join(" • ")}`;
+          }
+        };
+        box.querySelector("#inv-pick-pack").onchange = renderPrev;
+        renderPrev();
+
+        box.querySelector("#btn-inv-confirm-pack").onclick = () => {
+          const pkId = box.querySelector("#inv-pick-pack").value;
+          const res = st.unpackEquipmentPack(pkId, prof);
+          if (res && res.ok) {
+            playSfx("unlock");
+            sh.closeDialog();
+            sh.renderHeaderAndChrome();
+            render(prof, container);
+            toast(`${res.packDef.icon} <strong>${esc(res.container.name)}</strong> criado como recipiente com ${res.items.length} tipos de item!`);
+          }
         };
       } else if (mode === "tool") {
         box.innerHTML = `
           <label for="inv-pick-tool" class="mini-label" style="display:block;">Ferramenta ou Instrumento Musical:
-            <select id="inv-pick-tool" name="invAddTool" style="width:100%; margin-top:0.2rem;">
+            <select id="inv-pick-tool" style="width:100%; margin-top:0.2rem;">
               ${toolsAll.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${t.costPo || 10} po • ${t.weightKg || 1} kg)</option>`).join("")}
             </select>
           </label>
@@ -454,26 +663,19 @@
           if (!t) return;
           const isInst = String(t.id).startsWith("inst_");
           addItem({
-            name: t.name,
-            category: "tool",
-            subType: isInst ? "instrument" : "tool",
-            toolId: isInst ? null : t.id,
-            instrumentId: isInst ? t.id : null,
-            qty: 1,
-            weightKg: Number(t.weightKg) || 1,
-            valuePo: Number(t.costPo) || 10,
-            desc: t.desc || (isInst ? "Instrumento Musical físico." : "Ferramenta de ofício (habilita Bancada correspondente).")
+            name: t.name, category: "tool", subType: isInst ? "instrument" : "tool",
+            toolId: isInst ? null : t.id, instrumentId: isInst ? t.id : null,
+            qty: 1, weightKg: Number(t.weightKg) || 1, valuePo: Number(t.costPo) || 10,
+            desc: t.desc || (isInst ? "Instrumento Musical físico." : "Ferramenta de ofício.")
           }, prof);
-          playSfx("coin");
-          sh.closeDialog();
-          render(prof, container);
-          toast(`🛠️ <strong>${esc(t.name)}</strong> guardado no Inventário!`);
+          playSfx("coin"); sh.closeDialog(); sh.renderHeaderAndChrome(); render(prof, container);
+          toast(`🛠️ <strong>${esc(t.name)}</strong> guardado!`);
         };
       } else if (mode === "gear") {
         box.innerHTML = `
-          <label for="inv-pick-gear" class="mini-label" style="display:block;">Equipamento de Aventura (PHB 2024):
-            <select id="inv-pick-gear" name="invAddGear" style="width:100%; margin-top:0.2rem;">
-              ${gearAll.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} (${g.costPo} po • ${g.weightKg} kg)</option>`).join("")}
+          <label for="inv-pick-gear" class="mini-label" style="display:block;">Equipamento de Aventura &amp; Vestimentas:
+            <select id="inv-pick-gear" style="width:100%; margin-top:0.2rem;">
+              ${gearAll.map((g) => `<option value="${esc(g.id)}">${g.category === "clothing" ? "🧥 " : ""}${esc(g.name)} (${g.costPo} po • ${g.weightKg} kg)</option>`).join("")}
             </select>
           </label>
           <div style="text-align:right; margin-top:0.75rem;">
@@ -483,41 +685,40 @@
           const gid = box.querySelector("#inv-pick-gear").value;
           const g = gearAll.find((x) => x.id === gid);
           if (!g) return;
+          const isCloth = g.category === "clothing" || (econ && econ.isClothingItem(g));
           addItem({
             name: g.name,
-            category: norm(g.name).includes("pocao") || norm(g.name).includes("antitoxina") || norm(g.name).includes("acido") || norm(g.name).includes("fogo") ? "consumable" : "quest",
-            qty: 1,
-            weightKg: Number(g.weightKg) || 0.5,
-            valuePo: Number(g.costPo) || 1,
-            desc: g.desc || ""
+            category: isCloth ? "clothing" : (norm(g.name).includes("pocao") || norm(g.name).includes("antitoxina") || norm(g.name).includes("acido") || norm(g.name).includes("fogo") ? "consumable" : "quest"),
+            qty: 1, weightKg: Number(g.weightKg) || 0.5, valuePo: Number(g.costPo) || 1,
+            nonStackable: isCloth, desc: g.desc || ""
           }, prof);
-          playSfx("coin");
-          sh.closeDialog();
-          render(prof, container);
+          playSfx("coin"); sh.closeDialog(); render(prof, container);
           toast(`🎒 <strong>${esc(g.name)}</strong> adicionado!`);
         };
       } else {
         box.innerHTML = `
           <div class="field-pair">
-            <label for="inv-c-name">Nome do Item *<input type="text" id="inv-c-name" name="invCustomName" placeholder="Ex.: Chave de Prata"></label>
+            <label for="inv-c-name">Nome do Item *<input type="text" id="inv-c-name" placeholder="Ex.: Robe de Mago, Chave de Prata"></label>
             <label for="inv-c-cat">Categoria
-              <select id="inv-c-cat" name="invCustomCat">
+              <select id="inv-c-cat">
                 <option value="quest">Geral / Missão</option>
+                <option value="clothing">🧥 Roupas &amp; Vestes (Robe/Capa/Manto)</option>
                 <option value="consumable">Consumível / Poção</option>
                 <option value="weapon">Arma</option>
                 <option value="armor">Armadura / Escudo</option>
+                <option value="focus">Foco de Conjuração</option>
                 <option value="tool">Ferramenta / Kit</option>
                 <option value="ammo">Munição / Pólvora</option>
               </select>
             </label>
           </div>
           <div class="three-col-layout" style="margin-top:0.45rem;">
-            <label for="inv-c-qty" class="mini-label">Qtd.<input type="number" id="inv-c-qty" name="invCustomQty" min="1" value="1" style="width:100%;"></label>
-            <label for="inv-c-kg" class="mini-label">Peso (kg)<input type="number" id="inv-c-kg" name="invCustomKg" min="0" step="0.1" value="0.5" style="width:100%;"></label>
-            <label for="inv-c-po" class="mini-label">Valor (po)<input type="number" id="inv-c-po" name="invCustomPo" min="0" step="0.5" value="1" style="width:100%;"></label>
+            <label for="inv-c-qty" class="mini-label">Qtd.<input type="number" id="inv-c-qty" min="1" value="1" style="width:100%;"></label>
+            <label for="inv-c-kg" class="mini-label">Peso (kg)<input type="number" id="inv-c-kg" min="0" step="0.1" value="0.5" style="width:100%;"></label>
+            <label for="inv-c-po" class="mini-label">Valor (po)<input type="number" id="inv-c-po" min="0" step="0.5" value="1" style="width:100%;"></label>
           </div>
           <label for="inv-c-desc" class="mini-label" style="display:block; margin-top:0.45rem;">Descrição
-            <input type="text" id="inv-c-desc" name="invCustomDesc" placeholder="Efeito, notas ou origem..." style="width:100%; margin-top:0.2rem;">
+            <input type="text" id="inv-c-desc" placeholder="Efeito, notas ou origem..." style="width:100%; margin-top:0.2rem;">
           </label>
           <div style="text-align:right; margin-top:0.75rem;">
             <button type="button" id="btn-inv-confirm-custom" class="btn btn-gold">+ Salvar Item</button>
@@ -525,17 +726,16 @@
         box.querySelector("#btn-inv-confirm-custom").onclick = () => {
           const name = box.querySelector("#inv-c-name").value.trim();
           if (!name) { toast("⚠️ Informe o nome do item."); return; }
+          const cat = box.querySelector("#inv-c-cat").value;
           addItem({
-            name,
-            category: box.querySelector("#inv-c-cat").value,
+            name, category: cat,
             qty: Math.max(1, parseInt(box.querySelector("#inv-c-qty").value, 10) || 1),
             weightKg: Math.max(0, Number(box.querySelector("#inv-c-kg").value) || 0),
             valuePo: Math.max(0, Number(box.querySelector("#inv-c-po").value) || 0),
+            nonStackable: cat === "clothing",
             desc: box.querySelector("#inv-c-desc").value.trim()
           }, prof);
-          playSfx("coin");
-          sh.closeDialog();
-          render(prof, container);
+          playSfx("coin"); sh.closeDialog(); render(prof, container);
           toast(`📦 <strong>${esc(name)}</strong> adicionado!`);
         };
       }
@@ -548,38 +748,188 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO
+     6. SUB-ABA: MERCADO DE VIAGEM (±50% FIXO)
+     -------------------------------------------------------------------------- */
+  function renderTravelMarketSub(prof, inv, body, rootContainer) {
+    const econ = getEconomy();
+    const st = getStore();
+    const sh = getShell();
+    const catalog = econ && typeof econ.getMundaneShopCatalog === "function" ? econ.getMundaneShopCatalog() : [];
+    const groups = ["ALL"].concat(Array.from(new Set(catalog.map((c) => c.shopGroup))));
+    const buyMult = (econ && econ.TRAVEL_MARKET_BUY_MULT) || 1.5;
+    const sellMult = (econ && econ.TRAVEL_MARKET_SELL_MULT) || 0.5;
+    const totalGold = getTotalGoldPo(prof);
+    const q = norm(ui.marketSearch);
+
+    const filteredBuy = catalog.filter((c) => {
+      if (ui.marketGroup !== "ALL" && c.shopGroup !== ui.marketGroup) return false;
+      if (q && !norm(`${c.name} ${c.shopGroup} ${c.subGroup} ${c.desc}`).includes(q)) return false;
+      return true;
+    });
+
+    const sellableItems = inv.items.filter((it) => {
+      if (!it || (Number(it.qty) || 0) <= 0) return false;
+      if (q && !norm(`${it.name} ${it.desc || ""}`).includes(q)) return false;
+      return true;
+    });
+
+    body.innerHTML = `
+      <div class="parchment-box">
+        <div class="box-header">
+          <div>
+            <h3>🛒 Mercado de Viagem (Conveniência em Estrada)</h3>
+            <p class="muted-note" style="margin:0.15rem 0 0;">Taxas fixas: <strong>Compra +50%</strong> • <strong>Venda −50%</strong> do valor de tabela.</p>
+          </div>
+          <div class="segmented">
+            <button type="button" class="seg-btn ${ui.marketMode === "buy" ? "active" : ""}" data-mkt-mode="buy">🛍️ Comprar (+50%)</button>
+            <button type="button" class="seg-btn ${ui.marketMode === "sell" ? "active" : ""}" data-mkt-mode="sell">💰 Vender (−50%)</button>
+          </div>
+        </div>
+
+        <div class="shelf-controls-row" style="margin-bottom:0.5rem;">
+          <input type="text" id="mkt-search-inp" placeholder="🔍 Buscar no Mercado de Viagem..." value="${esc(ui.marketSearch)}">
+          ${ui.marketMode === "buy" ? `
+            <select id="mkt-group-sel">
+              ${groups.map((g) => `<option value="${esc(g)}" ${ui.marketGroup === g ? "selected" : ""}>${g === "ALL" ? `Todas Categorias (${catalog.length})` : esc(g)}</option>`).join("")}
+            </select>` : `<span class="badge badge-gold">Saldo: ${fmtPo(totalGold)}</span>`}
+        </div>
+
+        ${ui.marketMode === "buy" ? `
+          <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:420px; overflow-y:auto;">
+            ${filteredBuy.slice(0, 100).map((cat) => {
+              const tablePo = Number(cat.costPo) || 0;
+              const buyPo = Math.round(tablePo * buyMult * 100) / 100;
+              const canBuy = canAffordPo(buyPo, prof);
+              return `
+                <div class="vault-item" style="margin:0; gap:0.5rem;">
+                  <div style="min-width:0; flex:1;">
+                    <strong>${esc(cat.name)}</strong> <span class="badge badge-ink" style="font-size:0.68rem;">${esc(cat.shopGroup)}</span>
+                    <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")} • Tabela: ${fmtPo(tablePo)} • ${cat.weightKg || 0} kg</div>
+                  </div>
+                  <button type="button" class="btn btn-sm ${canBuy ? "btn-emerald" : "btn-ink"}" data-mkt-buy="${esc(cat.id)}" ${!canBuy ? "disabled" : ""}>🛒 ${fmtPo(buyPo)}</button>
+                </div>`;
+            }).join("")}
+          </div>
+        ` : `
+          <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:420px; overflow-y:auto;">
+            ${sellableItems.length ? sellableItems.map((it) => {
+              const unitVal = Math.max(0, Number(it.valuePo) || 0);
+              const sellUnit = Math.round(unitVal * sellMult * 100) / 100;
+              const sellAll = Math.round(sellUnit * (Number(it.qty) || 1) * 100) / 100;
+              return `
+                <div class="vault-item" style="margin:0; gap:0.5rem;">
+                  <div style="min-width:0; flex:1;">
+                    <strong>${it.equipped ? "⚔️ " : ""}${it.qty}× ${esc(it.name)}</strong>
+                    <div class="muted-note" style="font-size:0.75rem;">Tabela: ${fmtPo(unitVal)} → Venda (−50%): <strong>${fmtPo(sellUnit)}</strong></div>
+                  </div>
+                  <div class="inline-controls">
+                    ${unitVal <= 0
+                      ? `<span class="badge badge-ink">Sem valor</span>`
+                      : (it.equipped
+                          ? `<button type="button" class="btn btn-ink btn-sm" disabled>🔒 Equipado</button>`
+                          : `
+                            ${it.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-mkt-sell-one="${esc(it.id)}">Vender 1 (+${fmtPo(sellUnit)})</button>` : ""}
+                            <button type="button" class="btn btn-gold btn-sm" data-mkt-sell-all="${esc(it.id)}">💰 +${fmtPo(sellAll)}</button>
+                          `)}
+                  </div>
+                </div>`;
+            }).join("") : `<div class="muted-note" style="text-align:center; padding:1rem;">Nenhum item para venda.</div>`}
+          </div>`}
+      </div>`;
+
+    body.querySelectorAll("[data-mkt-mode]").forEach((b) => { b.onclick = () => { ui.marketMode = b.dataset.mktMode; playSfx("click"); render(prof, rootContainer); }; });
+    const mSearch = body.querySelector("#mkt-search-inp");
+    if (mSearch) {
+      mSearch.oninput = (e) => {
+        ui.marketSearch = e.target.value;
+        renderTravelMarketSub(prof, inv, body, rootContainer);
+        const again = body.querySelector("#mkt-search-inp");
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      };
+    }
+    const mGrp = body.querySelector("#mkt-group-sel");
+    if (mGrp) mGrp.onchange = (e) => { ui.marketGroup = e.target.value; renderTravelMarketSub(prof, inv, body, rootContainer); };
+
+    body.querySelectorAll("[data-mkt-buy]").forEach((btn) => {
+      btn.onclick = () => {
+        const cat = catalog.find((c) => c.id === btn.dataset.mktBuy);
+        if (!cat) return;
+        const buyPo = Math.round((Number(cat.costPo) || 0) * buyMult * 100) / 100;
+        const paid = spendPo(buyPo, prof, `Mercado de Viagem: ${cat.name}`);
+        if (!paid || !paid.ok) { playSfx("jam"); toast(`⚠️ ${esc((paid && paid.reason) || "Saldo insuficiente.")}`); return; }
+        const itemObj = econ && typeof econ.buildInventoryItemFromCatalog === "function"
+          ? econ.buildInventoryItemFromCatalog(cat, 1)
+          : { name: cat.name, category: cat.invCategory || "quest", qty: Number(cat.packQty) || 1, weightKg: Number(cat.weightKg) || 0.5, valuePo: Number(cat.costPo) || 0, desc: cat.desc || "" };
+        addItem(itemObj, prof);
+        playSfx("coin");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
+        toast(`🛒 Comprou <strong>${esc(cat.name)}</strong> por <strong>${fmtPo(buyPo)}</strong>!`);
+      };
+    });
+
+    const doSell = (itemId, qtyToSell) => {
+      const it = inv.items.find((x) => x && x.id === itemId);
+      if (!it || it.equipped) return;
+      const qSell = Math.min(Number(it.qty) || 1, Math.max(1, qtyToSell));
+      const gainPo = Math.round((Number(it.valuePo) || 0) * sellMult * qSell * 100) / 100;
+      if (gainPo <= 0) return;
+      if (econ && typeof econ.addMoney === "function") econ.addMoney(gainPo, "po", { profile: prof, reason: "travel_market:sell", label: `Venda: ${qSell}× ${it.name}` });
+      else addCurrency({ po: Math.floor(gainPo) }, prof);
+      it.qty = (Number(it.qty) || 1) - qSell;
+      if (it.qty <= 0) inv.items = inv.items.filter((x) => x && x.id !== it.id);
+      st.save("travel_market:sell");
+      playSfx("coin");
+      if (sh) sh.renderHeaderAndChrome();
+      render(prof, rootContainer);
+      toast(`💰 Vendeu <strong>${qSell}× ${esc(it.name)}</strong> por <strong>+${fmtPo(gainPo)}</strong>!`);
+    };
+
+    body.querySelectorAll("[data-mkt-sell-one]").forEach((b) => { b.onclick = () => doSell(b.dataset.mktSellOne, 1); });
+    body.querySelectorAll("[data-mkt-sell-all]").forEach((b) => {
+      b.onclick = () => { const it = inv.items.find((x) => x && x.id === b.dataset.mktSellAll); if (it) doSell(it.id, Number(it.qty) || 1); };
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     7. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v5.0)
      -------------------------------------------------------------------------- */
   function render(prof, container) {
     const st = getStore();
     const sh = getShell();
+    const qr = getQr();
+    const econ = getEconomy();
     const venApi = getVenenos();
     const hubBan = getHubBan();
     const matApi = getMats();
     if (!prof || !container || !st) return;
 
     const inv = ensureInventory(prof);
+    syncLoadoutFromEquipped(prof);
     const weight = computeWeightSummary(prof);
     const totalPo = getTotalGoldPo(prof);
+    const totalOrbs = econ && typeof econ.getTotalOrbsCount === "function" ? econ.getTotalOrbsCount(prof) : 0;
     const illegalAudit = (venApi && typeof venApi.auditIllegalPossession === "function")
       ? venApi.auditIllegalPossession(prof)
       : { hasIllegal: false };
 
     container.innerHTML = `
-      <!-- CABEÇALHO ECONÔMICO & BARRA DE CARGA REAL -->
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header">
           <div>
-            <h2>🎒 Inventário Unificado &amp; Estoques</h2>
+            <h2>🎒 Inventário Unificado &amp; Mercado de Viagem</h2>
             <div class="tag-list" style="margin-top:0.2rem;">
-              <span class="badge ${weight.overloaded ? "badge-wax" : "badge-emerald"}">⚖️ Carga: ${weight.currentKg} / ${weight.maxKg} kg (${weight.pct}%)</span>
-              <span class="badge badge-ink">Itens: ${weight.itemsKg} kg • Moedas: ${weight.coinsKg} kg</span>
-              <span class="badge badge-gold">💰 ${totalPo.toLocaleString("pt-BR")} po</span>
+              <span class="badge ${weight.overloaded ? "badge-wax" : "badge-emerald"}">⚖️ Carga: ${weight.currentKg} / ${weight.maxKg} kg (${weight.pct}%)${weight.powerfulBuild ? " • ×2 Porte" : ""}</span>
+              <span class="badge badge-ink">Itens/Pacotes: ${weight.itemsKg} kg • Moedas: ${weight.coinsKg} kg</span>
+              <span class="badge badge-gold">💰 ${fmtPo(totalPo)}</span>
+              ${totalOrbs > 0 ? `<span class="badge badge-arcane">🔮 ${totalOrbs} Orbe(s)</span>` : ""}
             </div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-inv-gold" class="btn btn-gold btn-sm">💰 5 Moedas</button>
-            <button type="button" id="btn-inv-add" class="btn btn-wax btn-sm">+ Adicionar Item</button>
+            <button type="button" id="btn-inv-xfer" class="btn btn-ink btn-sm">🤝 Enviar QR</button>
+            <button type="button" id="btn-inv-scan-qr" class="btn btn-ink btn-sm">📷 Receber QR</button>
+            <button type="button" id="btn-inv-add" class="btn btn-wax btn-sm">+ Adicionar Item / Pacote</button>
           </div>
         </div>
 
@@ -599,9 +949,10 @@
 
         <div class="segmented wrap">
           <button type="button" class="seg-btn ${ui.activeSub === "itens" ? "active" : ""}" data-inv-sub="itens">📦 Itens (${inv.items.length})</button>
-          <button type="button" class="seg-btn ${ui.activeSub === "ramos" ? "active" : ""}" data-inv-sub="ramos">🌿 Bolsa de Ramos</button>
-          <button type="button" class="seg-btn ${ui.activeSub === "estoque" ? "active" : ""}" data-inv-sub="estoque">💎 Matérias-Primas &amp; Orbes</button>
-          <button type="button" class="seg-btn ${ui.activeSub === "recipientes" ? "active" : ""}" data-inv-sub="recipientes">🎒 Recipientes (${inv.containers.length})</button>
+          <button type="button" class="seg-btn ${ui.activeSub === "mercado" ? "active" : ""}" data-inv-sub="mercado">🛒 Mercado (±50%)</button>
+          <button type="button" class="seg-btn ${ui.activeSub === "ramos" ? "active" : ""}" data-inv-sub="ramos">🌿 Ramos</button>
+          <button type="button" class="seg-btn ${ui.activeSub === "estoque" ? "active" : ""}" data-inv-sub="estoque">🔮 Orbes (${totalOrbs}) &amp; Matérias</button>
+          <button type="button" class="seg-btn ${ui.activeSub === "recipientes" ? "active" : ""}" data-inv-sub="recipientes">🎒 Recipientes &amp; Pacotes (${inv.containers.length})</button>
         </div>
       </div>
 
@@ -609,6 +960,8 @@
     `;
 
     container.querySelector("#btn-inv-gold").onclick = () => { if (sh) sh.openGoldModal(); };
+    container.querySelector("#btn-inv-xfer").onclick = () => openTransferQrModal(prof, container);
+    container.querySelector("#btn-inv-scan-qr").onclick = () => { if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal(); };
     container.querySelector("#btn-inv-add").onclick = () => openAddItemModal(prof, container);
     container.querySelectorAll("[data-inv-sub]").forEach((b) => {
       b.onclick = () => { ui.activeSub = b.dataset.invSub; playSfx("click"); render(prof, container); };
@@ -616,6 +969,7 @@
 
     const body = container.querySelector("#inv-sub-body");
     if (ui.activeSub === "itens") renderItemsSub(prof, inv, body, container);
+    else if (ui.activeSub === "mercado") renderTravelMarketSub(prof, inv, body, container);
     else if (ui.activeSub === "ramos") renderRamosSub(prof, inv, body, container, hubBan);
     else if (ui.activeSub === "estoque") renderEstoqueSub(prof, inv, body, container, matApi);
     else renderRecipientesSub(prof, inv, body, container);
@@ -623,6 +977,7 @@
 
   function renderItemsSub(prof, inv, body, rootContainer) {
     const st = getStore();
+    const sh = getShell();
     const nowHrs = (global.LIVRO_ALMA_TIME && typeof global.LIVRO_ALMA_TIME.getTotalHours === "function")
       ? global.LIVRO_ALMA_TIME.getTotalHours()
       : 0;
@@ -640,18 +995,18 @@
     });
 
     const contMap = {};
-    inv.containers.forEach((c) => { contMap[c.id] = c.name; });
+    inv.containers.forEach((c) => { contMap[c.id] = `${c.icon || "🎒"} ${c.name}`; });
 
     body.innerHTML = `
       <div class="parchment-box">
         <div class="shelf-controls-row">
-          <input type="text" id="inv-search-inp" name="inventorySearch" placeholder="🔍 Filtrar itens por nome ou material..." value="${esc(ui.search)}">
-          <select id="inv-cat-sel" name="inventoryCategoryFilter" aria-label="Filtrar categoria">
+          <input type="text" id="inv-search-inp" placeholder="🔍 Filtrar itens por nome ou material..." value="${esc(ui.search)}">
+          <select id="inv-cat-sel">
             ${Object.keys(CATEGORY_META).map((k) => `<option value="${k}" ${ui.catFilter === k ? "selected" : ""}>${CATEGORY_META[k].icon} ${CATEGORY_META[k].label}</option>`).join("")}
           </select>
-          <select id="inv-cont-sel" name="inventoryContainerFilter" aria-label="Filtrar recipiente">
-            <option value="all">Todos Recipientes</option>
-            ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${ui.contFilter === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+          <select id="inv-cont-sel">
+            <option value="all">Todos Recipientes (${inv.containers.length})</option>
+            ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${ui.contFilter === c.id ? "selected" : ""}>${esc(c.icon || "🎒")} ${esc(c.name)}${c.isPackContainer ? " [Pacote]" : ""}</option>`).join("")}
           </select>
         </div>
 
@@ -659,51 +1014,53 @@
           <div style="display:flex; flex-direction:column; gap:0.42rem;">
             ${filtered.map((it) => {
               const cat = classifyItemCategory(it);
-              const canEquip = ["weapon", "armor", "focus"].includes(cat);
+              const canEquip = ["weapon", "armor", "focus", "clothing"].includes(cat);
               const expRem = it.expiresAtTotalHours != null ? Math.round(it.expiresAtTotalHours - nowHrs) : null;
               const isExpired = expRem != null && expRem <= 0;
               return `
-                <div class="feature-card" style="border-left-color:${it.isIllegal ? "var(--wax)" : (it.equipped ? "var(--emerald)" : "var(--gold)")};">
+                <div class="feature-card" style="border-left-color:${it.isIllegal ? "var(--wax)" : (it.equipped ? "var(--emerald)" : (cat === "clothing" ? "var(--arcane)" : "var(--gold)"))};">
                   <div class="box-header" style="margin-bottom:0.15rem;">
                     <div>
-                      <strong>${it.equipped ? "✅ " : ""}${it.isIllegal ? "☠️ " : ""}${esc(it.name)}</strong>
+                      <strong>${it.equipped ? "✅ " : ""}${cat === "clothing" ? "🧥 " : ""}${it.isIllegal ? "☠️ " : ""}${esc(it.name)}</strong>
                       <span class="badge badge-ink">×${it.qty}</span>
                       <span class="badge badge-ink">⚖️ ${Math.round((Number(it.weightKg) || 0) * (Number(it.qty) || 1) * 100) / 100} kg</span>
                       ${it.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
                       ${expRem != null ? `<span class="badge ${isExpired ? "badge-wax" : "badge-gold"}">${isExpired ? "⚠️ Estragado" : `⏳ ${expRem}h`}</span>` : ""}
                     </div>
                     <div class="inline-controls wrap">
-                      ${canEquip ? `<button type="button" class="btn btn-sm ${it.equipped ? "btn-emerald" : "btn-gold"}" data-equip-id="${esc(it.id)}">${it.equipped ? "Guard." : "⚔️ Equipar"}</button>` : ""}
+                      ${canEquip ? `<button type="button" class="btn btn-sm ${it.equipped ? "btn-emerald" : "btn-gold"}" data-equip-id="${esc(it.id)}">${it.equipped ? "Guard." : (cat === "clothing" ? "🧥 Vestir" : "⚔️ Equipar")}</button>` : ""}
                       <button type="button" class="btn btn-ink btn-sm" data-qty-dec="${esc(it.id)}">−</button>
                       <button type="button" class="btn btn-ink btn-sm" data-qty-inc="${esc(it.id)}">+</button>
-                      <button type="button" class="btn btn-wax btn-sm" data-del-item="${esc(it.id)}" title="Descartar item">🗑️</button>
+                      <button type="button" class="btn btn-wax btn-sm" data-del-item="${esc(it.id)}" title="Descartar">🗑️</button>
                     </div>
                   </div>
                   ${it.desc ? `<div style="font-size:0.79rem;">${esc(it.desc)}</div>` : ""}
                   <div class="inline-controls wrap" style="margin-top:0.2rem; justify-content:space-between;">
-                    <span class="muted-note" style="font-size:0.74rem;">Local: <strong>${esc(contMap[it.containerId] || "Mochila")}</strong>${it.valuePo ? ` • Valor unit.: ${it.valuePo} po` : ""}</span>
-                    <select id="inv-mv-${esc(it.id)}" name="invMove_${esc(it.id)}" data-move-item="${esc(it.id)}" style="padding:0.15rem 0.35rem; font-size:0.74rem;">
+                    <span class="muted-note" style="font-size:0.74rem;">Local: <strong>${esc(contMap[it.containerId] || "🎒 Mochila")}</strong>${it.valuePo ? ` • Tabela: ${fmtPo(it.valuePo)}` : ""}</span>
+                    <select id="inv-mv-${esc(it.id)}" data-move-item="${esc(it.id)}" style="padding:0.15rem 0.35rem; font-size:0.74rem;">
                       ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${(it.containerId || "cont_mochila") === c.id ? "selected" : ""}>Mover p/ ${esc(c.name)}</option>`).join("")}
                     </select>
                   </div>
                 </div>`;
             }).join("")}
           </div>` : `<div class="muted-note" style="text-align:center; padding:1rem;">Nenhum item encontrado neste filtro.</div>`}
-      </div>
-    `;
+      </div>`;
 
-    body.querySelector("#inv-search-inp").oninput = (e) => { ui.search = e.target.value; render(prof, rootContainer); };
-    body.querySelector("#inv-cat-sel").onchange = (e) => { ui.catFilter = e.target.value; render(prof, rootContainer); };
-    body.querySelector("#inv-cont-sel").onchange = (e) => { ui.contFilter = e.target.value; render(prof, rootContainer); };
-
-    body.querySelectorAll("[data-equip-id]").forEach((b) => {
-      b.onclick = () => { equipInventoryItem(prof, b.dataset.equipId); render(prof, rootContainer); };
-    });
-    body.querySelectorAll("[data-qty-inc]").forEach((b) => {
-      b.onclick = () => {
-        const it = inv.items.find((x) => x && x.id === b.dataset.qtyInc);
-        if (it) { it.qty = (Number(it.qty) || 1) + 1; st.save("inventory:qty"); render(prof, rootContainer); }
+    const sInp = body.querySelector("#inv-search-inp");
+    if (sInp) {
+      sInp.oninput = (e) => {
+        ui.search = e.target.value;
+        renderItemsSub(prof, inv, body, rootContainer);
+        const again = body.querySelector("#inv-search-inp");
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
       };
+    }
+    body.querySelector("#inv-cat-sel").onchange = (e) => { ui.catFilter = e.target.value; renderItemsSub(prof, inv, body, rootContainer); };
+    body.querySelector("#inv-cont-sel").onchange = (e) => { ui.contFilter = e.target.value; renderItemsSub(prof, inv, body, rootContainer); };
+
+    body.querySelectorAll("[data-equip-id]").forEach((b) => { b.onclick = () => { equipInventoryItem(prof, b.dataset.equipId); render(prof, rootContainer); }; });
+    body.querySelectorAll("[data-qty-inc]").forEach((b) => {
+      b.onclick = () => { const it = inv.items.find((x) => x && x.id === b.dataset.qtyInc); if (it) { it.qty = (Number(it.qty) || 1) + 1; st.save("inventory:qty"); render(prof, rootContainer); } };
     });
     body.querySelectorAll("[data-qty-dec]").forEach((b) => {
       b.onclick = () => {
@@ -711,25 +1068,20 @@
         if (it) {
           it.qty = (Number(it.qty) || 1) - 1;
           if (it.qty <= 0) inv.items = inv.items.filter((x) => x && x.id !== it.id);
-          st.save("inventory:qty");
-          render(prof, rootContainer);
+          syncLoadoutFromEquipped(prof); st.save("inventory:qty"); st.notifyVitalsRecalc(prof, "inventory:qty");
+          if (sh) sh.renderHeaderAndChrome(); render(prof, rootContainer);
         }
       };
     });
     body.querySelectorAll("[data-del-item]").forEach((b) => {
       b.onclick = () => {
         inv.items = inv.items.filter((x) => x && x.id !== b.dataset.delItem);
-        st.save("inventory:del");
-        if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "inventory:del");
-        playSfx("click");
-        render(prof, rootContainer);
+        syncLoadoutFromEquipped(prof); st.save("inventory:del"); st.notifyVitalsRecalc(prof, "inventory:del");
+        playSfx("click"); if (sh) sh.renderHeaderAndChrome(); render(prof, rootContainer);
       };
     });
     body.querySelectorAll("[data-move-item]").forEach((sel) => {
-      sel.onchange = () => {
-        const it = inv.items.find((x) => x && x.id === sel.dataset.moveItem);
-        if (it) { it.containerId = sel.value; st.save("inventory:move"); render(prof, rootContainer); }
-      };
+      sel.onchange = () => { const it = inv.items.find((x) => x && x.id === sel.dataset.moveItem); if (it) { it.containerId = sel.value; st.save("inventory:move"); render(prof, rootContainer); } };
     });
   }
 
@@ -738,22 +1090,19 @@
     const visibleBranches = (hubBan && typeof hubBan.getVisibleHerbBranches === "function")
       ? hubBan.getVisibleHerbBranches(prof)
       : [
-          { id: "amarelo", name: "Ramo Amarelo", color: "#e6c229", pricePo: 5 },
-          { id: "verde", name: "Ramo Verde", color: "#3aa655", pricePo: 5 },
-          { id: "laranja", name: "Ramo Laranja", color: "#e67e22", pricePo: 5 },
-          { id: "roxo", name: "Ramo Roxo", color: "#8e44ad", pricePo: 5 },
+          { id: "amarelo",  name: "Ramo Amarelo",  color: "#e6c229", pricePo: 5 },
+          { id: "verde",    name: "Ramo Verde",    color: "#3aa655", pricePo: 5 },
+          { id: "laranja",  name: "Ramo Laranja",  color: "#e67e22", pricePo: 5 },
+          { id: "roxo",     name: "Ramo Roxo",     color: "#8e44ad", pricePo: 5 },
           { id: "vermelho", name: "Ramo Vermelho", color: "#c0392b", pricePo: 50 },
-          { id: "azul", name: "Ramo Azul", color: "#2980b9", pricePo: 50 },
-          { id: "branco", name: "Ramo Branco", color: "#ecf0f1", pricePo: 150 },
-          { id: "preto", name: "Ramo Preto", color: "#2c2c34", pricePo: 150 }
+          { id: "azul",     name: "Ramo Azul",     color: "#2980b9", pricePo: 50 },
+          { id: "branco",   name: "Ramo Branco",   color: "#ecf0f1", pricePo: 150 },
+          { id: "preto",    name: "Ramo Preto",    color: "#2c2c34", pricePo: 150 }
         ];
 
     body.innerHTML = `
       <div class="parchment-box">
-        <div class="box-header">
-          <h3>🌿 Bolsa de Ramos Herbáceos</h3>
-          <span class="badge badge-emerald">Usados em Herbalismo, Venenos, Bombas, Cozinha &amp; Xamã</span>
-        </div>
+        <div class="box-header"><h3>🌿 Bolsa de Ramos Herbáceos</h3><span class="badge badge-emerald">Usados nas Bancadas</span></div>
         <div class="card-grid">
           ${visibleBranches.map((b) => {
             const qty = Math.max(0, parseInt(inv.herbs[b.id], 10) || 0);
@@ -772,52 +1121,85 @@
               </div>`;
           }).join("")}
         </div>
-      </div>
-    `;
+      </div>`;
 
     body.querySelectorAll("[data-herb-adj]").forEach((btn) => {
       btn.onclick = () => {
         const [id, dStr] = btn.dataset.herbAdj.split(":");
         inv.herbs[id] = Math.max(0, (parseInt(inv.herbs[id], 10) || 0) + parseInt(dStr, 10));
-        st.save("inventory:herbs");
-        playSfx("click");
-        render(prof, rootContainer);
+        st.save("inventory:herbs"); playSfx("click"); render(prof, rootContainer);
       };
     });
   }
 
+  /* --------------------------------------------------------------------------
+     8. SUB-ABA: ORBES DE ESSÊNCIA TIPADOS (5×13) & MATÉRIAS-PRIMAS
+     -------------------------------------------------------------------------- */
   function renderEstoqueSub(prof, inv, body, rootContainer, matApi) {
     const st = getStore();
-    const allMats = (matApi && Array.isArray(matApi.LIST)) ? matApi.LIST : [];
+    const econ = getEconomy();
+    const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    const unlockedIds = (prof.character && Array.isArray(prof.character.unlockedMaterialIds)) ? prof.character.unlockedMaterialIds : [];
+    const allMats = (matApi && Array.isArray(matApi.LIST))
+      ? matApi.LIST.filter((m) => isGm || m.tier === "D" || m.tier === "C" || unlockedIds.includes(m.id))
+      : [];
     const ownedMatKeys = Object.keys(inv.rawMaterials || {}).filter((k) => (parseInt(inv.rawMaterials[k], 10) || 0) > 0);
+
+    const orbTiers = econ ? econ.ORB_ORDER : ["comum", "incomum", "raro", "muito_raro", "lendario"];
+    const orbMeta = econ ? econ.ORB_META : {};
+    const orbCats = econ ? econ.ORB_CATEGORY_ORDER : ["universal"];
+    const orbCatMeta = econ ? econ.ORB_CATEGORIES : {};
+    const ownedOrbs = econ && typeof econ.getOwnedOrbsList === "function" ? econ.getOwnedOrbsList(prof) : [];
 
     body.innerHTML = `
       <div class="two-col-layout">
+        <!-- ORBES TIPADOS (5 RARIDADES × 13 SUBTIPOS) -->
         <div class="parchment-box">
           <div class="box-header">
-            <h3>🔮 Orbes de Essência (Encantamento 1× na Oficina)</h3>
+            <h3>🔮 Orbes de Essência Tipados (5 × 13)</h3>
+            <span class="badge badge-arcane">${ownedOrbs.reduce((s, o) => s + o.qty, 0)} na bolsa</span>
           </div>
-          <p class="muted-note" style="margin-bottom:0.45rem;">Consumir 1 Orbe na Oficina NPC elimina o multiplicador de 3× em moedas ao encantar equipamentos.</p>
-          ${ORB_TIERS.map((o) => {
-            const q = getOrbStockCount(o.id, prof);
-            return `
-              <div class="vault-item">
-                <span><span class="badge ${o.badge}">${esc(o.label)}</span></span>
-                <div class="inline-controls">
-                  <strong>×${q}</strong>
-                  <button type="button" class="btn btn-ink btn-sm" data-orb-adj="${o.id}:-1" ${q <= 0 ? "disabled" : ""}>−1</button>
-                  <button type="button" class="btn btn-emerald btn-sm" data-orb-adj="${o.id}:+1">+1</button>
-                </div>
-              </div>`;
-          }).join("")}
+          <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.5rem;">
+            Cada equipamento só aceita Orbe da <strong>própria categoria</strong> (ex.: Escudo → Escudos, Robe/Capa → Roupas) ou um <strong>🌟 Universal</strong>. Usar 1 Orbe na Oficina elimina o multiplicador 3× em ouro.
+          </p>
+
+          <div class="inline-controls wrap" style="margin-bottom:0.55rem; gap:0.35rem;">
+            <select id="inv-orb-tier-sel" style="flex:1; min-width:120px;">
+              ${orbTiers.map((t) => `<option value="${t}" ${ui.addOrbTier === t ? "selected" : ""}>${esc((orbMeta[t] && orbMeta[t].name) || t)}</option>`).join("")}
+            </select>
+            <select id="inv-orb-cat-sel" style="flex:1; min-width:140px;">
+              ${orbCats.map((c) => {
+                const cm = orbCatMeta[c] || { icon: "🔮", label: c };
+                return `<option value="${c}" ${ui.addOrbCat === c ? "selected" : ""}>${cm.icon} ${esc(cm.label)}</option>`;
+              }).join("")}
+            </select>
+            <button type="button" id="btn-inv-orb-add" class="btn btn-emerald btn-sm">+1 Orbe</button>
+          </div>
+
+          ${ownedOrbs.length ? `
+            <div style="display:flex; flex-direction:column; gap:0.3rem; max-height:360px; overflow-y:auto;">
+              ${ownedOrbs.map((o) => `
+                <div class="vault-item" style="margin:0;">
+                  <div class="inline-controls wrap" style="gap:0.3rem;">
+                    <span class="badge ${o.tierMeta.badgeClass}">${esc(o.tierMeta.name)}</span>
+                    <span class="tag-chip">${o.categoryMeta.icon} ${esc(o.categoryMeta.label)}</span>
+                  </div>
+                  <div class="inline-controls">
+                    <strong>×${o.qty}</strong>
+                    <button type="button" class="btn btn-ink btn-sm" data-orb-adj="${o.tier}:${o.category}:-1">−1</button>
+                    <button type="button" class="btn btn-emerald btn-sm" data-orb-adj="${o.tier}:${o.category}:+1">+1</button>
+                  </div>
+                </div>`).join("")}
+            </div>` : `<div class="muted-note">Nenhum Orbe de Essência na bolsa. Use os seletores acima para adicionar (ou receba via Loot/QR do Mestre).</div>`}
         </div>
 
+        <!-- MATÉRIAS-PRIMAS BRUTAS -->
         <div class="parchment-box">
           <div class="box-header">
             <h3>💎 Matérias-Primas Brutas (−50% na Oficina NPC)</h3>
           </div>
           <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
-            <select id="inv-raw-mat-sel" name="inventoryRawMaterial" style="flex:1;">
+            <select id="inv-raw-mat-sel" style="flex:1;">
               ${allMats.map((m) => `<option value="${esc(m.id)}">[T${m.tier}] ${esc(m.name)} (${esc(m.family)})</option>`).join("")}
             </select>
             <button type="button" id="btn-inv-add-raw" class="btn btn-emerald btn-sm">+1 Lote</button>
@@ -836,14 +1218,26 @@
               </div>`;
           }).join("") : `<div class="muted-note">Nenhuma matéria-prima bruta estocada.</div>`}
         </div>
-      </div>
-    `;
+      </div>`;
+
+    const selT = body.querySelector("#inv-orb-tier-sel");
+    if (selT) selT.onchange = (e) => { ui.addOrbTier = e.target.value; };
+    const selC = body.querySelector("#inv-orb-cat-sel");
+    if (selC) selC.onchange = (e) => { ui.addOrbCat = e.target.value; };
+    const btnAddOrb = body.querySelector("#btn-inv-orb-add");
+    if (btnAddOrb && econ) {
+      btnAddOrb.onclick = () => {
+        econ.adjustOrbs(ui.addOrbTier, 1, prof, "inventory:orb-add", ui.addOrbCat);
+        st.evaluateBloomUnlocks(prof, { silent: false });
+        playSfx("unlock");
+        render(prof, rootContainer);
+      };
+    }
 
     body.querySelectorAll("[data-orb-adj]").forEach((b) => {
       b.onclick = () => {
-        const [oid, dStr] = b.dataset.orbAdj.split(":");
-        inv.orbs[oid] = Math.max(0, (parseInt(inv.orbs[oid], 10) || 0) + parseInt(dStr, 10));
-        st.save("inventory:orbs");
+        const [tier, cat, dStr] = b.dataset.orbAdj.split(":");
+        if (econ) econ.adjustOrbs(tier, parseInt(dStr, 10), prof, "inventory:orb-adj", cat);
         playSfx("click");
         render(prof, rootContainer);
       };
@@ -855,9 +1249,7 @@
         const mid = body.querySelector("#inv-raw-mat-sel").value;
         if (!mid) return;
         inv.rawMaterials[mid] = (parseInt(inv.rawMaterials[mid], 10) || 0) + 1;
-        st.save("inventory:raw-mat");
-        playSfx("coin");
-        render(prof, rootContainer);
+        st.save("inventory:raw-mat"); playSfx("coin"); render(prof, rootContainer);
       };
     }
 
@@ -866,55 +1258,92 @@
         const [mid, dStr] = b.dataset.rawAdj.split(":");
         inv.rawMaterials[mid] = Math.max(0, (parseInt(inv.rawMaterials[mid], 10) || 0) + parseInt(dStr, 10));
         if (inv.rawMaterials[mid] <= 0) delete inv.rawMaterials[mid];
-        st.save("inventory:raw-mat");
-        render(prof, rootContainer);
+        st.save("inventory:raw-mat"); render(prof, rootContainer);
       };
     });
   }
 
+  /* --------------------------------------------------------------------------
+     9. SUB-ABA: RECIPIENTES & PACOTES DE EQUIPAMENTO (DIVIDEM CARGA COM A MOCHILA)
+     -------------------------------------------------------------------------- */
   function renderRecipientesSub(prof, inv, body, rootContainer) {
     const st = getStore();
+    const sh = getShell();
     const hasBagHolding = inv.containers.some((c) => c && c.extradimensional);
+    const packsAll = Array.isArray(st.EQUIPMENT_PACKS_DB) ? st.EQUIPMENT_PACKS_DB : [];
+    const baseIds = new Set(["cont_mochila", "cont_cinto", "cont_corpo"]);
 
     body.innerHTML = `
       <div class="parchment-box">
         <div class="box-header">
-          <h3>🎒 Recipientes &amp; Mochila de Carga (450 kg)</h3>
+          <div>
+            <h3>🎒 Recipientes &amp; Pacotes de Equipamento</h3>
+            <div class="muted-note" style="font-size:0.78rem;">Cada Pacote forma um recipiente separado que divide a carga total com a Mochila, preservando todos os seus itens individualizados.</div>
+          </div>
           ${!hasBagHolding ? `<button type="button" id="btn-inv-add-boh" class="btn btn-arcane btn-sm">✨ + Mochila de Carga (450 kg)</button>` : ""}
         </div>
+
+        <div class="inline-controls wrap" style="margin-bottom:0.65rem; padding:0.45rem; border-radius:7px; background:rgba(184,138,53,0.1); border:1px dashed var(--gold);">
+          <select id="inv-rec-pack-sel" style="flex:1; min-width:180px;">
+            ${packsAll.map((pk) => `<option value="${esc(pk.id)}" ${ui.addPackId === pk.id ? "selected" : ""}>${pk.icon} ${esc(pk.name)} (${pk.contents.length} itens • ${pk.valuePo} po)</option>`).join("")}
+          </select>
+          <button type="button" id="btn-inv-unpack-new" class="btn btn-gold btn-sm">+ Adicionar Pacote como Recipiente</button>
+        </div>
+
         ${inv.containers.map((c, idx) => {
-          const usedKg = inv.items
-            .filter((it) => it && (it.containerId || "cont_mochila") === c.id)
-            .reduce((acc, it) => acc + (Number(it.weightKg) || 0) * Math.max(1, Number(it.qty) || 1), 0);
+          const itemsInside = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && (it.containerId || "cont_mochila") === c.id);
+          const usedKg = Math.round(itemsInside.reduce((acc, it) => acc + (Number(it.weightKg) || 0) * Math.max(1, Number(it.qty) || 1), 0) * 100) / 100;
+          const isRemovable = !baseIds.has(c.id);
           return `
             <div class="vault-item">
-              <div>
-                <strong>${c.extradimensional ? "✨ " : "🎒 "}${esc(c.name)}</strong>
-                ${c.extradimensional ? `<span class="badge badge-arcane">Extradimensional (conteúdo não pesa!)</span>` : ""}
-                <div class="muted-note">Uso: ${Math.round(usedKg * 100) / 100} / ${c.capacityKg} kg • Peso próprio: ${c.weightKg} kg</div>
+              <div style="min-width:0; flex:1;">
+                <strong>${esc(c.icon || (c.extradimensional ? "✨" : "🎒"))} ${esc(c.name)}</strong>
+                ${c.isPackContainer ? `<span class="badge badge-gold">Pacote PHB</span>` : ""}
+                ${c.extradimensional ? `<span class="badge badge-arcane">Extradimensional (não pesa!)</span>` : ""}
+                <div class="muted-note">
+                  Itens: <strong>${itemsInside.length}</strong> • Conteúdo: <strong>${usedKg} / ${c.capacityKg} kg</strong> • Recipiente: ${c.weightKg || 0} kg
+                </div>
               </div>
-              ${idx >= 3 ? `<button type="button" class="btn btn-ink btn-sm" data-del-cont="${idx}">✕</button>` : ""}
+              <div class="inline-controls">
+                <button type="button" class="btn btn-ink btn-sm" data-open-cont="${esc(c.id)}">📦 Ver Itens</button>
+                ${isRemovable ? `<button type="button" class="btn btn-wax btn-sm" data-del-cont="${idx}" title="Remover recipiente (itens vão para a Mochila)">✕</button>` : ""}
+              </div>
             </div>`;
         }).join("")}
-      </div>
-    `;
+      </div>`;
+
+    const selPk = body.querySelector("#inv-rec-pack-sel");
+    if (selPk) selPk.onchange = (e) => { ui.addPackId = e.target.value; };
+    const btnPk = body.querySelector("#btn-inv-unpack-new");
+    if (btnPk) {
+      btnPk.onclick = () => {
+        const res = st.unpackEquipmentPack(ui.addPackId, prof);
+        if (res && res.ok) {
+          playSfx("unlock");
+          if (sh) sh.renderHeaderAndChrome();
+          render(prof, rootContainer);
+          toast(`${res.packDef.icon} <strong>${esc(res.container.name)}</strong> adicionado com ${res.items.length} tipos de item!`);
+        }
+      };
+    }
 
     const btnBoh = body.querySelector("#btn-inv-add-boh");
     if (btnBoh) {
       btnBoh.onclick = () => {
-        inv.containers.push({
-          id: "cont_mochila_carga",
-          name: "Mochila de Carga (450 kg)",
-          capacityKg: 450,
-          weightKg: 7.5,
-          extradimensional: true
-        });
-        st.save("inventory:add-boh");
-        playSfx("unlock");
-        render(prof, rootContainer);
-        toast("✨ <strong>Mochila de Carga (450 kg)</strong> adicionada! Itens movidos para ela não somam na sua sobrecarga.");
+        inv.containers.push({ id: "cont_mochila_carga", name: "Mochila de Carga (450 kg)", icon: "✨", capacityKg: 450, weightKg: 7.5, extradimensional: true });
+        st.save("inventory:add-boh"); playSfx("unlock"); render(prof, rootContainer);
+        toast("✨ <strong>Mochila de Carga (450 kg)</strong> adicionada!");
       };
     }
+
+    body.querySelectorAll("[data-open-cont]").forEach((b) => {
+      b.onclick = () => {
+        ui.contFilter = b.dataset.openCont;
+        ui.activeSub = "itens";
+        playSfx("click");
+        render(prof, rootContainer);
+      };
+    });
 
     body.querySelectorAll("[data-del-cont]").forEach((b) => {
       b.onclick = () => {
@@ -924,17 +1353,19 @@
           inv.items.forEach((it) => { if (it && it.containerId === removed.id) it.containerId = "cont_mochila"; });
         }
         st.save("inventory:del-cont");
+        if (sh) sh.renderHeaderAndChrome();
         render(prof, rootContainer);
       };
     });
   }
 
   /* --------------------------------------------------------------------------
-     6. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO`)
+     10. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v5.0)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_INVENTARIO = {
     render,
     ensureInventory,
+    syncLoadoutFromEquipped,
     computeWeightSummary,
     getTotalGoldPo,
     canAffordPo,

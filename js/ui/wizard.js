@@ -1,22 +1,35 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 7, ENTREGA 93: WIZARD DE CRIAÇÃO (6 PASSOS 5.5e)
+   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.8: FORJA DE PERSONAGEM (7 PASSOS)
    Arquivo: js/ui/wizard.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
      - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
-   Correções consolidadas (v4.2):
-     - B0.1: Todos os campos possuem `id` e `name` exclusivos (zero DevTools issues)
-     - B0.2: Somente ícones compatíveis com Windows 10
-     - B2.2: Seleção limpa e validada das 19 classes (incl. Bardo sem bloqueio)
-     - B2.5: Escolha real de Perícias, Ferramentas e Instrumentos + inserção física
-       de instrumentos musicais (`instrumentId`), ferramentas (`toolId`), armas,
-       armaduras e escudos no Inventário ao selar a criação
-     - B4.3: Escolhas estruturais de Nível 1 (Sub-raça/Linhagem, Talento extra
-       do Humano, Ordem Divina do Clérigo, Ordem Primal do Druida)
+     - data/armas/registro.js (GRIMORIO_ARMAS)
+     - data/armas/titulos-escudos.js (GRIMORIO_DEFESAS)
+     - data/oficina/registro-oficina.js (LIVRO_ALMA_OFICINA_DATA)
+   Correções & Evoluções v4.3:
+     - V43-001 (Fix ASI da Origem): lê `bg.attrs` (e fallback `bg.abilityOptions`)
+       liberando os 3 atributos reais de cada Origem + suporte completo à Origem
+       Personalizada (6 atributos com +2/+1 ou 3 escolhas de +1 e escolha livre
+       de Talento de Origem, seguindo a regra oficial de conversão 5e → 5.5e)
+     - Q28 (Espécies 5.5e + 30 Espécies Extras): seletor de Tamanho, Linhagem/
+       Variante e Atributo de Conjuração Racial (INT/SAB/CAR) sem aplicar bônus
+       de atributo pela espécie (regra 5.5e)
+     - V43-012 (Ferramentas & Kits): remove entrega física automática por mera
+       proficiência; kits físicos só entram se vierem do equipamento inicial da
+       Classe/Origem escolhida ou se comprados na Loja Inicial (Passo 7)
+     - V43-013 & Q12.1 (Passo 7 — Loja Mundana Inicial 100%): permite vender
+       itens recebidos da Classe/Origem por 100% do valor de tabela e comprar
+       qualquer arma, armadura, escudo, foco, ferramenta (incl. kits das 6
+       bancadas), instrumento musical, munição ou item mundano básico
+     - Persistência 100% alinhada ao `store.js` v4.3 (`originBonuses`, `hpMax`,
+       `skills`, 5 moedas exatas, decisões seladas Nv. 1 e Desabrochar inicial)
    ============================================================================ */
 
 (function (global) {
@@ -30,7 +43,8 @@
     { id: 3, title: "3. Origem & ASI" },
     { id: 4, title: "4. Atributos" },
     { id: 5, title: "5. Perícias & Kits" },
-    { id: 6, title: "6. Equipamento & Selo" }
+    { id: 6, title: "6. Kit Inicial" },
+    { id: 7, title: "7. Loja Inicial (100%)" }
   ];
 
   const ATTR_KEYS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
@@ -41,6 +55,13 @@
     "Leal e Neutro", "Neutro", "Caótico e Neutro",
     "Leal e Mau", "Neutro e Mau", "Caótico e Mau"
   ];
+
+  // Espécies que permitem escolher INT / SAB / CAR como atributo de conjuração racial
+  const SPECIES_CAST_ATTR_IDS = new Set([
+    "elfo", "gnomo", "tiefling", "aarakocra", "duergar", "eladrin", "fada",
+    "firbolg", "genasi_agua", "genasi_ar", "genasi_fogo", "genasi_terra",
+    "githyanki", "githzerai", "gnomo_das_profundezas", "kobold", "tritao", "yuan_ti"
+  ]);
 
   let draft = null;
 
@@ -53,10 +74,12 @@
       speciesId: "humano",
       subraceId: "",
       speciesSize: "Médio",
+      speciesCastAttr: "CAR",
       humanBonusFeatId: "alerta",
       classId: "guerreiro",
-      classLevel1Choices: {}, // ex.: { clerigo_ordem: "protetor" }
+      classLevel1Choices: {},
       backgroundId: "soldado",
+      customOriginFeatId: "alerta",
       asiMode: "2_1",         // "2_1" | "1_1_1"
       asiPlus2: "FOR",
       asiPlus1: "CON",
@@ -64,23 +87,34 @@
       attrMethod: "standard", // "standard" | "pointbuy" | "roll"
       baseAttrs: { FOR: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 },
       rolledPool: null,
-      skillPicksByPool: {},   // { poolId: ["atletismo", ...] }
-      toolPicksByPool: {},    // { poolId: ["inst_alaude", ...] }
+      skillPicksByPool: {},
+      toolPicksByPool: {},
       classEquipMode: "kit",  // "kit" | "wealth"
-      classEquipChoices: {},  // { choiceId: optionId }
-      bgEquipMode: "kit"      // "kit" | "wealth"
+      classEquipChoices: {},
+      bgEquipMode: "kit",     // "kit" | "wealth"
+
+      // Passo 7: Loja Mundana Inicial (100% compra / 100% venda)
+      shopSeedSignature: "",
+      shopCopper: 0,
+      shopBag: [],            // [{ uid, name, qty, unitCopper, weightKg, source, itemData }]
+      shopGroupFilter: "ALL",
+      shopSearch: ""
     };
   }
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS
+     1. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
   function getStore()   { return global.LIVRO_ALMA_STORE || null; }
+  function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
   function getShell()   { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
   function getClasses() { return global.LIVRO_ALMA_CLASSES || null; }
   function getOrigins() { return global.LIVRO_ALMA_ORIGENS || null; }
   function getFeats()   { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getArmas()   { return global.GRIMORIO_ARMAS || null; }
+  function getDefesas() { return global.GRIMORIO_DEFESAS || null; }
+  function getOfic()    { return global.LIVRO_ALMA_OFICINA_DATA || global.GRIMORIO_REGRAS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -88,6 +122,14 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function norm(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
   }
 
   function getMod(score) {
@@ -99,10 +141,18 @@
     return v >= 0 ? `+${v}` : `${v}`;
   }
 
+  function fmtCopper(cp) {
+    const econ = getEconomy();
+    if (econ && typeof econ.formatCopperSmart === "function") return econ.formatCopperSmart(cp);
+    const val = Math.max(0, Math.round(Number(cp) || 0));
+    if (val >= 100) return `${(val / 100).toLocaleString("pt-BR")} po`;
+    if (val >= 10 && val % 10 === 0) return `${val / 10} pp`;
+    return `${val} pc`;
+  }
+
   function rollDie(sides) {
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(sides);
-    if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(sides);
     return Math.floor(Math.random() * sides) + 1;
   }
 
@@ -120,7 +170,7 @@
     const fApi = getFeats();
     if (!fApi) return [];
     if (typeof fApi.getByCategory === "function") return fApi.getByCategory("origem");
-    if (Array.isArray(fApi.LIST)) return fApi.LIST.filter((f) => f && f.category === "origem");
+    if (Array.isArray(fApi.LIST)) return fApi.LIST.filter((f) => f && norm(f.category) === "origem");
     return [];
   }
 
@@ -132,22 +182,50 @@
     return [];
   }
 
+  function speciesUsesCastAttrChoice(sp) {
+    if (!sp) return false;
+    if (sp.castingAttrChoice || (sp.mechanics && sp.mechanics.castingAttrChoice)) return true;
+    return SPECIES_CAST_ATTR_IDS.has(norm(sp.id));
+  }
+
+  /* --------------------------------------------------------------------------
+     2. RESOLUÇÃO REAL DE ASI DA ORIGEM (FIX V43-001) & ATRIBUTOS FINAIS
+     -------------------------------------------------------------------------- */
+  function getBgAllowedAttrs(bg) {
+    if (!bg) return ["FOR", "DES", "CON"];
+    if (Array.isArray(bg.attrs) && bg.attrs.length >= 3) return bg.attrs.slice();
+    if (Array.isArray(bg.abilityOptions) && bg.abilityOptions.length >= 3) return bg.abilityOptions.slice();
+    return ["FOR", "DES", "CON"];
+  }
+
   function syncBackgroundAsiDefaults(bg) {
     if (!bg) return;
-    const allowed = Array.isArray(bg.abilityOptions) && bg.abilityOptions.length === 3
-      ? bg.abilityOptions.slice()
-      : ["FOR", "DES", "CON"];
+    const allowed = getBgAllowedAttrs(bg);
     if (!allowed.includes(draft.asiPlus2)) draft.asiPlus2 = allowed[0];
     if (!allowed.includes(draft.asiPlus1) || draft.asiPlus1 === draft.asiPlus2) {
-      draft.asiPlus1 = allowed.find((a) => a !== draft.asiPlus2) || allowed[1];
+      draft.asiPlus1 = allowed.find((a) => a !== draft.asiPlus2) || allowed[1] || allowed[0];
     }
-    draft.asiTriple = allowed.slice();
+
+    if (allowed.length === 3) {
+      draft.asiTriple = allowed.slice();
+    } else {
+      // Origem Personalizada (6 atributos): preserva até 3 distintos válidos
+      const validTriple = (draft.asiTriple || []).filter((a, idx, arr) => allowed.includes(a) && arr.indexOf(a) === idx);
+      while (validTriple.length < 3) {
+        const next = allowed.find((a) => !validTriple.includes(a));
+        if (!next) break;
+        validTriple.push(next);
+      }
+      draft.asiTriple = validTriple.slice(0, 3);
+    }
   }
 
   function computeOriginAsiMap() {
     const map = { FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 };
     if (draft.asiMode === "1_1_1") {
-      (draft.asiTriple || []).forEach((k) => { if (map[k] !== undefined) map[k] += 1; });
+      (draft.asiTriple || []).slice(0, 3).forEach((k) => {
+        if (map[k] !== undefined) map[k] += 1;
+      });
     } else {
       if (map[draft.asiPlus2] !== undefined) map[draft.asiPlus2] += 2;
       if (map[draft.asiPlus1] !== undefined && draft.asiPlus1 !== draft.asiPlus2) map[draft.asiPlus1] += 1;
@@ -177,7 +255,177 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. VALIDAÇÃO POR PASSO
+     3. CONSTRUÇÃO DO KIT INICIAL & PASSO 7: LOJA MUNDANA INICIAL (100% TABELA)
+     -------------------------------------------------------------------------- */
+  function resolveItemUnitCopper(rawIt) {
+    if (!rawIt) return 0;
+    if (Number(rawIt.valuePo) > 0) return Math.round(Number(rawIt.valuePo) * 100);
+    if (Number(rawIt.costPo) > 0) return Math.round(Number(rawIt.costPo) * 100);
+
+    const armApi = getArmas();
+    const defApi = getDefesas();
+    const origApi = getOrigins();
+    const oficApi = getOfic();
+    const econ = getEconomy();
+
+    const refId = rawIt.weaponId || rawIt.armorId || rawIt.shieldId || rawIt.focusId;
+    if (refId) {
+      let def = null;
+      if (defApi && typeof defApi.getById === "function") def = defApi.getById(refId);
+      if (!def && armApi) {
+        if (typeof armApi.resolveItem === "function") def = armApi.resolveItem(refId);
+        else if (armApi.BY_ID && armApi.BY_ID[refId]) def = armApi.BY_ID[refId];
+      }
+      if (def && Number(def.costPo || def.pricePo) > 0) return Math.round(Number(def.costPo || def.pricePo) * 100);
+    }
+
+    if (rawIt.toolId || rawIt.instrumentId) {
+      const tDef = origApi && origApi.getToolById ? origApi.getToolById(rawIt.toolId || rawIt.instrumentId) : null;
+      if (tDef && Number(tDef.costPo) > 0) return Math.round(Number(tDef.costPo) * 100);
+    }
+
+    if (rawIt.ammoTypeId && oficApi && Array.isArray(oficApi.AMMO_BASE_DB)) {
+      const am = oficApi.AMMO_BASE_DB.find((a) => a.id === rawIt.ammoTypeId);
+      if (am) return Math.max(1, Math.round((Number(am.costPo) * 100) / Math.max(1, Number(am.qty) || 20)));
+    }
+
+    // Fallback por nome normalizado no catálogo mundano unificado
+    const nm = norm(rawIt.name);
+    if (econ && typeof econ.getMundaneShopCatalog === "function") {
+      const cat = econ.getMundaneShopCatalog();
+      const found = cat.find((c) => c && (norm(c.name) === nm || norm(c.name).startsWith(nm) || nm.includes(norm(c.name))));
+      if (found) {
+        const packQ = Math.max(1, Number(found.packQty) || 1);
+        return Math.max(1, Math.round((Number(found.costPo) * 100) / packQ));
+      }
+    }
+
+    // Valores padrão PHB para itens narrativos comuns de pacote
+    if (nm.includes("traje fino")) return 1500;
+    if (nm.includes("traje")) return 200;
+    if (nm.includes("manto")) return 100;
+    if (nm.includes("livro")) return 2500;
+    if (nm.includes("barraca")) return 200;
+    if (nm.includes("saco de dormir")) return 100;
+    if (nm.includes("bolsa")) return 50;
+    if (nm.includes("pa")) return 200;
+    if (nm.includes("perfume")) return 500;
+    return 100; // 1 po padrão para itens diversos de pacote
+  }
+
+  function findPickedOriginToolId(pack) {
+    const bg = pack && pack.background;
+    if (!bg) return null;
+    if (pack && Array.isArray(pack.toolChoicePools)) {
+      const bgPool = pack.toolChoicePools.find((p) => p && (norm(p.id).includes("bg") || norm(p.id).includes("orig") || norm(p.label).includes("origem")));
+      if (bgPool && Array.isArray(draft.toolPicksByPool[bgPool.id]) && draft.toolPicksByPool[bgPool.id][0]) {
+        return draft.toolPicksByPool[bgPool.id][0];
+      }
+    }
+    return bg.tool || (Array.isArray(bg.toolProfsFixed) && bg.toolProfsFixed[0]) || null;
+  }
+
+  /**
+   * V43-012: Monta ESTRITAMENTE o ouro e os itens físicos vindos da Classe e
+   * da Origem (sem entregar kits físicos por mera proficiência).
+   */
+  function buildRawStartingPackage() {
+    const clsApi = getClasses();
+    const origApi = getOrigins();
+    const pack = clsApi && typeof clsApi.getStartingChoicesForCharacter === "function"
+      ? clsApi.getStartingChoicesForCharacter(draft.speciesId, draft.classId, draft.backgroundId)
+      : { classEquipment: { wealthOptionPo: 75, goldWithEquip: 10, fixedItems: [], choices: [] }, backgroundEquipment: { goldPo: 50, items: [] }, backgroundWealthPo: 50 };
+
+    let goldPo = 0;
+    const bag = [];
+    let uidCounter = 1;
+
+    const pushRawItem = (rawIt, sourceTag) => {
+      if (!rawIt) return;
+      let resolved = Object.assign({}, rawIt);
+
+      // Resolve placeholder `fromChoice: "bg_tool"` usando a ferramenta/instrumento escolhida na Origem
+      if (resolved.fromChoice === "bg_tool") {
+        const pickedId = findPickedOriginToolId(pack);
+        const built = origApi && typeof origApi.createPhysicalToolItem === "function"
+          ? origApi.createPhysicalToolItem(pickedId)
+          : null;
+        if (built) resolved = built;
+        else return;
+      } else if ((resolved.toolId || resolved.instrumentId) && origApi && typeof origApi.createPhysicalToolItem === "function") {
+        const built = origApi.createPhysicalToolItem(resolved.toolId || resolved.instrumentId, {
+          customName: resolved.name,
+          qty: resolved.qty,
+          weightKg: resolved.weightKg
+        });
+        if (built) resolved = built;
+      }
+
+      const qty = Math.max(1, parseInt(resolved.qty, 10) || 1);
+      const unitCopper = resolveItemUnitCopper(resolved);
+      resolved.valuePo = Math.round(unitCopper) / 100;
+
+      bag.push({
+        uid: `seed_${uidCounter++}`,
+        name: resolved.name || "Item",
+        qty,
+        unitCopper,
+        weightKg: Number(resolved.weightKg) || 0,
+        source: sourceTag,
+        itemData: resolved
+      });
+    };
+
+    // 1. Equipamento da Classe (apenas se escolheu Kit; se escolheu Ouro, só entra ouro)
+    const eq = pack.classEquipment || {};
+    if (draft.classEquipMode === "wealth") {
+      goldPo += Number(eq.wealthOptionPo) || 75;
+    } else {
+      goldPo += Number(eq.goldWithEquip) || 0;
+      (eq.fixedItems || []).forEach((it) => pushRawItem(it, "Classe"));
+      (eq.choices || []).forEach((ch) => {
+        const pickedId = draft.classEquipChoices[ch.id] || (ch.options && ch.options[0] && ch.options[0].id);
+        const opt = (ch.options || []).find((o) => o.id === pickedId);
+        if (opt) {
+          if (opt.bonusGoldPo) goldPo += Number(opt.bonusGoldPo) || 0;
+          (opt.items || []).forEach((it) => pushRawItem(it, "Classe"));
+        }
+      });
+    }
+
+    // 2. Equipamento da Origem (apenas se escolheu Pacote; se escolheu 50 PO, só entra ouro)
+    const bgEq = pack.backgroundEquipment || { goldPo: 50, items: [] };
+    if (draft.bgEquipMode === "wealth") {
+      goldPo += Number(pack.backgroundWealthPo) || 50;
+    } else {
+      goldPo += Number(bgEq.goldPo) || 0;
+      (bgEq.items || []).forEach((it) => pushRawItem(it, "Origem"));
+    }
+
+    const signature = JSON.stringify({
+      c: draft.classId,
+      cm: draft.classEquipMode,
+      cc: draft.classEquipChoices,
+      b: draft.backgroundId,
+      bm: draft.bgEquipMode,
+      bt: findPickedOriginToolId(pack)
+    });
+
+    return { startCopper: Math.round(goldPo * 100), bag, signature, pack };
+  }
+
+  function ensureStep7ShopInitialized(forceReset) {
+    const built = buildRawStartingPackage();
+    if (forceReset || draft.shopSeedSignature !== built.signature) {
+      draft.shopSeedSignature = built.signature;
+      draft.shopCopper = built.startCopper;
+      draft.shopBag = built.bag;
+    }
+    return built.pack;
+  }
+
+  /* --------------------------------------------------------------------------
+     4. VALIDAÇÃO POR PASSO
      -------------------------------------------------------------------------- */
   function validateCurrentStep() {
     const clsApi = getClasses();
@@ -210,6 +458,9 @@
       if (!bg) return { ok: false, reason: "Selecione uma Origem / Antecedente." };
       if (draft.asiMode === "2_1" && draft.asiPlus2 === draft.asiPlus1) {
         return { ok: false, reason: "Os bônus +2 e +1 da Origem devem ir em atributos diferentes." };
+      }
+      if (draft.asiMode === "1_1_1" && (!Array.isArray(draft.asiTriple) || draft.asiTriple.length !== 3)) {
+        return { ok: false, reason: "Selecione exatamente 3 atributos distintos para receber +1 cada." };
       }
       return { ok: true };
     }
@@ -245,7 +496,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RENDERIZAÇÃO DOS 6 PASSOS
+     5. RENDERIZAÇÃO DOS 7 PASSOS
      -------------------------------------------------------------------------- */
   function renderStep1(bodyEl) {
     const spApi = getSpecies();
@@ -258,8 +509,11 @@
 
     const originFeats = getOriginFeatsList();
     const isHuman = draft.speciesId === "humano";
-    const sizeOpts = (sp && Array.isArray(sp.sizeOptions) && sp.sizeOptions.length) ? sp.sizeOptions : [sp ? (sp.size || "Médio") : "Médio"];
+    const sizeOpts = (sp && Array.isArray(sp.sizeOptions) && sp.sizeOptions.length)
+      ? sp.sizeOptions
+      : [sp ? (sp.size || "Médio") : "Médio"];
     if (!sizeOpts.includes(draft.speciesSize)) draft.speciesSize = sizeOpts[0];
+    const showCastChoice = speciesUsesCastAttrChoice(sp);
 
     bodyEl.innerHTML = `
       <div class="field-pair">
@@ -283,13 +537,16 @@
         </label>
       </div>
 
-      <h3 style="margin:0.8rem 0 0.4rem;">🧬 Escolha sua Espécie (PHB 2024)</h3>
-      <div class="card-grid">
+      <div class="box-header" style="margin:0.8rem 0 0.4rem;">
+        <h3>🧬 Escolha sua Espécie (${list.length} disponíveis • Regra 5.5e)</h3>
+        <span class="badge badge-ink">Atributos vêm da Origem</span>
+      </div>
+      <div class="card-grid" style="max-height:310px; overflow-y:auto; padding-right:2px;">
         ${list.map((s) => `
           <button type="button" class="service-card ${s.id === draft.speciesId ? "selected" : ""}" data-wiz-species="${esc(s.id)}">
             <div class="service-card-head">
               <strong>${esc(s.icon || "🧬")} ${esc(s.name)}</strong>
-              <span class="badge badge-ink">🧭 ${s.speedMeters || 9} m</span>
+              <span class="badge badge-ink">🧭 ${s.speedMeters || s.speed || 9} m</span>
             </div>
             <p style="font-size:0.78rem;">${esc(s.summary || (s.traits && s.traits[0] ? s.traits[0].name : ""))}</p>
           </button>`).join("")}
@@ -299,21 +556,30 @@
         <div class="parchment-box" style="margin-top:0.7rem;">
           <div class="box-header">
             <h4>✨ Traços de ${esc(sp.name)}</h4>
-            <span class="badge badge-emerald">Deslocamento base: ${sp.speedMeters || 9} m</span>
+            <div class="inline-controls wrap">
+              <span class="badge badge-emerald">🧭 ${sp.speedMeters || sp.speed || 9} m</span>
+              ${sp.creatureType && sp.creatureType !== "Humanoide" ? `<span class="badge badge-arcane">${esc(sp.creatureType)}</span>` : ""}
+            </div>
           </div>
           <div class="tag-list" style="margin-bottom:0.45rem;">
             ${(sp.traits || []).map((tr) => `<span class="tag-chip" title="${esc(tr.desc || "")}"><strong>${esc(tr.name)}</strong></span>`).join("")}
           </div>
           ${subs.length ? `
-            <label for="wiz-subrace" class="mini-label">Linhagem / Variante de ${esc(sp.name)}:
+            <label for="wiz-subrace" class="mini-label">Linhagem / Variante / Opção de ${esc(sp.name)}:
               <select id="wiz-subrace" name="wizardSubrace" style="width:100%; margin-top:0.2rem;">
                 ${subs.map((sb) => `<option value="${esc(sb.id)}" ${draft.subraceId === sb.id ? "selected" : ""}>${esc(sb.name)} — ${esc(sb.summary || sb.desc || "")}</option>`).join("")}
+              </select>
+            </label>` : ""}
+          ${showCastChoice ? `
+            <label for="wiz-sp-cast" class="mini-label" style="display:block; margin-top:0.45rem;">Atributo de Conjuração Racial (INT / SAB / CAR):
+              <select id="wiz-sp-cast" name="wizardSpeciesCastAttr" style="width:100%; margin-top:0.2rem;">
+                ${["INT", "SAB", "CAR"].map((a) => `<option value="${a}" ${draft.speciesCastAttr === a ? "selected" : ""}>${a}</option>`).join("")}
               </select>
             </label>` : ""}
           ${isHuman && originFeats.length ? `
             <label for="wiz-human-feat" class="mini-label" style="display:block; margin-top:0.5rem;">Versátil (Humano) — Talento de Origem Extra:
               <select id="wiz-human-feat" name="wizardHumanBonusFeat" style="width:100%; margin-top:0.2rem;">
-                ${originFeats.map((ft) => `<option value="${esc(ft.id)}" ${draft.humanBonusFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} — ${esc(ft.summary)}</option>`).join("")}
+                ${originFeats.map((ft) => `<option value="${esc(ft.id)}" ${draft.humanBonusFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} — ${esc(ft.summary || "")}</option>`).join("")}
               </select>
             </label>` : ""}
         </div>` : ""}
@@ -325,6 +591,8 @@
     bodyEl.querySelector("#wiz-size").onchange = (e) => { draft.speciesSize = e.target.value; };
     const subSel = bodyEl.querySelector("#wiz-subrace");
     if (subSel) subSel.onchange = (e) => { draft.subraceId = e.target.value; };
+    const castSel = bodyEl.querySelector("#wiz-sp-cast");
+    if (castSel) castSel.onchange = (e) => { draft.speciesCastAttr = e.target.value; };
     const hfSel = bodyEl.querySelector("#wiz-human-feat");
     if (hfSel) hfSel.onchange = (e) => { draft.humanBonusFeatId = e.target.value; };
 
@@ -372,7 +640,7 @@
       </div>
 
       <div class="box-header" style="margin-top:0.85rem;">
-        <h3>✨ 7 Classes Extras da Campanha (PDFs)</h3>
+        <h3>✨ 7 Classes Extras da Campanha</h3>
         <span class="badge badge-arcane">${extraClasses.length} classes</span>
       </div>
       <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));">
@@ -419,9 +687,7 @@
     });
 
     bodyEl.querySelectorAll("[data-lv1-key]").forEach((sel) => {
-      sel.onchange = (e) => {
-        draft.classLevel1Choices[sel.dataset.lv1Key] = e.target.value;
-      };
+      sel.onchange = (e) => { draft.classLevel1Choices[sel.dataset.lv1Key] = e.target.value; };
     });
   }
 
@@ -434,33 +700,42 @@
       syncBackgroundAsiDefaults(bg);
     }
 
-    const allowed = (bg && Array.isArray(bg.abilityOptions) && bg.abilityOptions.length === 3) ? bg.abilityOptions : ["FOR", "DES", "CON"];
+    const allowed = getBgAllowedAttrs(bg);
+    const isFlexibleTriple = allowed.length > 3;
+    const originFeats = getOriginFeatsList();
+    const needsCustomFeat = Boolean(bg && !bg.originFeatId);
 
     bodyEl.innerHTML = `
       <div class="box-header">
-        <h3>📜 Escolha sua Origem / Antecedente (16 PHB 2024)</h3>
-        <span class="badge badge-gold">Inclui Talento de Origem + ASI (+2/+1 ou +1/+1/+1)</span>
+        <h3>📜 Escolha sua Origem / Antecedente (${list.length} opções)</h3>
+        <span class="badge badge-gold">Talento de Origem + ASI (+2/+1 ou +1/+1/+1)</span>
       </div>
-      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));">
-        ${list.map((b) => `
-          <button type="button" class="service-card ${b.id === draft.backgroundId ? "selected" : ""}" data-wiz-bg="${esc(b.id)}">
-            <div class="service-card-head">
-              <strong>${esc(b.name)}</strong>
-              <span class="badge badge-ink">${(b.abilityOptions || []).join("/")}</span>
-            </div>
-            <p style="font-size:0.76rem;">Talento: <strong>${esc(b.originFeatName || b.originFeat || "")}</strong> • ${(b.skills || []).join(", ")}</p>
-          </button>`).join("")}
+      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height:310px; overflow-y:auto; padding-right:2px;">
+        ${list.map((b) => {
+          const bAttrs = getBgAllowedAttrs(b);
+          const attrTxt = bAttrs.length >= 6 ? "Livre (6)" : bAttrs.join("/");
+          return `
+            <button type="button" class="service-card ${b.id === draft.backgroundId ? "selected" : ""}" data-wiz-bg="${esc(b.id)}">
+              <div class="service-card-head">
+                <strong>${esc(b.icon || "📜")} ${esc(b.name)}</strong>
+                <span class="badge badge-ink">${esc(attrTxt)}</span>
+              </div>
+              <p style="font-size:0.76rem;">Talento: <strong>${esc(b.originFeatName || b.originFeat || "À escolha")}</strong>${(b.skills && b.skills.length) ? ` • ${b.skills.join(", ")}` : ""}</p>
+            </button>`;
+        }).join("")}
       </div>
 
       ${bg ? `
         <div class="parchment-box" style="margin-top:0.75rem;">
           <div class="box-header">
-            <h4>⚖️ Distribuição de Bônus de Atributo da Origem (${esc(bg.name)})</h4>
+            <h4>⚖️ Atributos da Origem: ${esc(bg.name)} (${allowed.length >= 6 ? "Qualquer Atributo" : allowed.join(" / ")})</h4>
             <div class="segmented">
               <button type="button" class="seg-btn ${draft.asiMode === "2_1" ? "active" : ""}" id="btn-asi-21">+2 / +1</button>
               <button type="button" class="seg-btn ${draft.asiMode === "1_1_1" ? "active" : ""}" id="btn-asi-111">+1 / +1 / +1</button>
             </div>
           </div>
+          ${bg.flavor ? `<p class="muted-note" style="margin-bottom:0.45rem;">${esc(bg.flavor)}</p>` : ""}
+
           ${draft.asiMode === "2_1" ? `
             <div class="field-pair">
               <label for="wiz-asi-p2">Atributo que recebe +2
@@ -473,9 +748,30 @@
                   ${allowed.map((k) => `<option value="${k}" ${draft.asiPlus1 === k ? "selected" : ""} ${k === draft.asiPlus2 ? "disabled" : ""}>+1 em ${k}</option>`).join("")}
                 </select>
               </label>
+            </div>` : (isFlexibleTriple ? `
+            <div>
+              <div class="mini-label" style="margin-bottom:0.3rem;">Selecione 3 atributos distintos para receber +1 cada (${(draft.asiTriple || []).length}/3):</div>
+              <div class="tactical-checks">
+                ${allowed.map((k) => {
+                  const checked = (draft.asiTriple || []).includes(k);
+                  const disabled = !checked && (draft.asiTriple || []).length >= 3;
+                  return `
+                    <label class="check-pill" for="wiz-asi-t-${k}">
+                      <input type="checkbox" id="wiz-asi-t-${k}" name="wizardAsiTriple_${k}" data-asi-triple="${k}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}>
+                      <span>+1 ${k}</span>
+                    </label>`;
+                }).join("")}
+              </div>
             </div>` : `
-            <p class="muted-note">Todos os 3 atributos da Origem recebem +1: <strong>+1 ${allowed.join(", +1 ")}</strong>.</p>`}
-          <p class="muted-note" style="margin-top:0.4rem;"><strong>Talento de Origem incluído:</strong> ${esc(bg.originFeatName || bg.originFeat || "")}</p>
+            <p class="muted-note">Todos os 3 atributos da Origem recebem +1: <strong>+1 ${allowed.join(", +1 ")}</strong>.</p>`)}
+
+          ${needsCustomFeat && originFeats.length ? `
+            <label for="wiz-custom-orig-feat" class="mini-label" style="display:block; margin-top:0.55rem;">Escolha 1 Talento de Origem:
+              <select id="wiz-custom-orig-feat" name="wizardCustomOriginFeat" style="width:100%; margin-top:0.2rem;">
+                ${originFeats.map((ft) => `<option value="${esc(ft.id)}" ${draft.customOriginFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} — ${esc(ft.summary || "")}</option>`).join("")}
+              </select>
+            </label>` : `
+            <p class="muted-note" style="margin-top:0.45rem;"><strong>Talento de Origem incluído:</strong> ${esc(bg.originFeatName || bg.originFeat || "")}</p>`}
         </div>` : ""}
     `;
 
@@ -491,8 +787,8 @@
 
     const b21 = bodyEl.querySelector("#btn-asi-21");
     const b111 = bodyEl.querySelector("#btn-asi-111");
-    if (b21) b21.onclick = () => { draft.asiMode = "2_1"; render(); };
-    if (b111) b111.onclick = () => { draft.asiMode = "1_1_1"; render(); };
+    if (b21) b21.onclick = () => { draft.asiMode = "2_1"; playSfx("click"); render(); };
+    if (b111) b111.onclick = () => { draft.asiMode = "1_1_1"; playSfx("click"); render(); };
 
     const s2 = bodyEl.querySelector("#wiz-asi-p2");
     const s1 = bodyEl.querySelector("#wiz-asi-p1");
@@ -506,6 +802,19 @@
       };
     }
     if (s1) s1.onchange = (e) => { draft.asiPlus1 = e.target.value; render(); };
+
+    bodyEl.querySelectorAll("[data-asi-triple]").forEach((chk) => {
+      chk.onchange = () => {
+        const set = new Set(draft.asiTriple || []);
+        if (chk.checked) set.add(chk.dataset.asiTriple);
+        else set.delete(chk.dataset.asiTriple);
+        draft.asiTriple = Array.from(set).slice(0, 3);
+        render();
+      };
+    });
+
+    const cfSel = bodyEl.querySelector("#wiz-custom-orig-feat");
+    if (cfSel) cfSel.onchange = (e) => { draft.customOriginFeatId = e.target.value; };
   }
 
   function renderStep4(bodyEl) {
@@ -611,7 +920,9 @@
       return f ? `${f.name} (${f.attr})` : sid;
     };
     const toolName = (tid) => {
-      const def = clsApi && clsApi.getToolById ? clsApi.getToolById(tid) : null;
+      const origApi = getOrigins();
+      const def = (origApi && origApi.getToolById && origApi.getToolById(tid)) ||
+        (clsApi && clsApi.getToolById && clsApi.getToolById(tid)) || null;
       return def ? def.name : tid;
     };
 
@@ -622,6 +933,7 @@
           ${pack.fixedSkills.map((s) => `<span class="badge badge-emerald">🎯 ${esc(skillName(s))}</span>`).join("")}
           ${pack.fixedTools.map((t) => `<span class="badge badge-steel">🛠️ ${esc(toolName(t))}</span>`).join("")}
         </div>
+        <p class="muted-note" style="margin-top:0.4rem; font-size:0.78rem;">ℹ️ Ter proficiência em uma ferramenta/instrumento não entrega o kit físico automaticamente — ele só entra na mochila se vier do Equipamento Inicial (Passo 6) ou se for comprado na Loja Inicial (Passo 7).</p>
       </div>
 
       ${pack.skillPools.map((pool) => {
@@ -709,7 +1021,6 @@
     });
 
     const bgEq = pack.backgroundEquipment || { goldPo: 50, items: [] };
-    const finals = computeFinalAttrs();
 
     bodyEl.innerHTML = `
       <div class="two-col-layout">
@@ -734,7 +1045,7 @@
                   ${(ch.options || []).map((opt) => `<option value="${esc(opt.id)}" ${draft.classEquipChoices[ch.id] === opt.id ? "selected" : ""}>${esc(opt.label)}</option>`).join("")}
                 </select>
               </label>`).join("")}
-          ` : `<p class="muted-note">Você iniciará com <strong>${eq.wealthOptionPo || 75} po</strong> adicionais no lugar do kit físico da classe.</p>`}
+          ` : `<p class="muted-note">Você iniciará com <strong>${eq.wealthOptionPo || 75} po</strong> adicionais para montar livremente seu equipamento na <strong>Loja Inicial (Passo 7)</strong>.</p>`}
         </div>
 
         <div class="parchment-box">
@@ -751,28 +1062,201 @@
               <span class="badge badge-gold">💰 +${bgEq.goldPo || 0} po</span>
             </div>` : `<p class="muted-note">Você recebe <strong>${pack.backgroundWealthPo || 50} po</strong> em moedas no lugar do pacote da origem.</p>`}
 
-          <div class="box-header" style="margin-top:0.8rem;">
-            <h4>📜 Resumo do Personagem</h4>
-          </div>
-          <p><strong>${esc(draft.name || "Sem Nome")}</strong> — ${esc((pack.species && pack.species.name) || draft.speciesId)}, ${esc((pack.cls && pack.cls.name) || draft.classId)} Nv. 1 (${esc((pack.background && pack.background.name) || draft.backgroundId)})</p>
-          <div class="tag-list" style="margin-top:0.3rem;">
-            ${ATTR_KEYS.map((k) => `<span class="tag-chip"><strong>${k}</strong> ${finals[k]} (${fmtMod(getMod(finals[k]))})</span>`).join("")}
+          <div class="feature-card" style="margin-top:0.7rem; border-left-color:var(--gold);">
+            <strong>🛒 Próximo Passo — Loja Mundana Inicial (100%):</strong>
+            <p class="muted-note" style="margin:0.2rem 0 0;">No Passo 7 você poderá <strong>vender qualquer item recebido acima por 100% do valor de tabela</strong> e comprar armas, armaduras, escudos, instrumentos e ferramentas (inclusive kits para desbloquear suas Bancadas)!</p>
           </div>
         </div>
       </div>
     `;
 
-    bodyEl.querySelector("#btn-eq-kit").onclick = () => { draft.classEquipMode = "kit"; render(); };
-    bodyEl.querySelector("#btn-eq-gold").onclick = () => { draft.classEquipMode = "wealth"; render(); };
-    bodyEl.querySelector("#btn-bgeq-kit").onclick = () => { draft.bgEquipMode = "kit"; render(); };
-    bodyEl.querySelector("#btn-bgeq-gold").onclick = () => { draft.bgEquipMode = "wealth"; render(); };
+    bodyEl.querySelector("#btn-eq-kit").onclick = () => { draft.classEquipMode = "kit"; playSfx("click"); render(); };
+    bodyEl.querySelector("#btn-eq-gold").onclick = () => { draft.classEquipMode = "wealth"; playSfx("click"); render(); };
+    bodyEl.querySelector("#btn-bgeq-kit").onclick = () => { draft.bgEquipMode = "kit"; playSfx("click"); render(); };
+    bodyEl.querySelector("#btn-bgeq-gold").onclick = () => { draft.bgEquipMode = "wealth"; playSfx("click"); render(); };
     bodyEl.querySelectorAll("[data-eq-choice]").forEach((sel) => {
       sel.onchange = (e) => { draft.classEquipChoices[sel.dataset.eqChoice] = e.target.value; };
     });
   }
 
   /* --------------------------------------------------------------------------
-     4. FINALIZAÇÃO: CONSTRÓI E PERSISTE O PERFIL REAL NA v4.2 (FIX B2.5)
+     PASSO 7: LOJA MUNDANA INICIAL (100% COMPRA & 100% VENDA — V43-013 / Q12.1)
+     -------------------------------------------------------------------------- */
+  function renderStep7(bodyEl) {
+    const pack = ensureStep7ShopInitialized(false);
+    const econ = getEconomy();
+    const catalog = econ && typeof econ.getMundaneShopCatalog === "function" ? econ.getMundaneShopCatalog() : [];
+    const groups = ["ALL"].concat(Array.from(new Set(catalog.map((c) => c.shopGroup))));
+    const q = norm(draft.shopSearch);
+
+    const filtered = catalog.filter((c) => {
+      if (draft.shopGroupFilter !== "ALL" && c.shopGroup !== draft.shopGroupFilter) return false;
+      if (q && !norm(`${c.name} ${c.shopGroup} ${c.subGroup} ${c.desc}`).includes(q)) return false;
+      return true;
+    });
+
+    const finals = computeFinalAttrs();
+    const totalWeight = Math.round(draft.shopBag.reduce((s, b) => s + ((Number(b.weightKg) || 0) * b.qty), 0) * 100) / 100;
+
+    bodyEl.innerHTML = `
+      <div class="parchment-box" style="margin-bottom:0.65rem;">
+        <div class="box-header">
+          <div>
+            <h4>✨ Resumo da Criação — ${esc(draft.name || "Sem Nome")}</h4>
+            <div class="muted-note">${esc((pack.species && pack.species.name) || draft.speciesId)} (${esc(draft.speciesSize)}) • ${esc((pack.cls && pack.cls.name) || draft.classId)} Nv. 1 • ${esc((pack.background && pack.background.name) || draft.backgroundId)}</div>
+          </div>
+          <div class="inline-controls wrap">
+            <span class="badge badge-gold" style="font-size:0.95rem;">💰 Saldo: ${fmtCopper(draft.shopCopper)}</span>
+            <button type="button" id="btn-wiz-shop-reset" class="btn btn-ink btn-sm" title="Restaurar moedas e itens originais do Passo 6">↺ Restaurar Kit</button>
+          </div>
+        </div>
+        <div class="tag-list" style="margin-top:0.35rem;">
+          ${ATTR_KEYS.map((k) => `<span class="tag-chip"><strong>${k}</strong> ${finals[k]} (${fmtMod(getMod(finals[k]))})</span>`).join("")}
+        </div>
+      </div>
+
+      <div class="two-col-layout">
+        <!-- Coluna Esquerda: Mochila Inicial com Venda a 100% -->
+        <div class="parchment-box">
+          <div class="box-header">
+            <h4>🎒 Sua Mochila Inicial (${draft.shopBag.length} itens • ${totalWeight} kg)</h4>
+            <span class="badge badge-emerald">Venda: 100% Tabela</span>
+          </div>
+          <div class="features-stack" style="max-height:360px; overflow-y:auto;">
+            ${!draft.shopBag.length
+              ? `<div class="muted-note" style="padding:0.75rem; text-align:center;">Sua mochila está vazia. Compre itens na Loja Inicial ao lado!</div>`
+              : draft.shopBag.map((entry) => {
+                  const totalCp = entry.unitCopper * entry.qty;
+                  return `
+                    <div class="vault-item" style="gap:0.5rem;">
+                      <div style="min-width:0; flex:1;">
+                        <strong>${entry.qty}× ${esc(entry.name)}</strong>
+                        <div class="muted-note" style="font-size:0.75rem;">${esc(entry.source)} • Unit.: ${fmtCopper(entry.unitCopper)}${entry.qty > 1 ? ` (Total: ${fmtCopper(totalCp)})` : ""}</div>
+                      </div>
+                      <div class="inline-controls">
+                        ${entry.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-sell-one="${esc(entry.uid)}" title="Vender 1 unidade por 100%">−1</button>` : ""}
+                        <button type="button" class="btn btn-gold btn-sm" data-sell-all="${esc(entry.uid)}" title="Vender por 100% do valor de tabela">💰 +${fmtCopper(totalCp)}</button>
+                      </div>
+                    </div>`;
+                }).join("")}
+          </div>
+        </div>
+
+        <!-- Coluna Direita: Loja de Itens Mundanos Básicos (100% Tabela) -->
+        <div class="parchment-box">
+          <div class="box-header">
+            <h4>🛒 Loja Mundana Inicial (100% Tabela)</h4>
+            <span class="badge badge-ink">${filtered.length} itens</span>
+          </div>
+          <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
+            <input type="text" id="wiz-shop-search" name="wizardShopSearch" placeholder="🔍 Buscar arma, armadura, escudo, kit de bancada..." value="${esc(draft.shopSearch)}">
+            <select id="wiz-shop-group" name="wizardShopGroup" aria-label="Categoria da loja">
+              ${groups.map((g) => `<option value="${esc(g)}" ${draft.shopGroupFilter === g ? "selected" : ""}>${g === "ALL" ? "Todas Categorias" : esc(g)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="features-stack" style="max-height:320px; overflow-y:auto;">
+            ${filtered.slice(0, 90).map((cat) => {
+              const costCp = Math.round((Number(cat.costPo) || 0) * 100);
+              const canBuy = draft.shopCopper >= costCp;
+              return `
+                <div class="vault-item" style="gap:0.5rem;">
+                  <div style="min-width:0; flex:1;">
+                    <strong>${esc(cat.name)}</strong> <span class="badge badge-ink" style="font-size:0.68rem;">${esc(cat.shopGroup)}</span>
+                    <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")} • ${cat.weightKg || 0} kg</div>
+                  </div>
+                  <button type="button" class="btn btn-sm ${canBuy ? "btn-emerald" : "btn-ink"}" data-buy-cat="${esc(cat.id)}" ${!canBuy ? "disabled" : ""}>
+                    🛒 ${fmtCopper(costCp)}
+                  </button>
+                </div>`;
+            }).join("")}
+            ${filtered.length > 90 ? `<div class="muted-note" style="text-align:center;">Mostrando 90 de ${filtered.length} itens. Use a busca ou o filtro de categoria.</div>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const resetBtn = bodyEl.querySelector("#btn-wiz-shop-reset");
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        ensureStep7ShopInitialized(true);
+        playSfx("click");
+        render();
+        toast("↺ Mochila e saldo inicial restaurados ao Passo 6.");
+      };
+    }
+
+    const searchInp = bodyEl.querySelector("#wiz-shop-search");
+    if (searchInp) {
+      searchInp.oninput = (e) => {
+        draft.shopSearch = e.target.value;
+        renderStep7(bodyEl);
+        const again = bodyEl.querySelector("#wiz-shop-search");
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      };
+    }
+
+    const grpSel = bodyEl.querySelector("#wiz-shop-group");
+    if (grpSel) grpSel.onchange = (e) => { draft.shopGroupFilter = e.target.value; renderStep7(bodyEl); };
+
+    // Vender 1 unidade (100% tabela)
+    bodyEl.querySelectorAll("[data-sell-one]").forEach((btn) => {
+      btn.onclick = () => {
+        const entry = draft.shopBag.find((x) => x.uid === btn.dataset.sellOne);
+        if (!entry) return;
+        draft.shopCopper += entry.unitCopper;
+        entry.qty -= 1;
+        if (entry.qty <= 0) draft.shopBag = draft.shopBag.filter((x) => x.uid !== entry.uid);
+        playSfx("coin");
+        renderStep7(bodyEl);
+      };
+    });
+
+    // Vender lote inteiro (100% tabela)
+    bodyEl.querySelectorAll("[data-sell-all]").forEach((btn) => {
+      btn.onclick = () => {
+        const entry = draft.shopBag.find((x) => x.uid === btn.dataset.sellAll);
+        if (!entry) return;
+        draft.shopCopper += entry.unitCopper * entry.qty;
+        draft.shopBag = draft.shopBag.filter((x) => x.uid !== entry.uid);
+        playSfx("coin");
+        renderStep7(bodyEl);
+      };
+    });
+
+    // Comprar item mundano (100% tabela)
+    bodyEl.querySelectorAll("[data-buy-cat]").forEach((btn) => {
+      btn.onclick = () => {
+        const cat = catalog.find((c) => c.id === btn.dataset.buyCat);
+        if (!cat) return;
+        const costCp = Math.round((Number(cat.costPo) || 0) * 100);
+        if (draft.shopCopper < costCp) { playSfx("jam"); return; }
+
+        draft.shopCopper -= costCp;
+        const built = econ && typeof econ.buildInventoryItemFromCatalog === "function"
+          ? econ.buildInventoryItemFromCatalog(cat, 1)
+          : { name: cat.name, category: cat.invCategory || "gear", qty: Number(cat.packQty) || 1, weightKg: Number(cat.weightKg) || 0, valuePo: Number(cat.costPo) || 0, desc: cat.desc || "" };
+
+        const packQty = Math.max(1, Number(built.qty) || 1);
+        const unitCopper = Math.max(1, Math.round(costCp / packQty));
+        built.valuePo = unitCopper / 100;
+
+        draft.shopBag.unshift({
+          uid: `buy_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          name: built.name,
+          qty: packQty,
+          unitCopper,
+          weightKg: Number(built.weightKg) || 0,
+          source: "Loja Inicial",
+          itemData: built
+        });
+        playSfx("coin");
+        renderStep7(bodyEl);
+      };
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     6. FINALIZAÇÃO: CONSTRÓI E PERSISTE O PERFIL REAL NO STORE v4.3
      -------------------------------------------------------------------------- */
   function finalizeCharacter() {
     const st = getStore();
@@ -782,7 +1266,7 @@
     const featApi = getFeats();
     if (!st || !clsApi) { toast("⚠️ Motor de armazenamento indisponível."); return; }
 
-    const pack = clsApi.getStartingChoicesForCharacter(draft.speciesId, draft.classId, draft.backgroundId);
+    const pack = ensureStep7ShopInitialized(false);
     const cls = pack.cls || clsApi.getClassById(draft.classId);
     const sp = pack.species || (spApi && spApi.getById ? spApi.getById(draft.speciesId) : null);
     const bg = pack.background || (origApi && origApi.getBackgroundById ? origApi.getBackgroundById(draft.backgroundId) : null);
@@ -790,36 +1274,41 @@
     const finals = computeFinalAttrs();
     const asi = computeOriginAsiMap();
 
-    // Perícias finais
+    // Perícias finais (map `{ sid: 1 }` + array `skillProfs`)
     const skillSet = new Set(pack.fixedSkills || []);
     Object.keys(draft.skillPicksByPool).forEach((pid) => {
       (draft.skillPicksByPool[pid] || []).forEach((sid) => skillSet.add(sid));
     });
+    const skillsMap = {};
+    skillSet.forEach((sid) => { skillsMap[sid] = 1; });
 
-    // Ferramentas e Instrumentos finais
+    // Proficiências em Ferramentas e Instrumentos (SEM entregar kits físicos automaticamente — V43-012)
     const toolSet = new Set(pack.fixedTools || []);
     Object.keys(draft.toolPicksByPool).forEach((pid) => {
       (draft.toolPicksByPool[pid] || []).forEach((tid) => toolSet.add(tid));
     });
     const allTools = Array.from(toolSet);
-    const instIds = allTools.filter((id) => String(id).startsWith("inst_"));
+    const instIds = allTools.filter((id) => String(id).startsWith("inst_") || (origApi && origApi.isInstrumentId && origApi.isInstrumentId(id)));
 
-    // Talentos de Origem (Antecedente + Versátil do Humano)
+    // Talentos de Origem (Antecedente + Personalizado + Versátil do Humano)
     const feats = [];
     const pushFeatByIdOrName = (ref, sourceLabel) => {
       if (!ref) return;
       const def = featApi && typeof featApi.getById === "function" ? featApi.getById(ref) : null;
       const fid = def ? def.id : String(ref);
       if (feats.some((f) => f.id === fid)) return;
-      feats.push({ id: fid, name: def ? def.name : String(ref), source: sourceLabel, level: 1 });
+      feats.push({ id: fid, name: def ? def.name : String(ref), category: "origem", source: sourceLabel, level: 1 });
     };
-    if (bg) pushFeatByIdOrName(bg.originFeatId || bg.originFeat, `Origem (${bg.name})`);
+    if (bg) {
+      const origFeatRef = bg.originFeatId || draft.customOriginFeatId || bg.originFeat;
+      pushFeatByIdOrName(origFeatRef, `Origem (${bg.name})`);
+    }
     if (draft.speciesId === "humano" && draft.humanBonusFeatId) {
       pushFeatByIdOrName(draft.humanBonusFeatId, "Espécie (Humano — Versátil)");
     }
 
     // PV Inicial Nv. 1
-    const hasTough = feats.some((f) => f.id === "vigoroso" || f.id === "tough");
+    const hasTough = feats.some((f) => norm(f.id) === "vigoroso" || norm(f.id) === "tough");
     const hpMax = Math.max(
       1,
       (Number(cls && cls.hitDie) || 8) +
@@ -828,92 +1317,85 @@
       (hasTough ? 2 : 0)
     );
 
-    // Ouro e Itens físicos iniciais (B2.5)
-    let startGoldPo = 0;
-    const startItems = [];
-    const eq = pack.classEquipment || {};
-    if (draft.classEquipMode === "wealth") {
-      startGoldPo += Number(eq.wealthOptionPo) || 75;
-    } else {
-      startGoldPo += Number(eq.goldWithEquip) || 0;
-      (eq.fixedItems || []).forEach((it) => startItems.push(Object.assign({}, it)));
-      (eq.choices || []).forEach((ch) => {
-        const pickedId = draft.classEquipChoices[ch.id] || (ch.options && ch.options[0] && ch.options[0].id);
-        const opt = (ch.options || []).find((o) => o.id === pickedId);
-        if (opt) {
-          if (opt.bonusGoldPo) startGoldPo += Number(opt.bonusGoldPo) || 0;
-          (opt.items || []).forEach((it) => startItems.push(Object.assign({}, it)));
-        }
-      });
-    }
+    // Converte saldo remanescente em cobre do Passo 7 nas 5 moedas exatas (PO/PP/PC)
+    let remCp = Math.max(0, Math.round(draft.shopCopper || 0));
+    const finalCurrencies = {
+      pl: 0,
+      po: Math.floor(remCp / 100),
+      pe: 0,
+      pp: Math.floor((remCp % 100) / 10),
+      pc: remCp % 10
+    };
 
-    const bgEq = pack.backgroundEquipment || { goldPo: 50, items: [] };
-    if (draft.bgEquipMode === "wealth") {
-      startGoldPo += Number(pack.backgroundWealthPo) || 50;
-    } else {
-      startGoldPo += Number(bgEq.goldPo) || 0;
-      (bgEq.items || []).forEach((it) => startItems.push(Object.assign({}, it)));
-    }
-
-    // Cria perfil no store
-    const prof = typeof st.createProfile === "function"
-      ? st.createProfile({ name: draft.name.trim() })
-      : { id: `hero_${Date.now()}`, character: {}, inventory: {}, spells: {}, relics: {}, chronicle: {}, titles: [] };
-
-    prof.character = Object.assign(prof.character || {}, {
+    // Cria perfil canônico no store v4.3
+    const prof = st.createProfile({
       name: draft.name.trim(),
       playerName: draft.playerName.trim(),
-      alignment: draft.alignment,
       speciesId: draft.speciesId,
       subraceId: draft.subraceId || "",
+      speciesCastAttr: draft.speciesCastAttr || "CAR",
       size: draft.speciesSize || (sp && sp.size) || "Médio",
       backgroundId: draft.backgroundId,
+      alignment: draft.alignment,
       classes: [{ classId: draft.classId, level: 1, subclass: "" }],
       baseAttrs: Object.assign({}, draft.baseAttrs),
-      originAsi: asi,
-      finalAttrs: finals,
-      vitals: {
-        hpMax,
-        hpCurrent: hpMax,
-        hpTemp: 0,
-        hitDiceSpent: 0,
-        exhaustion: 0,
-        heroicInspiration: draft.speciesId === "humano",
-        conditions: []
-      },
-      skillProfs: Array.from(skillSet),
-      expertiseSkills: [],
-      toolProfs: allTools.slice(),
-      proficientTools: allTools.slice(),
-      instrumentProfs: instIds.slice(),
-      feats,
-      sealedDecisions: Object.assign({}, draft.classLevel1Choices),
-      preferredThemeClass: draft.classId,
-      xp: 0
+      originBonuses: Object.assign({}, asi),
+      hpMax,
+      hpCurrent: hpMax,
+      wizardCompleted: true
     });
 
-    if (!prof.inventory) prof.inventory = { currencies: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, items: [], containers: [], herbs: {}, orbs: {} };
-    prof.inventory.currencies = { pc: 0, pp: 0, pe: 0, po: Math.round(startGoldPo), pl: 0 };
+    prof.character.saveProfs = Array.isArray(cls && cls.saves) ? cls.saves.slice() : [];
+    prof.character.armorWeaponProfs = cls ? `${cls.armorProf || ""}; ${cls.weaponProf || ""}` : "";
+    prof.character.skills = skillsMap;
+    prof.character.skillProfs = Array.from(skillSet);
+    prof.character.expertiseSkills = [];
+    prof.character.toolProfs = allTools.slice();
+    prof.character.proficientTools = allTools.slice();
+    prof.character.instrumentProfs = instIds.slice();
+    prof.character.feats = feats;
+    prof.character.inspiration = draft.speciesId === "humano";
+    prof.character.preferredThemeClass = draft.classId;
+    prof.character.xp = 0;
+
+    // Sela escolhas obrigatórias de Nível 1 da Classe
+    Object.keys(draft.classLevel1Choices || {}).forEach((ck) => {
+      const val = draft.classLevel1Choices[ck];
+      if (val) {
+        st.sealDecision(`cls_lv1:${draft.classId}:${ck}`, {
+          kind: "mandatory_irreversible",
+          category: 1,
+          classId: draft.classId,
+          classLevel: 1,
+          title: `Escolha de Nível 1 (${cls ? cls.name : draft.classId})`,
+          value: val
+        }, prof);
+      }
+    });
+
+    // Salva moedas e itens finais vindos do Passo 7 (Loja Inicial)
+    prof.inventory.currencies = finalCurrencies;
     prof.inventory.items = [];
 
-    startItems.forEach((rawIt) => {
-      const itemObj = Object.assign({
-        name: rawIt.name || "Item",
-        category: rawIt.category || "equip",
-        qty: Math.max(1, Number(rawIt.qty) || 1),
-        weightKg: Number(rawIt.weightKg) || 0,
-        valuePo: Number(rawIt.valuePo) || 0,
+    draft.shopBag.forEach((entry) => {
+      const rawIt = Object.assign({}, entry.itemData, {
+        name: entry.name,
+        qty: entry.qty,
+        weightKg: entry.weightKg,
+        valuePo: entry.unitCopper / 100,
         containerId: "cont_mochila"
-      }, rawIt);
-      if (typeof st.addItemToInventory === "function") st.addItemToInventory(itemObj, prof);
-      else prof.inventory.items.push(Object.assign({ id: `itm_${Date.now()}_${Math.random().toString(36).slice(2, 5)}` }, itemObj));
+      });
+      st.addItemToInventory(rawIt, prof);
     });
 
-    if (typeof st.setActiveProfile === "function") st.setActiveProfile(prof.id);
-    if (typeof st.save === "function") st.save("wizard:created");
-    if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "wizard:created");
+    // Sincroniza compatibilidade, avalia Desabrochar inicial silenciosamente e persiste
+    st.syncCharacterCompatibility(prof);
+    st.evaluateBloomUnlocks(prof, { silent: true });
+    st.setActiveProfile(prof.id);
+    st.save("wizard:created");
+    st.notifyVitalsRecalc(prof, "wizard:created");
 
-    playSfx("unlock");
+    playSfx("seal");
     toast(`✨ Personagem <strong>${esc(prof.character.name)}</strong> forjado com sucesso!`);
 
     const sh = getShell();
@@ -924,7 +1406,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DO WIZARD & EXPORTAÇÃO
+     7. RENDER PRINCIPAL DO WIZARD & EXPORTAÇÃO
      -------------------------------------------------------------------------- */
   function render() {
     if (!draft) draft = createFreshDraft();
@@ -955,7 +1437,8 @@
     else if (draft.step === 3) renderStep3(bodyEl);
     else if (draft.step === 4) renderStep4(bodyEl);
     else if (draft.step === 5) renderStep5(bodyEl);
-    else renderStep6(bodyEl);
+    else if (draft.step === 6) renderStep6(bodyEl);
+    else renderStep7(bodyEl);
 
     footEl.innerHTML = `
       <button type="button" id="btn-wiz-prev" class="btn btn-ink" ${draft.step <= 1 ? "disabled" : ""}>← Passo Anterior</button>

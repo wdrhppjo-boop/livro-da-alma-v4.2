@@ -1,20 +1,18 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 6, ENTREGA 75: REGISTRADOR DA OFICINA NPC v3.0
+   LIVRO DA ALMA v5.0 — REGISTRADOR DA OFICINA NPC & ORBES TIPADOS
    Arquivo: data/oficina/registro-oficina.js
    Dependências (lidas dinamicamente):
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
      - data/codex/regras-maestrias.js (GRIMORIO_REGRAS, GRIMORIO_RNG)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
      - data/oficina/modificacoes.js (GRIMORIO_MODS)
      - data/oficina/artesaos-npc.js (GRIMORIO_NPCS_MONSTROS)
      - data/oficina/focos-municoes.js (GRIMORIO_FOCOS_MUNICOES)
-   Responsabilidades (Fix B8):
-     - Centralizar tabelas canônicas de Encantamentos (Orbe 1× vs Ouro 3×),
-       Tempo de Forja por Tier, Óleo de Linhaça, Munições Base, Modificações
-       de Munição e 11 Pólvoras da Oficina NPC v3.0
-     - Unificar acesso aos submódulos da Oficina sob `LIVRO_ALMA_OFICINA_DATA`
-     - Garantir compatibilidade de propriedades em `GRIMORIO_REGRAS` quando
-       qualquer tabela auxiliar ainda não estiver declarada
-     - Proibir modificações estruturais na bancada do jogador (exclusivas NPC)
+   Novidades v5.0:
+     - Exposição dos 13 subtipos de Orbes (`ORB_CATEGORIES`) e helper
+       `resolveItemOrbCategory()` integrado a `LIVRO_ALMA_ECONOMY`
+     - `calcEnchantmentQuote()` inclui validação de subtipo de Orbe (categoria
+       exata do item ou Universal) e suporte a Roupas & Vestes
    ============================================================================ */
 
 (function (global) {
@@ -31,11 +29,11 @@
   };
 
   const ENCHANTMENT_RULES = [
-    { id: "comum",      name: "Comum",      costPo: 50,    hours: 8,   reqMaterial: null,          reqLabel: "Qualquer Material" },
-    { id: "incomum",    name: "Incomum",    costPo: 200,   hours: 24,  reqMaterial: null,          reqLabel: "Qualquer Material" },
-    { id: "raro",       name: "Raro",       costPo: 2000,  hours: 80,  reqMaterial: ["starwood", "starstone", "starmetal"], reqLabel: "StarWood, StarStone ou StarMetal" },
-    { id: "muito_raro", name: "Muito Raro", costPo: 20000, hours: 200, reqMaterial: ["starstone", "starmetal"],             reqLabel: "StarStone ou StarMetal" },
-    { id: "lendario",   name: "Lendário",   costPo: 50000, hours: 400, reqMaterial: ["starmetal"],                          reqLabel: "StarMetal (exclusivo)" }
+    { id: "comum",      name: "Comum",      costPo: 50,    hours: 8,   reqMaterial: null,          reqLabel: "Qualquer Material / Tecido" },
+    { id: "incomum",    name: "Incomum",    costPo: 200,   hours: 24,  reqMaterial: null,          reqLabel: "Qualquer Material / Tecido" },
+    { id: "raro",       name: "Raro",       costPo: 2000,  hours: 80,  reqMaterial: ["starwood", "starstone", "starmetal"], reqLabel: "StarWood, StarStone ou StarMetal (ou Tecido Raro)" },
+    { id: "muito_raro", name: "Muito Raro", costPo: 20000, hours: 200, reqMaterial: ["starstone", "starmetal"],             reqLabel: "StarStone ou StarMetal (ou Tecido Arcano)" },
+    { id: "lendario",   name: "Lendário",   costPo: 50000, hours: 400, reqMaterial: ["starmetal"],                          reqLabel: "StarMetal (ou Fio Estelar p/ Vestes)" }
   ];
 
   const OIL_ITEM = {
@@ -48,11 +46,11 @@
   };
 
   const AMMO_BASE_DB = [
-    { id: "flecha",  name: "Flechas (20 unid.)",        qty: 20, costPo: 1,  weightKg: 0.5, note: "Munição padrão para Arcos." },
-    { id: "virote",  name: "Virotes (20 unid.)",        qty: 20, costPo: 1,  weightKg: 0.75, note: "Munição padrão para Bestas." },
-    { id: "bala",    name: "Balas de Fogo (10 unid.)",  qty: 10, costPo: 3,  weightKg: 0.5, note: "Munição de chumbo para Armas de Fogo." },
+    { id: "flecha",  name: "Flechas (20 unid.)",        qty: 20, costPo: 1,    weightKg: 0.5,  note: "Munição padrão para Arcos." },
+    { id: "virote",  name: "Virotes (20 unid.)",        qty: 20, costPo: 1,    weightKg: 0.75, note: "Munição padrão para Bestas." },
+    { id: "bala",    name: "Balas de Fogo (10 unid.)",  qty: 10, costPo: 3,    weightKg: 0.5,  note: "Munição de chumbo para Armas de Fogo." },
     { id: "funda",   name: "Balas de Funda (20 unid.)", qty: 20, costPo: 0.04, weightKg: 0.75, note: "Pedras polidas para Funda e Estilingue." },
-    { id: "agulha",  name: "Agulhas (50 unid.)",        qty: 50, costPo: 1,  weightKg: 0.5, note: "Agulhas finas para Zarabatana." }
+    { id: "agulha",  name: "Agulhas (50 unid.)",        qty: 50, costPo: 1,    weightKg: 0.5,  note: "Agulhas finas para Zarabatana." }
   ];
 
   const AMMO_MODS_DB = [
@@ -89,9 +87,26 @@
     lendario:   "Orbe Lendário"
   };
 
-  /* --------------------------------------------------------------------------
-     SINCRONIZAÇÃO SEGURA COM `GRIMORIO_REGRAS` (FALLBACK SEM SOBRESCREVER)
-     -------------------------------------------------------------------------- */
+  function getEconomy() {
+    return global.LIVRO_ALMA_ECONOMY || null;
+  }
+
+  function resolveItemOrbCategory(invItem, catalogDef) {
+    const econ = getEconomy();
+    if (econ && typeof econ.resolveOrbCategoryForItem === "function") {
+      return econ.resolveOrbCategoryForItem(invItem, catalogDef);
+    }
+    return "universal";
+  }
+
+  function formatOrbLabel(rarityId, categoryId) {
+    const econ = getEconomy();
+    if (econ && typeof econ.formatOrbLabel === "function") {
+      return econ.formatOrbLabel(rarityId, categoryId);
+    }
+    return `${ORB_RARITY_LABELS[rarityId] || "Orbe"} (${categoryId || "universal"})`;
+  }
+
   function syncRulesDefaults() {
     if (!global.GRIMORIO_REGRAS) global.GRIMORIO_REGRAS = {};
     const r = global.GRIMORIO_REGRAS;
@@ -125,6 +140,7 @@
     const o = opts || {};
     const rule = getEnchantmentRule(rarityId);
     const hasOrb = Boolean(o.useEssenceOrb);
+    const orbCategory = o.orbCategory || resolveItemOrbCategory(o.invItem, o.catalogDef);
     const feePct = Math.max(0, Number(o.serviceFeePct) || 0);
     const baseCost = hasOrb ? rule.costPo : (rule.costPo * ENCHANT_GOLD_ONLY_MULTIPLIER);
     const feePo = Math.round(baseCost * (feePct / 100));
@@ -135,6 +151,8 @@
     return {
       rule,
       hasOrb,
+      orbCategory,
+      orbLabel: formatOrbLabel(rule.id, orbCategory),
       baseCost,
       feePo,
       totalCostPo: baseCost + feePo,
@@ -155,7 +173,11 @@
     rollDie,
     syncRulesDefaults,
     getEnchantmentRule,
+    resolveItemOrbCategory,
+    formatOrbLabel,
     calcEnchantmentQuote,
+    getOrbCategories: () => (getEconomy() ? getEconomy().ORB_CATEGORIES : {}),
+    getOrbCategoryOrder: () => (getEconomy() ? getEconomy().ORB_CATEGORY_ORDER : []),
     getMaterialsApi: () => global.GRIMORIO_MATERIAIS || null,
     getModsApi: () => global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null,
     getArtisansApi: () => global.GRIMORIO_NPCS_MONSTROS || null,

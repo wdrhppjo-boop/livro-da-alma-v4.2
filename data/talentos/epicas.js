@@ -1,9 +1,9 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 2, ENTREGA 29: DÁDIVAS ÉPICAS (15 — Nv. 19+)
+   LIVRO DA ALMA v4.3 — LOTE 2, ENTREGA 2.9: DÁDIVAS ÉPICAS (15 — Nv. 19+)
    Arquivo: data/talentos/epicas.js
    Dependência: data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
-   Conteúdo: 12 Dádivas Épicas do PHB 2024 + 3 do Guia da Campanha
-             (todas elevam 1 Atributo em +1 com teto 30).
+   Conteúdo: 12 Dádivas Épicas Oficiais (PHB 2024) + 3 Dádivas Épicas do Guia
+             da Campanha com mecânicas completas (todas +1 Atributo, teto 30).
    ============================================================================ */
 
 (function (global) {
@@ -80,7 +80,8 @@
         "+1 em qualquer Atributo (teto 30).",
         "Último Fôlego (1×/Longo): ao cair a 0 PV, cai para metade dos PV Máximos no lugar!",
         "Recuperar Vitalidade: reserva de 10d10 (Descanso Longo) para curar como Ação Bônus."
-      ]
+      ],
+      mechanical: { resourcePool: { id: "feat_dadiva_recuperacao", name: "Recuperar Vitalidade (d10)", max: 10, rest: "long" } }
     },
     {
       id: "dadiva_pericia", name: "Dádiva da Perícia", enName: "Boon of Skill", category: "epica", source: "PHB 2024",
@@ -136,23 +137,34 @@
       prereqText: "Nível 19+, possuir Subclasse",
       prereq: { ruleId: "feat_dadiva_arquetipo_duplo", minLevel: 19, requiresSubclass: true },
       asiChoices: ["FOR", "DES", "CON", "INT", "SAB", "CAR"], asiCap: 30, repeatable: false,
-      summary: "+1 qualquer Atrib. (teto 30); domina integralmente os poderes épicos de duas Subclasses da sua classe.",
-      benefits: ["+1 em qualquer Atributo (teto 30).", "Desbloqueia a progressão completa de uma segunda Subclasse da sua classe (compatível com Arquétipo Extra/Versátil)."]
+      summary: "+1 qualquer Atrib. (teto 30); libera a progressão completa (inclusive ápice!) de uma 2ª Subclasse da sua classe.",
+      benefits: [
+        "+1 em qualquer Atributo (teto 30).",
+        "Soberania de Caminhos: desbloqueia integralmente todas as características restantes de uma segunda Subclasse da sua classe (mesmo sem Arquétipo Extra prévio), permitindo alternar e combinar ambos os arquétipos sem restrição."
+      ]
     },
     {
       id: "dadiva_conjurador_mestre", name: "Conjurador Mestre (Dádiva Épica)", enName: "Master Spellcaster Boon", category: "epica", source: "Guia da Campanha",
       prereqText: "Nível 19+, Conjuração",
       prereq: { ruleId: "feat_dadiva_conjurador_mestre", minLevel: 19, spellcasting: true },
       asiChoices: ["INT", "SAB", "CAR"], asiCap: 30, repeatable: false,
-      summary: "+1 INT/SAB/CAR (teto 30); eleva sua capacidade máxima de conjuração e domínio de círculos altos.",
-      benefits: ["+1 em INT, SAB ou CAR (teto 30).", "Concede flexibilidade épica de preparação e amplificação dos seus espaços de magia de alto círculo."]
+      summary: "+1 INT/SAB/CAR (teto 30); +1 espaço extra de até 7º círculo/Longo e +2 na CD de 1 magia por Descanso Curto.",
+      benefits: [
+        "+1 em INT, SAB ou CAR (teto 30).",
+        "Reserva Arcana Épica (1×/Descanso Longo): recupera 1 espaço de magia gasto de até 7º círculo como Ação Bônus.",
+        "Selo de Maestria (1×/Descanso Curto): ao conjurar uma magia, aumenta a CD dela em +2 ou ganha Vantagem na jogada de ataque mágico."
+      ],
+      mechanical: { resourcePool: { id: "feat_dadiva_conjurador_mestre", name: "Selo de Maestria (+2 CD)", max: 1, rest: "short" } }
     },
     {
       id: "dadiva_versatil", name: "Versátil (Dádiva Épica)", enName: "Versatile Boon", category: "epica", source: "Guia da Campanha",
       prereqText: "Nível 19+", prereq: { ruleId: "feat_dadiva_versatil", minLevel: 19 },
       asiChoices: ["FOR", "DES", "CON", "INT", "SAB", "CAR"], asiCap: 30, repeatable: false,
-      summary: "+1 qualquer Atrib. (teto 30); maestria multidisciplinar com talentos e proficiências adicionais.",
-      benefits: ["+1 em qualquer Atributo (teto 30).", "Concede versatilidade épica permitindo combinar recursos e perícias de múltiplas áreas de atuação."]
+      summary: "+1 qualquer Atrib. (teto 30); escolhe 2 Talentos Gerais ou de Origem adicionais (que cumpra requisitos) trocáveis 1×/semana.",
+      benefits: [
+        "+1 em qualquer Atributo (teto 30).",
+        "Domínio Multidisciplinar: adquire os benefícios de 1 Talento de Origem e 1 Talento Geral adicionais (atendendo aos pré-requisitos) e pode trocar 1 deles após um período de treino de 7 dias."
+      ]
     }
   ]);
 })(window);

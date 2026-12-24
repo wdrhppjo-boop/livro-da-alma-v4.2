@@ -1,17 +1,19 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 8, ENTREGA 101: HUB UI DAS 6 BANCADAS
+   LIVRO DA ALMA v4.4 — ETAPA 3: HUB UI DAS 6 BANCADAS (SVG GLOBAL & BLOCOS)
    Arquivo: js/ui/bancadas/hub-bancadas.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/qr-engine.js (LIVRO_ALMA_QR)
+     - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
-   Responsabilidades (Fix B7.4):
-     - Coordenar a sub-aba `#sub-arsenal-bancada` e despachar a renderização
-       para os 6 módulos UI dedicados (`forja`, `herbalismo`, `venenos`,
-       `bombas`, `cozinha`, `artifice`)
-     - Centralizar o Diário da Bancada (`#bancada-log`), avisos de Trava Dupla,
-       atalhos para Inventário/Jornada/Oficina e helpers compartilhados
+   Evoluções v4.4:
+     - Orquestração nativa da Experiência SVG Global (`registerSvgRenderer`):
+       cria automaticamente `#bancada-svg-stage` acima do layout em 2 colunas
+       e alterna sem recarregar entre 🌳 Árvore SVG e 📋 Blocos & Listas
+     - Sincronizado com `LIVRO_ALMA_SHELL.getTreeLayout()` / `setTreeLayout()`
    ============================================================================ */
 
 (function (global) {
@@ -21,9 +23,13 @@
   let initialized = false;
   let activeBenchId = "forja";
   const renderers = {};
+  const svgRenderers = {};
   const logs = [];
 
   function getStore()   { return global.LIVRO_ALMA_STORE || null; }
+  function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getQr()      { return global.LIVRO_ALMA_QR || null; }
+  function getSvgTree() { return global.LIVRO_ALMA_SVG_TREE || null; }
   function getShell()   { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getHubData() { return global.LIVRO_ALMA_BANCADAS || null; }
   function getVenApi()  { return global.LIVRO_ALMA_VENENOS || null; }
@@ -36,7 +42,22 @@
       .replace(/"/g, "&quot;");
   }
 
+  function norm(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+  }
+
+  function trunc(str, maxLen) {
+    const s = String(str || "").trim();
+    return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+  }
+
   function fmtPo(val) {
+    const econ = getEconomy();
+    if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
     const n = Math.round((Number(val) || 0) * 100) / 100;
     return `${n.toLocaleString("pt-BR")} po`;
   }
@@ -46,14 +67,111 @@
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
   }
 
-  function toast(html) {
+  function toast(html, ms) {
     const sh = getShell();
-    if (sh && typeof sh.toast === "function") sh.toast(html);
+    if (sh && typeof sh.toast === "function") sh.toast(html, ms);
   }
 
   function isGm() {
     const st = getStore();
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+  }
+
+  function isSvgMode() {
+    const sh = getShell();
+    if (sh && typeof sh.getTreeLayout === "function") return sh.getTreeLayout() === "arvore";
+    return true;
+  }
+
+  function switchGlobalLayout(mode) {
+    const sh = getShell();
+    if (sh && typeof sh.setTreeLayout === "function") {
+      sh.setTreeLayout(mode, { silent: false });
+      return;
+    }
+    playSfx("click");
+    render();
+  }
+
+  function hasFeat(prof, featIdOrName) {
+    if (!prof || !prof.character || !Array.isArray(prof.character.feats)) return false;
+    const target = norm(featIdOrName);
+    return prof.character.feats.some((f) => {
+      if (!f) return false;
+      if (typeof f === "string") return norm(f) === target;
+      return norm(f.id) === target || norm(f.name) === target;
+    });
+  }
+
+  function spendGold(amountPo, prof, reason, label) {
+    const econ = getEconomy();
+    if (econ && typeof econ.spendMoney === "function") {
+      return econ.spendMoney(amountPo, "po", { profile: prof, reason: reason || "bancada:spend", label: label || "Compra na Bancada" });
+    }
+    const st = getStore();
+    if (st && typeof st.spendMoney === "function") {
+      return st.spendMoney(amountPo, "po", { profile: prof, reason: reason || "bancada:spend" });
+    }
+    return { ok: false, reason: "Motor econômico indisponível." };
+  }
+
+  function bindSearchKeepFocus(container, selector, setterFn, prof) {
+    if (!container) return;
+    const inp = container.querySelector(selector);
+    if (!inp) return;
+    inp.oninput = (e) => {
+      const pos = e.target.selectionStart;
+      setterFn(e.target.value);
+      render(prof);
+      const again = global.document.querySelector(selector);
+      if (again) {
+        again.focus();
+        try { again.setSelectionRange(pos, pos); } catch (_) {}
+      }
+    };
+  }
+
+  function openQrScanner() {
+    const qr = getQr();
+    if (qr && typeof qr.openScannerModal === "function") {
+      playSfx("click");
+      qr.openScannerModal();
+    } else {
+      toast("⚠️ Motor QR indisponível.");
+    }
+  }
+
+  function ensureSvgStageEl() {
+    let stage = global.document.getElementById("bancada-svg-stage");
+    if (stage) return stage;
+    const leftEl = global.document.getElementById("bancada-left-panel");
+    const gridWrap = leftEl && leftEl.parentElement;
+    if (!gridWrap || !gridWrap.parentElement) return null;
+    stage = global.document.createElement("div");
+    stage.id = "bancada-svg-stage";
+    stage.style.marginTop = "0.55rem";
+    gridWrap.parentElement.insertBefore(stage, gridWrap);
+    return stage;
+  }
+
+  function ensureModeToggleInHeader() {
+    const badge = global.document.getElementById("bancada-prof-badge");
+    if (!badge || !badge.parentElement) return;
+    let wrap = global.document.getElementById("bancada-mode-switch-wrap");
+    if (!wrap) {
+      wrap = global.document.createElement("div");
+      wrap.id = "bancada-mode-switch-wrap";
+      wrap.className = "segmented";
+      wrap.style.marginLeft = "auto";
+      badge.parentElement.insertBefore(wrap, badge);
+    }
+    const svgOn = isSvgMode();
+    wrap.innerHTML = `
+      <button type="button" class="seg-btn ${svgOn ? "active" : ""}" data-ban-layout="arvore">🌳 Árvore SVG</button>
+      <button type="button" class="seg-btn ${!svgOn ? "active" : ""}" data-ban-layout="lista">📋 Blocos</button>`;
+    wrap.querySelectorAll("[data-ban-layout]").forEach((b) => {
+      b.onclick = () => switchGlobalLayout(b.dataset.banLayout);
+    });
   }
 
   function renderLogBox() {
@@ -74,7 +192,7 @@
       html,
       cls: cls || ""
     });
-    if (logs.length > 35) logs.length = 35;
+    if (logs.length > 40) logs.length = 40;
     renderLogBox();
   }
 
@@ -93,7 +211,7 @@
       <div class="lock-notice" style="margin-bottom:0.55rem;">
         <strong>🔒 Trava Dupla Ativa:</strong> ${esc(msg)}
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">🎒 Adicionar Kit no Inventário</button>` : ""}
+          ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">🎒 Abrir Inventário / Mercado</button>` : ""}
           ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">🛠️ Ver Proficiências</button>` : ""}
         </div>
       </div>`;
@@ -114,6 +232,8 @@
         } else if (dest === "jornada") {
           sh.switchView("view-ficha");
           sh.switchFichaSub("sub-ficha-jornada");
+        } else if (dest === "qr") {
+          openQrScanner();
         }
       };
     });
@@ -124,13 +244,22 @@
     renderers[String(benchId).trim().toLowerCase()] = renderFn;
   }
 
+  function registerSvgRenderer(benchId, svgRenderFn) {
+    if (!benchId || typeof svgRenderFn !== "function") return;
+    svgRenderers[String(benchId).trim().toLowerCase()] = svgRenderFn;
+  }
+
   function setActiveBench(benchId) {
     activeBenchId = String(benchId || "forja").trim().toLowerCase();
     render();
   }
 
   function refreshAll(prof) {
+    const st = getStore();
     const sh = getShell();
+    if (st && prof && typeof st.evaluateBloomUnlocks === "function") {
+      st.evaluateBloomUnlocks(prof, { silent: false });
+    }
     if (sh) sh.renderHeaderAndChrome();
     render(prof);
   }
@@ -148,13 +277,16 @@
     const btnVen = global.document.getElementById("btn-ban-venenos");
     if (!leftEl || !rightEl) return;
 
+    const twoColWrap = leftEl.parentElement;
+    const svgStage = ensureSvgStageEl();
+    ensureModeToggleInHeader();
+
     if (!prof || !prof.character) {
+      if (svgStage) { svgStage.innerHTML = ""; svgStage.classList.add("hidden"); }
+      if (twoColWrap) twoColWrap.classList.remove("hidden");
       leftEl.innerHTML = `<div class="muted-note">Selecione ou crie um personagem no Capítulo 0 para operar as 6 Bancadas.</div>`;
       rightEl.innerHTML = "";
-      if (profBadge) {
-        profBadge.className = "badge badge-ink";
-        profBadge.textContent = "Sem personagem";
-      }
+      if (profBadge) { profBadge.className = "badge badge-ink"; profBadge.textContent = "Sem personagem"; }
       renderLogBox();
       return;
     }
@@ -165,7 +297,12 @@
     if (activeBenchId === "venenos" && !showVen) activeBenchId = "forja";
 
     global.document.querySelectorAll("#bancada-tabs [data-bancada]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.bancada === activeBenchId);
+      const bid = btn.dataset.bancada;
+      btn.classList.toggle("active", bid === activeBenchId);
+      if (hubData && typeof hubData.checkBenchAccess === "function") {
+        const chk = hubData.checkBenchAccess(bid, prof);
+        btn.title = chk.ok ? "Bancada liberada (Kit + Proficiência OK)" : (chk.reasons || []).join(" • ");
+      }
     });
 
     const access = (hubData && typeof hubData.checkBenchAccess === "function")
@@ -179,21 +316,32 @@
         : "🔒 Trava Dupla Pendente";
     }
 
-    const fn = renderers[activeBenchId];
-    if (typeof fn === "function") {
-      fn({
+    const svgFn = svgRenderers[activeBenchId];
+    const useSvg = isSvgMode() && Boolean(getSvgTree()) && typeof svgFn === "function" && Boolean(svgStage);
+
+    if (useSvg) {
+      if (twoColWrap) twoColWrap.classList.add("hidden");
+      svgStage.classList.remove("hidden");
+      svgFn({
         prof,
         access,
-        leftEl,
-        rightEl,
-        rightTitleEl,
+        stageEl: svgStage,
+        svgEngine: getSvgTree(),
         hub: API
       });
-      bindShortcuts(leftEl);
-      bindShortcuts(rightEl);
+      bindShortcuts(svgStage);
     } else {
-      leftEl.innerHTML = `<div class="muted-note">Módulo de interface da bancada <strong>${esc(activeBenchId)}</strong> ainda não carregado.</div>`;
-      rightEl.innerHTML = "";
+      if (svgStage) { svgStage.innerHTML = ""; svgStage.classList.add("hidden"); }
+      if (twoColWrap) twoColWrap.classList.remove("hidden");
+      const fn = renderers[activeBenchId];
+      if (typeof fn === "function") {
+        fn({ prof, access, leftEl, rightEl, rightTitleEl, hub: API });
+        bindShortcuts(leftEl);
+        bindShortcuts(rightEl);
+      } else {
+        leftEl.innerHTML = `<div class="muted-note">Módulo de interface da bancada <strong>${esc(activeBenchId)}</strong> ainda não carregado.</div>`;
+        rightEl.innerHTML = "";
+      }
     }
 
     renderLogBox();
@@ -220,14 +368,23 @@
     init,
     render,
     registerRenderer,
+    registerSvgRenderer,
     setActiveBench,
     getActiveBench: () => activeBenchId,
+    isSvgMode,
+    switchGlobalLayout,
     appendLog,
     clearLog,
     renderLockNotice,
     bindShortcuts,
+    bindSearchKeepFocus,
+    openQrScanner,
     refreshAll,
+    hasFeat,
+    spendGold,
     esc,
+    norm,
+    trunc,
     fmtPo,
     playSfx,
     toast,

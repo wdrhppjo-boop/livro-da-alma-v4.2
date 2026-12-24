@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default">
+<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default" data-book-tier="1">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Livro da Alma v4.2 — Compêndio Interativo de Personagem, Relíquias, 6 Bancadas, Oficina NPC v3.0, 150 Títulos e Arena 2D para D&D 5.5e.">
-  <title>Livro da Alma v4.2 — D&amp;D 5.5e</title>
+  <meta name="description" content="Livro da Alma v5.0 — Compêndio Vivo de D&amp;D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Bestiário de 2.373 Criaturas, Hub do Mestre, Central QR e 150 Títulos.">
+  <title>Livro da Alma v5.0 — D&amp;D 5.5e</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,7 +16,7 @@
 </head>
 <body>
   <!-- ======================================================================
-       BARRA SUPERIOR (CABEÇALHO FIXO DO LIVRO DA ALMA v4.2)
+       BARRA SUPERIOR (CABEÇALHO FIXO DO LIVRO DA ALMA v5.0)
        ====================================================================== -->
   <header id="app-header" class="app-header" role="banner">
     <div class="header-brand">
@@ -24,7 +24,7 @@
         <span class="brand-emblem" id="header-emblem">📖</span>
         <span class="brand-text">
           <strong>Livro da Alma</strong>
-          <small id="header-version-tag">v4.2 • D&amp;D 5.5e</small>
+          <small id="header-version-tag">v5.0 • D&amp;D 5.5e</small>
         </span>
       </button>
     </div>
@@ -44,9 +44,11 @@
 
     <div class="header-actions">
       <button type="button" id="btn-hdr-time" class="btn btn-gold btn-sm" title="Relógio da Campanha, Descansos &amp; Fila de Encomendas">⏳ Dia 1 • 08:00</button>
+      <button type="button" id="btn-hdr-qr" class="btn btn-gold btn-sm" title="Central QR Unificada (Ler / Receber LA4)" onclick="if(window.LIVRO_ALMA_QR&&window.LIVRO_ALMA_QR.openScannerModal)window.LIVRO_ALMA_QR.openScannerModal();">📷</button>
       <button type="button" id="btn-hdr-theme" class="btn btn-ink btn-sm" title="Alternar Tema (Pergaminho / Claro / Escuro)">🎨</button>
       <button type="button" id="btn-hdr-contrast" class="btn btn-ink btn-sm" title="Alternar Alto Contraste (Acessibilidade)">👁️</button>
       <button type="button" id="btn-hdr-audio" class="btn btn-ink btn-sm" title="Som Ambiente &amp; Efeitos">🔊</button>
+      <button type="button" id="btn-hdr-settings" class="btn btn-ink btn-sm" title="Configurações, Aparência, Regras, Backup &amp; Cache Offline" onclick="if(window.LIVRO_ALMA_CONFIG&&window.LIVRO_ALMA_CONFIG.open)window.LIVRO_ALMA_CONFIG.open();">⚙ Config.</button>
       <button type="button" id="btn-hdr-gm" class="btn btn-wax btn-sm" title="Modo Mestre (PIN)">🔒</button>
     </div>
   </header>
@@ -74,8 +76,8 @@
       <div class="home-hero-card parchment-box">
         <div class="home-hero-head">
           <div>
-            <h1 id="home-title">📖 Livro da Alma v4.2</h1>
-            <p class="muted-note">Compêndio completo de D&amp;D 5.5e (19 Classes, 10 Espécies, 106 Talentos, 340+ Magias, 68 Materiais, 6 Bancadas, Oficina NPC v3.0 e 150 Títulos).</p>
+            <h1 id="home-title">📖 Livro da Alma v5.0</h1>
+            <p class="muted-note">Compêndio Vivo de D&amp;D 5.5e: 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, 13 Tabelas de Críticos Brutais, 11 Condições Humanoides, 68 Materiais, 6 Bancadas, Mercado de Viagem, Oficina NPC, Hub do Mestre com Bestiário Completo (2.373 criaturas), Central QR e 150 Títulos.</p>
           </div>
           <div class="home-cta-group">
             <button type="button" id="btn-home-new-hero" class="btn btn-wax btn-cta">✨ Criar Novo Personagem</button>
@@ -99,7 +101,7 @@
     <section id="view-wizard" class="app-view" aria-labelledby="wizard-title">
       <div class="parchment-box">
         <div class="box-header">
-          <h2 id="wizard-title">✨ Forja de Personagem (5.5e)</h2>
+          <h2 id="wizard-title">✨ Forja de Personagem (5.5e • v5.0)</h2>
           <button type="button" id="btn-wizard-cancel" class="btn btn-ink btn-sm">✕ Cancelar</button>
         </div>
         <div id="wizard-stepper" class="wizard-stepper"></div>
@@ -115,7 +117,7 @@
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-grimorio">🔮 Grimório</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-companheiros">🐾 Companheiros</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-inventario">🎒 Inventário</button>
-        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-jornada">🌟 Jornada &amp; Evolução</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-jornada">🌳 Jornada &amp; Evolução</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-cronica">✒️ Crônica &amp; Títulos</button>
       </div>
 
@@ -224,7 +226,7 @@
       </div>
     </section>
 
-    <!-- ==================== VISÃO 4: OFICINA DE ARTESÃOS NPC (PADRÃO v3.0) ==================== -->
+    <!-- ==================== VISÃO 4: OFICINA DE ARTESÃOS NPC ==================== -->
     <section id="view-oficina" class="app-view" aria-label="Oficina de Artesãos NPC">
       <div class="two-col-layout">
         <!-- Página Esquerda: NPCs, Perfil do Artesão, Fila de Encomendas & Editor GM -->
@@ -280,7 +282,7 @@
           </div>
         </div>
 
-        <!-- Página Direita: 5 Serviços de Balcão v3.0, Orçamento & Log -->
+        <!-- Página Direita: 5 Serviços de Balcão, Orçamento & Log -->
         <div class="oficina-right-col">
           <div class="parchment-box">
             <div class="box-header">
@@ -312,7 +314,11 @@
               </label>
               <label class="check-pill" for="chk-helper">
                 <input type="checkbox" id="chk-helper" name="oficinaHelper">
-                <span>🤝 Ajudante (−50% tempo)</span>
+                <span>🤝 Ajudante (−50% tempo, +50% taxa NPC)</span>
+              </label>
+              <label class="check-pill" for="chk-courier">
+                <input type="checkbox" id="chk-courier" name="oficinaCourier">
+                <span>🚚 Entregador (+15% envio à distância)</span>
               </label>
               <label class="check-pill" for="chk-haste">
                 <input type="checkbox" id="chk-haste" name="oficinaHaste">
@@ -367,10 +373,10 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- ======================================================================
-       SCRIPTS DA v4.2 — ORDEM ESTRITA DE DEPENDÊNCIAS (ONDAS 1 A 9)
+       SCRIPTS DA v5.0 — ORDEM ESTRITA DE DEPENDÊNCIAS (MODULAR)
        ====================================================================== -->
 
-  <!-- ONDA 1: NÚCLEO (js/core/) -->
+  <!-- NÚCLEO (js/core/) -->
   <script src="js/core/store.js"></script>
   <script src="js/core/economy-engine.js"></script>
   <script src="js/core/encumbrance-engine.js"></script>
@@ -379,16 +385,18 @@
   <script src="js/core/glossary-inline.js"></script>
   <script src="js/core/audio-ambiente.js"></script>
   <script src="js/core/qr-engine.js"></script>
+  <script src="js/core/svg-tree-engine.js"></script>
 
-  <!-- ONDA 6 (PARTE CÓDEX BASE): REGRAS & GLOSSÁRIO -->
+  <!-- CÓDEX BASE & REGRAS ADICIONAIS (11 CONDIÇÕES + 13 TABELAS DE CRÍTICOS) -->
   <script src="data/codex/regras-maestrias.js"></script>
   <script src="data/codex/dmg-regras-tesouros.js"></script>
   <script src="data/codex/dmg-itens-magicos.js"></script>
+  <script src="data/codex/itens-mundanos-tesouros.js"></script>
   <script src="data/codex/phb-regras-economia.js"></script>
   <script src="data/codex/regras-adicionais.js"></script>
   <script src="data/codex/glossario-iniciante.js"></script>
 
-  <!-- ONDA 2: ARMAS, DEFESAS, ESPÉCIES, ORIGENS & TALENTOS -->
+  <!-- ARMAS, DEFESAS & FOCOS -->
   <script src="data/armas/registro.js"></script>
   <script src="data/armas/titulos-escudos.js"></script>
   <script src="data/armas/lote-01.js"></script>
@@ -412,6 +420,7 @@
   <script src="data/armas/armaduras-pesadas.js"></script>
   <script src="data/armas/focos-conjuracao.js"></script>
 
+  <!-- 40 ESPÉCIES MODULARES (10 PHB 2024 + 30 MULTIVERSO) -->
   <script src="data/especies/registro-especies.js"></script>
   <script src="data/especies/humano.js"></script>
   <script src="data/especies/elfo.js"></script>
@@ -423,7 +432,38 @@
   <script src="data/especies/orc.js"></script>
   <script src="data/especies/tiefling.js"></script>
   <script src="data/especies/aasimar.js"></script>
+  <script src="data/especies/aarakocra.js"></script>
+  <script src="data/especies/bugurso.js"></script>
+  <script src="data/especies/centauro.js"></script>
+  <script src="data/especies/duergar.js"></script>
+  <script src="data/especies/duplicantes.js"></script>
+  <script src="data/especies/eladrin.js"></script>
+  <script src="data/especies/elfo-marinho.js"></script>
+  <script src="data/especies/fada.js"></script>
+  <script src="data/especies/firbolg.js"></script>
+  <script src="data/especies/genasi-agua.js"></script>
+  <script src="data/especies/genasi-ar.js"></script>
+  <script src="data/especies/genasi-fogo.js"></script>
+  <script src="data/especies/genasi-terra.js"></script>
+  <script src="data/especies/githyanki.js"></script>
+  <script src="data/especies/githzerai.js"></script>
+  <script src="data/especies/gnomo-das-profundezas.js"></script>
+  <script src="data/especies/goblin.js"></script>
+  <script src="data/especies/hobgoblin.js"></script>
+  <script src="data/especies/kenku.js"></script>
+  <script src="data/especies/kobold.js"></script>
+  <script src="data/especies/laparlonj.js"></script>
+  <script src="data/especies/minotauro.js"></script>
+  <script src="data/especies/morfos.js"></script>
+  <script src="data/especies/reptante.js"></script>
+  <script src="data/especies/satiro.js"></script>
+  <script src="data/especies/shadar-kai.js"></script>
+  <script src="data/especies/tabaxi.js"></script>
+  <script src="data/especies/tortuga.js"></script>
+  <script src="data/especies/tritao.js"></script>
+  <script src="data/especies/yuan-ti.js"></script>
 
+  <!-- 40 ORIGENS & CATÁLOGO DE TALENTOS -->
   <script src="data/origens/registro-origens.js"></script>
   <script src="data/origens/antecedentes.js"></script>
   <script src="data/origens/ferramentas-instrumentos.js"></script>
@@ -435,7 +475,7 @@
   <script src="data/talentos/guia.js"></script>
   <script src="data/talentos/epicas.js"></script>
 
-  <!-- ONDAS 3 & 4: 19 CLASSES MODULARES -->
+  <!-- 19 CLASSES MODULARES -->
   <script src="data/classes/registro-classes.js"></script>
   <script src="data/classes/barbaro.js"></script>
   <script src="data/classes/bardo.js"></script>
@@ -457,7 +497,7 @@
   <script src="data/classes/cozinheiro.js"></script>
   <script src="data/classes/lutador.js"></script>
 
-  <!-- ONDA 5: MAGIAS & BESTIÁRIO -->
+  <!-- MAGIAS -->
   <script src="data/magias/motor-magias.js"></script>
   <script src="data/magias/metamagia-invocacoes.js"></script>
   <script src="data/magias/circulo-0.js"></script>
@@ -471,14 +511,46 @@
   <script src="data/magias/circulo-8.js"></script>
   <script src="data/magias/circulo-9.js"></script>
 
+  <!-- BESTIÁRIO COMPLETO v5.0 (34 NDs INDIVIDUAIS + COMPANHEIROS + CAMPANHA) -->
   <script src="data/monstros/registro-monstros.js"></script>
   <script src="data/monstros/companheiros.js"></script>
-  <script src="data/monstros/nd-0-a-4.js"></script>
-  <script src="data/monstros/nd-5-a-10.js"></script>
-  <script src="data/monstros/nd-11-a-16.js"></script>
-  <script src="data/monstros/nd-17-a-30.js"></script>
+  <script src="data/monstros/nd-0.js"></script>
+  <script src="data/monstros/nd-1-8.js"></script>
+  <script src="data/monstros/nd-1-4.js"></script>
+  <script src="data/monstros/nd-1-2.js"></script>
+  <script src="data/monstros/nd-1.js"></script>
+  <script src="data/monstros/nd-2.js"></script>
+  <script src="data/monstros/nd-3.js"></script>
+  <script src="data/monstros/nd-4.js"></script>
+  <script src="data/monstros/nd-5.js"></script>
+  <script src="data/monstros/nd-6.js"></script>
+  <script src="data/monstros/nd-7.js"></script>
+  <script src="data/monstros/nd-8.js"></script>
+  <script src="data/monstros/nd-9.js"></script>
+  <script src="data/monstros/nd-10.js"></script>
+  <script src="data/monstros/nd-11.js"></script>
+  <script src="data/monstros/nd-12.js"></script>
+  <script src="data/monstros/nd-13.js"></script>
+  <script src="data/monstros/nd-14.js"></script>
+  <script src="data/monstros/nd-15.js"></script>
+  <script src="data/monstros/nd-16.js"></script>
+  <script src="data/monstros/nd-17.js"></script>
+  <script src="data/monstros/nd-18.js"></script>
+  <script src="data/monstros/nd-19.js"></script>
+  <script src="data/monstros/nd-20.js"></script>
+  <script src="data/monstros/nd-21.js"></script>
+  <script src="data/monstros/nd-22.js"></script>
+  <script src="data/monstros/nd-23.js"></script>
+  <script src="data/monstros/nd-24.js"></script>
+  <script src="data/monstros/nd-25.js"></script>
+  <script src="data/monstros/nd-26.js"></script>
+  <script src="data/monstros/nd-27.js"></script>
+  <script src="data/monstros/nd-28.js"></script>
+  <script src="data/monstros/nd-29.js"></script>
+  <script src="data/monstros/nd-30.js"></script>
+  <script src="data/monstros/nd-campanha.js"></script>
 
-  <!-- ONDA 6: 6 BANCADAS, OFICINA NPC v3.0 & 150 TÍTULOS -->
+  <!-- 6 BANCADAS, OFICINA NPC & 150 TÍTULOS -->
   <script src="data/bancadas/registro-bancadas.js"></script>
   <script src="data/bancadas/forja-jogador.js"></script>
   <script src="data/bancadas/herbalismo.js"></script>
@@ -501,7 +573,7 @@
   <script src="data/titulos/leviata.js"></script>
   <script src="data/titulos/marut.js"></script>
 
-  <!-- ONDA 7: CASCA, CRIAÇÃO & FICHA -->
+  <!-- UI: CASCA, CRIAÇÃO & FICHA -->
   <script src="js/ui/shell.js"></script>
   <script src="js/ui/wizard.js"></script>
   <script src="js/ui/personagem-status.js"></script>
@@ -510,7 +582,7 @@
   <script src="js/ui/jornada.js"></script>
   <script src="js/ui/cronica-diario.js"></script>
 
-  <!-- ONDA 8: INVENTÁRIO, RELÍQUIAS, 6 BANCADAS & OFICINA NPC v3.0 -->
+  <!-- UI: INVENTÁRIO, RELÍQUIAS, 6 BANCADAS & OFICINA NPC -->
   <script src="js/ui/inventario.js"></script>
   <script src="js/ui/reliquias-ui.js"></script>
   <script src="js/ui/bancadas/hub-bancadas.js"></script>
@@ -522,9 +594,20 @@
   <script src="js/ui/bancadas/artifice-xama-ui.js"></script>
   <script src="js/ui/oficina-npc-ui.js"></script>
 
-  <!-- ONDA 9: ARENA 2D, CÓDEX VIVO & HUB DO MESTRE -->
+  <!-- UI: ARENA 2D, CÓDEX VIVO & HUB DO MESTRE -->
   <script src="js/ui/arena-meditacao.js"></script>
   <script src="js/ui/codex-ui.js"></script>
   <script src="js/ui/mestre-hub.js"></script>
+  <script src="js/ui/mestre/mestre-itens.js"></script>
+  <script src="data/mestre/phb-referencia-mestre.js"></script>
+  <script src="js/ui/mestre/mestre-regras.js"></script>
+  <script src="js/ui/mestre/mestre-geradores.js"></script>
+  <script src="js/ui/mestre/geradores/gen-encontros.js"></script>
+  <script src="js/ui/mestre/geradores/gen-loot.js"></script>
+  <script src="js/ui/mestre/geradores/gen-lojas.js"></script>
+  <script src="js/ui/mestre/geradores/gen-armadilhas.js"></script>
+  <script src="data/mestre/armadilhas-100.js"></script>
+  <script src="js/ui/mestre/geradores/gen-dungeon-svg.js"></script>
+  <script src="js/ui/mestre/mestre-bestiario.js"></script>
 </body>
 </html>

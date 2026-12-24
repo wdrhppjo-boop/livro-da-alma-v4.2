@@ -1,32 +1,186 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 1, ENTREGA 01: STORE CENTRAL & BARRAMENTO REATIVO
+   LIVRO DA ALMA v5.0 — STORE CENTRAL: PACOTES-RECIPIENTE, ORBES TIPADOS & EVOLUÇÃO
    Arquivo: js/core/store.js
-   Responsabilidades:
-     - Persistência IndexedDB (LivroDaAlmaV42DB) com fallback localStorage
-     - Gestão multi-perfil isolada (criar, trocar, duplicar, importar, excluir)
-     - Barramento de eventos reativo (ac:recalc, speed:recalc, inventory:changed,
-       loadout:changed, profile:switched, decision:sealed/unsealed) — fix B3.1/B3.2
-     - Decisões Irreversíveis Seladas estendidas para Grau de Relíquia (I–V) e
-       Trilha Evolutiva (destravamento exclusivo no Modo Mestre) — fix B3.1
-     - Grimório estruturado por classe (spells.byClass) — base para B5.1/B5.2
-     - Estado completo da Oficina NPC v3.0 (artesãos, encomendas e log) — base B8
-     - Preferências globais de UI/Acessibilidade (incl. Alto Contraste) — fix B0.4
-     - Máquina do Tempo (Snapshots), Backup Total (.json) e delegação limpa para
-       LIVRO_ALMA_ECONOMY (Entrega 02) e LIVRO_ALMA_ENCUMBRANCE (Entrega 03)
+   Novidades v5.0:
+     - Motor de Pacotes de Equipamento (7 Pacotes PHB 2024): qualquer pacote
+       adicionado na Criação de Personagem, Inventário, Mercado, QR ou Hub do
+       Mestre cria automaticamente um Recipiente próprio (ex.: "Pacote de
+       Explorador") que divide a carga total com a Mochila, com todos os seus
+       itens individualizados dentro dele (inclusive convertendo pacotes já
+       salvos em fichas antigas)
+     - Estrutura de Orbes Tipados (5 Raridades × 13 Subtipos: Universal,
+       6 Armas, 3 Armaduras por peso, Escudos, Focos e Roupas & Vestes) com
+       migração automática dos orbes v4.x para `universal`
+     - Persistência nativa de `customCreatures`, `savedStores` e `savedDungeons`
+       na campanha (salvos no IndexedDB e incluídos no Backup .json)
+     - Preserva integralmente o Ritual de Ascensão atômico, Orçamento Unificado
+       (ASI / Talento / Relíquia) e compatibilidade com `LivroDaAlmaV43DB`
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "4.2.0";
-  const DB_NAME = "LivroDaAlmaV42DB";
+  const APP_VERSION = "5.0.0";
+  const DB_NAME = "LivroDaAlmaV43DB";
+  const LEGACY_DB_NAME = "LivroDaAlmaV42DB";
   const DB_VERSION = 1;
   const IDB_STORE = "app_state";
-  const IDB_KEY = "root_v42";
-  const LS_KEY = "livro_da_alma_v42_state";
+  const IDB_KEY = "root_v43";
+  const LEGACY_IDB_KEY = "root_v42";
+  const LS_KEY = "livro_da_alma_v43_state";
+  const LEGACY_LS_KEY = "livro_da_alma_v42_state";
   const MAX_SNAPSHOTS = 25;
 
-  // Tabela oficial D&D 5.5e (PHB 2024) — XP mínimo por Nível (1 a 20)
+  const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
+
+  const ORB_TIERS = ["comum", "incomum", "raro", "muito_raro", "lendario"];
+  const ORB_CATEGORIES = [
+    "universal",
+    "espadas", "sutis", "haste", "corporais", "colossais", "distancia",
+    "armaduras_leves", "armaduras_medias", "armaduras_pesadas",
+    "escudos", "focos", "roupas"
+  ];
+
+  /* --------------------------------------------------------------------------
+     BANCO CANÔNICO DOS 7 PACOTES DE EQUIPAMENTO (PHB 2024 → RECIPIENTES)
+     -------------------------------------------------------------------------- */
+  const EQUIPMENT_PACKS_DB = [
+    {
+      id: "pk_assaltante",
+      name: "Pacote de Assaltante",
+      aliases: ["pacote de assaltante", "pacote de ladrao", "burglar's pack", "burglars pack"],
+      icon: "🗝️",
+      valuePo: 16,
+      capacityKg: 30,
+      containerWeightKg: 2.5,
+      contents: [
+        { name: "Esferas de Metal (1.000 un.)", category: "consumable", qty: 1,  weightKg: 1,    valuePo: 1,    desc: "Cobre 3×3 m; TR DES CD 10 ou fica Caído." },
+        { name: "Sino",                         category: "quest",      qty: 1,  weightKg: 0.1,  valuePo: 1,    desc: "Pequeno sino de bronze para alarme ou sinalização." },
+        { name: "Vela",                         category: "consumable", qty: 10, weightKg: 0.02, valuePo: 0.01, desc: "Dura 1h (1,5 m Luz Plena + 1,5 m Penumbra)." },
+        { name: "Pé de Cabra",                  category: "quest",      qty: 1,  weightKg: 2.5,  valuePo: 2,    desc: "Concede Vantagem em testes de Força com alavanca." },
+        { name: "Lanterna Furta-Fogo",          category: "quest",      qty: 1,  weightKg: 1,    valuePo: 5,    desc: "Raio 9 m Luz Plena + 9 m Penumbra (6h por óleo)." },
+        { name: "Óleo (Frasco)",                category: "consumable", qty: 7,  weightKg: 0.5,  valuePo: 0.1,  desc: "Combustível de lanterna (6h) ou arremesso inflamável (+5 Fogo)." },
+        { name: "Rações de Viagem (1 dia)",     category: "consumable", qty: 5,  weightKg: 1,    valuePo: 0.5,  desc: "Alimento seco suficiente para 1 dia de marcha." },
+        { name: "Corda de Cânhamo (15 m)",      category: "quest",      qty: 1,  weightKg: 2.5,  valuePo: 1,    desc: "Corda resistente (FOR CD 17 para romper)." },
+        { name: "Pederneira (Caixa de Fogo)",   category: "quest",      qty: 1,  weightKg: 0.5,  valuePo: 0.5,  desc: "Ação Bônus acende tochas, velas ou lanternas." },
+        { name: "Cantil (Odre)",                category: "quest",      qty: 1,  weightKg: 2.5,  valuePo: 0.2,  desc: "Armazena até 2 litros de água potável." }
+      ]
+    },
+    {
+      id: "pk_diplomata",
+      name: "Pacote de Diplomata",
+      aliases: ["pacote de diplomata", "diplomat's pack", "diplomats pack"],
+      icon: "📜",
+      valuePo: 39,
+      capacityKg: 150,
+      containerWeightKg: 12.5,
+      contents: [
+        { name: "Roupas Finas (Nobreza)",        category: "clothing",   qty: 1, weightKg: 3,    valuePo: 15,   nonStackable: true, desc: "Vestimenta nobre adequada a cortes (encantável com Orbe de Roupas)." },
+        { name: "Tinta (Frasco)",                category: "quest",      qty: 1, weightKg: 0.05, valuePo: 10,   desc: "Frasco de 30 ml de tinta preta para documentos." },
+        { name: "Pena de Escrita",               category: "quest",      qty: 5, weightKg: 0.01, valuePo: 0.02, desc: "Pena aparada para caligrafia." },
+        { name: "Lâmpada",                       category: "quest",      qty: 1, weightKg: 0.5,  valuePo: 0.5,  desc: "4,5 m Luz Plena + 9 m Penumbra (6h por óleo)." },
+        { name: "Estojo de Mapas e Pergaminhos", category: "quest",      qty: 2, weightKg: 0.5,  valuePo: 1,    desc: "Tubo de couro impermeável para até 10 folhas." },
+        { name: "Óleo (Frasco)",                 category: "consumable", qty: 4, weightKg: 0.5,  valuePo: 0.1,  desc: "Combustível para lâmpada (6h)." },
+        { name: "Papel (Folha)",                 category: "quest",      qty: 5, weightKg: 0.01, valuePo: 0.2,  desc: "Papel fino para cartas oficiais." },
+        { name: "Pergaminho (Folha)",            category: "quest",      qty: 5, weightKg: 0.01, valuePo: 0.1,  desc: "Folha tratada para mapas e tratados." },
+        { name: "Perfume (Frasco)",              category: "consumable", qty: 1, weightKg: 0.05, valuePo: 5,    desc: "Fragrância refinada para ocasiões sociais." },
+        { name: "Pederneira (Caixa de Fogo)",    category: "quest",      qty: 1, weightKg: 0.5,  valuePo: 0.5,  desc: "Acende lâmpadas e fogueiras." }
+      ]
+    },
+    {
+      id: "pk_masmorreiro",
+      name: "Pacote de Masmorreiro",
+      aliases: ["pacote de masmorreiro", "pacote de aventureiro", "dungeoneer's pack", "dungeoneers pack"],
+      icon: "⛏️",
+      valuePo: 12,
+      capacityKg: 30,
+      containerWeightKg: 2.5,
+      contents: [
+        { name: "Estrepes (Bolsa com 20)",    category: "consumable", qty: 1,  weightKg: 1,   valuePo: 1,    desc: "Cobre 1,5×1,5 m; TR DES CD 15 ou 1 Perfurante e −3 m desl." },
+        { name: "Pé de Cabra",                category: "quest",      qty: 1,  weightKg: 2.5, valuePo: 2,    desc: "Concede Vantagem em testes de Força com alavanca." },
+        { name: "Óleo (Frasco)",              category: "consumable", qty: 2,  weightKg: 0.5, valuePo: 0.1,  desc: "Combustível ou arremesso inflamável." },
+        { name: "Rações de Viagem (1 dia)",   category: "consumable", qty: 10, weightKg: 1,   valuePo: 0.5,  desc: "Alimento seco suficiente para 1 dia de marcha." },
+        { name: "Corda de Cânhamo (15 m)",    category: "quest",      qty: 1,  weightKg: 2.5, valuePo: 1,    desc: "Corda resistente (FOR CD 17 para romper)." },
+        { name: "Pederneira (Caixa de Fogo)", category: "quest",      qty: 1,  weightKg: 0.5, valuePo: 0.5,  desc: "Ação Bônus acende tochas e lanternas." },
+        { name: "Tocha",                      category: "consumable", qty: 10, weightKg: 0.5, valuePo: 0.01, desc: "Dura 1h (6 m Luz Plena + 6 m Penumbra)." },
+        { name: "Cantil (Odre)",              category: "quest",      qty: 1,  weightKg: 2.5, valuePo: 0.2,  desc: "Armazena até 2 litros de água potável." }
+      ]
+    },
+    {
+      id: "pk_artista",
+      name: "Pacote de Artista",
+      aliases: ["pacote de artista", "entertainer's pack", "entertainers pack"],
+      icon: "🎭",
+      valuePo: 40,
+      capacityKg: 30,
+      containerWeightKg: 2.5,
+      contents: [
+        { name: "Saco de Dormir",             category: "quest",      qty: 1, weightKg: 3.5,  valuePo: 1,   desc: "Descanso confortável em viagem." },
+        { name: "Sino",                       category: "quest",      qty: 1, weightKg: 0.1,  valuePo: 1,   desc: "Sino metálico de mão." },
+        { name: "Lanterna Foco (Bullseye)",   category: "quest",      qty: 1, weightKg: 1,    valuePo: 10,  desc: "Cone de 18 m Luz Plena + 18 m Penumbra (6h por óleo)." },
+        { name: "Fantasia / Traje Cênico",    category: "clothing",   qty: 3, weightKg: 2,    valuePo: 5,   desc: "Trajes elaborados para apresentações e disfarces." },
+        { name: "Espelho de Aço Polido",      category: "quest",      qty: 1, weightKg: 0.25, valuePo: 5,   desc: "Espelho pequeno e resistente." },
+        { name: "Óleo (Frasco)",              category: "consumable", qty: 8, weightKg: 0.5,  valuePo: 0.1, desc: "Combustível para lanterna (6h)." },
+        { name: "Rações de Viagem (1 dia)",   category: "consumable", qty: 9, weightKg: 1,    valuePo: 0.5, desc: "Alimento seco suficiente para 1 dia." },
+        { name: "Pederneira (Caixa de Fogo)", category: "quest",      qty: 1, weightKg: 0.5,  valuePo: 0.5, desc: "Acende lanternas e fogueiras." },
+        { name: "Cantil (Odre)",              category: "quest",      qty: 1, weightKg: 2.5,  valuePo: 0.2, desc: "Armazena até 2 litros de água." }
+      ]
+    },
+    {
+      id: "pk_explorador",
+      name: "Pacote de Explorador",
+      aliases: ["pacote de explorador", "explorer's pack", "explorers pack"],
+      icon: "🧭",
+      valuePo: 10,
+      capacityKg: 30,
+      containerWeightKg: 2.5,
+      contents: [
+        { name: "Saco de Dormir",             category: "quest",      qty: 1,  weightKg: 3.5, valuePo: 1,    desc: "Mantém o aventureiro aquecido ao relento." },
+        { name: "Óleo (Frasco)",              category: "consumable", qty: 2,  weightKg: 0.5, valuePo: 0.1,  desc: "Combustível ou arremesso inflamável." },
+        { name: "Rações de Viagem (1 dia)",   category: "consumable", qty: 10, weightKg: 1,   valuePo: 0.5,  desc: "Alimento seco suficiente para 1 dia de marcha." },
+        { name: "Corda de Cânhamo (15 m)",    category: "quest",      qty: 1,  weightKg: 2.5, valuePo: 1,    desc: "Corda resistente (FOR CD 17 para romper)." },
+        { name: "Pederneira (Caixa de Fogo)", category: "quest",      qty: 1,  weightKg: 0.5, valuePo: 0.5,  desc: "Ação Bônus acende tochas e fogueiras." },
+        { name: "Tocha",                      category: "consumable", qty: 10, weightKg: 0.5, valuePo: 0.01, desc: "Dura 1h (6 m Luz Plena + 6 m Penumbra)." },
+        { name: "Cantil (Odre)",              category: "quest",      qty: 1,  weightKg: 2.5, valuePo: 0.2,  desc: "Armazena até 2 litros de água potável." }
+      ]
+    },
+    {
+      id: "pk_sacerdote",
+      name: "Pacote de Sacerdote",
+      aliases: ["pacote de sacerdote", "priest's pack", "priests pack"],
+      icon: "☀️",
+      valuePo: 33,
+      capacityKg: 30,
+      containerWeightKg: 2.5,
+      contents: [
+        { name: "Cobertor",                   category: "quest",      qty: 1, weightKg: 1.5, valuePo: 0.5, desc: "Cobertor grosso de lã para vigílias e viagens." },
+        { name: "Água Benta (Frasco)",        category: "consumable", qty: 1, weightKg: 0.5, valuePo: 25,  desc: "Arremesso 6 m: 2d8 Radiante em Corruptores e Mortos-Vivos." },
+        { name: "Lâmpada",                    category: "quest",      qty: 1, weightKg: 0.5, valuePo: 0.5, desc: "4,5 m Luz Plena + 9 m Penumbra." },
+        { name: "Rações de Viagem (1 dia)",   category: "consumable", qty: 7, weightKg: 1,   valuePo: 0.5, desc: "Alimento seco suficiente para 1 dia." },
+        { name: "Vestes Cerimoniais",         category: "clothing",   qty: 1, weightKg: 2,   valuePo: 1,   nonStackable: true, desc: "Vestimenta religiosa (encantável com Orbe de Roupas)." },
+        { name: "Pederneira (Caixa de Fogo)", category: "quest",      qty: 1, weightKg: 0.5, valuePo: 0.5, desc: "Acende lâmpadas e incensos." }
+      ]
+    },
+    {
+      id: "pk_erudito",
+      name: "Pacote de Erudito",
+      aliases: ["pacote de erudito", "pacote de estudioso", "scholar's pack", "scholars pack"],
+      icon: "📚",
+      valuePo: 40,
+      capacityKg: 30,
+      containerWeightKg: 2.5,
+      contents: [
+        { name: "Livro de Estudos",           category: "quest",      qty: 1,  weightKg: 2.5,  valuePo: 25,   desc: "Tomo de história, ciências ou estudos arcanos." },
+        { name: "Tinta (Frasco)",             category: "quest",      qty: 1,  weightKg: 0.05, valuePo: 10,   desc: "Frasco de 30 ml de tinta preta." },
+        { name: "Pena de Escrita",            category: "quest",      qty: 1,  weightKg: 0.01, valuePo: 0.02, desc: "Pena aparada para escrita." },
+        { name: "Lâmpada",                    category: "quest",      qty: 1,  weightKg: 0.5,  valuePo: 0.5,  desc: "4,5 m Luz Plena + 9 m Penumbra." },
+        { name: "Óleo (Frasco)",              category: "consumable", qty: 10, weightKg: 0.5,  valuePo: 0.1,  desc: "Combustível para lâmpada (6h por frasco)." },
+        { name: "Pergaminho (Folha)",         category: "quest",      qty: 10, weightKg: 0.01, valuePo: 0.1,  desc: "Folha tratada para anotações e fórmulas." },
+        { name: "Pederneira (Caixa de Fogo)", category: "quest",      qty: 1,  weightKg: 0.5,  valuePo: 0.5,  desc: "Acende lâmpadas e velas." }
+      ]
+    }
+  ];
+
   const XP_THRESHOLDS = [
     0, 300, 900, 2700, 6500,
     14000, 23000, 34000, 48000, 64000,
@@ -34,55 +188,126 @@
     195000, 225000, 265000, 305000, 355000
   ];
 
-  // Regras padrão da campanha v4.2
-  const DEFAULT_CAMPAIGN_RULES = {
-    highLoot: true,                // Padrão v4.1/v4.2: +1 Atrib. nos Graus I, III e V
-    optCriticosBrutais: false,     // 13 Tabelas d100 de Crítico Brutal
-    optCondicoesHumanoides: false, // 11 Condições Humanoides Opcionais
-    showTravelSupplies: false,     // Suprimentos diários de viagem
-    countCoinWeight: false         // 50 moedas = 0,5 kg (opcional)
+  const DEFAULT_ASI_LEVELS = [4, 8, 12, 16, 19];
+  const CLASS_ASI_LEVELS = {
+    guerreiro:  [4, 6, 8, 12, 14, 16, 19],
+    lutador:    [4, 6, 8, 12, 14, 16, 19],
+    ladino:     [4, 8, 10, 12, 16, 19],
+    shinobi:    [4, 8, 10, 12, 16, 19],
+    curandeiro: [4, 8, 10, 12, 16, 19]
   };
 
-  // Preferências globais de interface (aplicadas já na Tela Zero / Capítulo 0)
-  const DEFAULT_UI_PREFS = {
-    themeMode: "class_light",      // "class_light" | "class_dark" | "parchment"
-    fontScale: 100,                // 90..125
-    cleanFont: false,
-    highContrast: false,           // B0.4: sincronizado com html[data-high-contrast]
-    beginnerMode: true             // B0.4: ativa Glossário Vivo inline clicável
+  const BOOK_TIERS = [
+    { tier: 1, minLvl: 1,  maxLvl: 4,  id: "viajante",       icon: "📓", name: "Caderno de Viajante",   badge: "Patamar I • Despertar" },
+    { tier: 2, minLvl: 5,  maxLvl: 10, id: "ferro_prata",    icon: "📘", name: "Tomo de Ferro & Prata", badge: "Patamar II • Forjado" },
+    { tier: 3, minLvl: 11, maxLvl: 16, id: "grimorio_ouro",  icon: "📙", name: "Grimório Dourado",      badge: "Patamar III • Soberano" },
+    { tier: 4, minLvl: 17, maxLvl: 20, id: "codice_estelar", icon: "✨", name: "Códice Estelar",        badge: "Patamar IV • Lendário" }
+  ];
+
+  const CLASS_ASCENSION_QUOTES = {
+    barbaro:     "Seu sangue ferve mais quente que o aço na forja — a fúria ancestral responde ao seu chamado.",
+    bardo:       "Um novo acorde ressoa pelas páginas da sua alma; lendas inteiras agora se curvam à sua melodia.",
+    bruxo:       "O pacto pulsa em tinta viva nas bordas do grimório — um segredo proibido foi entregue a você.",
+    clerigo:     "A luz da sua devoção incendeia o pergaminho; sua fé agora molda milagres ainda mais profundos.",
+    druida:      "Raízes, ventos e marés sussurram o seu nome; o equilíbrio selvagem desperta em sua essência.",
+    feiticeiro:  "A magia indomável em suas veias rompe outro selo — o próprio ar estala ao seu redor.",
+    guerreiro:   "Cada cicatriz virou precisão absoluta; sua lâmina e sua disciplina alcançaram um novo degrau.",
+    ladino:      "Nas sombras onde outros hesitam, você já encontrou a brecha — mais rápido, mais letal, intocável.",
+    mago:        "Os véus arcanos se abrem com clareza cristalina; novas equações de poder se gravam em sua mente.",
+    monge:       "Respiração, equilíbrio e foco fundem-se em perfeição — seu corpo é agora um templo em movimento.",
+    paladino:    "Seu juramento brilha como um farol inquebrável; nem a escuridão mais densa resiste à sua convicção.",
+    patrulheiro: "Nenhum rastro escapa ao seu olhar e nenhuma fronteira detém seus passos; a caçada evoluiu.",
+    artifice:    "Engrenagens arcanas se encaixam em harmonia perfeita — sua genialidade redefine o possível.",
+    martir:      "Sua resiliência transforma dor em milagre; cada sacrifício ecoa como esperança viva para seus aliados.",
+    xama:        "Os espíritos antigos entoam seu nome ao redor do totem; a ponte entre mundos se alarga.",
+    shinobi:     "Silêncio absoluto, golpe inevitável — sua arte oculta atravessou mais um véu de maestria.",
+    curandeiro:  "Suas mãos carregam o pulsar da vida; fórmulas, ervas e cuidados alcançam precisão extraordinária.",
+    cozinheiro:  "Aroma, calor e alquimia culinária se elevam a arte maior — cada banquete agora forja heróis.",
+    lutador:     "Seus punhos e sua postura escrevem a própria lenda no campo de batalha; ninguém derruba seu ímpeto."
   };
+
+  const MILESTONE_QUOTES = {
+    2:  "Primeiro despertar concluído: os fundamentos da sua classe se consolidam em estilo próprio.",
+    3:  "Marco de Subclasse! Um caminho decisivo se abre na Árvore da Alma e transforma a identidade do seu Livro.",
+    5:  "Patamar II — Poder Dobrado! Seu Bônus de Proficiência sobe para +3 e o Livro evolui para Tomo de Ferro & Prata.",
+    9:  "Veterano consagrado! Seu Bônus de Proficiência sobe para +4 e técnicas de alto risco agora obedecem ao seu comando.",
+    11: "Patamar III — Grimório Dourado! Seu nome ecoa por reinos inteiros e o poder do seu herói transcende o comum.",
+    15: "Mestre do Ofício e da Batalha! Poucos mortais já chegaram tão longe na Árvore da Alma.",
+    17: "Patamar IV — Códice Estelar! Seu Bônus de Proficiência atinge +6 e forças capazes de abalar planos respondem a você.",
+    20: "ÁPICE DA ALMA! Nível 20 alcançado — seu Livro se consagra como uma relíquia imortal na história da campanha."
+  };
+
+  const DEFAULT_CAMPAIGN_RULES = {
+    highLoot: true,
+    optCriticosBrutais: true,
+    optCondicoesHumanoides: true,
+    optRegra50: false,
+    optAtaqueRaspao: true,
+    optPesoMoedas: true,
+    showTravelSupplies: false,
+    countCoinWeight: false,
+    allowMulticlass: true,
+    skillTreeFog: "fog",
+    workshopDiscoveryMode: true
+  };
+
+  const DEFAULT_UI_PREFS = {
+    themeMode: "parchment",
+    fontScale: 100,
+    cleanFont: false,
+    highContrast: false,
+    beginnerMode: true,
+    treeLayout: "arvore",
+    skillTreeLayout: "tabs",
+    skillTreeView: "auto",
+    gmSplitScreen: true
+  };
+
+  const DEFAULT_CODEX_CHAPTERS = ["base", "combate", "glossario"];
+  const DEFAULT_DISCOVERED_ARTISANS = ["adrik", "brenna"];
 
   let state = null;
   let dbInstance = null;
   let storageBackend = "localStorage";
   let isReady = false;
+  let initPromise = null;
   let saveTimer = null;
   const listeners = {};
 
   /* --------------------------------------------------------------------------
      1. UTILITÁRIOS PUROS & ACESSORES DE MOTORES DESACOPLADOS
      -------------------------------------------------------------------------- */
-  function getEconomy() {
-    return global.LIVRO_ALMA_ECONOMY || null;
-  }
-
-  function getEncumbrance() {
-    return global.LIVRO_ALMA_ENCUMBRANCE || null;
-  }
+  function getEconomy()     { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getEncumbrance() { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
+  function getPrereq()      { return global.LIVRO_ALMA_PREREQ || null; }
+  function getClassesApi()  { return global.LIVRO_ALMA_CLASSES || null; }
 
   function deepClone(obj) {
-    try {
-      return JSON.parse(JSON.stringify(obj));
-    } catch (_) {
-      return obj;
-    }
+    try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
+  }
+
+  function norm(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
   }
 
   function rollDie(sides) {
+    const s = Math.max(2, parseInt(sides, 10) || 20);
     if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") {
-      return global.GRIMORIO_RNG.rollDie(sides);
+      return global.GRIMORIO_RNG.rollDie(s);
     }
-    return Math.floor(Math.random() * Math.max(2, Number(sides) || 20)) + 1;
+    const cryptoObj = global.crypto || global.msCrypto;
+    if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(0x100000000 / s) * s;
+      let val = 0;
+      do { cryptoObj.getRandomValues(buf); val = buf[0]; } while (val >= limit);
+      return (val % s) + 1;
+    }
+    return Math.floor(Math.random() * s) + 1;
   }
 
   function genId(prefix) {
@@ -110,8 +335,12 @@
     return Math.max(min, Math.min(max, v));
   }
 
+  function getMod(score) {
+    return Math.floor(((Number(score) || 10) - 10) / 2);
+  }
+
   /* --------------------------------------------------------------------------
-     2. BARRAMENTO DE EVENTOS REATIVO (FIX B3.1 CA & B3.2 DESLOCAMENTO)
+     2. BARRAMENTO DE EVENTOS REATIVO
      -------------------------------------------------------------------------- */
   function on(eventName, handler) {
     if (!eventName || typeof handler !== "function") return () => {};
@@ -131,20 +360,14 @@
     const arr = listeners[eventName];
     if (Array.isArray(arr)) {
       arr.slice().forEach((fn) => {
-        try {
-          fn(payload);
-        } catch (err) {
-          console.error(`[STORE:${eventName}]`, err);
-        }
+        try { fn(payload); } catch (err) { console.error(`[STORE:${eventName}]`, err); }
       });
     }
     if (eventName !== "*") {
       const wild = listeners["*"];
       if (Array.isArray(wild)) {
         wild.slice().forEach((fn) => {
-          try {
-            fn({ event: eventName, payload });
-          } catch (_) {}
+          try { fn({ event: eventName, payload }); } catch (_) {}
         });
       }
     }
@@ -153,8 +376,11 @@
   function notifyVitalsRecalc(profile, reason) {
     const prof = profile || getActiveProfile();
     if (!prof) return;
+    syncCharacterCompatibility(prof);
     emit("ac:recalc", { profileId: prof.id, profile: prof, reason: reason || "vitals" });
     emit("speed:recalc", { profileId: prof.id, profile: prof, reason: reason || "vitals" });
+    emit("vitals:recalc", { profileId: prof.id, profile: prof, reason: reason || "vitals" });
+    evaluateBloomUnlocks(prof, { silent: false });
   }
 
   function updateCachedVitals(profile, vitals) {
@@ -165,16 +391,12 @@
       prof.character.cachedAC = Number(vitals.ac);
       changed = true;
     }
-    if (vitals.acBreakdown != null) {
-      prof.character.acBreakdown = String(vitals.acBreakdown);
-    }
+    if (vitals.acBreakdown != null) prof.character.acBreakdown = String(vitals.acBreakdown);
     if (vitals.speed != null && Number(vitals.speed) !== prof.character.cachedSpeed) {
       prof.character.cachedSpeed = Number(vitals.speed);
       changed = true;
     }
-    if (vitals.speedBreakdown != null) {
-      prof.character.speedBreakdown = String(vitals.speedBreakdown);
-    }
+    if (vitals.speedBreakdown != null) prof.character.speedBreakdown = String(vitals.speedBreakdown);
     if (changed) {
       emit("vitals:updated", {
         profileId: prof.id,
@@ -187,13 +409,158 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. FÁBRICAS DE ESTADO (CAMPANHA, PERFIL, GRIMÓRIO POR CLASSE & RELÍQUIAS)
+     3. ORBES TIPADOS (5×13) & MOTOR DE PACOTES-RECIPIENTE
+     -------------------------------------------------------------------------- */
+  function createEmptyOrbTierBucket() {
+    const b = {};
+    ORB_CATEGORIES.forEach((cat) => { b[cat] = 0; });
+    return b;
+  }
+
+  function createDefaultOrbs() {
+    const out = {};
+    ORB_TIERS.forEach((t) => { out[t] = createEmptyOrbTierBucket(); });
+    return out;
+  }
+
+  function normalizeOrbsMap(rawOrbs) {
+    const out = createDefaultOrbs();
+    if (!rawOrbs || typeof rawOrbs !== "object") return out;
+    ORB_TIERS.forEach((tier) => {
+      const val = rawOrbs[tier];
+      if (typeof val === "number") {
+        out[tier].universal = Math.max(0, Math.floor(val) || 0);
+      } else if (val && typeof val === "object") {
+        ORB_CATEGORIES.forEach((cat) => {
+          out[tier][cat] = Math.max(0, Math.floor(Number(val[cat]) || 0));
+        });
+      }
+    });
+    return out;
+  }
+
+  function resolveEquipmentPack(itemSpecOrRef) {
+    if (!itemSpecOrRef) return null;
+    if (typeof itemSpecOrRef === "object" && itemSpecOrRef.skipPackUnpack) return null;
+    const rawId = typeof itemSpecOrRef === "string"
+      ? itemSpecOrRef
+      : (itemSpecOrRef.packId || itemSpecOrRef.id || "");
+    const rawName = typeof itemSpecOrRef === "string"
+      ? itemSpecOrRef
+      : (itemSpecOrRef.name || "");
+
+    const nId = norm(rawId);
+    const nName = norm(rawName);
+    if (!nId && !nName) return null;
+
+    return EQUIPMENT_PACKS_DB.find((pk) => {
+      if (nId && norm(pk.id) === nId) return true;
+      if (nName && norm(pk.name) === nName) return true;
+      if (nName && pk.aliases.some((al) => norm(al) === nName)) return true;
+      return false;
+    }) || null;
+  }
+
+  /**
+   * Converte um Pacote de Equipamento em um Recipiente separado (que divide a
+   * carga normalmente com a Mochila) e adiciona todos os seus itens dentro dele.
+   */
+  function unpackEquipmentPack(packRef, profile, opts) {
+    const p = profile || getActiveProfile();
+    const packDef = resolveEquipmentPack(packRef);
+    if (!p || !p.inventory || !packDef) return null;
+
+    if (!Array.isArray(p.inventory.containers) || !p.inventory.containers.length) {
+      p.inventory.containers = createDefaultContainers();
+    }
+    if (!Array.isArray(p.inventory.items)) p.inventory.items = [];
+
+    const existingSame = p.inventory.containers.filter((c) => c && (c.packId === packDef.id || norm(c.name).startsWith(norm(packDef.name)))).length;
+    const contId = `cont_pack_${packDef.id}_${Date.now().toString(36)}_${rollDie(9999).toString(36)}`;
+    const contName = existingSame > 0 ? `${packDef.name} #${existingSame + 1}` : packDef.name;
+
+    const newContainer = {
+      id: contId,
+      name: contName,
+      icon: packDef.icon || "🎒",
+      capacityKg: Number(packDef.capacityKg) || 30,
+      weightKg: Number(packDef.containerWeightKg) || 2.5,
+      weightless: false,
+      extradimensional: false,
+      carried: true,
+      isPackContainer: true,
+      packId: packDef.id
+    };
+    p.inventory.containers.push(newContainer);
+
+    const createdItems = [];
+    (packDef.contents || []).forEach((spec) => {
+      const entry = Object.assign({
+        id: genId("itm"),
+        name: spec.name,
+        category: spec.category || "quest",
+        qty: Math.max(1, Number(spec.qty) || 1),
+        weightKg: Math.max(0, Number(spec.weightKg) || 0),
+        valuePo: Math.max(0, Number(spec.valuePo) || 0),
+        containerId: contId,
+        fromPackId: packDef.id,
+        fromPackName: contName,
+        nonStackable: Boolean(spec.nonStackable),
+        desc: spec.desc || ""
+      });
+      p.inventory.items.unshift(entry);
+      createdItems.push(entry);
+    });
+
+    if (!(opts && opts.silent)) {
+      save(`inv:pack-unpacked:${packDef.id}`);
+      emit("inventory:changed", { profileId: p.id, unpackedPack: packDef.id, container: newContainer, items: createdItems });
+      notifyVitalsRecalc(p, `inv:pack-unpacked:${packDef.id}`);
+    }
+
+    return { ok: true, unpackedPack: true, packDef, container: newContainer, items: createdItems };
+  }
+
+  /**
+   * Varre `prof.inventory.items` procurando pacotes salvos como item único
+   * (ex.: vindos do `wizard.js` ou de fichas antigas) e converte automaticamente
+   * cada unidade em um Recipiente separado com seus itens individuais.
+   */
+  function unpackPendingPackItems(profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.inventory || !Array.isArray(p.inventory.items) || !p.inventory.items.length) return 0;
+
+    const pending = [];
+    const remaining = [];
+
+    p.inventory.items.forEach((it) => {
+      if (!it || it.fromPackId || it.skipPackUnpack) {
+        remaining.push(it);
+        return;
+      }
+      const pk = resolveEquipmentPack(it);
+      if (pk) {
+        const count = Math.max(1, Math.min(5, parseInt(it.qty, 10) || 1));
+        for (let i = 0; i < count; i++) pending.push(pk);
+      } else {
+        remaining.push(it);
+      }
+    });
+
+    if (!pending.length) return 0;
+    p.inventory.items = remaining;
+    pending.forEach((pk) => unpackEquipmentPack(pk, p, { silent: true }));
+    return pending.length;
+  }
+
+  /* --------------------------------------------------------------------------
+     4. FÁBRICAS DE ESTADO
      -------------------------------------------------------------------------- */
   function createDefaultContainers() {
     return [
-      { id: "cont_mochila", name: "Mochila", icon: "🎒", capacityKg: 35, weightless: false, carried: true },
-      { id: "cont_cinto",   name: "Cinto & Bolsos", icon: "💼", capacityKg: 10, weightless: false, carried: true },
-      { id: "cont_montaria",name: "Alforje / Montaria", icon: "🐎", capacityKg: 120, weightless: false, carried: false }
+      { id: "cont_mochila",  name: "Mochila",            icon: "🎒", capacityKg: 35,  weightKg: 2.5, weightless: false, extradimensional: false, carried: true },
+      { id: "cont_cinto",    name: "Cinto & Bolsos",     icon: "💼", capacityKg: 10,  weightKg: 0.5, weightless: false, extradimensional: false, carried: true },
+      { id: "cont_corpo",    name: "No Corpo",           icon: "🛡️", capacityKg: 999, weightKg: 0,   weightless: false, extradimensional: false, carried: true }
     ];
   }
 
@@ -211,22 +578,47 @@
   function createDefaultRelicRecord(itemId, baseMaterial) {
     return {
       itemId: itemId || "",
+      itemInstanceId: itemId || "",
+      customName: "",
       grau: 0,
-      sealedGrau: 0,              // B3.1: Grau selado (irreversível p/ jogador)
+      sealedGrau: 0,
       trilhaId: null,
-      sealedTrilhaId: null,       // B3.1: Trilha selada (irreversível p/ jogador)
+      sealedTrilhaId: null,
+      trilhaSealed: false,
       trilhaName: "",
       element: null,
-      evoAttrChoices: {},         // { 1: "FOR", 2: "CON", ... }
+      evoAttrChoices: {},
       chargesSpent: 0,
       durabilityPenalty: 0,
       oilActiveUntilDay: 0,
+      oilProtected: false,
       isMasterwork: false,
       isHaste: false,
       materials: [baseMaterial || "ferro"],
       elementiumType: "Fogo",
       modifications: [],
       enchantments: []
+    };
+  }
+
+  function createDefaultProgression() {
+    return {
+      milestoneLevel: 1,
+      levelHistory: [],
+      asiSpentSlots: [],
+      draftChoices: {},
+      pendingAscensionNotifiedLevel: 1
+    };
+  }
+
+  function createDefaultBloom() {
+    return {
+      seenBadges: {},
+      unlockedFeatures: [],
+      unlockedCodexChapters: DEFAULT_CODEX_CHAPTERS.slice(),
+      discoveredArtisanIds: DEFAULT_DISCOVERED_ARTISANS.slice(),
+      awakeningHistory: [],
+      pendingUnlockModals: []
     };
   }
 
@@ -240,19 +632,18 @@
   function createDefaultCampaign() {
     return {
       name: "Crônica do Livro da Alma",
-      time: {
-        day: 1,
-        hour: 8,
-        minute: 0,
-        moonPhaseIdx: 0,
-        weather: "Limpo"
-      },
+      time: { day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" },
       rules: Object.assign({}, DEFAULT_CAMPAIGN_RULES),
       customTitles: [],
+      customCreatures: [],
+      savedStores: [],
+      savedDungeons: [],
       partyRoster: [],
       artisans: createDefaultArtisans(),
       workshopOrders: [],
-      workshopLog: []
+      craftingOrders: [],
+      workshopLog: [],
+      combatTracker: { round: 1, turnIdx: 0, active: false, combatants: [] }
     };
   }
 
@@ -273,6 +664,7 @@
     const o = opts || {};
     const id = o.id || genId("prof");
     const stamp = nowShortBr();
+    const hpStart = Math.max(1, Number(o.hpMax) || 10);
 
     return {
       id,
@@ -285,45 +677,61 @@
         waxSealIcon: o.waxSealIcon || "📖",
         motto: o.motto || "",
         portraitDataUrl: o.portraitDataUrl || "",
-        themeMode: o.themeMode || "class_light",
+        themeMode: o.themeMode || "parchment",
         themeClassOverride: o.themeClassOverride || "auto"
       },
 
       character: {
         name: String(o.name || "Novo Aventureiro").trim() || "Novo Aventureiro",
+        playerName: String(o.playerName || ""),
         speciesId: o.speciesId || "humano",
         subraceId: o.subraceId || "",
+        speciesCastAttr: o.speciesCastAttr || "CAR",
+        size: o.size || "Médio",
         backgroundId: o.backgroundId || "guia",
         alignment: o.alignment || "Neutro e Bom",
         trinket: o.trinket || "",
         classes: Array.isArray(o.classes) ? deepClone(o.classes) : [],
         baseAttrs: Object.assign({ FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 }, o.baseAttrs || {}),
         originBonuses: Object.assign({ FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 }, o.originBonuses || {}),
+        originAsi: Object.assign({ FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 }, o.originBonuses || {}),
         asiBonuses: Object.assign({ FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 }, o.asiBonuses || {}),
-        hpCurrent: Number(o.hpCurrent) || 10,
-        hpMax: Number(o.hpMax) || 10,
+        hpCurrent: Number(o.hpCurrent) || hpStart,
+        hpMax: hpStart,
         hpTemp: 0,
+        vitals: {
+          hpMax: hpStart,
+          hpCurrent: Number(o.hpCurrent) || hpStart,
+          hpTemp: 0,
+          hitDiceSpent: 0,
+          exhaustion: 0,
+          heroicInspiration: false,
+          conditions: []
+        },
         hitDiceSpent: {},
         deathSaves: { succ: 0, fail: 0 },
         inspiration: false,
         exhaustion: 0,
         conditions: [],
         humanoidConditions: [],
-        skills: {},                 // { atletismo: 0|1|2 }
-        saveProfs: [],              // ["FOR", "CON"]
-        toolProfs: [],              // ["ferramentas_ferreiro", ...]
-        instrumentProfs: [],        // ["inst_alaude", ...] — B2.5
+        skills: {},
+        skillProfs: [],
+        expertiseSkills: [],
+        saveProfs: [],
+        toolProfs: [],
+        proficientTools: [],
+        instrumentProfs: [],
         armorWeaponProfs: "",
         languages: "Comum",
         xp: Number(o.xp) || 0,
-        xpMode: "xp",               // "xp" | "milestone"
+        xpMode: "xp",
         feats: [],
         customFeatures: [],
-        sealedDecisions: {},        // { key: { title, value, classId, classLevel, sealedAt, kind } }
-        gmOverrides: {},            // { ruleId: { title, reason, grantedAt } }
-        unlockedMaterialIds: [],    // Tiers B–SS desbloqueados (Códex #033)
-        classResources: {},         // { resId: { spent, maxOverride } }
-        classState: {},             // Estado dinâmico por classe (Fúria, Postura, etc.)
+        sealedDecisions: {},
+        gmOverrides: {},
+        unlockedMaterialIds: [],
+        classResources: {},
+        classState: {},
         cachedAC: 10,
         acBreakdown: "Base 10 + DES 0",
         cachedSpeed: 9,
@@ -333,11 +741,14 @@
         rollLog: []
       },
 
+      progression: createDefaultProgression(),
+      bloom: createDefaultBloom(),
+
       spells: {
         manualCaster: false,
         castingAttrOverride: "AUTO",
         activeClassTab: null,
-        byClass: {},                // B5.1/B5.2: grimórios isolados por classe
+        byClass: {},
         slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0],
         pactSlotsUsed: 0,
         arcanumUsed: {},
@@ -355,7 +766,7 @@
       inventory: {
         currencies: { pc: 0, pp: 0, pe: 0, po: Number(o.startGoldPo) || 0, pl: 0 },
         autoChange: true,
-        orbs: { comum: 0, incomum: 0, raro: 0, muito_raro: 0, lendario: 0 },
+        orbs: createDefaultOrbs(),
         containers: createDefaultContainers(),
         activeContainerId: "cont_mochila",
         items: [],
@@ -384,13 +795,7 @@
       },
 
       crafting: {
-        knownRecipes: {
-          herbalismo: [],
-          venenos: [],
-          bombas: [],
-          cozinha: [],
-          artifice: []
-        },
+        knownRecipes: { herbalismo: [], venenos: [], bombas: [], cozinha: [], artifice: [] },
         log: []
       },
 
@@ -415,8 +820,64 @@
     };
   }
 
+  function syncCharacterCompatibility(prof) {
+    if (!prof || !prof.character) return;
+    const ch = prof.character;
+
+    const ob = ch.originBonuses || { FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 };
+    const oa = ch.originAsi || null;
+    const obSum = ATTRS.reduce((s, k) => s + (Number(ob[k]) || 0), 0);
+    const oaSum = oa ? ATTRS.reduce((s, k) => s + (Number(oa[k]) || 0), 0) : 0;
+    if (obSum === 0 && oaSum > 0) {
+      ch.originBonuses = Object.assign({ FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 }, oa);
+    }
+    ch.originAsi = Object.assign({}, ch.originBonuses);
+
+    if (!ch.vitals || typeof ch.vitals !== "object") {
+      ch.vitals = {
+        hpMax: Number(ch.hpMax) || 10,
+        hpCurrent: Number(ch.hpCurrent) || 10,
+        hpTemp: Number(ch.hpTemp) || 0,
+        hitDiceSpent: 0,
+        exhaustion: Number(ch.exhaustion) || 0,
+        heroicInspiration: Boolean(ch.inspiration),
+        conditions: Array.isArray(ch.conditions) ? ch.conditions.slice() : []
+      };
+    } else {
+      if (Number(ch.vitals.hpMax) > 0 && (!ch.hpMax || ch.hpMax === 10)) ch.hpMax = Number(ch.vitals.hpMax);
+      if (ch.vitals.hpCurrent != null && ch.hpCurrent == null) ch.hpCurrent = Number(ch.vitals.hpCurrent);
+      ch.vitals.hpMax = Math.max(1, Number(ch.hpMax) || Number(ch.vitals.hpMax) || 10);
+      ch.hpMax = ch.vitals.hpMax;
+      if (ch.hpCurrent == null) ch.hpCurrent = ch.hpMax;
+      ch.hpCurrent = clamp(ch.hpCurrent, 0, ch.hpMax);
+      ch.vitals.hpCurrent = ch.hpCurrent;
+      ch.hpTemp = Math.max(0, Number(ch.hpTemp != null ? ch.hpTemp : ch.vitals.hpTemp) || 0);
+      ch.vitals.hpTemp = ch.hpTemp;
+      ch.exhaustion = clamp(ch.exhaustion != null ? ch.exhaustion : ch.vitals.exhaustion, 0, 6);
+      ch.vitals.exhaustion = ch.exhaustion;
+      ch.inspiration = Boolean(ch.inspiration || ch.vitals.heroicInspiration);
+      ch.vitals.heroicInspiration = ch.inspiration;
+    }
+
+    if (!ch.skills || typeof ch.skills !== "object") ch.skills = {};
+    if (Array.isArray(ch.skillProfs)) {
+      ch.skillProfs.forEach((sid) => { if (sid && !ch.skills[sid]) ch.skills[sid] = 1; });
+    }
+    if (Array.isArray(ch.expertiseSkills)) {
+      ch.expertiseSkills.forEach((sid) => { if (sid) ch.skills[sid] = 2; });
+    }
+    ch.skillProfs = Object.keys(ch.skills).filter((k) => Number(ch.skills[k]) >= 1);
+    ch.expertiseSkills = Object.keys(ch.skills).filter((k) => Number(ch.skills[k]) >= 2);
+
+    if (!Array.isArray(ch.toolProfs)) ch.toolProfs = [];
+    if (Array.isArray(ch.proficientTools)) {
+      ch.proficientTools.forEach((t) => { if (t && !ch.toolProfs.includes(t)) ch.toolProfs.push(t); });
+    }
+    ch.proficientTools = ch.toolProfs.slice();
+  }
+
   /* --------------------------------------------------------------------------
-     4. NORMALIZAÇÃO & MIGRAÇÃO SEGURA DE PERFIS/ESTADO (v4.0/v4.1 → v4.2)
+     5. NORMALIZAÇÃO & MIGRAÇÃO SEGURA (INCLUI ORBES v5.0 & PACOTES)
      -------------------------------------------------------------------------- */
   function normalizeProfile(raw) {
     const base = createProfileObject({ id: raw && raw.id, name: raw && raw.character && raw.character.name });
@@ -429,22 +890,35 @@
     if (raw.appearance) Object.assign(base.appearance, raw.appearance);
     if (raw.character) {
       Object.assign(base.character, raw.character);
-      if (!Array.isArray(base.character.classes)) base.character.classes = [];
-      if (!Array.isArray(base.character.toolProfs)) base.character.toolProfs = [];
-      if (!Array.isArray(base.character.instrumentProfs)) base.character.instrumentProfs = [];
-      if (!Array.isArray(base.character.conditions)) base.character.conditions = [];
-      if (!Array.isArray(base.character.humanoidConditions)) base.character.humanoidConditions = [];
-      if (!Array.isArray(base.character.feats)) base.character.feats = [];
-      if (!Array.isArray(base.character.customFeatures)) base.character.customFeatures = [];
-      if (!Array.isArray(base.character.unlockedMaterialIds)) base.character.unlockedMaterialIds = [];
-      if (!Array.isArray(base.character.macros)) base.character.macros = [];
-      if (!Array.isArray(base.character.rollLog)) base.character.rollLog = [];
-      if (!base.character.sealedDecisions || typeof base.character.sealedDecisions !== "object") base.character.sealedDecisions = {};
-      if (!base.character.gmOverrides || typeof base.character.gmOverrides !== "object") base.character.gmOverrides = {};
-      if (!base.character.classResources || typeof base.character.classResources !== "object") base.character.classResources = {};
-      if (!base.character.classState || typeof base.character.classState !== "object") base.character.classState = {};
+      ["classes", "toolProfs", "proficientTools", "instrumentProfs", "conditions", "humanoidConditions", "feats", "customFeatures", "unlockedMaterialIds", "macros", "rollLog"].forEach((k) => {
+        if (!Array.isArray(base.character[k])) base.character[k] = [];
+      });
+      ["sealedDecisions", "gmOverrides", "classResources", "classState"].forEach((k) => {
+        if (!base.character[k] || typeof base.character[k] !== "object") base.character[k] = {};
+      });
       if (!base.character.deathSaves) base.character.deathSaves = { succ: 0, fail: 0 };
       if (!base.character.turnEconomy) base.character.turnEconomy = { action: false, bonus: false, reaction: false, moveUsed: 0 };
+    }
+
+    if (raw.progression && typeof raw.progression === "object") {
+      Object.assign(base.progression, raw.progression);
+      if (!Array.isArray(base.progression.levelHistory)) base.progression.levelHistory = [];
+      if (!Array.isArray(base.progression.asiSpentSlots)) base.progression.asiSpentSlots = [];
+      if (!base.progression.draftChoices || typeof base.progression.draftChoices !== "object") base.progression.draftChoices = {};
+    }
+
+    if (raw.bloom && typeof raw.bloom === "object") {
+      Object.assign(base.bloom, raw.bloom);
+      if (!base.bloom.seenBadges || typeof base.bloom.seenBadges !== "object") base.bloom.seenBadges = {};
+      if (!Array.isArray(base.bloom.unlockedFeatures)) base.bloom.unlockedFeatures = [];
+      if (!Array.isArray(base.bloom.unlockedCodexChapters) || !base.bloom.unlockedCodexChapters.length) {
+        base.bloom.unlockedCodexChapters = DEFAULT_CODEX_CHAPTERS.slice();
+      }
+      if (!Array.isArray(base.bloom.discoveredArtisanIds) || !base.bloom.discoveredArtisanIds.length) {
+        base.bloom.discoveredArtisanIds = DEFAULT_DISCOVERED_ARTISANS.slice();
+      }
+      if (!Array.isArray(base.bloom.awakeningHistory)) base.bloom.awakeningHistory = [];
+      if (!Array.isArray(base.bloom.pendingUnlockModals)) base.bloom.pendingUnlockModals = [];
     }
 
     if (raw.spells) {
@@ -458,7 +932,7 @@
     if (raw.inventory) {
       Object.assign(base.inventory, raw.inventory);
       base.inventory.currencies = Object.assign({ pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, raw.inventory.currencies || {});
-      base.inventory.orbs = Object.assign({ comum: 0, incomum: 0, raro: 0, muito_raro: 0, lendario: 0 }, raw.inventory.orbs || {});
+      base.inventory.orbs = normalizeOrbsMap(raw.inventory.orbs);
       base.inventory.loadout = Object.assign({ mainHandId: null, offHandId: null, reserveId: null, armorId: null, shieldId: null, focusId: null }, raw.inventory.loadout || {});
       base.inventory.herbs = Object.assign({ verde: 0, azul: 0, vermelho: 0, amarelo: 0, branco: 0, preto: 0, marrom: 0 }, raw.inventory.herbs || {});
       base.inventory.supplies = Object.assign({ rations: 5, water: 2, torches: 5 }, raw.inventory.supplies || {});
@@ -471,11 +945,11 @@
       Object.assign(base.relics, raw.relics);
       if (!base.relics.byItemId || typeof base.relics.byItemId !== "object") base.relics.byItemId = {};
       if (!Array.isArray(base.relics.vault)) base.relics.vault = [];
-      // Garante campos de selamento irreversível em relíquias migradas (B3.1)
       Object.keys(base.relics.byItemId).forEach((k) => {
         const rec = Object.assign(createDefaultRelicRecord(k), base.relics.byItemId[k] || {});
         if ((rec.grau || 0) > (rec.sealedGrau || 0)) rec.sealedGrau = rec.grau;
         if (rec.trilhaId && !rec.sealedTrilhaId) rec.sealedTrilhaId = rec.trilhaId;
+        if (rec.sealedTrilhaId) rec.trilhaSealed = true;
         base.relics.byItemId[k] = rec;
       });
     }
@@ -494,6 +968,8 @@
     if (raw.chronicle) Object.assign(base.chronicle, raw.chronicle);
     if (raw.arena) Object.assign(base.arena, raw.arena);
 
+    syncCharacterCompatibility(base);
+    unpackPendingPackItems(base);
     return base;
   }
 
@@ -510,63 +986,56 @@
       root.campaign = Object.assign(createDefaultCampaign(), raw.campaign);
       root.campaign.time = Object.assign({ day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" }, raw.campaign.time || {});
       root.campaign.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES, raw.campaign.rules || {});
-      if (!Array.isArray(root.campaign.artisans) || !root.campaign.artisans.length) {
-        root.campaign.artisans = createDefaultArtisans();
-      }
+      if (!Array.isArray(root.campaign.artisans) || !root.campaign.artisans.length) root.campaign.artisans = createDefaultArtisans();
       if (!Array.isArray(root.campaign.workshopOrders)) root.campaign.workshopOrders = [];
+      if (!Array.isArray(root.campaign.craftingOrders)) root.campaign.craftingOrders = [];
       if (!Array.isArray(root.campaign.workshopLog)) root.campaign.workshopLog = [];
       if (!Array.isArray(root.campaign.partyRoster)) root.campaign.partyRoster = [];
       if (!Array.isArray(root.campaign.customTitles)) root.campaign.customTitles = [];
+      if (!Array.isArray(root.campaign.customCreatures)) root.campaign.customCreatures = [];
+      if (!Array.isArray(root.campaign.savedStores)) root.campaign.savedStores = [];
+      if (!Array.isArray(root.campaign.savedDungeons)) root.campaign.savedDungeons = [];
+      if (!root.campaign.combatTracker || typeof root.campaign.combatTracker !== "object") {
+        root.campaign.combatTracker = { round: 1, turnIdx: 0, active: false, combatants: [] };
+      }
     }
 
     root.profiles = Array.isArray(raw.profiles) ? raw.profiles.map(normalizeProfile) : [];
     root.snapshots = Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, MAX_SNAPSHOTS) : [];
-
-    if (raw.activeProfileId && root.profiles.some((p) => p.id === raw.activeProfileId)) {
-      root.activeProfileId = raw.activeProfileId;
-    } else {
-      root.activeProfileId = root.profiles.length ? root.profiles[0].id : null;
-    }
+    root.activeProfileId = (raw.activeProfileId && root.profiles.some((p) => p.id === raw.activeProfileId))
+      ? raw.activeProfileId
+      : (root.profiles.length ? root.profiles[0].id : null);
 
     return root;
   }
 
   /* --------------------------------------------------------------------------
-     5. CAMADA DE PERSISTÊNCIA (INDEXEDDB COM FALLBACK LOCALSTORAGE)
+     6. CAMADA DE PERSISTÊNCIA (INDEXEDDB + LOCALSTORAGE)
      -------------------------------------------------------------------------- */
-  function openIdb() {
+  function openIdb(name) {
     return new Promise((resolve) => {
-      if (!global.indexedDB) {
-        resolve(null);
-        return;
-      }
+      if (!global.indexedDB) { resolve(null); return; }
       try {
-        const req = global.indexedDB.open(DB_NAME, DB_VERSION);
+        const req = global.indexedDB.open(name || DB_NAME, DB_VERSION);
         req.onupgradeneeded = (ev) => {
           const db = ev.target.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) {
-            db.createObjectStore(IDB_STORE);
-          }
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
         };
         req.onsuccess = (ev) => resolve(ev.target.result);
         req.onerror = () => resolve(null);
-      } catch (_) {
-        resolve(null);
-      }
+      } catch (_) { resolve(null); }
     });
   }
 
-  function idbRead(db) {
+  function idbRead(db, key) {
     return new Promise((resolve) => {
       if (!db) { resolve(null); return; }
       try {
         const tx = db.transaction(IDB_STORE, "readonly");
-        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        const req = tx.objectStore(IDB_STORE).get(key || IDB_KEY);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => resolve(null);
-      } catch (_) {
-        resolve(null);
-      }
+      } catch (_) { resolve(null); }
     });
   }
 
@@ -578,56 +1047,57 @@
         tx.objectStore(IDB_STORE).put(data, IDB_KEY);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
-      } catch (_) {
-        resolve(false);
-      }
+      } catch (_) { resolve(false); }
     });
   }
 
-  function lsRead() {
+  function lsRead(key) {
     try {
-      const txt = global.localStorage.getItem(LS_KEY);
+      const txt = global.localStorage.getItem(key || LS_KEY);
       return txt ? JSON.parse(txt) : null;
-    } catch (_) {
-      return null;
-    }
+    } catch (_) { return null; }
   }
 
   function lsWrite(data) {
     try {
       global.localStorage.setItem(LS_KEY, JSON.stringify(data));
       return true;
-    } catch (_) {
-      return false;
-    }
+    } catch (_) { return false; }
   }
 
-  async function init() {
-    if (isReady && state) return state;
+  function init() {
+    if (isReady && state) return Promise.resolve(state);
+    if (initPromise) return initPromise;
 
-    dbInstance = await openIdb();
-    let loaded = null;
+    const quickLs = lsRead(LS_KEY) || lsRead(LEGACY_LS_KEY);
+    if (quickLs && !state) state = normalizeRootState(quickLs);
 
-    if (dbInstance) {
-      storageBackend = "IndexedDB";
-      loaded = await idbRead(dbInstance);
-    }
-    if (!loaded) {
-      loaded = lsRead();
-      if (loaded && !dbInstance) storageBackend = "localStorage";
-    }
+    initPromise = (async () => {
+      dbInstance = await openIdb(DB_NAME);
+      let loaded = null;
 
-    state = normalizeRootState(loaded);
-    isReady = true;
+      if (dbInstance) {
+        storageBackend = "IndexedDB";
+        loaded = await idbRead(dbInstance, IDB_KEY);
+      }
+      if (!loaded) loaded = lsRead(LS_KEY);
 
-    // Garante artesãos padrão carregados após scripts de dados
-    if (!state.campaign.artisans.length) {
-      state.campaign.artisans = createDefaultArtisans();
-    }
+      if (!loaded) {
+        const legacyDb = await openIdb(LEGACY_DB_NAME);
+        if (legacyDb) loaded = await idbRead(legacyDb, LEGACY_IDB_KEY);
+        if (!loaded) loaded = lsRead(LEGACY_LS_KEY);
+      }
 
-    persistNow();
-    emit("store:ready", { backend: storageBackend, profileCount: state.profiles.length });
-    return state;
+      state = normalizeRootState(loaded || state);
+      isReady = true;
+      if (!state.campaign.artisans.length) state.campaign.artisans = createDefaultArtisans();
+
+      persistNow();
+      emit("store:ready", { backend: storageBackend, profileCount: state.profiles.length, version: APP_VERSION });
+      return state;
+    })();
+
+    return initPromise;
   }
 
   function persistNow() {
@@ -639,36 +1109,35 @@
   function save(reason) {
     if (!state) state = createDefaultRootState();
     const active = getActiveProfile();
-    if (active) active.updatedAt = nowShortBr();
+    if (active) {
+      syncCharacterCompatibility(active);
+      unpackPendingPackItems(active);
+      active.updatedAt = nowShortBr();
+    }
 
     if (saveTimer) global.clearTimeout(saveTimer);
-    saveTimer = global.setTimeout(() => {
-      persistNow();
-    }, 60);
+    saveTimer = global.setTimeout(() => persistNow(), 50);
 
     emit("store:saved", { reason: reason || "save", activeProfileId: state.activeProfileId });
     return true;
   }
 
   /* --------------------------------------------------------------------------
-     6. ACESSORES PRINCIPAIS: CAMPANHA, UI PREFS, PERFIS & MODO MESTRE
+     7. ACESSORES PRINCIPAIS: CAMPANHA, UI PREFS, PERFIS & MODO MESTRE
      -------------------------------------------------------------------------- */
   function ensureState() {
-    if (!state) state = createDefaultRootState();
+    if (!state) {
+      const quick = lsRead(LS_KEY) || lsRead(LEGACY_LS_KEY);
+      state = normalizeRootState(quick);
+    }
     return state;
   }
 
-  function getState() {
-    return ensureState();
-  }
-
-  function getCampaign() {
-    return ensureState().campaign;
-  }
-
-  function getUiPrefs() {
-    return ensureState().uiPrefs;
-  }
+  function getState()          { return ensureState(); }
+  function getCampaign()       { return ensureState().campaign; }
+  function getUiPrefs()        { return ensureState().uiPrefs; }
+  function getStorageBackend() { return storageBackend; }
+  function getProfiles()       { return ensureState().profiles; }
 
   function setUiPref(key, val) {
     const prefs = getUiPrefs();
@@ -676,14 +1145,6 @@
     save(`ui:pref:${key}`);
     emit("ui:prefs-changed", { key, val, prefs });
     return prefs;
-  }
-
-  function getStorageBackend() {
-    return storageBackend;
-  }
-
-  function getProfiles() {
-    return ensureState().profiles;
   }
 
   function getProfileById(id) {
@@ -702,6 +1163,12 @@
     const prof = createProfileObject(opts);
     st.profiles.push(prof);
     st.activeProfileId = prof.id;
+    recordAwakening(prof, {
+      icon: "📖",
+      kind: "birth",
+      title: "Nascimento do Livro da Alma",
+      desc: `${prof.character.name} iniciou sua jornada no Patamar I (Caderno de Viajante).`
+    }, { silent: true });
     save("profile:created");
     emit("profile:created", { profile: prof });
     emit("profile:switched", { profile: prof });
@@ -755,7 +1222,6 @@
     return true;
   }
 
-  /* ---- MODO MESTRE (PIN) & REGRAS DA CAMPANHA ---- */
   function isGmUnlocked() {
     return Boolean(ensureState().gmUnlocked);
   }
@@ -785,11 +1251,20 @@
       return { ok: false, reason: "PIN atual incorreto." };
     }
     const clean = String(newPin || "").trim();
-    if (clean.length < 4 || clean.length > 12) {
-      return { ok: false, reason: "O novo PIN deve ter entre 4 e 12 caracteres." };
+    if (clean.length < 3 || clean.length > 16) {
+      return { ok: false, reason: "O novo PIN deve ter entre 3 e 16 caracteres." };
     }
     st.gmPin = clean;
     save("gm:pin-changed");
+    return { ok: true };
+  }
+
+  function setGmPin(newPin) {
+    if (!isGmUnlocked()) return { ok: false, reason: "Desbloqueie o Modo Mestre antes." };
+    const clean = String(newPin || "").trim();
+    if (clean.length < 3 || clean.length > 16) return { ok: false, reason: "Use entre 3 e 16 caracteres." };
+    ensureState().gmPin = clean;
+    save("gm:pin-set");
     return { ok: true };
   }
 
@@ -799,67 +1274,41 @@
     return Boolean(DEFAULT_CAMPAIGN_RULES[ruleKey]);
   }
 
-  function setCampaignRule(ruleKey, enabled) {
+  function getCampaignRule(ruleKey) {
+    const rules = getCampaign().rules || DEFAULT_CAMPAIGN_RULES;
+    return ruleKey in rules ? rules[ruleKey] : DEFAULT_CAMPAIGN_RULES[ruleKey];
+  }
+
+  function setCampaignRule(ruleKey, val) {
     const camp = getCampaign();
     if (!camp.rules) camp.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES);
-    camp.rules[ruleKey] = Boolean(enabled);
+    camp.rules[ruleKey] = typeof DEFAULT_CAMPAIGN_RULES[ruleKey] === "boolean" ? Boolean(val) : val;
     save(`rule:${ruleKey}`);
     emit("campaign:rule-changed", { key: ruleKey, value: camp.rules[ruleKey] });
     notifyVitalsRecalc(getActiveProfile(), `rule:${ruleKey}`);
     return camp.rules[ruleKey];
   }
 
-  /* ---- ARTESÃOS NPC & FILA DE ENCOMENDAS (OFICINA v3.0 — B8) ---- */
-  function getArtisans() {
-    const camp = getCampaign();
-    if (!Array.isArray(camp.artisans) || !camp.artisans.length) {
-      camp.artisans = createDefaultArtisans();
-    }
-    return camp.artisans;
-  }
-
-  function setArtisans(list) {
-    if (!Array.isArray(list)) return false;
-    getCampaign().artisans = deepClone(list);
-    save("gm:artisans-updated");
-    emit("workshop:artisans-changed", { count: list.length });
-    return true;
-  }
-
-  function getWorkshopOrders(profileId) {
-    const list = getCampaign().workshopOrders || [];
-    if (!profileId) return list;
-    return list.filter((o) => !o.profileId || o.profileId === profileId);
-  }
-
-  function addWorkshopOrder(order) {
-    const camp = getCampaign();
-    if (!Array.isArray(camp.workshopOrders)) camp.workshopOrders = [];
-    const curDay = (camp.time && camp.time.day) || 1;
-    const curHour = (camp.time && camp.time.hour) || 8;
-    const hours = Math.max(1, Number(order.hours) || 8);
-    const totalHoursNow = (curDay - 1) * 24 + curHour;
-    const entry = Object.assign({
-      id: genId("ord"),
-      profileId: order.profileId || (getActiveProfile() ? getActiveProfile().id : null),
-      title: order.title || "Encomenda",
-      npcName: order.npcName || "Artesão",
-      targetName: order.targetName || "",
-      hoursTotal: hours,
-      hoursRemaining: hours,
-      createdAtTotalHours: totalHoursNow,
-      completed: false,
-      createdAt: nowShortBr()
-    }, order || {});
-    camp.workshopOrders.unshift(entry);
-    save("workshop:order-added");
-    emit("workshop:orders-changed", { order: entry });
-    return entry;
-  }
-
   /* --------------------------------------------------------------------------
-     7. NÍVEL, BP, XP, GRIMÓRIO POR CLASSE, RECEITAS & MATERIAIS DESBLOQUEADOS
+     8. MOTOR DE EVOLUÇÃO, MARCOS DINÂMICOS & RITUAL DE ASCENSÃO
      -------------------------------------------------------------------------- */
+  function getClassAsiLevels(classId) {
+    const cid = norm(classId);
+    const clsApi = getClassesApi();
+    const def = clsApi && typeof clsApi.getClassById === "function" ? clsApi.getClassById(cid) : null;
+    if (def && Array.isArray(def.asiLevels) && def.asiLevels.length) {
+      return def.asiLevels.map((n) => Number(n)).filter((n) => Number.isFinite(n));
+    }
+    if (def && Array.isArray(def.progression)) {
+      const fromProg = def.progression
+        .filter((p) => p && p.isAsiMilestone)
+        .map((p) => Number(p.lvl))
+        .filter((n) => Number.isFinite(n));
+      if (fromProg.length) return fromProg;
+    }
+    return (CLASS_ASI_LEVELS[cid] || DEFAULT_ASI_LEVELS).slice();
+  }
+
   function getProfileTotalLevel(profile) {
     const p = profile || getActiveProfile();
     if (!p || !p.character || !Array.isArray(p.character.classes)) return 1;
@@ -874,6 +1323,26 @@
     return Math.ceil(lvl / 4) + 1;
   }
 
+  function getBookTier(levelOrProfile) {
+    const lvl = typeof levelOrProfile === "number"
+      ? clamp(levelOrProfile, 1, 20)
+      : getProfileTotalLevel(levelOrProfile);
+    return BOOK_TIERS.find((t) => lvl >= t.minLvl && lvl <= t.maxLvl) || BOOK_TIERS[0];
+  }
+
+  function getCelebrationQuote(classId, newLevel, subclassName) {
+    const clsKey = norm(classId);
+    const classLine = CLASS_ASCENSION_QUOTES[clsKey] || "Sua alma pulsa com vigor renovado e o Livro registra um novo capítulo de poder.";
+    const milestoneLine = MILESTONE_QUOTES[newLevel] || "";
+    const subLine = (newLevel === 3 && subclassName) ? ` Caminho selado: ${subclassName}.` : "";
+    return {
+      classLine,
+      milestoneLine,
+      isMilestone: Boolean(milestoneLine),
+      fullText: milestoneLine ? `${milestoneLine} ${classLine}${subLine}` : `${classLine}${subLine}`
+    };
+  }
+
   function getXpProgress(profile) {
     const p = profile || getActiveProfile();
     const lvl = getProfileTotalLevel(p);
@@ -886,50 +1355,637 @@
       if (currentXp >= XP_THRESHOLDS[i]) eligibleLevelByXp = i + 1;
     }
 
+    const milestoneLevel = clamp(
+      Number(p && p.progression && p.progression.milestoneLevel) || lvl,
+      lvl,
+      20
+    );
+    const targetLevel = Math.min(20, Math.max(lvl, eligibleLevelByXp, milestoneLevel));
+    const pendingLevels = Math.max(0, targetLevel - lvl);
     const span = Math.max(1, nextNeed - curFloor);
     const pct = lvl >= 20 ? 100 : clamp(Math.round(((currentXp - curFloor) / span) * 100), 0, 100);
 
     return {
-      level: lvl,
-      currentXp,
-      curFloor,
-      nextNeed,
-      xpRemaining: Math.max(0, nextNeed - currentXp),
-      pct,
-      eligibleLevelByXp,
-      canLevelUp: lvl < 20 && eligibleLevelByXp > lvl
+      level: lvl, xp: currentXp, currentXp, curFloor, xpCurrentFloor: curFloor,
+      nextNeed, xpNextThreshold: nextNeed, xpRemaining: Math.max(0, nextNeed - currentXp),
+      pct, eligibleLevelByXp, milestoneLevel, milestoneLevels: Math.max(0, milestoneLevel - lvl),
+      targetLevel, pendingLevels, nextLevel: Math.min(20, lvl + 1), canLevelUp: lvl < 20 && pendingLevels > 0
     };
   }
 
   function addXp(amount, reason, profile) {
     const p = profile || getActiveProfile();
-    if (!p || !p.character) return { ok: false };
+    if (!p || !p.character) return { ok: false, reason: "Nenhum perfil ativo." };
     const delta = parseInt(amount, 10) || 0;
+    const before = getXpProgress(p);
     p.character.xp = Math.max(0, (Number(p.character.xp) || 0) + delta);
     const progress = getXpProgress(p);
+
     if (delta !== 0 && p.chronicle && Array.isArray(p.chronicle.timeline)) {
       const day = (getCampaign().time && getCampaign().time.day) || 1;
       p.chronicle.timeline.unshift({
-        id: genId("ev"),
-        day,
-        dateBr: nowShortBr(),
-        kind: "xp",
-        title: `${delta > 0 ? "+" : ""}${delta} XP`,
-        text: String(reason || "Experiência registrada.")
+        id: genId("ev"), day, dateBr: nowShortBr(), kind: "xp",
+        title: `${delta > 0 ? "+" : ""}${delta} XP`, text: String(reason || "Experiência registrada.")
       });
     }
+
     save("xp:changed");
     emit("xp:changed", { profileId: p.id, delta, progress });
+
+    if (progress.canLevelUp && progress.targetLevel > before.level) {
+      markBadgeUnseen(p, "ascension");
+      emit("ascension:ready", {
+        profileId: p.id, profile: p, currentLevel: progress.level, nextLevel: progress.nextLevel,
+        pendingLevels: progress.pendingLevels, source: "xp", reason: reason || "XP acumulado"
+      });
+    }
     return { ok: true, progress };
+  }
+
+  function grantMilestoneLevel(levelsToAdd, reason, profile) {
+    const p = profile || getActiveProfile();
+    if (!p) return { ok: false, reason: "Nenhum perfil ativo." };
+    if (!p.progression) p.progression = createDefaultProgression();
+
+    const add = Math.max(1, parseInt(levelsToAdd, 10) || 1);
+    const curProg = getXpProgress(p);
+    const newTarget = clamp(curProg.targetLevel + add, curProg.level + 1, 20);
+    p.progression.milestoneLevel = Math.max(Number(p.progression.milestoneLevel) || curProg.level, newTarget);
+
+    const progress = getXpProgress(p);
+    markBadgeUnseen(p, "ascension");
+    save("milestone:granted");
+    emit("xp:changed", { profileId: p.id, delta: 0, progress });
+    emit("ascension:ready", {
+      profileId: p.id, profile: p, currentLevel: progress.level, nextLevel: progress.nextLevel,
+      pendingLevels: progress.pendingLevels, source: "milestone", reason: String(reason || "Marco concedido pelo Mestre")
+    });
+    return { ok: true, progress };
+  }
+
+  function rollLevelUpHp(hitDie, conMod, opts) {
+    const o = opts || {};
+    const die = Math.max(4, parseInt(hitDie, 10) || 8);
+    const mod = Number(conMod) || 0;
+    const extraFlat = (o.isDwarf ? 1 : 0) + (o.hasTough ? 2 : 0);
+
+    if (o.method === "roll") {
+      const first = rollDie(die);
+      let finalRoll = first;
+      let rerolledOne = false;
+      if (first === 1) { finalRoll = rollDie(die); rerolledOne = true; }
+      const gained = Math.max(1, finalRoll + mod) + extraFlat;
+      return { method: "roll", hitDie: die, rawFirst: first, finalRoll, rerolledOne, conMod: mod, extraFlat, gained };
+    }
+
+    const avg = Math.floor(die / 2) + 1;
+    const gained = Math.max(1, avg + mod) + extraFlat;
+    return { method: "average", hitDie: die, rawFirst: avg, finalRoll: avg, rerolledOne: false, conMod: mod, extraFlat, gained };
+  }
+
+  function getAscensionBudget(profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.character) return { earned: 0, spent: 0, remaining: 0, available: 0, breakdown: [], spentList: [] };
+
+    let earned = 0;
+    const breakdown = [];
+    (p.character.classes || []).forEach((ce) => {
+      if (!ce) return;
+      const cid = norm(ce.classId);
+      const lvl = parseInt(ce.level, 10) || 0;
+      const gates = getClassAsiLevels(cid);
+      const reached = gates.filter((g) => lvl >= g);
+      if (reached.length) { earned += reached.length; breakdown.push({ classId: cid, levels: reached }); }
+    });
+
+    const spentList = (p.progression && Array.isArray(p.progression.asiSpentSlots)) ? p.progression.asiSpentSlots : [];
+    let spent = spentList.length;
+    if (spent === 0) {
+      const legacyAsiHist = Array.isArray(p.character.asiHistory) ? p.character.asiHistory.length : 0;
+      const pts = p.character.asiBonuses
+        ? ATTRS.reduce((s, k) => s + Math.max(0, Number(p.character.asiBonuses[k]) || 0), 0)
+        : 0;
+      spent = Math.max(legacyAsiHist, Math.ceil(pts / 2));
+    }
+
+    const remaining = Math.max(0, earned - spent);
+    return { earned, spent, remaining, available: remaining, breakdown, spentList };
+  }
+
+  function getRelicAwakeningBudget(profile) {
+    const p = profile || getActiveProfile();
+    if (!p) return { purchasedCredits: 0, usedGraus: 0, reservedAvailable: 0, ascensionRemaining: 0, totalAvailable: 0 };
+    const spentList = (p.progression && Array.isArray(p.progression.asiSpentSlots)) ? p.progression.asiSpentSlots : [];
+    const purchasedCredits = spentList.filter((s) => s && s.kind === "relic").length;
+    const byItem = (p.relics && p.relics.byItemId) || {};
+    const usedGraus = Object.keys(byItem).reduce((sum, id) => {
+      const rec = byItem[id];
+      return sum + Math.max(0, Number(rec && (rec.sealedGrau || rec.grau)) || 0);
+    }, 0);
+    const reservedAvailable = Math.max(0, purchasedCredits - usedGraus);
+    const ascensionRemaining = getAscensionBudget(p).remaining;
+    return { purchasedCredits, usedGraus, reservedAvailable, ascensionRemaining, totalAvailable: reservedAvailable + ascensionRemaining };
+  }
+
+  function setDraftChoice(key, value, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !key) return false;
+    if (!p.progression) p.progression = createDefaultProgression();
+    if (!p.progression.draftChoices) p.progression.draftChoices = {};
+    if (value === null || value === undefined) delete p.progression.draftChoices[key];
+    else p.progression.draftChoices[key] = deepClone(value);
+    save(`draft:${key}`);
+    emit("draft:changed", { profileId: p.id, key, value });
+    return true;
+  }
+
+  function getDraftChoices(profile) {
+    const p = profile || getActiveProfile();
+    return (p && p.progression && p.progression.draftChoices) ? p.progression.draftChoices : {};
+  }
+
+  function spendAscensionSlot(slotSpec, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.character || !slotSpec) return { ok: false, reason: "Dados inválidos." };
+
+    const budget = getAscensionBudget(p);
+    if (budget.remaining <= 0 && !isGmUnlocked()) {
+      return { ok: false, reason: "Nenhum ponto de Evolução (ASI / Talento / Relíquia) disponível neste nível." };
+    }
+
+    if (!p.progression) p.progression = createDefaultProgression();
+    if (!Array.isArray(p.progression.asiSpentSlots)) p.progression.asiSpentSlots = [];
+
+    const kind = slotSpec.kind;
+    const slotId = genId("asi");
+    const curLvl = getProfileTotalLevel(p);
+
+    if (kind === "asi") {
+      const adds = slotSpec.attrs || {};
+      const totalPts = ATTRS.reduce((s, k) => s + Math.max(0, parseInt(adds[k], 10) || 0), 0);
+      if (totalPts !== 2) return { ok: false, reason: "Um Incremento de Atributo deve distribuir exatamente +2 pontos." };
+      const prereq = getPrereq();
+      const eff = prereq ? prereq.getEffectiveAttributes(p) : { finals: p.character.baseAttrs };
+      for (let i = 0; i < ATTRS.length; i++) {
+        const k = ATTRS[i];
+        const add = parseInt(adds[k], 10) || 0;
+        if (add > 0 && (eff.finals[k] || 10) + add > 20) {
+          return { ok: false, reason: `${k} não pode ultrapassar 20 por Incremento de Atributo comum.` };
+        }
+      }
+      if (!p.character.asiBonuses) p.character.asiBonuses = { FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 };
+      ATTRS.forEach((k) => { p.character.asiBonuses[k] = (Number(p.character.asiBonuses[k]) || 0) + (parseInt(adds[k], 10) || 0); });
+      if (!Array.isArray(p.character.asiHistory)) p.character.asiHistory = [];
+      p.character.asiHistory.push({ id: slotId, level: curLvl, changes: deepClone(adds), at: nowShortBr() });
+    } else if (kind === "feat") {
+      if (!slotSpec.feat || !slotSpec.feat.id) return { ok: false, reason: "Selecione um talento válido." };
+      const ft = slotSpec.feat;
+      const chosenAttr = slotSpec.asiAttr && ATTRS.includes(slotSpec.asiAttr) ? slotSpec.asiAttr : null;
+      if (chosenAttr) {
+        const cap = Number(ft.asiCap) || (ft.category === "epica" ? 30 : 20);
+        const prereq = getPrereq();
+        const eff = prereq ? prereq.getEffectiveAttributes(p) : { finals: p.character.baseAttrs };
+        if ((eff.finals[chosenAttr] || 10) < cap) {
+          if (!p.character.asiBonuses) p.character.asiBonuses = { FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 };
+          p.character.asiBonuses[chosenAttr] = (Number(p.character.asiBonuses[chosenAttr]) || 0) + 1;
+        }
+      }
+      if (ft.mechanical && Array.isArray(ft.mechanical.grantTools)) {
+        if (!Array.isArray(p.character.toolProfs)) p.character.toolProfs = [];
+        ft.mechanical.grantTools.forEach((tid) => {
+          if (!p.character.toolProfs.includes(tid)) p.character.toolProfs.push(tid);
+        });
+        p.character.proficientTools = p.character.toolProfs.slice();
+      }
+      p.character.feats.push({
+        id: ft.id, name: ft.name, category: ft.category || "geral",
+        source: `Evolução (Nv. ${curLvl})`, level: curLvl, asiAttr: chosenAttr, spentBudget: true, slotId
+      });
+    } else if (kind !== "relic") {
+      return { ok: false, reason: "Tipo de evolução desconhecido." };
+    }
+
+    const record = {
+      id: slotId, kind, level: curLvl,
+      title: String(slotSpec.title || (kind === "asi" ? "Incremento de Atributo" : kind === "feat" ? slotSpec.feat.name : "Despertar / Evolução de Relíquia")),
+      detail: deepClone(slotSpec), sealedAt: nowShortBr()
+    };
+    p.progression.asiSpentSlots.push(record);
+
+    sealDecision(`ascension_slot:${slotId}`, {
+      kind: "optional_irreversible", category: 3, slotId, title: record.title, value: record.title
+    }, p);
+
+    save(`ascension:slot:${kind}`);
+    notifyVitalsRecalc(p, `ascension:slot:${kind}`);
+    emit("ascension:slot-spent", { profileId: p.id, record });
+    return { ok: true, record, remaining: getAscensionBudget(p).remaining };
+  }
+
+  function commitLevelUp(cfg, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.character) return { ok: false, reason: "Nenhum perfil ativo." };
+    const o = cfg || {};
+    const prog = getXpProgress(p);
+    if (prog.level >= 20) return { ok: false, reason: "Personagem já está no Nível máximo (20)." };
+    if (!prog.canLevelUp && !isGmUnlocked()) return { ok: false, reason: "XP insuficiente e nenhum Marco de Nível pendente." };
+
+    const clsApi = getClassesApi();
+    const prereq = getPrereq();
+    const primary = p.character.classes[0];
+    const targetClassId = norm(o.classId || (primary && primary.classId) || "guerreiro");
+    const existingIdx = p.character.classes.findIndex((c) => c && norm(c.classId) === targetClassId);
+    const isMulticlass = existingIdx < 0;
+
+    if (isMulticlass) {
+      if (!isRuleEnabled("allowMulticlass") && !isGmUnlocked()) {
+        return { ok: false, reason: "Multiclasse está desativada pelo Mestre nesta campanha." };
+      }
+      if (prereq && typeof prereq.checkMulticlassPrereq === "function") {
+        const mc = prereq.checkMulticlassPrereq(p, targetClassId);
+        if (!mc.ok) return mc;
+      }
+    }
+
+    const clsDef = clsApi && typeof clsApi.getClassById === "function" ? clsApi.getClassById(targetClassId) : null;
+    const hitDie = Number((clsDef && clsDef.hitDie) || o.hitDie) || 8;
+    const eff = prereq && typeof prereq.getEffectiveAttributes === "function"
+      ? prereq.getEffectiveAttributes(p)
+      : { mods: { CON: getMod(p.character.baseAttrs && p.character.baseAttrs.CON) } };
+
+    const isDwarf = norm(p.character.speciesId) === "anao";
+    const hasTough = (p.character.feats || []).some((f) => {
+      const key = norm(typeof f === "string" ? f : (f && (f.id || f.name)));
+      return key === "vigoroso" || key === "tough";
+    });
+
+    const hpRes = o.preRolledHp && Number(o.preRolledHp.gained) > 0
+      ? o.preRolledHp
+      : rollLevelUpHp(hitDie, eff.mods.CON || 0, { method: o.hpMethod || "average", isDwarf, hasTough });
+
+    const prevTier = getBookTier(prog.level);
+
+    let newClassLevel = 1;
+    let chosenSubclass = String(o.subclass || "").trim();
+    if (existingIdx >= 0) {
+      p.character.classes[existingIdx].level = (parseInt(p.character.classes[existingIdx].level, 10) || 0) + 1;
+      newClassLevel = p.character.classes[existingIdx].level;
+      if (chosenSubclass && !p.character.classes[existingIdx].subclass) {
+        p.character.classes[existingIdx].subclass = chosenSubclass;
+        sealDecision(`subclass:${targetClassId}`, {
+          kind: "mandatory_irreversible", category: 1, classId: targetClassId, classLevel: newClassLevel,
+          title: `Subclasse (${clsDef ? clsDef.name : targetClassId})`, value: chosenSubclass
+        }, p);
+      } else {
+        chosenSubclass = p.character.classes[existingIdx].subclass || "";
+      }
+    } else {
+      p.character.classes.push({ classId: targetClassId, level: 1, subclass: chosenSubclass || "" });
+      newClassLevel = 1;
+      sealDecision(`multiclass:${targetClassId}`, {
+        kind: "mandatory_irreversible", category: 1, classId: targetClassId, classLevel: 1,
+        title: "Multiclasse Aberta", value: clsDef ? clsDef.name : targetClassId
+      }, p);
+      if (chosenSubclass) {
+        sealDecision(`subclass:${targetClassId}`, {
+          kind: "mandatory_irreversible", category: 1, classId: targetClassId, classLevel: 1,
+          title: `Subclasse (${clsDef ? clsDef.name : targetClassId})`, value: chosenSubclass
+        }, p);
+      }
+    }
+
+    p.character.hpMax = (Number(p.character.hpMax) || 10) + hpRes.gained;
+    p.character.hpCurrent = Math.min(p.character.hpMax, (Number(p.character.hpCurrent) || 0) + hpRes.gained);
+
+    const appliedSummaries = [];
+
+    if (Array.isArray(o.expertiseSkills) && o.expertiseSkills.length) {
+      if (!p.character.skills || typeof p.character.skills !== "object") p.character.skills = {};
+      o.expertiseSkills.forEach((sid) => { if (sid) p.character.skills[sid] = 2; });
+      sealDecision(`expertise:${targetClassId}:${newClassLevel}`, {
+        kind: "mandatory_irreversible", classId: targetClassId, classLevel: newClassLevel,
+        title: `Especialização (${clsDef ? clsDef.name : targetClassId} Nv. ${newClassLevel})`, value: o.expertiseSkills.join(", ")
+      }, p);
+      appliedSummaries.push(`Especialização: ${o.expertiseSkills.join(", ")}`);
+    }
+
+    if (o.fightingStyleFeat && o.fightingStyleFeat.id) {
+      const fs = o.fightingStyleFeat;
+      p.character.feats.push({
+        id: fs.id, name: fs.name, category: "estilo",
+        source: `Estilo de Luta (${clsDef ? clsDef.name : targetClassId} Nv. ${newClassLevel})`,
+        level: getProfileTotalLevel(p), freeGrant: true
+      });
+      sealDecision(`fighting_style:${targetClassId}:${newClassLevel}`, {
+        kind: "mandatory_irreversible", classId: targetClassId, classLevel: newClassLevel,
+        title: `Estilo de Luta (Nv. ${newClassLevel})`, value: fs.name
+      }, p);
+      appliedSummaries.push(`Estilo de Luta: ${fs.name}`);
+    }
+
+    if (Array.isArray(o.classChoices) && o.classChoices.length) {
+      o.classChoices.forEach((chItem) => {
+        if (!chItem || !chItem.choiceKey || !chItem.value) return;
+        sealDecision(chItem.choiceKey, {
+          kind: "mandatory_irreversible", classId: targetClassId, classLevel: newClassLevel,
+          title: chItem.title || chItem.choiceKey, value: chItem.value
+        }, p);
+        appliedSummaries.push(`${chItem.title || "Escolha"}: ${chItem.label || chItem.value}`);
+      });
+    }
+
+    if (o.milestoneChoice && o.milestoneChoice.kind && o.milestoneChoice.kind !== "defer") {
+      const mc = o.milestoneChoice;
+      const spentRes = spendAscensionSlot(mc, p);
+      if (spentRes.ok) {
+        appliedSummaries.push(spentRes.record.title);
+        if (mc.kind === "relic" && mc.itemId && Number(mc.targetGrau) >= 1) {
+          const rRes = sealRelicGrau(mc.itemId, Number(mc.targetGrau), mc.attrChoice || null, p);
+          if (rRes.ok) appliedSummaries.push(`Relíquia despertada: Grau ${["0", "I", "II", "III", "IV", "V"][mc.targetGrau]}`);
+        }
+      }
+    }
+
+    syncCharacterCompatibility(p);
+
+    const newTotalLevel = getProfileTotalLevel(p);
+    const newTier = getBookTier(newTotalLevel);
+    const quoteObj = getCelebrationQuote(targetClassId, newTotalLevel, chosenSubclass);
+    const day = (getCampaign().time && getCampaign().time.day) || 1;
+
+    if (!p.progression) p.progression = createDefaultProgression();
+    p.progression.levelHistory.unshift({
+      level: newTotalLevel, classId: targetClassId, className: clsDef ? clsDef.name : targetClassId,
+      classLevel: newClassLevel, subclass: chosenSubclass, hpGained: hpRes.gained, hpMethod: hpRes.method,
+      hpRollRaw: hpRes.rawFirst, hpFinalRoll: hpRes.finalRoll, hpRerolledOne: Boolean(hpRes.rerolledOne),
+      appliedChoices: appliedSummaries, quote: quoteObj.fullText, day, dateBr: nowShortBr()
+    });
+
+    recordAwakening(p, {
+      icon: newTier.tier > prevTier.tier ? newTier.icon : "🌟", kind: "levelup", level: newTotalLevel,
+      title: `Ascensão ao Nível ${newTotalLevel} (${clsDef ? clsDef.name : targetClassId} ${newClassLevel})`,
+      desc: `+${hpRes.gained} PV${appliedSummaries.length ? ` • ${appliedSummaries.join(" • ")}` : ""}. ${quoteObj.fullText}`
+    }, { silent: true });
+
+    if (newTier.tier > prevTier.tier) {
+      queueUnlockModal(p, {
+        id: `book_tier_${newTier.tier}`, icon: newTier.icon, kicker: "Evolução Física do Livro da Alma",
+        title: `${newTier.name} Desperto!`,
+        desc: `Ao alcançar o Nível ${newTotalLevel}, seu livro transcendeu para o ${newTier.badge}.`
+      });
+    }
+
+    const budget = getAscensionBudget(p);
+    if (budget.remaining > 0 || newClassLevel === 3) markBadgeUnseen(p, "sub:sub-ficha-jornada");
+
+    evaluateBloomUnlocks(p, { silent: false });
+    const nextProgress = getXpProgress(p);
+    if (!nextProgress.canLevelUp) markBadgeSeen(p, "ascension");
+
+    save(`levelup:nv${newTotalLevel}`);
+    notifyVitalsRecalc(p, `levelup:nv${newTotalLevel}`);
+    emit("level:ascended", {
+      profileId: p.id, profile: p, newLevel: newTotalLevel, classId: targetClassId,
+      classLevel: newClassLevel, subclass: chosenSubclass, hpRes, appliedSummaries, quote: quoteObj,
+      tierChanged: newTier.tier > prevTier.tier, newTier, remainingPendingLevels: nextProgress.pendingLevels, suggestBackup: true
+    });
+
+    return {
+      ok: true, newLevel: newTotalLevel, hpRes, appliedSummaries, quote: quoteObj,
+      tierChanged: newTier.tier > prevTier.tier, newTier, remainingPendingLevels: nextProgress.pendingLevels
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     9. DESABROCHAR PROGRESSIVO, TÍTULOS, ARTESÃOS, RECEITAS & MATERIAIS
+     -------------------------------------------------------------------------- */
+  function ensureBloom(prof) {
+    if (!prof) return null;
+    if (!prof.bloom || typeof prof.bloom !== "object") prof.bloom = createDefaultBloom();
+    if (!prof.bloom.seenBadges) prof.bloom.seenBadges = {};
+    if (!Array.isArray(prof.bloom.unlockedFeatures)) prof.bloom.unlockedFeatures = [];
+    if (!Array.isArray(prof.bloom.unlockedCodexChapters)) prof.bloom.unlockedCodexChapters = DEFAULT_CODEX_CHAPTERS.slice();
+    if (!Array.isArray(prof.bloom.discoveredArtisanIds)) prof.bloom.discoveredArtisanIds = DEFAULT_DISCOVERED_ARTISANS.slice();
+    if (!Array.isArray(prof.bloom.awakeningHistory)) prof.bloom.awakeningHistory = [];
+    if (!Array.isArray(prof.bloom.pendingUnlockModals)) prof.bloom.pendingUnlockModals = [];
+    return prof.bloom;
+  }
+
+  function isBadgeUnseen(profile, key) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    return Boolean(bl && key && bl.seenBadges[key] === false);
+  }
+
+  function markBadgeUnseen(profile, key) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !key) return;
+    if (bl.seenBadges[key] !== false) {
+      bl.seenBadges[key] = false;
+      emit("bloom:badge-changed", { profileId: p.id, key, unseen: true });
+    }
+  }
+
+  function markBadgeSeen(profile, key) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !key) return;
+    if (bl.seenBadges[key] !== true) {
+      bl.seenBadges[key] = true;
+      save(`bloom:seen:${key}`);
+      emit("bloom:badge-changed", { profileId: p.id, key, unseen: false });
+    }
+  }
+
+  function recordAwakening(profile, entry, opts) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !entry) return null;
+    const day = (getCampaign().time && getCampaign().time.day) || 1;
+    const item = {
+      id: genId("awk"), icon: entry.icon || "✨", kind: entry.kind || "unlock",
+      level: entry.level || getProfileTotalLevel(p), title: String(entry.title || "Despertar"),
+      desc: String(entry.desc || ""), day, dateBr: nowShortBr()
+    };
+    bl.awakeningHistory.unshift(item);
+    if (bl.awakeningHistory.length > 100) bl.awakeningHistory.length = 100;
+    if (!opts || !opts.silent) { save("bloom:awakening"); emit("bloom:awakening-added", { profileId: p.id, item }); }
+    return item;
+  }
+
+  function queueUnlockModal(profile, cfg) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !cfg || !cfg.id || bl.unlockedFeatures.includes(cfg.id)) return false;
+
+    bl.unlockedFeatures.push(cfg.id);
+    const payload = {
+      id: cfg.id, icon: cfg.icon || "✨", kicker: cfg.kicker || "Nova Mecânica Desbloqueada",
+      title: cfg.title || "Novo Recurso Desperto", desc: cfg.desc || "", badgeKey: cfg.badgeKey || null
+    };
+    if (cfg.badgeKey) markBadgeUnseen(p, cfg.badgeKey);
+    bl.pendingUnlockModals.push(payload);
+    recordAwakening(p, { icon: payload.icon, kind: "unlock", title: payload.title, desc: payload.desc }, { silent: true });
+    emit("bloom:unlocked", { profileId: p.id, unlock: payload });
+    return true;
+  }
+
+  function shiftPendingUnlockModal(profile) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !bl.pendingUnlockModals.length) return null;
+    const next = bl.pendingUnlockModals.shift();
+    save("bloom:modal-consumed");
+    return next;
+  }
+
+  function unlockCodexChapter(chapterId, title, profile) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !chapterId || bl.unlockedCodexChapters.includes(chapterId)) return false;
+    bl.unlockedCodexChapters.push(chapterId);
+    markBadgeUnseen(p, "tab:view-codex");
+    markBadgeUnseen(p, `codex:${chapterId}`);
+    recordAwakening(p, {
+      icon: "📚", kind: "codex", title: `Capítulo do Códex Liberado: ${title || chapterId}`,
+      desc: "Novo capítulo adicionado ao seu Códex Vivo."
+    }, { silent: true });
+    save(`codex:unlock:${chapterId}`);
+    emit("codex:chapter-unlocked", { profileId: p.id, chapterId, title });
+    return true;
+  }
+
+  function discoverArtisan(artisanId, artisanName, profile) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    if (!bl || !artisanId || bl.discoveredArtisanIds.includes(artisanId)) return false;
+    bl.discoveredArtisanIds.push(artisanId);
+    markBadgeUnseen(p, "tab:view-oficina");
+    queueUnlockModal(p, {
+      id: `artisan_${artisanId}`, icon: "🔨", kicker: "Oficina NPC • Novo Contato",
+      title: `Artesão Descoberto: ${artisanName || artisanId}`,
+      desc: `${artisanName || artisanId} agora aceita encomendas na sua Guilda de Artesãos NPC.`,
+      badgeKey: "tab:view-oficina"
+    });
+    save(`artisan:discovered:${artisanId}`);
+    return true;
+  }
+
+  function evaluateBloomUnlocks(profile, opts) {
+    const p = profile || getActiveProfile();
+    const bl = ensureBloom(p);
+    const prereq = getPrereq();
+    if (!p || !bl || !prereq || typeof prereq.getProgressiveUnlockMap !== "function") return null;
+
+    const map = prereq.getProgressiveUnlockMap(p);
+    const isInitial = bl.unlockedFeatures.length === 0 && (opts && opts.silent);
+
+    const checkFeature = (id, unlocked, cfg) => {
+      if (!unlocked || bl.unlockedFeatures.includes(id)) return;
+      if (isInitial) {
+        bl.unlockedFeatures.push(id);
+        if (cfg.codexChapter && !bl.unlockedCodexChapters.includes(cfg.codexChapter)) bl.unlockedCodexChapters.push(cfg.codexChapter);
+        if (cfg.badgeKey && !(cfg.badgeKey in bl.seenBadges)) bl.seenBadges[cfg.badgeKey] = false;
+        return;
+      }
+      if (cfg.codexChapter) unlockCodexChapter(cfg.codexChapter, cfg.codexTitle, p);
+      queueUnlockModal(p, Object.assign({ id }, cfg));
+    };
+
+    checkFeature("tab_grimorio", map.grimorio, { icon: "🔮", title: "Grimório Desperto", badgeKey: "sub:sub-ficha-grimorio", codexChapter: "magia", codexTitle: "Magia & Conjuração", desc: "Sua afinidade arcana, divina ou primal despertou!" });
+    checkFeature("tab_companheiros", map.companheiros, { icon: "🐾", title: "Companheiros & Invocações", badgeKey: "sub:sub-ficha-companheiros", codexChapter: "companheiros", codexTitle: "Companheiros & Formas", desc: "Aba Companheiros liberada na Ficha." });
+    const relBud = getRelicAwakeningBudget(p);
+    checkFeature("tab_reliquias", relBud.purchasedCredits > 0 || relBud.usedGraus > 0, { icon: "✨", title: "Despertar & Relíquias (Graus I–V)", badgeKey: "sub:sub-arsenal-forja", codexChapter: "reliquias", codexTitle: "Relíquias & Graus I–V", desc: "Você escolheu despertar seu equipamento em uma Relíquia viva!" });
+    checkFeature("tab_bancadas", map.bancadas, { icon: "⚒️", title: "Bancadas de Ofício Liberadas", badgeKey: "sub:sub-arsenal-bancada", codexChapter: "bancadas", codexTitle: "Ofícios & Bancadas", desc: "Sua Bancada de produção pessoal agora está ativa no Arsenal!" });
+    checkFeature("tab_titulos", map.titulos, { icon: "🏆", title: "Galeria de Títulos Desbloqueada", badgeKey: "sub:sub-ficha-cronica", codexChapter: "titulos", codexTitle: "Patamares de Títulos", desc: "Seu primeiro Título foi gravado na Crônica!" });
+    checkFeature("arena_meditacao", map.meditacao, { icon: "🧘", title: "Meditação & Sintonização", badgeKey: "tab:view-arena", desc: "Câmara de Meditação aberta na Arena 2D." });
+
+    const lvl = getProfileTotalLevel(p);
+    if (lvl >= 5 && !bl.discoveredArtisanIds.includes("alton")) discoverArtisan("alton", "Alton Pedraluz", p);
+    if (lvl >= 7 && !bl.discoveredArtisanIds.includes("aella")) discoverArtisan("aella", "Aella Couroforte", p);
+    if (lvl >= 11 && !bl.discoveredArtisanIds.includes("taurog")) discoverArtisan("taurog", "Taurog Chifre-de-Estrela", p);
+
+    return map;
+  }
+
+  function grantTitle(titleId, meta, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !titleId) return { ok: false, reason: "Perfil ou Título inválido." };
+    if (!Array.isArray(p.titles)) p.titles = [];
+    if (p.titles.some((t) => t && t.id === titleId && !t.revoked)) return { ok: false, reason: "Este Título já está ativo." };
+
+    const rec = Object.assign({
+      id: titleId, name: (meta && meta.name) || titleId, tier: (meta && meta.tier) || "harpia",
+      nature: (meta && meta.nature) || "recompensa", reason: (meta && meta.reason) || "",
+      chosenOption: (meta && meta.chosenOption) || null, grantedAt: nowShortBr(), revoked: false
+    }, meta || {});
+
+    p.titles.unshift(rec);
+    recordAwakening(p, { icon: "🏆", kind: "title", title: `Título Conquistado: ${rec.name}`, desc: rec.reason || `Patamar ${rec.tier}.` }, { silent: true });
+    evaluateBloomUnlocks(p, { silent: false });
+    save("titles:granted");
+    emit("titles:changed", { profileId: p.id, title: rec, action: "grant" });
+    notifyVitalsRecalc(p, "titles:granted");
+    return { ok: true, title: rec };
+  }
+
+  function revokeTitle(titleId, reason, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !Array.isArray(p.titles)) return false;
+    const target = p.titles.find((t) => t && t.id === titleId && !t.revoked);
+    if (!target) return false;
+    target.revoked = true;
+    target.revokedAt = nowShortBr();
+    target.revokedReason = String(reason || "");
+    save("titles:revoked");
+    emit("titles:changed", { profileId: p.id, title: target, action: "revoke" });
+    notifyVitalsRecalc(p, "titles:revoked");
+    return true;
+  }
+
+  function getArtisans() {
+    const camp = getCampaign();
+    if (!Array.isArray(camp.artisans) || !camp.artisans.length) camp.artisans = createDefaultArtisans();
+    return camp.artisans;
+  }
+
+  function setArtisans(list) {
+    if (!Array.isArray(list)) return false;
+    getCampaign().artisans = deepClone(list);
+    save("gm:artisans-updated");
+    emit("workshop:artisans-changed", { count: list.length });
+    return true;
+  }
+
+  function getWorkshopOrders(profileId) {
+    const list = getCampaign().workshopOrders || [];
+    return profileId ? list.filter((o) => !o.profileId || o.profileId === profileId) : list;
+  }
+
+  function addWorkshopOrder(order) {
+    const camp = getCampaign();
+    if (!Array.isArray(camp.workshopOrders)) camp.workshopOrders = [];
+    const curDay = (camp.time && camp.time.day) || 1;
+    const curHour = (camp.time && camp.time.hour) || 8;
+    const hours = Math.max(1, Number(order.hours) || 8);
+    const totalHoursNow = (curDay - 1) * 24 + curHour;
+    const entry = Object.assign({
+      id: genId("ord"), profileId: order.profileId || (getActiveProfile() ? getActiveProfile().id : null),
+      title: order.title || "Encomenda", npcName: order.npcName || "Artesão", targetName: order.targetName || "",
+      hoursTotal: hours, hoursRemaining: hours, createdAtTotalHours: totalHoursNow, completed: false, createdAt: nowShortBr()
+    }, order || {});
+    camp.workshopOrders.unshift(entry);
+    save("workshop:order-added");
+    emit("workshop:orders-changed", { order: entry });
+    return entry;
   }
 
   function ensureClassSpellbook(classId, profile) {
     const p = profile || getActiveProfile();
     if (!p || !p.spells || !classId) return createClassSpellbookEntry();
     if (!p.spells.byClass || typeof p.spells.byClass !== "object") p.spells.byClass = {};
-    if (!p.spells.byClass[classId]) {
-      p.spells.byClass[classId] = createClassSpellbookEntry();
-    }
+    if (!p.spells.byClass[classId]) p.spells.byClass[classId] = createClassSpellbookEntry();
     return p.spells.byClass[classId];
   }
 
@@ -948,8 +2004,7 @@
 
   function hasLearnedRecipe(domain, recipeId, profile) {
     const p = profile || getActiveProfile();
-    if (!p || !p.crafting || !p.crafting.knownRecipes) return false;
-    const arr = p.crafting.knownRecipes[domain];
+    const arr = p && p.crafting && p.crafting.knownRecipes && p.crafting.knownRecipes[domain];
     return Array.isArray(arr) && arr.includes(recipeId);
   }
 
@@ -967,9 +2022,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. DECISÕES IRREVERSÍVEIS SELADAS (#019) & RELÍQUIAS IRREVERSÍVEIS (B3.1)
-        - Escolhas de Classe/Subclasse, Grau de Relíquia (I–V) e Trilha Evolutiva
-          são permanentes para o jogador e só podem ser destravadas pelo Mestre!
+     10. DECISÕES SELADAS & RELÍQUIAS IRREVERSÍVEIS
      -------------------------------------------------------------------------- */
   function sealDecision(key, meta, profile) {
     const p = profile || getActiveProfile();
@@ -979,6 +2032,7 @@
       ? Object.assign({ title: key, value: "", sealedAt: nowShortBr() }, meta)
       : { title: key, value: String(meta || ""), sealedAt: nowShortBr() };
     p.character.sealedDecisions[key] = info;
+    if (p.progression && p.progression.draftChoices && key in p.progression.draftChoices) delete p.progression.draftChoices[key];
     save(`decision:sealed:${key}`);
     emit("decision:sealed", { profileId: p.id, key, info });
     return true;
@@ -991,8 +2045,7 @@
 
   function getSealedDecision(key, profile) {
     const p = profile || getActiveProfile();
-    if (!p || !p.character || !p.character.sealedDecisions) return null;
-    return p.character.sealedDecisions[key] || null;
+    return (p && p.character && p.character.sealedDecisions && p.character.sealedDecisions[key]) || null;
   }
 
   function ensureRelicRecord(itemId, profile, defaultMaterial) {
@@ -1000,16 +2053,13 @@
     if (!p || !itemId) return createDefaultRelicRecord(itemId, defaultMaterial);
     if (!p.relics) p.relics = { activeItemId: null, byItemId: {}, vault: [] };
     if (!p.relics.byItemId) p.relics.byItemId = {};
-    if (!p.relics.byItemId[itemId]) {
-      p.relics.byItemId[itemId] = createDefaultRelicRecord(itemId, defaultMaterial);
-    }
+    if (!p.relics.byItemId[itemId]) p.relics.byItemId[itemId] = createDefaultRelicRecord(itemId, defaultMaterial);
     return p.relics.byItemId[itemId];
   }
 
   function getRelicRecord(itemId, profile) {
     const p = profile || getActiveProfile();
-    if (!p || !p.relics || !p.relics.byItemId || !itemId) return null;
-    return p.relics.byItemId[itemId] || null;
+    return (p && p.relics && p.relics.byItemId && itemId && p.relics.byItemId[itemId]) || null;
   }
 
   function getAwakenedItemsSummary(profile) {
@@ -1017,7 +2067,6 @@
     const map = (p && p.relics && p.relics.byItemId) || {};
     const items = (p && p.inventory && Array.isArray(p.inventory.items)) ? p.inventory.items : [];
     const validIds = new Set(items.map((it) => it && it.id));
-
     const awakenedIds = [];
     const grau2PlusIds = [];
     Object.keys(map).forEach((id) => {
@@ -1026,102 +2075,104 @@
       if (g >= 1) awakenedIds.push(id);
       if (g >= 2) grau2PlusIds.push(id);
     });
-
-    return {
-      awakenedIds,
-      grau2PlusIds,
-      countAwakened: awakenedIds.length,
-      countGrau2Plus: grau2PlusIds.length
-    };
+    return { awakenedIds, grau2PlusIds, countAwakened: awakenedIds.length, countGrau2Plus: grau2PlusIds.length };
   }
 
-  /**
-   * B3.1: Despertar de Relíquia irreversível para o jogador.
-   * Só permite avançar o Grau (newGrau > rec.sealedGrau). Reversão apenas via Mestre!
-   */
+  const RELIC_MIN_LVL_BY_GRAU = [1, 4, 8, 12, 16, 19];
+
   function sealRelicGrau(itemId, newGrau, attrChoice, profile) {
     const p = profile || getActiveProfile();
     if (!p || !itemId) return { ok: false, reason: "Item inválido." };
     const target = clamp(parseInt(newGrau, 10) || 0, 0, 5);
     const rec = ensureRelicRecord(itemId, p);
     const currentSealed = Number(rec.sealedGrau || rec.grau || 0);
+    const gmMode = isGmUnlocked();
 
-    if (target < currentSealed && !isGmUnlocked()) {
-      return { ok: false, reason: "O Despertar de Relíquia é irreversível. Apenas o Mestre pode reverter um Grau selado." };
-    }
-    if (target === currentSealed) {
-      return { ok: false, reason: `Esta Relíquia já está selada no Grau ${currentSealed}.` };
-    }
+    if (target < currentSealed && !gmMode) return { ok: false, reason: "O Despertar de Relíquia é irreversível." };
+    if (target === currentSealed) return { ok: false, reason: `Já está selada no Grau ${currentSealed}.` };
 
-    // Verifica regra Anti-Combo (máximo 1 item simultâneo em Grau II+)
+    const totalLvl = getProfileTotalLevel(p);
+    const minLvlReq = RELIC_MIN_LVL_BY_GRAU[target] || 4;
+    if (!gmMode && totalLvl < minLvlReq) return { ok: false, reason: `Grau ${["0", "I", "II", "III", "IV", "V"][target]} exige Nível Total ${minLvlReq}+.` };
+
     if (target >= 2) {
-      const sum = getAwakenedItemsSummary(p);
-      const otherG2 = sum.grau2PlusIds.find((id) => id !== itemId);
-      if (otherG2 && !isGmUnlocked()) {
-        return { ok: false, reason: "Regra Anti-Combo: você já possui outra Relíquia despertada em Grau II+." };
+      const otherG2 = getAwakenedItemsSummary(p).grau2PlusIds.find((id) => id !== itemId);
+      if (otherG2 && !gmMode) return { ok: false, reason: "Regra Anti-Combo: você já possui outra Relíquia despertada em Grau II+." };
+    }
+
+    const steps = target - currentSealed;
+    if (!gmMode && steps > 0) {
+      const relBud = getRelicAwakeningBudget(p);
+      if (relBud.totalAvailable < steps) {
+        return { ok: false, reason: "Sem Crédito de Despertar ou Ponto de Evolução disponível!" };
+      }
+      const needToSpendSlots = Math.max(0, steps - relBud.reservedAvailable);
+      const invItem = (p.inventory && p.inventory.items || []).find((i) => i && i.id === itemId);
+      const itemLabel = (invItem && invItem.name) || itemId;
+      for (let i = 0; i < needToSpendSlots; i++) {
+        const spRes = spendAscensionSlot({
+          kind: "relic", itemId, targetGrau: target,
+          title: `Despertar de Relíquia — ${itemLabel} (Grau ${["0", "I", "II", "III", "IV", "V"][target]})`
+        }, p);
+        if (!spRes.ok) return spRes;
       }
     }
 
+    const invItem = (p.inventory && p.inventory.items || []).find((i) => i && i.id === itemId);
+    const itemName = (rec.customName) || (invItem ? invItem.name : itemId);
+    rec.customName = itemName;
     rec.grau = target;
     rec.sealedGrau = target;
-    if (attrChoice) {
+    if (attrChoice && ATTRS.includes(attrChoice)) {
       if (!rec.evoAttrChoices) rec.evoAttrChoices = {};
       rec.evoAttrChoices[target] = attrChoice;
     }
 
-    const invItem = (p.inventory && p.inventory.items || []).find((i) => i && i.id === itemId);
-    const itemName = invItem ? invItem.name : itemId;
     sealDecision(`relic_grau:${itemId}`, {
-      kind: "relic_grau",
-      itemId,
-      title: `Despertar de Relíquia — ${itemName}`,
+      kind: "relic_grau", category: 3, itemId, title: `Despertar de Relíquia — ${itemName}`,
       value: `Grau ${["0", "I", "II", "III", "IV", "V"][target] || target}${attrChoice ? ` (+1 ${attrChoice})` : ""}`
     }, p);
 
+    recordAwakening(p, {
+      icon: "✨", kind: "relic", title: `${itemName} — Grau ${["0", "I", "II", "III", "IV", "V"][target] || target}`,
+      desc: `Relíquia despertada${attrChoice ? ` com +1 em ${attrChoice}` : ""}.`
+    }, { silent: true });
+
+    save("relic:grau-sealed");
     notifyVitalsRecalc(p, "relic:grau-sealed");
     emit("relic:updated", { profileId: p.id, itemId, relic: rec });
     return { ok: true, relic: rec };
   }
 
-  /**
-   * B3.1: Escolha de Trilha Evolutiva irreversível para o jogador após selada.
-   */
   function sealRelicTrilha(itemId, trilhaId, trilhaName, element, profile) {
     const p = profile || getActiveProfile();
     if (!p || !itemId || !trilhaId) return { ok: false, reason: "Trilha inválida." };
     const rec = ensureRelicRecord(itemId, p);
-
     if (rec.sealedTrilhaId && rec.sealedTrilhaId !== trilhaId && !isGmUnlocked()) {
-      return { ok: false, reason: "A Trilha Evolutiva desta Relíquia já está selada. Apenas o Mestre pode destravá-la." };
+      return { ok: false, reason: "A Trilha Evolutiva já está selada." };
     }
 
     rec.trilhaId = trilhaId;
     rec.sealedTrilhaId = trilhaId;
+    rec.trilhaSealed = true;
     rec.trilhaName = trilhaName || trilhaId;
     if (element) rec.element = element;
 
     const invItem = (p.inventory && p.inventory.items || []).find((i) => i && i.id === itemId);
-    const itemName = invItem ? invItem.name : itemId;
+    const itemName = rec.customName || (invItem ? invItem.name : itemId);
     sealDecision(`relic_trilha:${itemId}`, {
-      kind: "relic_trilha",
-      itemId,
-      title: `Trilha Evolutiva — ${itemName}`,
+      kind: "relic_trilha", category: 1, itemId, title: `Trilha Evolutiva — ${itemName}`,
       value: `${rec.trilhaName}${rec.element ? ` (${rec.element})` : ""}`
     }, p);
 
+    save("relic:trilha-sealed");
     notifyVitalsRecalc(p, "relic:trilha-sealed");
     emit("relic:updated", { profileId: p.id, itemId, relic: rec });
     return { ok: true, relic: rec };
   }
 
-  /**
-   * Destravamento universal de Decisões Seladas (incluindo Grau e Trilha de Relíquia).
-   * EXCLUSIVO DO MODO MESTRE.
-   */
   function unsealDecision(key, profile) {
-    if (!isGmUnlocked()) {
-      return { ok: false, reason: "Somente o Mestre pode destravar decisões irreversíveis seladas." };
-    }
+    if (!isGmUnlocked()) return { ok: false, reason: "Somente o Mestre pode destravar decisões seladas." };
     const p = profile || getActiveProfile();
     if (!p || !p.character || !key) return { ok: false, reason: "Perfil ou chave inválida." };
 
@@ -1130,33 +2181,35 @@
       const rec = getRelicRecord(itemId, p);
       if (rec) {
         const nextGrau = Math.max(0, (Number(rec.grau) || 1) - 1);
-        rec.grau = nextGrau;
-        rec.sealedGrau = nextGrau;
+        rec.grau = nextGrau; rec.sealedGrau = nextGrau;
         if (rec.evoAttrChoices) delete rec.evoAttrChoices[nextGrau + 1];
-        if (nextGrau < 2) {
-          rec.trilhaId = null;
-          rec.sealedTrilhaId = null;
-          rec.trilhaName = "";
-          if (p.character.sealedDecisions) delete p.character.sealedDecisions[`relic_trilha:${itemId}`];
-        }
+        if (nextGrau < 2) { rec.trilhaId = null; rec.sealedTrilhaId = null; rec.trilhaSealed = false; rec.trilhaName = ""; if (p.character.sealedDecisions) delete p.character.sealedDecisions[`relic_trilha:${itemId}`]; }
         emit("relic:updated", { profileId: p.id, itemId, relic: rec });
       }
     } else if (key.startsWith("relic_trilha:")) {
       const itemId = key.slice("relic_trilha:".length);
       const rec = getRelicRecord(itemId, p);
-      if (rec) {
-        rec.trilhaId = null;
-        rec.sealedTrilhaId = null;
-        rec.trilhaName = "";
-        rec.element = null;
-        emit("relic:updated", { profileId: p.id, itemId, relic: rec });
+      if (rec) { rec.trilhaId = null; rec.sealedTrilhaId = null; rec.trilhaSealed = false; rec.trilhaName = ""; rec.element = null; emit("relic:updated", { profileId: p.id, itemId, relic: rec }); }
+    } else if (key.startsWith("ascension_slot:")) {
+      const slotId = key.slice("ascension_slot:".length);
+      if (p.progression && Array.isArray(p.progression.asiSpentSlots)) {
+        const idx = p.progression.asiSpentSlots.findIndex((s) => s && s.id === slotId);
+        if (idx >= 0) {
+          const removed = p.progression.asiSpentSlots.splice(idx, 1)[0];
+          if (removed && removed.kind === "asi" && removed.detail && removed.detail.attrs && p.character.asiBonuses) {
+            ATTRS.forEach((k) => { p.character.asiBonuses[k] = Math.max(0, (Number(p.character.asiBonuses[k]) || 0) - (parseInt(removed.detail.attrs[k], 10) || 0)); });
+          } else if (removed && removed.kind === "feat") {
+            p.character.feats = (p.character.feats || []).filter((f) => !(f && f.slotId === slotId));
+          }
+        }
       }
+    } else if (key.startsWith("subclass:")) {
+      const cid = key.slice("subclass:".length);
+      const cEntry = (p.character.classes || []).find((c) => c && norm(c.classId) === norm(cid));
+      if (cEntry) cEntry.subclass = "";
     }
 
-    if (p.character.sealedDecisions && key in p.character.sealedDecisions) {
-      delete p.character.sealedDecisions[key];
-    }
-
+    if (p.character.sealedDecisions && key in p.character.sealedDecisions) delete p.character.sealedDecisions[key];
     save(`gm:unseal:${key}`);
     emit("decision:unsealed", { profileId: p.id, key });
     notifyVitalsRecalc(p, `gm:unseal:${key}`);
@@ -1169,29 +2222,13 @@
     const rec = getRelicRecord(itemId, p);
     if (!rec) return { ok: false, reason: "Relíquia não encontrada." };
     const g = clamp(parseInt(targetGrau, 10) || 0, 0, 5);
-    rec.grau = g;
-    rec.sealedGrau = g;
-    if (rec.evoAttrChoices) {
-      Object.keys(rec.evoAttrChoices).forEach((k) => {
-        if (Number(k) > g) delete rec.evoAttrChoices[k];
-      });
-    }
-    if (g < 2) {
-      rec.trilhaId = null;
-      rec.sealedTrilhaId = null;
-      rec.trilhaName = "";
-      if (p.character.sealedDecisions) delete p.character.sealedDecisions[`relic_trilha:${itemId}`];
-    }
-    if (g === 0 && p.character.sealedDecisions) {
-      delete p.character.sealedDecisions[`relic_grau:${itemId}`];
-    } else {
+    rec.grau = g; rec.sealedGrau = g;
+    if (rec.evoAttrChoices) Object.keys(rec.evoAttrChoices).forEach((k) => { if (Number(k) > g) delete rec.evoAttrChoices[k]; });
+    if (g < 2) { rec.trilhaId = null; rec.sealedTrilhaId = null; rec.trilhaSealed = false; rec.trilhaName = ""; if (p.character.sealedDecisions) delete p.character.sealedDecisions[`relic_trilha:${itemId}`]; }
+    if (g === 0 && p.character.sealedDecisions) delete p.character.sealedDecisions[`relic_grau:${itemId}`];
+    else {
       const invItem = (p.inventory && p.inventory.items || []).find((i) => i && i.id === itemId);
-      sealDecision(`relic_grau:${itemId}`, {
-        kind: "relic_grau",
-        itemId,
-        title: `Despertar de Relíquia — ${invItem ? invItem.name : itemId}`,
-        value: `Grau ${["0", "I", "II", "III", "IV", "V"][g] || g}`
-      }, p);
+      sealDecision(`relic_grau:${itemId}`, { kind: "relic_grau", itemId, title: `Despertar — ${invItem ? invItem.name : itemId}`, value: `Grau ${["0", "I", "II", "III", "IV", "V"][g] || g}` }, p);
     }
     save("gm:relic-grau-reverted");
     emit("relic:updated", { profileId: p.id, itemId, relic: rec });
@@ -1200,7 +2237,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. INVENTÁRIO, LOADOUT REATIVO (B3.1), SINTONIZAÇÃO & DELEGAÇÕES
+     11. INVENTÁRIO (COM DESEMPACOTAMENTO AUTOMÁTICO), LOADOUT & DELEGAÇÕES
      -------------------------------------------------------------------------- */
   function getMaxAttunementSlots(profile) {
     const p = profile || getActiveProfile();
@@ -1217,28 +2254,42 @@
     const p = profile || getActiveProfile();
     if (!p || !p.inventory || !itemSpec) return { ok: false, reason: "Perfil ou item inválido." };
 
+    // Intercepta qualquer Pacote de Equipamento e converte em Recipiente próprio + itens individuais
+    const matchedPack = resolveEquipmentPack(itemSpec);
+    if (matchedPack) {
+      const packQty = Math.max(1, Math.min(5, parseInt(itemSpec.qty, 10) || 1));
+      const containers = [];
+      const items = [];
+      for (let i = 0; i < packQty; i++) {
+        const res = unpackEquipmentPack(matchedPack, p, { silent: true });
+        if (res && res.ok) {
+          containers.push(res.container);
+          items.push(...res.items);
+        }
+      }
+      save(`inv:pack-added:${matchedPack.id}`);
+      emit("inventory:changed", { profileId: p.id, unpackedPack: matchedPack.id, containers, items });
+      notifyVitalsRecalc(p, `inv:pack-added:${matchedPack.id}`);
+      return { ok: true, unpackedPack: true, packDef: matchedPack, container: containers[0], containers, items, item: items[0] || null };
+    }
+
     const containerId = itemSpec.containerId || p.inventory.activeContainerId || "cont_mochila";
     const qty = Math.max(1, Number(itemSpec.qty) || 1);
     const weightKg = Math.max(0, Number(itemSpec.weightKg) || 0);
 
-    // Validação de capacidade rígida do contêiner via encumbrance-engine (Entrega 03)
     const enc = getEncumbrance();
     if (enc && typeof enc.canFitInContainer === "function") {
       const fit = enc.canFitInContainer(p, containerId, weightKg * qty);
       if (!fit.ok) return fit;
     }
 
-    // Empilha apenas itens consumíveis/munição/materiais sem instância única
     const canStack = !itemSpec.nonStackable && !itemSpec.weaponId && !itemSpec.armorId && !itemSpec.shieldId && !itemSpec.focusId &&
       ["ammo", "consumable", "material", "bomb"].includes(itemSpec.category);
 
     if (canStack) {
       const existing = p.inventory.items.find((it) =>
-        it &&
-        it.containerId === containerId &&
-        it.name === itemSpec.name &&
-        it.category === itemSpec.category &&
-        (it.materialId || "") === (itemSpec.materialId || "") &&
+        it && it.containerId === containerId && it.name === itemSpec.name &&
+        it.category === itemSpec.category && (it.materialId || "") === (itemSpec.materialId || "") &&
         (it.expiresAtTotalHours || 0) === (itemSpec.expiresAtTotalHours || 0)
       );
       if (existing) {
@@ -1251,14 +2302,7 @@
     }
 
     const entry = Object.assign({
-      id: genId("itm"),
-      name: "Item",
-      category: "quest",
-      qty,
-      weightKg,
-      valuePo: 0,
-      containerId,
-      desc: ""
+      id: genId("itm"), name: "Item", category: "quest", qty, weightKg, valuePo: 0, containerId, desc: ""
     }, itemSpec, { qty, weightKg, containerId });
 
     if (!entry.id) entry.id = genId("itm");
@@ -1276,11 +2320,8 @@
     p.inventory.items = p.inventory.items.filter((it) => it && it.id !== itemId);
     if (p.inventory.items.length === before) return false;
 
-    // Limpa referências no loadout e na sintonização
     const lo = p.inventory.loadout || {};
-    Object.keys(lo).forEach((slot) => {
-      if (lo[slot] === itemId) lo[slot] = null;
-    });
+    Object.keys(lo).forEach((slot) => { if (lo[slot] === itemId) lo[slot] = null; });
     if (Array.isArray(p.inventory.attunedIds)) {
       p.inventory.attunedIds = p.inventory.attunedIds.filter((id) => id !== itemId);
     }
@@ -1301,18 +2342,14 @@
     if (itemId === null) {
       lo[slot] = null;
     } else {
-      const exists = p.inventory.items.some((it) => it && it.id === itemId);
-      if (!exists) return { ok: false, reason: "Item não encontrado no inventário." };
-      // Remove o mesmo item de outro slot de mão se já estiver equipado lá
-      ["mainHandId", "offHandId", "reserveId", "shieldId", "focusId"].forEach((s) => {
-        if (s !== slot && lo[s] === itemId) lo[s] = null;
-      });
+      if (!p.inventory.items.some((it) => it && it.id === itemId)) return { ok: false, reason: "Item não encontrado." };
+      ["mainHandId", "offHandId", "reserveId", "shieldId", "focusId"].forEach((s) => { if (s !== slot && lo[s] === itemId) lo[s] = null; });
       lo[slot] = itemId;
     }
 
     save(`loadout:${slot}`);
     emit("loadout:changed", { profileId: p.id, slot, itemId });
-    notifyVitalsRecalc(p, `loadout:${slot}`); // B3.1: recalcula CA e Deslocamento imediatamente!
+    notifyVitalsRecalc(p, `loadout:${slot}`);
     return { ok: true, loadout: lo };
   }
 
@@ -1341,18 +2378,11 @@
     return { ok: true, attuned: true };
   }
 
-  /* ---- DELEGAÇÕES SEGURAS PARA ECONOMY-ENGINE & ENCUMBRANCE-ENGINE ---- */
   function getTotalCopper(currencies) {
     const eco = getEconomy();
     if (eco && typeof eco.getTotalCopper === "function") return eco.getTotalCopper(currencies);
     const c = currencies || {};
-    return Math.round(
-      (Number(c.pc) || 0) +
-      (Number(c.pp) || 0) * 10 +
-      (Number(c.pe) || 0) * 50 +
-      (Number(c.po) || 0) * 100 +
-      (Number(c.pl) || 0) * 1000
-    );
+    return Math.round((Number(c.pc) || 0) + (Number(c.pp) || 0) * 10 + (Number(c.pe) || 0) * 50 + (Number(c.po) || 0) * 100 + (Number(c.pl) || 0) * 1000);
   }
 
   function addMoney(amount, unit, opts) {
@@ -1376,51 +2406,39 @@
     const haveCopper = getTotalCopper(p.inventory.currencies);
     if (haveCopper < costCopper) return { ok: false, reason: "Saldo insuficiente." };
     const rem = haveCopper - costCopper;
-    p.inventory.currencies = {
-      pl: Math.floor(rem / 1000),
-      po: Math.floor((rem % 1000) / 100),
-      pe: 0,
-      pp: Math.floor((rem % 100) / 10),
-      pc: rem % 10
-    };
+    p.inventory.currencies = { pl: Math.floor(rem / 1000), po: Math.floor((rem % 1000) / 100), pe: 0, pp: Math.floor((rem % 100) / 10), pc: rem % 10 };
     save("economy:spend-fallback");
     emit("economy:changed", { profileId: p.id });
     return { ok: true };
   }
 
-  function adjustOrbs(tier, delta, profile) {
+  function adjustOrbs(tier, delta, profile, category) {
     const eco = getEconomy();
-    if (eco && typeof eco.adjustOrbs === "function") return eco.adjustOrbs(tier, delta, profile);
+    if (eco && typeof eco.adjustOrbs === "function") {
+      return eco.adjustOrbs(tier, delta, profile, `economy:orb:${tier}:${category || "universal"}`, category || "universal");
+    }
     const p = profile || getActiveProfile();
-    if (!p || !p.inventory || !p.inventory.orbs) return { ok: false };
-    const cur = Number(p.inventory.orbs[tier]) || 0;
-    const next = cur + (parseInt(delta, 10) || 0);
+    if (!p || !p.inventory) return { ok: false };
+    p.inventory.orbs = normalizeOrbsMap(p.inventory.orbs);
+    const tKey = ORB_TIERS.includes(tier) ? tier : "comum";
+    const cKey = ORB_CATEGORIES.includes(category) ? category : "universal";
+    const next = (Number(p.inventory.orbs[tKey][cKey]) || 0) + (parseInt(delta, 10) || 0);
     if (next < 0) return { ok: false, reason: "Orbes insuficientes." };
-    p.inventory.orbs[tier] = next;
+    p.inventory.orbs[tKey][cKey] = next;
     save("economy:orbs-fallback");
     emit("economy:changed", { profileId: p.id });
-    return { ok: true, count: next };
+    return { ok: true, tier: tKey, category: cKey, count: next };
   }
 
   function getEncumbranceState(profile) {
     const p = profile || getActiveProfile();
     const enc = getEncumbrance();
     if (enc && typeof enc.getEncumbranceState === "function") return enc.getEncumbranceState(p);
-    return {
-      carriedKg: 0,
-      maxCarryKg: 200,
-      pct: 0,
-      level: 0,
-      isOverloaded: false,
-      speedPenaltyMeters: 0,
-      hasDisadvantagePhysical: false,
-      summary: "Dentro do limite confortável.",
-      travelPenaltyNote: ""
-    };
+    return { carriedKg: 0, maxCarryKg: 200, pct: 0, level: 0, isOverloaded: false, speedPenaltyMeters: 0, hasDisadvantagePhysical: false, summary: "Dentro do limite confortável.", travelPenaltyNote: "" };
   }
 
   /* --------------------------------------------------------------------------
-     10. MÁQUINA DO TEMPO (SNAPSHOTS) & BACKUP TOTAL / IMPORTAÇÃO DE PERFIL
+     12. SNAPSHOTS & BACKUP / RESTORE JSON
      -------------------------------------------------------------------------- */
   function createSnapshot(label, isAuto) {
     const st = ensureState();
@@ -1428,11 +2446,8 @@
     const snap = {
       id: genId("snap"),
       label: String(label || (active ? `Snapshot — ${active.character.name}` : "Snapshot Manual")),
-      isAuto: Boolean(isAuto),
-      createdAt: nowShortBr(),
-      activeProfileId: st.activeProfileId,
-      campaign: deepClone(st.campaign),
-      profiles: deepClone(st.profiles)
+      isAuto: Boolean(isAuto), createdAt: nowShortBr(), activeProfileId: st.activeProfileId,
+      campaign: deepClone(st.campaign), profiles: deepClone(st.profiles)
     };
     st.snapshots.unshift(snap);
     if (st.snapshots.length > MAX_SNAPSHOTS) st.snapshots.length = MAX_SNAPSHOTS;
@@ -1467,18 +2482,16 @@
 
   function exportFullBackup() {
     const st = ensureState();
-    return {
-      format: "LIVRO_DA_ALMA_BACKUP",
-      version: APP_VERSION,
-      exportedAt: new Date().toISOString(),
-      data: deepClone(st)
-    };
+    return { format: "LIVRO_DA_ALMA_BACKUP", version: APP_VERSION, exportedAt: new Date().toISOString(), data: deepClone(st) };
   }
 
   function importFullBackup(parsed) {
     if (!parsed || typeof parsed !== "object") return { ok: false, reason: "Arquivo JSON inválido." };
     const payload = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
-    if (!Array.isArray(payload.profiles)) return { ok: false, reason: "Estrutura de backup não reconhecida." };
+    if (!Array.isArray(payload.profiles)) {
+      if (parsed.profile || payload.character) return importProfile(parsed);
+      return { ok: false, reason: "Estrutura de backup não reconhecida." };
+    }
     state = normalizeRootState(payload);
     persistNow();
     emit("store:restored", { fullBackup: true });
@@ -1490,12 +2503,7 @@
   function exportProfile(profileId) {
     const prof = getProfileById(profileId) || getActiveProfile();
     if (!prof) return null;
-    return {
-      format: "LIVRO_DA_ALMA_PROFILE",
-      version: APP_VERSION,
-      exportedAt: new Date().toISOString(),
-      profile: deepClone(prof)
-    };
+    return { format: "LIVRO_DA_ALMA_PROFILE", version: APP_VERSION, exportedAt: new Date().toISOString(), profile: deepClone(prof) };
   }
 
   function importProfile(parsed) {
@@ -1515,15 +2523,20 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_STORE v4.2)
+     13. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v5.0)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_STORE = {
     APP_VERSION,
     XP_THRESHOLDS,
+    BOOK_TIERS,
+    CLASS_ASCENSION_QUOTES,
+    MILESTONE_QUOTES,
     DEFAULT_CAMPAIGN_RULES,
     DEFAULT_UI_PREFS,
+    EQUIPMENT_PACKS_DB,
+    ORB_TIERS,
+    ORB_CATEGORIES,
 
-    // Ciclo de vida e persistência
     init,
     save,
     persistNow,
@@ -1533,46 +2546,79 @@
     setUiPref,
     getStorageBackend,
 
-    // Barramento reativo
     on,
     off,
     emit,
     notifyVitalsRecalc,
     updateCachedVitals,
+    syncCharacterCompatibility,
 
-    // Perfis
     getProfiles,
+    getAllProfiles: getProfiles,
     getProfileById,
     getActiveProfile,
     createProfile,
     switchProfile,
+    setActiveProfile: switchProfile,
     duplicateProfile,
     deleteProfile,
     normalizeProfile,
 
-    // Modo Mestre, Regras & Oficina NPC v3.0
+    // Pacotes-Recipiente & Orbes Tipados
+    resolveEquipmentPack,
+    unpackEquipmentPack,
+    unpackPendingPackItems,
+    createDefaultOrbs,
+    normalizeOrbsMap,
+
     isGmUnlocked,
     unlockGm,
     lockGm,
     changeGmPin,
+    setGmPin,
     isRuleEnabled,
+    getCampaignRule,
     setCampaignRule,
+    setRuleEnabled: setCampaignRule,
     getArtisans,
     setArtisans,
     getWorkshopOrders,
     addWorkshopOrder,
 
-    // Evolução, Grimório por Classe, Receitas & Materiais
+    getClassAsiLevels,
     getProfileTotalLevel,
     getBP,
+    getBookTier,
+    getCelebrationQuote,
     getXpProgress,
     addXp,
+    grantMilestoneLevel,
+    rollLevelUpHp,
+    commitLevelUp,
+    getAscensionBudget,
+    getEvolutionBudget: getAscensionBudget,
+    getRelicAwakeningBudget,
+    setDraftChoice,
+    getDraftChoices,
+    spendAscensionSlot,
+
+    isBadgeUnseen,
+    markBadgeUnseen,
+    markBadgeSeen,
+    recordAwakening,
+    queueUnlockModal,
+    shiftPendingUnlockModal,
+    unlockCodexChapter,
+    discoverArtisan,
+    evaluateBloomUnlocks,
+
+    grantTitle,
+    revokeTitle,
     ensureClassSpellbook,
     learnRecipe,
     hasLearnedRecipe,
     unlockMaterial,
 
-    // Decisões Irreversíveis & Relíquias Irreversíveis (B3.1)
     sealDecision,
     isDecisionSealed,
     getSealedDecision,
@@ -1584,7 +2630,6 @@
     sealRelicTrilha,
     gmRevertRelicGrau,
 
-    // Inventário, Loadout, Sintonização & Delegações
     getMaxAttunementSlots,
     addItemToInventory,
     removeItemFromInventory,
@@ -1596,16 +2641,16 @@
     adjustOrbs,
     getEncumbranceState,
 
-    // Snapshots & Backup
     createSnapshot,
     restoreSnapshot,
     deleteSnapshot,
     exportFullBackup,
+    exportAllData: exportFullBackup,
     importFullBackup,
+    importAllData: importFullBackup,
     exportProfile,
     importProfile,
 
-    // Utilitários
     genId,
     deepClone,
     nowShortBr,

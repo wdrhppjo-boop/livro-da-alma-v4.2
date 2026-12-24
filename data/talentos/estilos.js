@@ -1,8 +1,9 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 2, ENTREGA 26: ESTILOS DE LUTA (14)
+   LIVRO DA ALMA v4.3 — LOTE 2, ENTREGA 2.9: ESTILOS DE LUTA (14)
    Arquivo: data/talentos/estilos.js
    Dependência: data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
-   Conteúdo: 10 Estilos de Luta (PHB 2024) + 4 Estilos do Guia da Campanha.
+   Conteúdo: 10 Estilos de Luta Oficiais (PHB 2024) + 4 Estilos do Guia /
+             Regras Adicionais com mecânicas completas e detalhadas.
    ============================================================================ */
 
 (function (global) {
@@ -50,8 +51,8 @@
       id: "estilo_armas_grandes", name: "Luta com Armas Grandes", enName: "Great Weapon Fighting", category: "estilo", source: "PHB 2024",
       prereqText: "Característica Estilo de Luta", prereq: { ruleId: "feat_estilo_armas_grandes", fightingStyleFeature: true },
       asiChoices: null, repeatable: false,
-      summary: "Reformulado 5.5e! Resultados 1 ou 2 nos dados de dano de arma 2 Mãos/Versátil contam como 3.",
-      benefits: ["Ao rolar dano de uma arma CaC empunhada com Duas Mãos (Duas Mãos ou Versátil), qualquer resultado 1 ou 2 nos dados é tratado como 3!"]
+      summary: "Resultados 1 ou 2 nos dados de dano de arma 2 Mãos/Versátil contam como 3.",
+      benefits: ["Ao rolar dano de uma arma CaC empunhada com Duas Mãos (Duas Mãos ou Versátil), qualquer resultado 1 ou 2 nos dados é tratado como 3."]
     },
     {
       id: "estilo_interceptacao", name: "Interceptação", enName: "Interception", category: "estilo", source: "PHB 2024",
@@ -64,7 +65,7 @@
       id: "estilo_protecao", name: "Proteção", enName: "Protection", category: "estilo", source: "PHB 2024",
       prereqText: "Característica Estilo de Luta", prereq: { ruleId: "feat_estilo_protecao", fightingStyleFeature: true },
       asiChoices: null, repeatable: false,
-      summary: "Reformulado 5.5e! Reação com Escudo impõe Desvantagem a TODOS os ataques contra aliado a 1,5 m até seu próximo turno.",
+      summary: "Reação com Escudo impõe Desvantagem a TODOS os ataques contra aliado a 1,5 m até seu próximo turno.",
       benefits: ["Empunhando um Escudo, use sua Reação quando um aliado a até 1,5 m for atacado: impõe Desvantagem àquele ataque e a todos os demais contra o aliado até o início do seu próximo turno (enquanto ficar a 1,5 m)."]
     },
     {
@@ -94,43 +95,45 @@
       mechanical: { unarmedMinDie: "1d6" }
     },
 
-    /* --- GUIA DA CAMPANHA (4) --- */
+    /* --- GUIA DA CAMPANHA / REGRAS ADICIONAIS (4) --- */
     {
       id: "estilo_flexiveis", name: "Luta com Armas Flexíveis", enName: "Flexible Weapon Fighting", category: "estilo", source: "Guia da Campanha",
       prereqText: "Característica Estilo de Luta", prereq: { ruleId: "feat_estilo_flexiveis", fightingStyleFeature: true },
       asiChoices: null, repeatable: false,
-      summary: "Domínio de chicotes, correntes e manguais: reduz o risco da propriedade Flexível e amplia controle.",
+      summary: "Ignora penalidades de cobertura leve/meia cobertura com armas Flexíveis e evita atingir aliados ao errar.",
       benefits: [
-        "Mitiga o risco de atingir aliados adjacentes ao errar golpes com armas de propriedade Flexível.",
-        "Recebe bônus tático em manobras de alcance e redirecionamento com armas Flexíveis."
+        "Ao atacar com armas de propriedade Flexível (chicotes, manguais, correntes, kusarigamas), você anula o risco de acertar aliados adjacentes em erros e ignora Meia Cobertura (+2 CA) de escudos inimigos.",
+        "Recebe +1 na jogada de ataque ou manobra de desarme/agarrão com armas Flexíveis."
       ]
     },
     {
       id: "estilo_colossais", name: "Luta com Armas Colossais", enName: "Colossal Weapon Fighting", category: "estilo", source: "Guia da Campanha",
       prereqText: "Característica Estilo de Luta", prereq: { ruleId: "feat_estilo_colossais", fightingStyleFeature: true },
       asiChoices: null, repeatable: false,
-      summary: "Estabiliza o empunho de armas Colossais e potencializa o impacto de seus golpes únicos.",
+      summary: "Estabiliza armas Colossais, reduz penalidade contra alvos menores e eleva o piso dos dados de dano.",
       benefits: [
-        "Melhora o controle e a estabilidade ao brandir armas da categoria Colossais (reduzindo penalidades contra alvos menores ou melhorando o dano mínimo)."
+        "Ao empunhar armas da categoria Colossais, resultados 1 ou 2 nos dados de dano são tratados como 3.",
+        "Ignora Desvantagem por peso/porte ao golpear criaturas Médias ou menores quando estiver firme no solo (sem ter se movido mais de metade do deslocamento)."
       ]
     },
     {
       id: "estilo_quebra_guarda", name: "Luta com Armas Quebra-Guarda", enName: "Guard-Breaker Fighting", category: "estilo", source: "Guia da Campanha",
       prereqText: "Característica Estilo de Luta", prereq: { ruleId: "feat_estilo_quebra_guarda", fightingStyleFeature: true },
       asiChoices: null, repeatable: false,
-      summary: "Especialização em armas Quebra-Guarda: maximiza as ações Ajudar e Atrapalhar em combate.",
+      summary: "+2 de dano contra inimigos com Escudo/Armadura Pesada e melhora a ação Atrapalhar/Abrir Guarda.",
       benefits: [
-        "Aprimora armas com propriedade Quebra-Guarda, facilitando abrir a guarda de oponentes blindados e concedendo vantagens aos aliados."
+        "Com armas que possuem a propriedade Quebra-Guarda, soma +2 de dano contra alvos empunhando Escudo ou vestindo Armadura Média/Pesada.",
+        "Ao acertar um golpe Quebra-Guarda, reduz o bônus de Escudo do alvo em −1 até o início do seu próximo turno (1×/turno)."
       ]
     },
     {
       id: "estilo_emperradas", name: "Luta com Armas Emperradas", enName: "Jammed Weapon Handling", category: "estilo", source: "Guia da Campanha",
       prereqText: "Característica Estilo de Luta", prereq: { ruleId: "feat_estilo_emperradas", fightingStyleFeature: true },
       asiChoices: null, repeatable: false,
-      summary: "Reduz a margem de emperramento de armas de fogo/mecanismo e agiliza a limpeza de travas.",
+      summary: "Reduz em −1 a margem de Emperrado (mín. 1) e destrava a arma com Ação Bônus.",
       benefits: [
-        "Diminui o limite de dado que causa a propriedade Emperrado em armas de fogo e bestas mecânicas.",
-        "Facilita destravar mecanismos em pleno combate sem perder o ritmo dos disparos."
+        "Reduz em 1 o valor mínimo de dado que dispara a propriedade Emperrado em armas de fogo e bestas mecânicas (mínimo 1 natural).",
+        "Pode limpar e destravar uma arma emperrada usando sua Ação Bônus em vez de uma Ação inteira."
       ]
     }
   ]);

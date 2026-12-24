@@ -1,9 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 2, ENTREGA 28: TALENTOS DO GUIA DA CAMPANHA (22)
+   LIVRO DA ALMA v4.3 — LOTE 2, ENTREGA 2.9: TALENTOS DO GUIA DA CAMPANHA (22)
    Arquivo: data/talentos/guia.js
    Dependência: data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
-   Conteúdo: 22 Talentos Gerais de Regras Adicionais.pdf (Nv. 4+, sem
+   Conteúdo: 22 Talentos Gerais do Guia / Regras Adicionais (Nv. 4+, sem
              Cozinheiro de Invocação conforme decisão do Mestre).
+   Correção v4.3:
+     - ID de "Língua de Prata" (talento geral) ajustado para
+       `lingua_de_prata_retorica` para não colidir com o talento de origem
+       `lingua_de_prata` (Cortesão) em `origem.js`
+     - Alias `mestre_de_armas_de_fogo` adicionado em `mestre_armas_fogo`
+     - Recursos rastreáveis (`resourcePool`) e regras completas integradas
    ============================================================================ */
 
 (function (global) {
@@ -19,11 +25,13 @@
       id: "alma_de_desafiante", name: "Alma de Desafiante", enName: "Challenger's Soul", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_alma_de_desafiante", minLevel: 4 },
       asiChoices: ["FOR", "CON", "CAR"], asiCap: 20, repeatable: false,
-      summary: "Bônus heroicos ao enfrentar criaturas mais poderosas (maior ND/tamanho) em combate direto.",
+      summary: "+1 FOR/CON/CAR; Vantagem contra Amedrontado de inimigos maiores e Desafio Heroico (+BP dano/PV Temp).",
       benefits: [
         "+1 em FOR, CON ou CAR (teto 20).",
-        "Concede determinação adicional, resistência a medo e bônus táticos ao desafiar inimigos superiores em combate."
-      ]
+        "Você tem Vantagem em Testes de Resistência contra Amedrontado originados por criaturas maiores ou de ND superior ao seu nível.",
+        "Desafio Heroico (Ação Bônus, BP×/Descanso Longo): desafia 1 inimigo mais forte visível a 18 m por 1 minuto, ganhando PV Temporários iguais a 2×BP e somando +BP no primeiro dano causado a ele por turno."
+      ],
+      mechanical: { resourcePool: { id: "feat_alma_de_desafiante", name: "Desafio Heroico", max: "BP", rest: "long" } }
     },
     {
       id: "arqueiro_arcano_aprendiz", name: "Arqueiro Arcano: Aprendiz", enName: "Arcane Archer: Apprentice", category: "geral", source: "Guia da Campanha",
@@ -35,21 +43,23 @@
         proficiencies: { weapons: ["arco", "besta", "marciais", "simples"], weaponsAny: true }
       },
       asiChoices: ["DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "Inicia a trilha de disparos arcanos infundindo magia em flechas e virotes.",
+      summary: "+1 DES/INT; aprende 2 Disparos Arcanos (2 cargas/Curto; CD 8 + BP + INT) e flechas contam como mágicas.",
       benefits: [
         "+1 em DES ou INT (teto 20).",
-        "Aprende disparos arcanos básicos infundidos em munições (usos por Descanso Curto/Longo; CD = 8 + BP + INT)."
-      ]
+        "Aprende 2 opções de Disparo Arcano (ex.: Flecha Explosiva, Flecha Enredante, Flecha Perfurante, Flecha das Sombras) com 2 usos por Descanso Curto ou Longo (CD = 8 + BP + mod. INT).",
+        "Suas flechas e virotes disparados contam como mágicos para superar Resistência e Imunidade."
+      ],
+      mechanical: { resourcePool: { id: "feat_disparos_arcanos", name: "Disparos Arcanos", max: 2, rest: "short" } }
     },
     {
       id: "arqueiro_arcano_especialista", name: "Arqueiro Arcano: Especialista", enName: "Arcane Archer: Specialist", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 8+, Talento Arqueiro Arcano: Aprendiz",
       prereq: { ruleId: "feat_arqueiro_arcano_especialista", minLevel: 8, feats: ["arqueiro_arcano_aprendiz"] },
       asiChoices: ["DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "Amplia o repertório, as cargas e o dano dos seus Disparos Arcanos.",
+      summary: "+1 DES/INT; +2 opções de Disparo Arcano, +1 carga/Curto e +1 dado de dano nos disparos.",
       benefits: [
         "+1 em DES ou INT (teto 20).",
-        "Adiciona novas opções de Disparo Arcano, aumenta os usos e melhora a precisão mágica dos tiros."
+        "Aprende 2 novas opções de Disparo Arcano, recebe +1 uso adicional por Descanso Curto (total 3) e amplia em +1 dado o dano elemental/mágico dos seus disparos."
       ]
     },
     {
@@ -57,10 +67,11 @@
       prereqText: "Nível 12+, Talento Arqueiro Arcano: Especialista",
       prereq: { ruleId: "feat_arqueiro_arcano_mestre", minLevel: 12, feats: ["arqueiro_arcano_especialista"] },
       asiChoices: ["DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "Disparos Arcanos de alto poder com redirecionamento e recarga em Iniciativa.",
+      summary: "+1 DES/INT; Tiro Curvo (redireciona flecha errada como Ação Bônus) e recarrega 1 Disparo ao rolar Iniciativa.",
       benefits: [
         "+1 em DES ou INT (teto 20).",
-        "Desbloqueia tiros arcanos avançados, redirecionamento de flechas erradas e maior poder elemental."
+        "Tiro Curvo: ao errar um disparo mágico, usa Ação Bônus para redirecionar a flecha contra outro alvo a até 18 m do original.",
+        "Sempre Pronto: se rolar Iniciativa sem cargas de Disparo Arcano, recupera imediatamente 1 carga."
       ]
     },
     {
@@ -68,20 +79,21 @@
       prereqText: "Nível 16+, Talento Arqueiro Arcano: Mestre",
       prereq: { ruleId: "feat_arqueiro_arcano_supremo", minLevel: 16, feats: ["arqueiro_arcano_mestre"] },
       asiChoices: ["DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "Ápice do Arqueiro Arcano: disparos devastadores com dados máximos e controle absoluto.",
+      summary: "+1 DES/INT; eleva todos os Disparos Arcanos ao patamar máximo (+2 dados extras e +1 carga/Curto).",
       benefits: [
         "+1 em DES ou INT (teto 20).",
-        "Eleva todos os seus Disparos Arcanos ao patamar supremo com dano ampliado e efeitos em área."
+        "Seus Disparos Arcanos atingem potência suprema (+2 dados adicionais no efeito, +1 carga por Descanso Curto e 1×/Descanso Longo pode aplicar 2 Disparos Arcanos na mesma flecha)."
       ]
     },
     {
       id: "armadilheiro", name: "Armadilheiro", enName: "Trapper", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_armadilheiro", minLevel: 4 },
       asiChoices: ["DES", "INT", "SAB"], asiCap: 20, repeatable: false,
-      summary: "Fabrica, posiciona e desarma armadilhas táticas com rapidez e CD elevada.",
+      summary: "+1 DES/INT/SAB; Vantagem para detectar/desarmar armadilhas e arma armadilhas táticas rápidas (CD 8+BP+DES/INT).",
       benefits: [
         "+1 em DES, INT ou SAB (teto 20).",
-        "Vantagem para detectar/desarmar armadilhas e capacidade de montar armadilhas rápidas com CD 8 + BP + DES/INT."
+        "Vantagem em testes para detectar, analisar e desarmar armadilhas mecânicas ou improvisadas.",
+        "Armadilha Rápida: com 1 Ação (ou 1 minuto fora de combate), posiciona uma armadilha tática (laço, estaca, gatilho de bomba ou alarme) com CD = 8 + BP + DES/INT."
       ]
     },
     {
@@ -89,9 +101,9 @@
       prereqText: "Nível 4+, possuir Subclasse",
       prereq: { ruleId: "feat_arquetipo_extra", minLevel: 4, requiresSubclass: true },
       asiChoices: null, repeatable: false,
-      summary: "Adquire a característica inicial de uma 2ª Subclasse da sua própria classe!",
+      summary: "Adquire a característica de entrada (Nv. 3) de uma 2ª Subclasse da sua própria classe!",
       benefits: [
-        "Permite escolher uma segunda Subclasse (Arquétipo) da sua classe atual e receber sua característica de entrada (consulte o Mestre p/ compatibilidade)."
+        "Permite escolher uma segunda Subclasse (Arquétipo) pertencente à mesma classe e receber integralmente sua(s) característica(s) de entrada (consulte o Mestre para eventuais sinergias)."
       ]
     },
     {
@@ -99,9 +111,9 @@
       prereqText: "Nível 8+, Talento Arquétipo Extra",
       prereq: { ruleId: "feat_arquetipo_versatil", minLevel: 8, feats: ["arquetipo_extra"], requiresSubclass: true },
       asiChoices: null, repeatable: false,
-      summary: "Avança a progressão do seu 2º Arquétipo liberando características de nível intermediário.",
+      summary: "Avança a progressão do seu 2º Arquétipo liberando o próximo marco de características dele.",
       benefits: [
-        "Evolui a segunda subclasse obtida via Arquétipo Extra, desbloqueando seu próximo marco de poder."
+        "Evolui a segunda Subclasse obtida via Arquétipo Extra, desbloqueando seu próximo patamar de habilidades (ex.: marco de Nv. 6 ou 7)."
       ]
     },
     {
@@ -109,51 +121,53 @@
       prereqText: "Nível 4+, DES 13+",
       prereq: { ruleId: "feat_ataque_furtivo_talento", minLevel: 4, attrs: { DES: 13 } },
       asiChoices: ["DES"], asiCap: 20, repeatable: false,
-      summary: "+1 DES; concede 1d6 de Ataque Furtivo (ou +1d6 extra se já for Ladino).",
+      summary: "+1 DES; concede 1d6 de Ataque Furtivo (ou +1d6 extra cumulativo se já possuir Ataque Furtivo).",
       benefits: [
         "+1 em DES (teto 20).",
-        "1×/turno com Vantagem ou aliado a 1,5 m (arma de Acuidade ou Distância), causa +1d6 de dano extra (acumula com Ladino)."
+        "1×/turno, ao acertar com arma de Acuidade ou à Distância tendo Vantagem (ou aliado a 1,5 m do alvo sem Desvantagem), causa +1d6 de dano extra (acumula com Ladino e Shinobi)."
       ]
     },
     {
       id: "especialista_em_polvora", name: "Especialista em Pólvora", enName: "Gunpowder Specialist", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_especialista_polvora", minLevel: 4 },
       asiChoices: ["DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "+1 DES/INT; domina as 11 Pólvoras do Guia, reduz custo/risco e amplia efeitos de Ignição.",
+      summary: "+1 DES/INT; domina as 11 Pólvoras do Guia, combina cargas elementais e amplia dano à queima-roupa.",
       benefits: [
         "+1 em DES ou INT (teto 20).",
-        "Concede proficiência para manipular/misturar as 11 Pólvoras com segurança e potencializa o dano à queima-roupa e efeitos especiais."
+        "Permite manipular e misturar as 11 Pólvoras do Guia com segurança (ignorando risco de ignição acidental em umidade) e soma +BP no dano de disparos à queima-roupa ou explosões com pólvora especial."
       ]
     },
     {
       id: "especialista_em_desarmamento", name: "Especialista em Desarmamento", enName: "Disarm Specialist", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_especialista_desarmamento", minLevel: 4 },
       asiChoices: ["FOR", "DES"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR/DES; Vantagem em manobras de Desarmar e pode agarrar/chutar a arma derrubada no mesmo movimento.",
+      summary: "+1 FOR/DES; Vantagem em manobras de Desarmar e pode agarrar ou chutar a arma derrubada no mesmo movimento.",
       benefits: [
         "+1 em FOR ou DES (teto 20).",
-        "Aprimora a Maestria Desarmar e a ação opcional Desarmar (aumentando CD e permitindo interceptar a arma solta)."
+        "Concede Vantagem em testes/jogadas para Desarmar (ação opcional Desarmar ou Maestria Desarmar), aumenta a CD em +2 e permite apanhar a arma no ar (se tiver mão livre) ou chutá-la a 4,5 m sem gastar ação."
       ]
     },
     {
-      id: "lingua_de_prata", name: "Língua de Prata", enName: "Silver-Tongued", category: "geral", source: "Guia da Campanha",
+      id: "lingua_de_prata_retorica", aliases: ["silver_tongued", "lingua_de_prata_geral"],
+      name: "Língua de Prata (Finta & Retórica)", enName: "Silver-Tongued", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+, CAR 13+",
-      prereq: { ruleId: "feat_lingua_de_prata", minLevel: 4, attrs: { CAR: 13 } },
+      prereq: { ruleId: "feat_lingua_de_prata_retorica", minLevel: 4, attrs: { CAR: 13 } },
       asiChoices: ["CAR"], asiCap: 20, repeatable: false,
-      summary: "+1 CAR; Proficiência/Especialização em Enganação ou Persuasão e usa Enganação para Fintar em combate.",
+      summary: "+1 CAR; Proficiência/Especialização em Enganação e substitui 1 ataque por Enganação vs Intuição para Fintar.",
       benefits: [
-        "+1 em CAR (teto 20) e Proficiência (ou Especialização) em Enganação.",
-        "Pode substituir 1 ataque por um teste de Enganação vs Intuição do inimigo para ganhar Vantagem e evitar AdO dele."
+        "+1 em CAR (teto 20) e Proficiência (ou Especialização se já proficiente) em Enganação.",
+        "Finta Retórica: pode substituir 1 ataque da ação Atacar por um teste de Enganação contra Intuição do alvo; em sucesso, seu movimento não provoca AdO dele e seus ataques contra ele têm Vantagem até o fim do turno."
       ]
     },
     {
       id: "mente_versatil", name: "Mente Versátil", enName: "Versatile Mind", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_mente_versatil", minLevel: 4 },
       asiChoices: ["INT", "SAB", "CAR"], asiCap: 20, repeatable: false,
-      summary: "+1 INT/SAB/CAR; flexibilidade mental para trocar perícias/preparos e resistir a efeitos psíquicos.",
+      summary: "+1 INT/SAB/CAR; troca 1 proficiência de perícia/ferramenta após Descanso Longo e Vantagem contra dano/efeitos mentais.",
       benefits: [
         "+1 em INT, SAB ou CAR (teto 20).",
-        "Permite adaptar proficiências ou preparos mentais após Descanso Longo e melhora resistência mental."
+        "Adaptação Mental: ao concluir um Descanso Longo, escolhe 1 perícia ou ferramenta para ganhar proficiência temporária até o próximo Descanso Longo.",
+        "Recebe +2 em Testes de Resistência contra efeitos de confusão, ilusão ou leitura mental."
       ]
     },
     {
@@ -161,10 +175,11 @@
       prereqText: "Nível 4+, DES 13+",
       prereq: { ruleId: "feat_mestre_ambidestro", minLevel: 4, attrs: { DES: 13 } },
       asiChoices: ["FOR", "DES"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR/DES; fluidez total lutando com duas armas (incl. armas Duplas e combinações de Maestrias).",
+      summary: "+1 FOR/DES; +1 CA empunhando duas armas, usa armas não-Leves juntas e combina 2 Maestrias no mesmo turno.",
       benefits: [
         "+1 em FOR ou DES (teto 20).",
-        "Maximiza o combate ambidestro, ampliando bônus defensivos e ataques extras com a mão secundária."
+        "+1 na Classe de Armadura enquanto empunhar duas armas corpo a corpo (ou uma arma Dupla).",
+        "Permite aplicar livremente o ataque extra de duas armas com armas de 1 mão não-Pesadas e encadear as Maestrias de ambas as armas no mesmo turno."
       ]
     },
     {
@@ -172,21 +187,23 @@
       prereqText: "Nível 4+, FOR 15+",
       prereq: { ruleId: "feat_mestre_colossais", minLevel: 4, attrs: { FOR: 15 } },
       asiChoices: ["FOR"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR; domina armas da categoria Colossais reduzindo restrições e elevando o dano devastador.",
+      summary: "+1 FOR; reduz requisito de FOR em 2 pontos, anula penalidades de armas Colossais e causa onda de choque ao derrubar.",
       benefits: [
         "+1 em FOR (teto 20).",
-        "Reduz os requisitos/desvantagens de armas Colossais e amplifica o impacto sísmico em acertos pesados."
+        "Reduz em 2 o requisito mínimo de Força das armas da categoria Colossais e ignora penalidades de ataque em espaços apertados.",
+        "Impacto Sísmico (1×/turno): ao conseguir Acerto Crítico ou abater um inimigo com arma Colossal, criaturas hostis adjacentes ao alvo fazem TR de Força (CD 8 + BP + FOR) ou caem Caídas."
       ]
     },
     {
-      id: "mestre_armas_fogo", name: "Mestre em Armas de Fogo", enName: "Firearms Master", category: "geral", source: "Guia da Campanha",
+      id: "mestre_armas_fogo", aliases: ["mestre_de_armas_de_fogo"],
+      name: "Mestre em Armas de Fogo", enName: "Firearms Master", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+, DES 13+",
       prereq: { ruleId: "feat_mestre_armas_fogo", minLevel: 4, attrs: { DES: 13 } },
       asiChoices: ["DES"], asiCap: 20, repeatable: false,
-      summary: "+1 DES; proficiência em todas as Armas de Fogo, recarga acelerada e controle superior de Rajada/Emperrado.",
+      summary: "+1 DES; proficiência em todas as Armas de Fogo, ignora Recarga básica e atira a 1,5 m sem Desvantagem.",
       benefits: [
         "+1 em DES (teto 20) e proficiência com todas as Armas de Fogo do Guia.",
-        "Agiliza recarga/destravamento e melhora precisão em disparos à queima-roupa e rajadas."
+        "Ignora a propriedade Recarga de armas de fogo de 1 mão, dispara a 1,5 m sem Desvantagem e ganha +2 na CD de ataques em Rajada."
       ],
       mechanical: { grantWeaponProfs: ["Armas de Fogo"] }
     },
@@ -195,20 +212,22 @@
       prereqText: "Nível 4+, DES 13+",
       prereq: { ruleId: "feat_mestre_flexiveis", minLevel: 4, attrs: { DES: 13 } },
       asiChoices: ["FOR", "DES"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR/DES; extrai potencial máximo de chicotes, correntes, kusarigamas e manguais.",
+      summary: "+1 FOR/DES; +1 passo no dado de dano de armas Flexíveis e pode Agarrar ou Derrubar à distância do alcance.",
       benefits: [
         "+1 em FOR ou DES (teto 20).",
-        "Concede controle de alcance, desarme e enredamento com qualquer arma de propriedade Flexível."
+        "Aumenta em 1 passo o dado de dano base de armas com a propriedade Flexível (ex.: d4 → d6, d6 → d8).",
+        "Laço Preciso (1×/turno): ao acertar com arma Flexível, pode usar Ação Bônus para tentar Agarrar ou Derrubar o alvo no alcance total da arma."
       ]
     },
     {
       id: "mestre_em_baioneta", name: "Mestre em Baioneta", enName: "Bayonet Master", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_mestre_baioneta", minLevel: 4 },
       asiChoices: ["FOR", "DES"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR/DES; combina disparos à distância com golpes corpo a corpo de Baioneta no mesmo fluxo de turno.",
+      summary: "+1 FOR/DES; encadeia disparo à distância + estocada de Baioneta (Ação Bônus) sem Desvantagem corpo a corpo.",
       benefits: [
         "+1 em FOR ou DES (teto 20).",
-        "Permite alternar e encadear ataques à distância e estocadas com Suporte para Baioneta sem penalidade de proximidade."
+        "Enquanto empunhar uma arma com Suporte para Baioneta, não sofre Desvantagem em disparos com inimigo a 1,5 m.",
+        "Contra-Estocada: após realizar um disparo com a arma, pode usar Ação Bônus para realizar 1 ataque corpo a corpo com a baioneta acoplada (somando modificador no dano)."
       ]
     },
     {
@@ -216,10 +235,11 @@
       prereqText: "Nível 4+, INT 13+",
       prereq: { ruleId: "feat_mestre_bombas", minLevel: 4, attrs: { INT: 13 } },
       asiChoices: ["DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "+1 DES/INT; proficiência em Kit de Alquimista, maior alcance/CD ao arremessar Bombas e proteção contra explosão acidental.",
+      summary: "+1 DES/INT; proficiência em Kit de Alquimista, soma +BP na CD das 18 Bombas e protege aliados do raio.",
       benefits: [
-        "+1 em DES ou INT (teto 20) e proficiência em Kit de Alquimista.",
-        "Aumenta a CD das suas 18 Bombas e Bombinhas (soma BP!), amplia o alcance de arremesso e reduz o risco na Bancada."
+        "+1 em DES ou INT (teto 20) e proficiência em Suprimentos de Alquimista.",
+        "Soma seu BP na CD de todas as Bombas e Bombinhas que arremessar e aumenta o alcance de arremesso em +6 metros.",
+        "Demolição Controlada: ao detonar uma bomba, pode escolher até seu mod. de INT (mín. 1) aliados na área para passarem automaticamente no TR e não sofrerem dano."
       ],
       mechanical: { grantTools: ["suprimentos_alquimista"], bombDcAddBP: true }
     },
@@ -228,10 +248,11 @@
       prereqText: "Nível 4+, DES 13+",
       prereq: { ruleId: "feat_mestre_sutileza", minLevel: 4, attrs: { DES: 13 } },
       asiChoices: ["DES"], asiCap: 20, repeatable: false,
-      summary: "+1 DES; potencializa armas da categoria Sutis (adagas, kunais, sais, agulhas) com golpes ocultos e precisos.",
+      summary: "+1 DES; armas da categoria Sutis critam em 19–20, são ocultáveis com Vantagem e causam +BP no 1º turno.",
       benefits: [
         "+1 em DES (teto 20).",
-        "Aumenta a letalidade, ocultação e velocidade de saque das armas da categoria Sutis do Guia."
+        "Suas jogadas de ataque com armas da categoria Sutis (adagas, kunais, sais, estiletes, agulhas) conseguem Acerto Crítico em 19 ou 20.",
+        "Golpe Oculto: Vantagem para esconder armas Sutis no corpo e soma +BP de dano extra no primeiro ataque com arma Sutil em cada combate."
       ]
     },
     {
@@ -239,20 +260,22 @@
       prereqText: "Nível 4+, Proficiência em Escudos",
       prereq: { ruleId: "feat_postura_espartana", minLevel: 4, proficiencies: { armor: ["escudo", "escudos"], armorAny: true } },
       asiChoices: ["FOR", "CON"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR/CON; permite empunhar Lanças/Armas de Haste junto com Escudo em formação de falange!",
+      summary: "+1 FOR/CON; empunha Lanças/Armas de Haste em 1 mão junto com Escudo e forma Parede de Escudos (+1 CA).",
       benefits: [
         "+1 em FOR ou CON (teto 20).",
-        "Permite combinar Escudo com armas de haste/lanças em postura fechada, protegendo aliados adjacentes e mantendo alcance."
+        "Falange Armada: permite empunhar Lanças, Tridentes, Piques ou Armas de Haste em uma mão enquanto usa um Escudo na outra (usando o dado de dano de 1 mão ou reduzindo 1 passo se originalmente de Duas Mãos).",
+        "Parede de Escudos: enquanto adjacente a pelo menos 1 aliado empunhando Escudo, você e esse aliado recebem +1 na CA."
       ]
     },
     {
       id: "qualidade_talento", name: "Qualidade", enName: "Quality Craft", category: "geral", source: "Guia da Campanha",
       prereqText: "Nível 4+", prereq: { ruleId: "feat_qualidade", minLevel: 4 },
       asiChoices: ["FOR", "DES", "INT"], asiCap: 20, repeatable: false,
-      summary: "+1 FOR/DES/INT; extrai melhor desempenho e durabilidade dos seus equipamentos e ferramentas.",
+      summary: "+1 FOR/DES/INT; Vantagem em testes de Dureza, ignora 1º desgaste do dia e amplia margem de Obra-Prima (19–20).",
       benefits: [
         "+1 em FOR, DES ou INT (teto 20).",
-        "Concede Vantagem em testes de Dureza/manutenção dos itens que você empunha ou forja na Bancada."
+        "Conservação Impecável: seus equipamentos equipados têm Vantagem em testes de Dureza e ignoram o primeiro ponto de desgaste causado por crítico a cada Descanso Longo.",
+        "Mão de Mestre: ao forjar na Bancada do Jogador, consegue sucesso excepcional/Obra-Prima em 19 ou 20 no d20."
       ]
     }
   ]);

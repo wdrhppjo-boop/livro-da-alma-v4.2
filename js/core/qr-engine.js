@@ -1,31 +1,33 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.0 — ENTREGA 03: MOTOR QR OFFLINE & PROTOCOLO UNIFICADO LA4
+   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.6: CENTRAL QR UNIFICADA (LA4 OFFLINE)
    Arquivo: js/core/qr-engine.js
-   Dependência: js/core/store.js (LIVRO_ALMA_STORE)
-   Responsabilidades:
+   Dependências (lidas dinamicamente):
+     - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO)
+   Responsabilidades v4.3 (Q30B):
      1. Codificador QR Code ISO/IEC 18004 100% Offline (Zero CDN):
         - Modo Byte UTF-8 com Reed-Solomon sobre GF(256) (polinômio 0x11d)
         - Versões 1 a 26 (Nível M preferencial, fallback automático Nível L
           até ~1.368 bytes) com seleção automática da melhor Máscara (0–7)
         - Renderização nítida em <canvas> com margem silenciosa (4 módulos)
-     2. Protocolo Unificado de 9 Pacotes (`LA4:<TIPO>:<payload_b64url>`):
-        - CHAR: Sincronização de Ficha (Painel do Grupo #16 / Self)
-        - XFER: Transferência Direta de Itens & Moedas entre jogadores (#17)
-        - ALLY: Cartão de Aliado — "Espiar Companheiro" (#28)
-        - SHOP: Loja / Mercado gerado pelo Mestre (#13)
-        - LOOT: Baú de Espólio / Tesouro Detalhado (#26)
-        - TAVN: Taverna, Estalagem & Serviços Urbanos (#38)
-        - NOTE: Carta, Pergaminho ou Pista Manuscrita (#27)
-        - CONT: Contrato, Boato ou Receita Rara (#29)
-        - TITL: Concessão / Revogação de Título (#42 — com Unlock Moment!)
-        + Compatibilidade automática com códigos v3.0 (`LIVRO_ALMA:v3:...`)
-     3. Leitor Unificado Híbrido (Câmera + Imagem + Colar Código):
-        - Câmera traseira via `getUserMedia` + `BarcodeDetector` nativo
-        - Leitura de imagem/print de QR Code pelo seletor de arquivos
-        - Fallback permanente de colar código texto para PC/iPhone
-     4. Modais Reutilizáveis (Exibir QR + Escanear/Colar) & Despachante de
-        Pacotes extensível (`registerPacketHandler`) com handlers nativos
-        já prontos para Títulos, Cartas, Contratos, Transferências e Espólios.
+     2. Protocolo Unificado LA4 com 11 Pacotes Oficiais (Tablet 13" → Celular):
+        - CHAR: Sincronização de Ficha (Painel do Grupo)
+        - XFER: Transferência Direta de Itens & Moedas entre jogadores
+        - ALLY: Cartão de Aliado ("Espiar Companheiro" + Roster do Grupo)
+        - SHOP: Loja / Mercado gerado pelo Mestre
+        - LOOT: Baú de Espólio / Tesouro DMG (5 Moedas + Orbes + Ramos + Itens)
+        - TAVN: Taverna, Estalagem & Serviços Urbanos
+        - NOTE: Carta, Pergaminho ou Pista Manuscrita
+        - CONT: Contrato, Boato ou Receita Rara
+        - TITL: Concessão / Revogação de Título (com Unlock Moment)
+        - XPML: Concessão de XP e/ou Marco de Nível (dispara Ritual de Ascensão!)
+        - UNLK: Desbloqueios do Mestre (Receitas, Materiais, Artesãos NPC,
+                Capítulos do Códex, Companheiros e Liberações de Abas/Mecânicas)
+        + Retrocompatibilidade automática com códigos v3.0 (`LIVRO_ALMA:v3:...`)
+     3. Leitor Unificado Híbrido (Câmera + Imagem/Print + Colar Código Texto)
+        + Compartilhamento nativo Android (`navigator.share`) no modal de envio
    ============================================================================ */
 
 (function (global) {
@@ -35,24 +37,25 @@
   const LEGACY_V3_PREFIX = "LIVRO_ALMA:v3:";
 
   /* --------------------------------------------------------------------------
-     1. METADADOS DOS 9 TIPOS OFICIAIS DE PACOTES QR (v4.0)
+     1. METADADOS DOS 11 TIPOS OFICIAIS DE PACOTES QR (v4.3)
      -------------------------------------------------------------------------- */
   const PACKET_TYPES = {
-    CHAR: { code: "CHAR", icon: "🧙", label: "Ficha de Personagem",        badge: "Sincronização" },
-    XFER: { code: "XFER", icon: "🤝", label: "Transferência de Itens/Ouro", badge: "Entre Jogadores" },
-    ALLY: { code: "ALLY", icon: "🛡️", label: "Cartão de Aliado",           badge: "Espiar Companheiro" },
-    SHOP: { code: "SHOP", icon: "🏪", label: "Loja / Mercado",             badge: "Mestre → Jogador" },
-    LOOT: { code: "LOOT", icon: "💰", label: "Baú de Espólio",             badge: "Tesouro" },
-    TAVN: { code: "TAVN", icon: "🍺", label: "Taverna & Serviços",         badge: "Estalagem" },
-    NOTE: { code: "NOTE", icon: "📜", label: "Carta / Pista Manuscrita",   badge: "Documento" },
-    CONT: { code: "CONT", icon: "📌", label: "Contrato / Boato / Receita", badge: "Missão" },
-    TITL: { code: "TITL", icon: "🏆", label: "Concessão / Revogação de Título", badge: "Sistema de Títulos" }
+    CHAR: { code: "CHAR", icon: "🧙", label: "Ficha de Personagem",            badge: "Sincronização" },
+    XFER: { code: "XFER", icon: "🤝", label: "Transferência de Itens/Moedas",  badge: "Entre Jogadores" },
+    ALLY: { code: "ALLY", icon: "🛡️", label: "Cartão de Aliado",               badge: "Espiar Companheiro" },
+    SHOP: { code: "SHOP", icon: "🏪", label: "Loja / Mercado",                 badge: "Mestre → Jogador" },
+    LOOT: { code: "LOOT", icon: "💰", label: "Baú de Espólio / Tesouro",       badge: "Tesouro DMG" },
+    TAVN: { code: "TAVN", icon: "🍺", label: "Taverna & Serviços",             badge: "Estalagem" },
+    NOTE: { code: "NOTE", icon: "📜", label: "Carta / Pista Manuscrita",       badge: "Documento" },
+    CONT: { code: "CONT", icon: "📌", label: "Contrato / Boato / Receita",     badge: "Missão" },
+    TITL: { code: "TITL", icon: "🏆", label: "Concessão / Revogação de Título",badge: "Sistema de Títulos" },
+    XPML: { code: "XPML", icon: "✨", label: "XP ou Marco de Nível",           badge: "Ritual de Ascensão" },
+    UNLK: { code: "UNLK", icon: "🔓", label: "Desbloqueio do Mestre",          badge: "Desabrochar Progressivo" }
   };
 
   /* --------------------------------------------------------------------------
      2. MOTOR QR CODE NATIVO ISO/IEC 18004 (100% OFFLINE — VERSÕES 1 A 26)
      -------------------------------------------------------------------------- */
-  // GF(256) com polinômio primitivo x^8 + x^4 + x^3 + x^2 + 1 (0x11d)
   const GF_EXP = new Uint8Array(512);
   const GF_LOG = new Uint8Array(256);
   (function initGaloisField() {
@@ -100,9 +103,8 @@
     return rem;
   }
 
-  // Coordenadas dos Padrões de Alinhamento (ISO 18004 Anexo E — Versões 1..26)
   const ALIGN_POS = [
-    [], // v0 (não usado)
+    [],
     [],
     [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
     [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58], [6, 34, 62],
@@ -110,7 +112,6 @@
     [6, 28, 50, 72, 94], [6, 26, 50, 74, 98], [6, 30, 54, 78, 102], [6, 28, 54, 80, 106], [6, 32, 58, 84, 110], [6, 30, 58, 86, 114]
   ];
 
-  // Tabela ISO 18004: [ecCodewordsPerBlock, numBlocks] para Nível L e Nível M (v1..v26)
   const EC_TABLE_L = [
     null,
     [7, 1],  [10, 1], [15, 1], [20, 1], [26, 1], [18, 2], [20, 2], [24, 2], [30, 2], [18, 4],
@@ -139,7 +140,6 @@
     const [ecPerBlock, numBlocks] = table[version];
     const totalCw = getTotalRawCodewords(version);
     const dataCw = totalCw - ecPerBlock * numBlocks;
-    // Cabeçalho modo Byte: 4 bits modo + 8 (v1-9) ou 16 (v10+) bits contagem
     const headerBits = 4 + (version <= 9 ? 8 : 16);
     return Math.floor((dataCw * 8 - headerBits) / 8);
   }
@@ -165,7 +165,6 @@
       isFunc[r][c] = 1;
     };
 
-    // 3 Padrões de Detecção (Finders) + Separadores brancos
     const drawFinder = (r0, c0) => {
       for (let dr = -1; dr <= 7; dr++) {
         for (let dc = -1; dc <= 7; dc++) {
@@ -173,8 +172,7 @@
           const c = c0 + dc;
           if (r < 0 || r >= size || c < 0 || c >= size) continue;
           const dist = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
-          const dark = dist !== 2 && dist !== 4;
-          setFn(r, c, dark);
+          setFn(r, c, dist !== 2 && dist !== 4);
         }
       }
     };
@@ -182,44 +180,35 @@
     drawFinder(0, size - 7);
     drawFinder(size - 7, 0);
 
-    // Padrões de Temporização (Timing)
     for (let i = 8; i < size - 8; i++) {
       setFn(6, i, i % 2 === 0);
       setFn(i, 6, i % 2 === 0);
     }
 
-    // Padrões de Alinhamento (Versões >= 2)
     const pos = ALIGN_POS[version];
     for (let i = 0; i < pos.length; i++) {
       for (let j = 0; j < pos.length; j++) {
-        if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) {
-          continue;
-        }
+        if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) continue;
         const cr = pos[i];
         const cc = pos[j];
         for (let dr = -2; dr <= 2; dr++) {
           for (let dc = -2; dc <= 2; dc++) {
-            const dist = Math.max(Math.abs(dr), Math.abs(dc));
-            setFn(cr + dr, cc + dc, dist !== 1);
+            setFn(cr + dr, cc + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
           }
         }
       }
     }
 
-    // Reserva área de Formato (preenchida depois com a máscara vencedora)
     for (let i = 0; i <= 8; i++) {
       if (i !== 6) { setFn(8, i, false); setFn(i, 8, false); }
     }
     for (let i = 0; i < 8; i++) setFn(8, size - 1 - i, false);
     for (let i = 0; i < 7; i++) setFn(size - 1 - i, 8, false);
-    setFn(size - 8, 8, true); // Módulo Escuro fixo
+    setFn(size - 8, 8, true);
 
-    // Informação de Versão BCH(18,6) para v >= 7
     if (version >= 7) {
       let rem = version;
-      for (let i = 0; i < 12; i++) {
-        rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
-      }
+      for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
       const bits = (version << 12) | rem;
       for (let i = 0; i < 18; i++) {
         const dark = ((bits >>> i) & 1) !== 0;
@@ -234,22 +223,18 @@
   }
 
   function drawFormatInfo(modules, size, level, mask) {
-    const ecBits = level === "M" ? 0 : 1; // M=00 (0), L=01 (1)
+    const ecBits = level === "M" ? 0 : 1;
     const data = (ecBits << 3) | mask;
     let rem = data;
-    for (let i = 0; i < 10; i++) {
-      rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
-    }
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
     const bits = ((data << 10) | rem) ^ 0x5412;
 
-    // Cópia 1 (ao redor do finder superior esquerdo)
     for (let i = 0; i <= 5; i++) modules[i][8] = (bits >>> i) & 1;
     modules[7][8] = (bits >>> 6) & 1;
     modules[8][8] = (bits >>> 7) & 1;
     modules[8][7] = (bits >>> 8) & 1;
     for (let i = 9; i < 15; i++) modules[8][14 - i] = (bits >>> i) & 1;
 
-    // Cópia 2 (superior direito + inferior esquerdo)
     for (let i = 0; i < 8; i++) modules[8][size - 1 - i] = (bits >>> i) & 1;
     for (let i = 8; i < 15; i++) modules[size - 15 + i][8] = (bits >>> i) & 1;
     modules[size - 8][8] = 1;
@@ -273,7 +258,6 @@
     let penalty = 0;
     let darkCount = 0;
 
-    // Regra 1: sequências horizontais e verticais >= 5
     for (let r = 0; r < size; r++) {
       let runH = 1, runV = 1;
       for (let c = 0; c < size; c++) {
@@ -281,7 +265,6 @@
         if (c > 0) {
           if (modules[r][c] === modules[r][c - 1]) runH++;
           else { if (runH >= 5) penalty += 3 + (runH - 5); runH = 1; }
-
           if (modules[c][r] === modules[c - 1][r]) runV++;
           else { if (runV >= 5) penalty += 3 + (runV - 5); runV = 1; }
         }
@@ -290,28 +273,18 @@
       if (runV >= 5) penalty += 3 + (runV - 5);
     }
 
-    // Regra 2: blocos 2x2 da mesma cor
     for (let r = 0; r < size - 1; r++) {
       for (let c = 0; c < size - 1; c++) {
         const v = modules[r][c];
-        if (v === modules[r][c + 1] && v === modules[r + 1][c] && v === modules[r + 1][c + 1]) {
-          penalty += 3;
-        }
+        if (v === modules[r][c + 1] && v === modules[r + 1][c] && v === modules[r + 1][c + 1]) penalty += 3;
       }
     }
 
-    // Regra 4: equilíbrio de módulos escuros vs claros
     const ratio = Math.abs((darkCount * 100) / (size * size) - 50);
     penalty += Math.floor(ratio / 5) * 10;
-
     return penalty;
   }
 
-  /**
-   * Gera a matriz binária QR Code (ISO/IEC 18004) para uma string qualquer.
-   * Tenta Nível M primeiro (leitura super robusta em celulares); se ultrapassar
-   * a capacidade da v26-M, cai automaticamente para Nível L (até ~1.368 bytes).
-   */
   function encodeQrMatrix(text, preferredLevel) {
     const utf8 = stringToUtf8Bytes(text);
     let chosenVersion = -1;
@@ -341,7 +314,6 @@
     const totalCw = getTotalRawCodewords(chosenVersion);
     const dataCw = totalCw - ecPerBlock * numBlocks;
 
-    // 1. Constrói fluxo de bits no Modo Byte (0100)
     const bits = [];
     const pushBits = (val, len) => {
       for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
@@ -352,8 +324,7 @@
     for (let i = 0; i < utf8.length; i++) pushBits(utf8[i], 8);
 
     const maxBits = dataCw * 8;
-    const termLen = Math.min(4, maxBits - bits.length);
-    pushBits(0, termLen);
+    pushBits(0, Math.min(4, maxBits - bits.length));
     while (bits.length % 8 !== 0) bits.push(0);
 
     const dataBytes = [];
@@ -369,7 +340,6 @@
       padIdx++;
     }
 
-    // 2. Divide em blocos + calcula Reed-Solomon + intercala
     const numLongBlocks = totalCw % numBlocks;
     const numShortBlocks = numBlocks - numLongBlocks;
     const shortDataLen = Math.floor(totalCw / numBlocks) - ecPerBlock;
@@ -399,7 +369,6 @@
       }
     }
 
-    // 3. Posiciona codewords em zigue-zague na matriz base
     const { size, modules: baseMods, isFunc } = createFunctionMatrix(chosenVersion);
     let bitIdx = 0;
     const totalBits = finalCodewords.length * 8;
@@ -423,7 +392,6 @@
       upward = !upward;
     }
 
-    // 4. Avalia as 8 Máscaras oficiais e escolhe a de menor penalidade
     let bestMask = 0;
     let bestPenalty = Infinity;
     let bestModules = null;
@@ -432,9 +400,7 @@
       const cand = baseMods.map((row) => new Uint8Array(row));
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
-          if (!isFunc[r][c] && applyMaskCond(m, r, c)) {
-            cand[r][c] ^= 1;
-          }
+          if (!isFunc[r][c] && applyMaskCond(m, r, c)) cand[r][c] ^= 1;
         }
       }
       drawFormatInfo(cand, size, chosenLevel, m);
@@ -446,14 +412,7 @@
       }
     }
 
-    return {
-      ok: true,
-      version: chosenVersion,
-      level: chosenLevel,
-      mask: bestMask,
-      size,
-      modules: bestModules
-    };
+    return { ok: true, version: chosenVersion, level: chosenLevel, mask: bestMask, size, modules: bestModules };
   }
 
   function renderQrToCanvas(canvas, text, options) {
@@ -480,9 +439,7 @@
     for (let r = 0; r < encoded.size; r++) {
       const row = encoded.modules[r];
       for (let c = 0; c < encoded.size; c++) {
-        if (row[c]) {
-          ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
-        }
+        if (row[c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
       }
     }
 
@@ -490,7 +447,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. PROTOCOLO UNIFICADO DE PACOTES (`LA4:<TIPO>:<payload_b64url>`)
+     3. PROTOCOLO UNIFICADO LA4 (`LA4:<TIPO>:<payload_b64url>`)
      -------------------------------------------------------------------------- */
   function utf8ToB64Url(str) {
     const bytes = stringToUtf8Bytes(str);
@@ -516,11 +473,7 @@
     if (!PACKET_TYPES[cleanType]) {
       throw new Error(`Tipo de pacote QR desconhecido: ${cleanType}`);
     }
-    const envelope = {
-      v: 4,
-      t: cleanType,
-      d: payload || {}
-    };
+    const envelope = { v: 43, t: cleanType, d: payload || {} };
     return `${PROTOCOL_PREFIX}${cleanType}:${utf8ToB64Url(JSON.stringify(envelope))}`;
   }
 
@@ -528,7 +481,6 @@
     const text = String(rawString || "").trim();
     if (!text) throw new Error("Nenhum código informado.");
 
-    // 1. Formato oficial v4.0 (`LA4:<TIPO>:<b64url>`)
     if (text.startsWith(PROTOCOL_PREFIX)) {
       const rest = text.slice(PROTOCOL_PREFIX.length);
       const colonIdx = rest.indexOf(":");
@@ -544,36 +496,34 @@
       };
     }
 
-    // 2. Retrocompatibilidade com códigos v3.0 (`LIVRO_ALMA:v3:<b64>`)
     if (text.startsWith(LEGACY_V3_PREFIX) || text.startsWith("LIVRO_ALMA:")) {
       const parts = text.split(":");
       const b64 = parts.slice(2).join(":").trim();
       const parsed = JSON.parse(b64UrlToUtf8(b64));
-      return {
-        protocol: "LEGACY_V3",
-        type: "CHAR",
-        meta: PACKET_TYPES.CHAR,
-        data: parsed
-      };
+      return { protocol: "LEGACY_V3", type: "CHAR", meta: PACKET_TYPES.CHAR, data: parsed };
     }
 
     throw new Error("Código não reconhecido. Esperado formato LA4:... ou LIVRO_ALMA:v3:...");
   }
 
   /* --------------------------------------------------------------------------
-     4. CONSTRUTORES DE PACOTES & DESPACHANTE EXTENSÍVEL
+     4. ACESSORES, CONSTRUTORES RÁPIDOS & DESPACHANTE UNIFICADO v4.3
      -------------------------------------------------------------------------- */
   const customHandlers = {};
 
   function registerPacketHandler(type, handlerFn) {
     const clean = String(type || "").toUpperCase();
-    if (clean && typeof handlerFn === "function") {
-      customHandlers[clean] = handlerFn;
-    }
+    if (clean && typeof handlerFn === "function") customHandlers[clean] = handlerFn;
   }
 
-  function getStore() {
-    return global.LIVRO_ALMA_STORE || null;
+  function getStore()   { return global.LIVRO_ALMA_STORE || null; }
+  function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getPrereq()  { return global.LIVRO_ALMA_PREREQ || null; }
+  function getAudio()   { return global.LIVRO_ALMA_AUDIO || global.GRIMORIO_VISUAL_AUDIO || null; }
+
+  function playSfx(name) {
+    const a = getAudio();
+    if (a && typeof a.playSfx === "function") a.playSfx(name);
   }
 
   function esc(str) {
@@ -584,9 +534,6 @@
       .replace(/"/g, "&quot;");
   }
 
-  /**
-   * Monta um pacote enxuto de Cartão de Aliado (#28) ou Sincronização de Ficha (#16).
-   */
   function buildAllyCardPacket(profile) {
     const store = getStore();
     const p = profile || (store && store.getActiveProfile());
@@ -609,36 +556,77 @@
   }
 
   function buildTitlePacket(cfg) {
+    const o = cfg || {};
     return encodePacket("TITL", {
-      act: cfg.revoke ? "revoke" : "grant",
-      id: cfg.id,
-      name: cfg.name,
-      tier: cfg.tier || "harpia",
-      nature: cfg.nature || "recompensa",
-      reason: String(cfg.reason || "").trim(),
-      opt: cfg.chosenOption || null
+      act: o.revoke ? "revoke" : "grant",
+      id: o.id,
+      name: o.name,
+      tier: o.tier || "harpia",
+      nature: o.nature || "recompensa",
+      reason: String(o.reason || "").trim(),
+      opt: o.chosenOption || null
     });
   }
 
   function buildTransferPacket(cfg) {
+    const o = cfg || {};
     return encodePacket("XFER", {
-      from: cfg.from || "Aliado",
-      coins: cfg.coins || null, // { pc, pp, pe, po, pl }
-      items: Array.isArray(cfg.items) ? cfg.items : [],
-      note: String(cfg.note || "").trim()
+      from: o.from || "Aliado",
+      coins: o.coins || null,
+      items: Array.isArray(o.items) ? o.items : [],
+      note: String(o.note || "").trim()
+    });
+  }
+
+  function buildLootPacket(cfg) {
+    const o = cfg || {};
+    return encodePacket("LOOT", {
+      title: String(o.title || "Baú de Tesouro").trim(),
+      coins: o.coins || null,
+      orbs: o.orbs || null,
+      herbs: o.herbs || null,
+      items: Array.isArray(o.items) ? o.items : [],
+      note: String(o.note || "").trim()
     });
   }
 
   /**
-   * Processa automaticamente um pacote decodificado:
-   * - Se um módulo de UI registrou um handler customizado (ex.: Loja interativa),
-   *   chama o handler customizado;
-   * - Caso contrário, aplica os handlers nativos embutidos no núcleo (Títulos,
-   *   Cartas/Pistas, Contratos, Transferências, Baú de Espólio e Cartão de Aliado).
+   * Q30B (2): Constrói pacote de XP ou Marco de Nível (dispara Ritual de Ascensão!).
+   */
+  function buildXpMilestonePacket(cfg) {
+    const o = cfg || {};
+    return encodePacket("XPML", {
+      xp: Math.max(0, parseInt(o.xp, 10) || 0),
+      ml: Math.max(0, parseInt(o.milestoneLevels != null ? o.milestoneLevels : o.ml, 10) || 0),
+      reason: String(o.reason || "Recompensa da Sessão").trim()
+    });
+  }
+
+  /**
+   * Q30B (3): Constrói pacote de Desbloqueios do Mestre (Receitas, Materiais,
+   * Artesãos NPC, Capítulos do Códex, Companheiros e Liberações de Abas).
+   */
+  function buildUnlockPacket(cfg) {
+    const o = cfg || {};
+    const payload = { note: String(o.note || "").trim() };
+    if (Array.isArray(o.materials) && o.materials.length) payload.materials = o.materials;
+    if (Array.isArray(o.recipes) && o.recipes.length)     payload.recipes = o.recipes;
+    if (Array.isArray(o.artisans) && o.artisans.length)   payload.artisans = o.artisans;
+    if (Array.isArray(o.codex) && o.codex.length)         payload.codex = o.codex;
+    if (Array.isArray(o.overrides) && o.overrides.length) payload.overrides = o.overrides;
+    if (Array.isArray(o.companions) && o.companions.length) payload.companions = o.companions;
+    if (o.title && o.title.id) payload.title = o.title;
+    return encodePacket("UNLK", payload);
+  }
+
+  /**
+   * Despachante unificado de pacotes QR v4.3.
    */
   function dispatchPacket(packet) {
     if (!packet || !packet.type) return { ok: false, message: "Pacote inválido." };
     const store = getStore();
+    const econ = getEconomy();
+    const prereq = getPrereq();
     const prof = store ? store.getActiveProfile() : null;
 
     if (typeof customHandlers[packet.type] === "function") {
@@ -647,32 +635,152 @@
 
     const d = packet.data || {};
 
-    // 1. Concessão ou Revogação de Título (#42) — dispara automaticamente Unlock Moment!
-    if (packet.type === "TITL") {
-      if (!prof) return { ok: false, message: "Crie ou selecione um personagem antes de receber um Título." };
-      if (d.act === "revoke") {
-        const ok = store.revokeTitle(d.id, d.reason);
-        return {
-          ok,
-          message: ok ? `Título "${d.name || d.id}" revogado da sua Crônica.` : "Você não possuía este Título ativo."
-        };
+    /* ---------- 1. XP OU MARCO DE NÍVEL (`XPML` — Q30B) ---------- */
+    if (packet.type === "XPML") {
+      if (!prof || !store) return { ok: false, message: "Selecione um personagem antes de receber XP ou Marco." };
+      const xpGain = Math.max(0, parseInt(d.xp, 10) || 0);
+      const mlGain = Math.max(0, parseInt(d.ml || d.milestoneLevels, 10) || 0);
+      const reason = String(d.reason || "Concedido pelo Mestre via QR");
+      const parts = [];
+      let canAscend = false;
+
+      if (xpGain > 0) {
+        const r = store.addXp(xpGain, reason, prof);
+        parts.push(`+${xpGain.toLocaleString("pt-BR")} XP`);
+        if (r && r.progress && r.progress.canLevelUp) canAscend = true;
       }
-      const res = store.grantTitle(d.id, {
-        name: d.name,
-        tier: d.tier,
-        nature: d.nature,
-        reason: d.reason,
-        chosenOption: d.opt
-      });
+      if (mlGain > 0) {
+        const r = store.grantMilestoneLevel(mlGain, reason, prof);
+        parts.push(`+${mlGain} Marco(s) de Nível`);
+        if (r && r.progress && r.progress.canLevelUp) canAscend = true;
+      }
+
+      if (!parts.length) return { ok: false, message: "Pacote XPML sem XP nem Marco configurado." };
+      playSfx(canAscend ? "ascension" : "xp_gain");
+      store.emit("qr:xpml-received", { profileId: prof.id, xpGain, mlGain, reason, canAscend });
       return {
-        ok: res.ok,
-        message: res.ok ? `Título "${d.name || d.id}" recebido e registrado na sua Crônica!` : res.reason
+        ok: true,
+        message: `✨ Recebido: ${parts.join(" e ")}${canAscend ? " — Ritual de Ascensão pronto!" : "!"}`
       };
     }
 
-    // 2. Carta / Pergaminho / Pista Manuscrita (#27) ou Contrato / Receita (#29)
+    /* ---------- 2. DESBLOQUEIOS DO MESTRE (`UNLK` — Q30B) ---------- */
+    if (packet.type === "UNLK") {
+      if (!prof || !store) return { ok: false, message: "Selecione um personagem antes de aplicar um Desbloqueio." };
+      const unlocked = [];
+
+      // Materiais raros descobertos (Tiers B–S)
+      (Array.isArray(d.materials) ? d.materials : []).forEach((m) => {
+        const mid = typeof m === "string" ? m : (m && m.id);
+        const mName = typeof m === "string" ? m : (m && (m.name || m.id));
+        if (mid && store.unlockMaterial(mid, prof)) unlocked.push(`💎 Material: ${mName}`);
+      });
+
+      // Receitas / Fórmulas de Bancada
+      (Array.isArray(d.recipes) ? d.recipes : []).forEach((r) => {
+        if (r && r.domain && r.id && store.learnRecipe(r.domain, r.id, r.label || r.id, prof)) {
+          unlocked.push(`📜 Receita: ${r.label || r.id}`);
+        }
+      });
+
+      // Artesãos NPC descobertos na Oficina
+      (Array.isArray(d.artisans) ? d.artisans : []).forEach((a) => {
+        const aid = typeof a === "string" ? a : (a && a.id);
+        const aName = typeof a === "string" ? a : (a && (a.name || a.id));
+        if (aid && store.discoverArtisan(aid, aName, prof)) unlocked.push(`🔨 Artesão: ${aName}`);
+      });
+
+      // Capítulos do Códex do Jogador
+      (Array.isArray(d.codex) ? d.codex : []).forEach((c) => {
+        const cid = typeof c === "string" ? c : (c && c.id);
+        const cTitle = typeof c === "string" ? c : (c && (c.title || c.id));
+        if (cid && store.unlockCodexChapter(cid, cTitle, prof)) unlocked.push(`📚 Códex: ${cTitle}`);
+      });
+
+      // Liberações diretas de abas / mecânicas autorizadas pelo Mestre via QR
+      (Array.isArray(d.overrides) ? d.overrides : []).forEach((ov) => {
+        const rid = typeof ov === "string" ? ov : (ov && (ov.ruleId || ov.id));
+        if (!rid) return;
+        const title = (typeof ov === "object" && ov.title) ? ov.title : rid;
+        const reason = (typeof ov === "object" && ov.reason) ? ov.reason : (d.note || "Liberado pelo Mestre via QR.");
+        if (!prof.character.gmOverrides) prof.character.gmOverrides = {};
+        prof.character.gmOverrides[rid] = {
+          ruleId: rid,
+          title,
+          reason,
+          grantedByQr: true,
+          grantedAt: store.nowShortBr()
+        };
+        unlocked.push(`🔓 ${title}`);
+      });
+
+      // Companheiros concedidos pelo Mestre
+      (Array.isArray(d.companions) ? d.companions : []).forEach((comp) => {
+        if (!comp || !comp.name) return;
+        if (!Array.isArray(prof.companions)) prof.companions = [];
+        prof.companions.unshift(Object.assign({
+          id: store.genId("cmp"),
+          creatureId: comp.creatureId || comp.id || "",
+          name: String(comp.name),
+          hpMax: Number(comp.hpMax) || 10,
+          hpCurrent: Number(comp.hpMax) || 10,
+          ac: Number(comp.ac) || 12,
+          notes: String(comp.notes || "Companheiro recebido via QR do Mestre.")
+        }, comp));
+        unlocked.push(`🐾 Companheiro: ${comp.name}`);
+      });
+
+      // Título opcional incluso no pacote
+      if (d.title && d.title.id) {
+        const tRes = store.grantTitle(d.title.id, d.title, prof);
+        if (tRes && tRes.ok) unlocked.push(`🏆 Título: ${d.title.name || d.title.id}`);
+      }
+
+      store.evaluateBloomUnlocks(prof, { silent: false });
+      store.save("qr:unlock-received");
+      store.emit("qr:unlock-received", { profileId: prof.id, unlocked, note: d.note || "" });
+      playSfx("bloom");
+
+      return {
+        ok: true,
+        message: unlocked.length
+          ? `🔓 Desbloqueado: ${unlocked.join(" • ")}`
+          : "🔓 Pacote de desbloqueio já estava ativo no seu Livro da Alma."
+      };
+    }
+
+    /* ---------- 3. TÍTULOS (`TITL`) ---------- */
+    if (packet.type === "TITL") {
+      if (!prof || !store) return { ok: false, message: "Crie ou selecione um personagem antes de receber um Título." };
+      if (d.act === "revoke") {
+        const ok = store.revokeTitle(d.id, d.reason, prof);
+        playSfx("title_punish");
+        return { ok, message: ok ? `Título "${d.name || d.id}" revogado da sua Crônica.` : "Você não possuía este Título ativo." };
+      }
+      const res = store.grantTitle(d.id, {
+        name: d.name, tier: d.tier, nature: d.nature, reason: d.reason, chosenOption: d.opt
+      }, prof);
+      if (res && res.ok) {
+        playSfx(d.nature === "punicao" ? "title_punish" : "title_reward");
+        if (prereq && typeof prereq.showUnlockMoment === "function") {
+          prereq.showUnlockMoment({
+            icon: "🏆",
+            kicker: `Título Conquistado • Patamar ${(d.tier || "harpia").toUpperCase()}`,
+            title: d.name || d.id,
+            desc: "Gravado permanentemente na sua Crônica.",
+            reason: d.reason || ""
+          });
+        }
+      }
+      return {
+        ok: Boolean(res && res.ok),
+        message: res && res.ok ? `🏆 Título "${d.name || d.id}" recebido e registrado!` : (res && res.reason) || "Falha ao registrar Título."
+      };
+    }
+
+    /* ---------- 4. CARTAS / PISTAS / CONTRATOS (`NOTE` / `CONT`) ---------- */
     if (packet.type === "NOTE" || packet.type === "CONT") {
-      if (!prof) return { ok: false, message: "Crie ou selecione um personagem para arquivar este documento." };
+      if (!prof || !store) return { ok: false, message: "Crie ou selecione um personagem para arquivar este documento." };
       const docEntry = {
         id: store.genId("doc"),
         kind: packet.type === "CONT" ? (d.kind || "contrato") : "carta",
@@ -681,7 +789,7 @@
         body: d.body || d.text || "",
         reward: d.reward || "",
         receivedAt: store.nowShortBr(),
-        day: store.getCampaign().time.day || 1
+        day: (store.getCampaign().time && store.getCampaign().time.day) || 1
       };
       prof.chronicle.documents.unshift(docEntry);
       if (packet.type === "CONT" && d.addQuest !== false) {
@@ -693,77 +801,116 @@
           day: docEntry.day
         });
       }
+      playSfx("page");
       store.save("qr:document-received");
       store.emit("qr:document-received", { doc: docEntry });
       return { ok: true, message: `📜 "${docEntry.title}" arquivado no seu Diário & Crônica!` };
     }
 
-    // 3. Transferência de Itens & Moedas entre Jogadores (#17) ou Baú de Espólio (#26)
+    /* ---------- 5. TRANSFERÊNCIA & BAÚ DE TESOURO (`XFER` / `LOOT`) ---------- */
     if (packet.type === "XFER" || packet.type === "LOOT") {
-      if (!prof) return { ok: false, message: "Crie ou selecione um personagem para receber os itens/moedas." };
-      const cur = prof.inventory.currencies;
+      if (!prof || !store) return { ok: false, message: "Crie ou selecione um personagem para receber os itens/moedas." };
       const summary = [];
 
+      // Moedas (5 denominações via economy-engine)
       if (d.coins && typeof d.coins === "object") {
-        ["pc", "pp", "pe", "po", "pl"].forEach((k) => {
-          const val = Math.max(0, Math.floor(Number(d.coins[k]) || 0));
-          if (val > 0) {
-            cur[k] = (Number(cur[k]) || 0) + val;
-            summary.push(`+${val} ${k.toUpperCase()}`);
+        if (econ && typeof econ.addCurrencies === "function") {
+          const addedCoins = econ.addCurrencies(d.coins, prof, `qr:${packet.type.toLowerCase()}`);
+          if (addedCoins && addedCoins.ok) {
+            ["pl", "po", "pe", "pp", "pc"].forEach((k) => {
+              const v = Math.floor(Number(d.coins[k]) || 0);
+              if (v > 0) summary.push(`+${v} ${k.toUpperCase()}`);
+            });
+          }
+        } else {
+          const cur = prof.inventory.currencies;
+          ["pl", "po", "pe", "pp", "pc"].forEach((k) => {
+            const val = Math.max(0, Math.floor(Number(d.coins[k]) || 0));
+            if (val > 0) { cur[k] = (Number(cur[k]) || 0) + val; summary.push(`+${val} ${k.toUpperCase()}`); }
+          });
+        }
+      }
+
+      // Orbes de Essência
+      if (d.orbs && typeof d.orbs === "object") {
+        Object.keys(d.orbs).forEach((tier) => {
+          const qty = Math.max(0, parseInt(d.orbs[tier], 10) || 0);
+          if (qty > 0) {
+            store.adjustOrbs(tier, qty, prof);
+            summary.push(`+${qty} Orbe (${tier})`);
           }
         });
       }
 
-      if (Array.isArray(d.items) && d.items.length) {
-        d.items.forEach((it) => {
-          if (!it || !it.name) return;
-          prof.inventory.items.unshift({
-            id: store.genId("itm"),
-            name: String(it.name),
-            category: it.category || "quest",
-            qty: Math.max(1, parseInt(it.qty, 10) || 1),
-            weightKg: Number(it.weightKg) || 0,
-            valuePo: Number(it.valuePo) || 0,
-            containerId: "cont_mochila",
-            desc: String(it.desc || (d.from ? `Recebido de ${d.from}` : "Espólio recebido via QR."))
-          });
-          summary.push(`${it.qty || 1}× ${it.name}`);
+      // Ramos (Herbalismo/Venenos)
+      if (d.herbs && typeof d.herbs === "object" && prof.inventory.herbs) {
+        Object.keys(d.herbs).forEach((color) => {
+          const qty = Math.max(0, parseInt(d.herbs[color], 10) || 0);
+          if (qty > 0 && color in prof.inventory.herbs) {
+            prof.inventory.herbs[color] = (Number(prof.inventory.herbs[color]) || 0) + qty;
+            summary.push(`+${qty} Ramo ${color}`);
+          }
         });
       }
 
+      // Itens físicos (respeita contêiner e dispara recálculo de vitais/desabrochar)
+      if (Array.isArray(d.items) && d.items.length) {
+        d.items.forEach((it) => {
+          if (!it || !it.name) return;
+          const spec = Object.assign({
+            category: "quest",
+            qty: 1,
+            weightKg: 0,
+            valuePo: 0,
+            containerId: "cont_mochila",
+            desc: d.from ? `Recebido de ${d.from}` : (d.title ? `Tesouro: ${d.title}` : "Espólio recebido via QR.")
+          }, it);
+          const resAdd = store.addItemToInventory(spec, prof);
+          if (resAdd && resAdd.ok) summary.push(`${spec.qty || 1}× ${spec.name}`);
+        });
+      }
+
+      playSfx("coin");
       store.save(`qr:${packet.type.toLowerCase()}-received`);
       store.emit("qr:loot-received", { type: packet.type, data: d, summary });
       return {
         ok: true,
         message: summary.length
-          ? `${packet.type === "LOOT" ? "💰 Espólio coletado" : "🤝 Transferência recebida"}: ${summary.join(", ")}!`
+          ? `${packet.type === "LOOT" ? "💰 Tesouro coletado" : "🤝 Transferência recebida"}: ${summary.join(", ")}!`
           : "Pacote recebido sem itens ou moedas."
       };
     }
 
-    // 4. Outros pacotes (ALLY, SHOP, TAVN, CHAR): emite evento para a UI abrir a visualização
+    /* ---------- 6. CARTÃO DE ALIADO (`ALLY`) ---------- */
+    if (packet.type === "ALLY" && store) {
+      const camp = store.getCampaign();
+      if (!Array.isArray(camp.partyRoster)) camp.partyRoster = [];
+      const idx = camp.partyRoster.findIndex((a) => a && a.name === d.name);
+      const entry = Object.assign({ updatedAt: store.nowShortBr() }, d);
+      if (idx >= 0) camp.partyRoster[idx] = entry;
+      else camp.partyRoster.unshift(entry);
+      store.save("qr:ally-saved");
+      playSfx("qr_scan");
+      store.emit("qr:packet-received", { packet });
+      return { ok: true, message: `🛡️ Cartão de Aliado "${d.name || "Companheiro"}" atualizado no Grupo!` };
+    }
+
+    /* ---------- 7. DEMAIS PACOTES (SHOP, TAVN, CHAR) ---------- */
+    playSfx("qr_scan");
     if (store) store.emit("qr:packet-received", { packet });
-    return {
-      ok: true,
-      message: `${packet.meta.icon} Pacote "${packet.meta.label}" decodificado com sucesso!`
-    };
+    return { ok: true, message: `${packet.meta.icon} Pacote "${packet.meta.label}" decodificado com sucesso!` };
   }
 
   /* --------------------------------------------------------------------------
-     5. MODAIS REUTILIZÁVEIS (EXIBIR QR CODE & LEITOR DE CÂMERA + COLAR CÓDIGO)
+     5. MODAIS REUTILIZÁVEIS (EXIBIR QR + COMPARTILHAR ANDROID & LEITOR CÂMERA)
      -------------------------------------------------------------------------- */
   let activeVideoStream = null;
   let scanLoopRaf = null;
 
   function stopCameraStream() {
-    if (scanLoopRaf) {
-      cancelAnimationFrame(scanLoopRaf);
-      scanLoopRaf = null;
-    }
+    if (scanLoopRaf) { cancelAnimationFrame(scanLoopRaf); scanLoopRaf = null; }
     if (activeVideoStream) {
-      try {
-        activeVideoStream.getTracks().forEach((tr) => tr.stop());
-      } catch (_) {}
+      try { activeVideoStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
       activeVideoStream = null;
     }
   }
@@ -774,14 +921,14 @@
 
     modal = global.document.createElement("div");
     modal.id = "qr-display-modal";
-    modal.className = "modal-backdrop hidden";
+    modal.className = "modal-backdrop hidden no-glossary";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
     modal.innerHTML = `
-      <div class="modal-card modal-sm">
+      <div class="modal-dialog modal-sm">
         <div class="modal-header">
           <h3 id="qr-disp-title">📷 Código QR</h3>
-          <button type="button" id="btn-close-qr-disp" class="btn btn-ink btn-sm">✕</button>
+          <button type="button" id="btn-close-qr-disp" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
         </div>
         <div class="modal-body" style="text-align:center;">
           <div id="qr-disp-sub" class="muted-note" style="margin-bottom:0.55rem;"></div>
@@ -790,10 +937,11 @@
           </div>
           <div id="qr-disp-fallback-warn" class="lock-notice hidden" style="margin-top:0.5rem; text-align:left;"></div>
           <div id="qr-disp-meta" class="muted-note" style="margin-top:0.45rem; font-size:0.78rem;"></div>
-          <textarea id="qr-disp-code-text" rows="2" readonly style="margin-top:0.55rem; font-size:0.76rem; font-family:monospace;"></textarea>
+          <textarea id="qr-disp-code-text" name="qrDisplayCode" rows="2" readonly style="width:100%; margin-top:0.55rem; font-size:0.75rem; font-family:monospace;"></textarea>
           <div class="inline-controls wrap" style="margin-top:0.55rem; justify-content:center;">
             <button type="button" id="btn-qr-copy-code" class="btn btn-gold btn-sm">📋 Copiar Código</button>
-            <button type="button" id="btn-qr-download-png" class="btn btn-ink btn-sm">⬇️ Salvar PNG</button>
+            <button type="button" id="btn-qr-share-native" class="btn btn-emerald btn-sm hidden">📤 Compartilhar</button>
+            <button type="button" id="btn-qr-download-png" class="btn btn-ink btn-sm">⬇️ PNG</button>
           </div>
         </div>
       </div>
@@ -807,12 +955,13 @@
   }
 
   function showQrModal(cfg) {
+    const o = cfg || {};
     const modal = ensureQrDisplayModal();
-    const codeStr = cfg.rawCode || encodePacket(cfg.type, cfg.payload);
-    const metaInfo = PACKET_TYPES[cfg.type] || { icon: "📡", label: "Compartilhar" };
+    const codeStr = o.rawCode || encodePacket(o.type, o.payload);
+    const metaInfo = PACKET_TYPES[o.type] || { icon: "📡", label: "Compartilhar" };
 
-    modal.querySelector("#qr-disp-title").textContent = cfg.title || `${metaInfo.icon} ${metaInfo.label}`;
-    modal.querySelector("#qr-disp-sub").textContent = cfg.subtitle || "Peça ao jogador para apontar a câmera pelo botão 📷 QR ou colar o código abaixo.";
+    modal.querySelector("#qr-disp-title").textContent = o.title || `${metaInfo.icon} ${metaInfo.label}`;
+    modal.querySelector("#qr-disp-sub").textContent = o.subtitle || "Aponte a câmera pelo botão 📷 QR no celular do jogador ou compartilhe o código abaixo.";
     modal.querySelector("#qr-disp-code-text").value = codeStr;
 
     const canvasWrap = modal.querySelector("#qr-disp-canvas-wrap");
@@ -820,7 +969,7 @@
     const warnEl = modal.querySelector("#qr-disp-fallback-warn");
     const metaEl = modal.querySelector("#qr-disp-meta");
 
-    const res = renderQrToCanvas(canvas, codeStr, { pixelSize: 280, level: cfg.level || "M" });
+    const res = renderQrToCanvas(canvas, codeStr, { pixelSize: 280, level: o.level || "M" });
     if (res.ok) {
       canvasWrap.classList.remove("hidden");
       warnEl.classList.add("hidden");
@@ -829,23 +978,38 @@
       canvasWrap.classList.add("hidden");
       warnEl.textContent = res.reason;
       warnEl.classList.remove("hidden");
-      metaEl.textContent = `Pacote texto (${codeStr.length} caracteres) — pronto para copiar/colar!`;
+      metaEl.textContent = `Pacote texto (${codeStr.length} caracteres) — pronto para copiar/compartilhar!`;
     }
 
     modal.querySelector("#btn-qr-copy-code").onclick = async () => {
       const ta = modal.querySelector("#qr-disp-code-text");
       ta.select();
       try { if (navigator.clipboard) await navigator.clipboard.writeText(codeStr); } catch (_) {}
-      const store = getStore();
-      if (store) store.emit("ui:toast", { html: "📋 <strong>Código copiado!</strong>" });
+      playSfx("click");
+      const sh = global.LIVRO_ALMA_SHELL;
+      if (sh && typeof sh.toast === "function") sh.toast("📋 <strong>Código QR copiado!</strong>");
     };
+
+    const shareBtn = modal.querySelector("#btn-qr-share-native");
+    if (shareBtn) {
+      const canShare = Boolean(global.navigator && typeof global.navigator.share === "function");
+      shareBtn.classList.toggle("hidden", !canShare);
+      shareBtn.onclick = async () => {
+        try {
+          await global.navigator.share({
+            title: o.title || `Livro da Alma — ${metaInfo.label}`,
+            text: codeStr
+          });
+        } catch (_) {}
+      };
+    }
 
     const dlBtn = modal.querySelector("#btn-qr-download-png");
     dlBtn.disabled = !res.ok;
     dlBtn.onclick = () => {
       if (!res.ok) return;
       const a = global.document.createElement("a");
-      a.download = `livro-alma-qr-${(cfg.type || "pacote").toLowerCase()}.png`;
+      a.download = `livro-alma-qr-${(o.type || "pacote").toLowerCase()}.png`;
       a.href = canvas.toDataURL("image/png");
       a.click();
     };
@@ -860,31 +1024,31 @@
 
     modal = global.document.createElement("div");
     modal.id = "qr-scanner-modal";
-    modal.className = "modal-backdrop hidden";
+    modal.className = "modal-backdrop hidden no-glossary";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
     modal.innerHTML = `
-      <div class="modal-card">
+      <div class="modal-dialog modal-md">
         <div class="modal-header">
           <h3 id="qr-scan-title">📷 Ler QR Code ou Colar Código (LA4)</h3>
-          <button type="button" id="btn-close-qr-scan" class="btn btn-ink btn-sm">✕</button>
+          <button type="button" id="btn-close-qr-scan" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
         </div>
         <div class="modal-body">
           <div id="qr-cam-section" class="parchment-box" style="text-align:center;">
             <video id="qr-cam-video" playsinline muted style="width:100%; max-height:240px; border-radius:8px; background:#120c08; display:none;"></video>
-            <div id="qr-cam-status" class="muted-note">Aponte a câmera para qualquer QR Code do Livro da Alma (Título, Loja, Baú, Carta, Transferência ou Ficha).</div>
-            <div class="inline-controls wrap" style="justify-content:center; margin-top:0.4rem;">
+            <div id="qr-cam-status" class="muted-note">Aponte a câmera para qualquer QR do Mestre ou aliado (Tesouro, XP/Marco, Desbloqueio, Título, Carta ou Transferência).</div>
+            <div class="inline-controls wrap" style="justify-content:center; margin-top:0.45rem;">
               <button type="button" id="btn-qr-start-cam" class="btn btn-wax btn-sm">📷 Ativar Câmera</button>
-              <button type="button" id="btn-qr-stop-cam" class="btn btn-ink btn-sm hidden">⏹️ Parar Câmera</button>
-              <button type="button" id="btn-qr-from-file" class="btn btn-gold btn-sm">🖼️ Ler de Imagem/Print</button>
-              <input type="file" id="inp-qr-from-file" accept="image/*" class="hidden">
+              <button type="button" id="btn-qr-stop-cam" class="btn btn-ink btn-sm hidden">⏹️ Parar</button>
+              <button type="button" id="btn-qr-from-file" class="btn btn-gold btn-sm">🖼️ Ler Imagem/Print</button>
+              <input type="file" id="inp-qr-from-file" name="qrScanImageFile" accept="image/*" class="hidden">
             </div>
           </div>
 
           <div class="parchment-box" style="margin-top:0.6rem;">
-            <div class="mini-label">📋 Plano B — Colar Código Texto (LA4:... ou LIVRO_ALMA:v3:...)</div>
-            <textarea id="qr-scan-paste" rows="3" placeholder="Cole aqui o código enviado no WhatsApp/Discord..." style="margin-top:0.25rem; font-family:monospace; font-size:0.8rem;"></textarea>
-            <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.4rem;">
+            <label for="qr-scan-paste" class="mini-label">📋 Plano B — Colar Código Texto (LA4:...)</label>
+            <textarea id="qr-scan-paste" name="qrScanPasteCode" rows="3" placeholder="Cole aqui o código enviado no WhatsApp/Discord..." style="width:100%; margin-top:0.25rem; font-family:monospace; font-size:0.8rem;"></textarea>
+            <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.45rem;">
               <span id="qr-scan-feedback" class="muted-note"></span>
               <button type="button" id="btn-qr-apply-paste" class="btn btn-emerald btn-sm">✅ Ler &amp; Aplicar</button>
             </div>
@@ -894,10 +1058,7 @@
     `;
     global.document.body.appendChild(modal);
 
-    const close = () => {
-      stopCameraStream();
-      modal.classList.add("hidden");
-    };
+    const close = () => { stopCameraStream(); modal.classList.add("hidden"); };
     modal.querySelector("#btn-close-qr-scan").onclick = close;
     modal.onclick = (e) => { if (e.target.id === "qr-scanner-modal") close(); };
     return modal;
@@ -923,8 +1084,8 @@
 
     const hasNativeDetector = typeof global.BarcodeDetector !== "undefined";
     statusEl.textContent = hasNativeDetector
-      ? "Câmera compatível! Clique em Ativar Câmera ou cole um código abaixo."
-      : "Seu navegador não possui leitor de câmera nativo (comum em PC/iOS antigo). Use o campo Colar Código abaixo!";
+      ? "Câmera pronta! Toque em Ativar Câmera ou cole um código LA4 abaixo."
+      : "Leitor de câmera nativo indisponível neste navegador. Use o campo Colar Código abaixo!";
 
     const handleDetectedRaw = (rawText) => {
       try {
@@ -932,19 +1093,18 @@
         stopCameraStream();
         modal.classList.add("hidden");
 
-        let outcome;
-        if (typeof opts.onPacket === "function") {
-          outcome = opts.onPacket(packet);
-        } else {
-          outcome = dispatchPacket(packet);
-        }
+        const outcome = typeof opts.onPacket === "function"
+          ? opts.onPacket(packet)
+          : dispatchPacket(packet);
 
-        const store = getStore();
-        if (store && outcome && outcome.message) {
-          store.emit("ui:toast", { html: esc(outcome.message) });
+        const sh = global.LIVRO_ALMA_SHELL;
+        if (sh && outcome && outcome.message) {
+          if (typeof sh.toast === "function") sh.toast(esc(outcome.message));
+          if (typeof sh.renderAll === "function") sh.renderAll();
         }
         return true;
       } catch (err) {
+        playSfx("jam");
         feedbackEl.textContent = `⚠️ ${err.message}`;
         return false;
       }
@@ -952,11 +1112,11 @@
 
     btnStart.onclick = async () => {
       if (!hasNativeDetector || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = "Câmera indisponível neste navegador/contexto (requer HTTPS ou localhost). Cole o código abaixo!";
+        statusEl.textContent = "Câmera indisponível neste contexto (requer HTTPS ou Android APK). Cole o código abaixo!";
         return;
       }
       try {
-        statusEl.textContent = "Solicitando acesso à câmera traseira...";
+        statusEl.textContent = "Abrindo câmera traseira...";
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false
@@ -1000,36 +1160,30 @@
 
     btnFile.onclick = () => inpFile.click();
     inpFile.onchange = async (e) => {
-      const file = e.target.files[0];
+      const file = e.target.files && e.target.files[0];
       inpFile.value = "";
       if (!file) return;
       if (!hasNativeDetector) {
-        feedbackEl.textContent = "⚠️ Leitura de imagem requer suporte a BarcodeDetector; cole o código texto.";
+        feedbackEl.textContent = "⚠️ Leitura de imagem requer BarcodeDetector; cole o código texto.";
         return;
       }
       try {
         const bitmap = await createImageBitmap(file);
         const detector = new global.BarcodeDetector({ formats: ["qr_code"] });
         const codes = await detector.detect(bitmap);
-        if (codes && codes.length && codes[0].rawValue) {
-          handleDetectedRaw(codes[0].rawValue);
-        } else {
-          feedbackEl.textContent = "⚠️ Nenhum QR Code reconhecido nessa imagem.";
-        }
+        if (codes && codes.length && codes[0].rawValue) handleDetectedRaw(codes[0].rawValue);
+        else feedbackEl.textContent = "⚠️ Nenhum QR Code reconhecido nessa imagem.";
       } catch (err) {
         feedbackEl.textContent = `⚠️ Falha ao ler imagem: ${err.message}`;
       }
     };
 
-    modal.querySelector("#btn-qr-apply-paste").onclick = () => {
-      handleDetectedRaw(pasteEl.value);
-    };
-
+    modal.querySelector("#btn-qr-apply-paste").onclick = () => handleDetectedRaw(pasteEl.value);
     modal.classList.remove("hidden");
   }
 
   /* --------------------------------------------------------------------------
-     6. EXPORTAÇÃO PÚBLICA DO MOTOR QR (LIVRO_ALMA_QR)
+     6. EXPORTAÇÃO PÚBLICA DO MOTOR QR (LIVRO_ALMA_QR v4.3)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_QR = {
     PROTOCOL_PREFIX,
@@ -1045,10 +1199,13 @@
     registerPacketHandler,
     dispatchPacket,
 
-    // Construtores Rápidos
+    // Construtores Rápidos (Central QR Unificada v4.3)
     buildAllyCardPacket,
     buildTitlePacket,
     buildTransferPacket,
+    buildLootPacket,
+    buildXpMilestonePacket,
+    buildUnlockPacket,
 
     // Modais Prontos
     showQrModal,

@@ -1,25 +1,21 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 9, ENTREGA 111: HUB EXCLUSIVO DO MESTRE
+   LIVRO DA ALMA v5.0 — LOTE 1: ESCUDO DO MESTRE SUPREMO (HUB ORQUESTRADOR)
    Arquivo: js/ui/mestre-hub.js
-   Dependências (lidas dinamicamente):
-     - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/qr-engine.js (LIVRO_ALMA_QR)
-     - js/ui/shell.js (LIVRO_ALMA_SHELL)
-     - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
-     - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
-     - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
-     - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
-     - data/codex/dmg-itens-magicos.js (GRIMORIO_DMG_ITENS)
-     - data/codex/dmg-regras-tesouros.js (GRIMORIO_DMG_TESOUROS)
-   Funcionalidades Exclusivas do Mestre (PIN):
-     1. Biblioteca Completa dos 150 Títulos (6 Patamares Harpia → Marut,
-        3 Naturezas, 9 Estilos, 4 Tipos de Efeito + Busca), Concessão/Revogação
-        direta no herói ativo e Gerador de Código QR (`LA4:TITL`)
-     2. Bestiário Completo (ND 0 a 30 sem Zero-Spoiler) + Criador de Criatura
-        Customizada (salva na campanha e visível na Arena/Companheiros)
-     3. Mesa & Regras da Campanha: PIN do Mestre, High Loot, Conceder XP/PO,
-        Curar 100%, Gerador de Pergaminho QR de Venenos (30) e Atalhos rápidos
-     4. Itens Mágicos & Tesouros DMG com envio direto ao Inventário do jogador
+   Arquitetura Modular v5.0 (7 Sub-abas • Exclusivo PIN do Mestre):
+     1. 🐉 Bestiário      -> delega p/ LIVRO_ALMA_MESTRE_BESTIARIO (Lote 6)
+     2. 📦 Itens          -> delega p/ LIVRO_ALMA_MESTRE_ITENS (Lote 2)
+                             (fallback imediato corrigido p/ LIVRO_ALMA_ITENS_MAGICOS)
+     3. 📘 Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS (Lote 3)
+     4. 🎲 Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES (Lotes 4–5)
+     5. 👑 150 Títulos    -> nativo (preservado integralmente)
+     6. 📲 Emissor QR     -> nativo + integrado em 1 clique a todas as abas
+     7. ⚙️ Mesa & Regras  -> nativo (regras, PIN, ações rápidas e salvos v5.0)
+   Recursos Compartilhados (`LIVRO_ALMA_MESTRE_HUB`):
+     - Split-Screen responsivo + botão `⛶ Expandir` em modal amplo (`openExpandedModal`)
+     - Entrega direta ao herói ativo (`deliverItemToActiveHero` / `deliverLootBundleToActiveHero`)
+     - Emissão QR em 1 clique (`emitItemQr`, `emitLootQr`, `emitUnlockQr`, `emitTitleQr`)
+     - Persistência na campanha (salva no IndexedDB + Backup .json):
+       Lojas (`savedStores`), Dungeons (`savedDungeons`) e Monstros (`customCreatures`)
    ============================================================================ */
 
 (function (global) {
@@ -27,35 +23,203 @@
 
   let shellRef = null;
   let initialized = false;
+  const externalModules = {};
+
+  const CAMPAIGN_OPTIONAL_RULES = [
+    {
+      key: "allowMulticlass",
+      defaultVal: true,
+      label: "🔀 Permitir Multiclasse (5.5e)",
+      desc: "Habilita a abertura de novas classes durante o Ritual de Ascensão respeitando pré-requisitos de atributo."
+    },
+    {
+      key: "highLoot",
+      defaultVal: true,
+      label: "⚡ Modo High Loot (Relíquias)",
+      desc: "Desativa o +1 de Atributo nos Graus II e IV das Relíquias para equilibrar mesas ricas em itens mágicos."
+    },
+    {
+      key: "optCriticosBrutais",
+      defaultVal: true,
+      label: "💥 Críticos Brutais (5 Neutros + 13 Tabelas d100)",
+      desc: "Em um 20 natural, ativa o rolador de Críticos Brutais na Ficha, Grimório, Companheiros, Bestiário e Arena 2D."
+    },
+    {
+      key: "optCondicoesHumanoides",
+      defaultVal: true,
+      label: "🩸 11 Condições Humanoides Opcionais",
+      desc: "Exibe Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno, Manco, Mudo, Visão Prejudicada e Vulnerável."
+    },
+    {
+      key: "optRegra50",
+      defaultVal: false,
+      label: "🎯 Regra dos 50% (Ensanguentado → Vulnerável)",
+      desc: "Criaturas com 50% ou menos dos PV Máximos ficam Vulneráveis (dano dobrado) a partir da rodada seguinte."
+    },
+    {
+      key: "optAtaqueRaspao",
+      defaultVal: true,
+      label: "🗡️ Ataque de Raspão (Igualar CA = ½ Dano)",
+      desc: "Quando a jogada de ataque iguala exatamente a CA do alvo, o golpe acerta de raspão causando metade do dano."
+    },
+    {
+      key: "optPesoMoedas",
+      defaultVal: true,
+      label: "⚖️ Peso Físico das Moedas (100 moedas = 1 kg)",
+      desc: "Soma o peso das peças carregadas na bolsa ao cálculo de sobrecarga do Inventário."
+    }
+  ];
+
+  // Faixas de preço sugeridas por raridade (Q12: B — sem valor fixo obrigatório)
+  const RARITY_PRICE_RANGES = {
+    "comum":      { label: "50 – 100 po",          consumable: "25 – 50 po",          badge: "badge-ink" },
+    "incomum":    { label: "101 – 500 po",         consumable: "50 – 250 po",         badge: "badge-emerald" },
+    "raro":       { label: "501 – 5.000 po",       consumable: "250 – 2.500 po",      badge: "badge-steel" },
+    "muito raro": { label: "5.001 – 50.000 po",    consumable: "2.500 – 25.000 po",   badge: "badge-arcane" },
+    "lendario":   { label: "50.001 – 250.000+ po", consumable: "25.000 – 125.000 po", badge: "badge-gold" },
+    "artefato":   { label: "Inestimável",          consumable: "Inestimável",         badge: "badge-wax" }
+  };
 
   const ui = {
-    activeTab: "titulos", // titulos | bestiario | campanha | tesouros
+    activeTab: "bestiario", // bestiario | itens | regras | geradores | titulos | emissor_qr | campanha
     // Filtros dos 150 Títulos
     titleQuery: "",
     titleTier: "all",
     titleNature: "all",
     titleStyle: "all",
     titleEffect: "all",
-    // Filtros do Bestiário
+    // Fallback Bestiário (usado até Lote 6 carregar mestre-bestiario.js)
     monQuery: "",
     monCrFilter: "all",
     selectedMonId: null,
-    // Filtros de Tesouros
+    // Fallback Itens DMG (usado até Lote 2 carregar mestre-itens.js)
     dmgQuery: "",
     dmgRarity: "all",
+    selectedDmgId: null,
+    // Emissor QR
+    qrSubMode: "xpml",
     selectedPoisonQrId: "veneno_basico"
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS
+     1. ESTILOS COMPARTILHADOS DO ESCUDO DO MESTRE v5.0
      -------------------------------------------------------------------------- */
-  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
-  function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
-  function getInvApi()   { return global.LIVRO_ALMA_INVENTARIO || null; }
-  function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
-  function getMonsters() { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
-  function getVenenos()  { return global.LIVRO_ALMA_VENENOS || null; }
-  function getQrApi()    { return global.LIVRO_ALMA_QR || null; }
+  function injectMasterStyles() {
+    if (!global.document || global.document.getElementById("la-mestre-v50-style")) return;
+    const style = global.document.createElement("style");
+    style.id = "la-mestre-v50-style";
+    style.textContent = `
+      .gm-split-layout {
+        display: grid;
+        grid-template-columns: minmax(280px, 370px) minmax(0, 1fr);
+        gap: 0.75rem;
+        align-items: start;
+      }
+      .gm-list-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        min-width: 0;
+      }
+      .gm-list-scroll {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        max-height: 540px;
+        overflow-y: auto;
+        padding-right: 0.15rem;
+      }
+      .gm-list-scroll > * {
+        flex-shrink: 0;
+      }
+      .gm-list-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.45rem;
+        width: 100%;
+        text-align: left;
+        padding: 0.48rem 0.6rem;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--parchment-card, rgba(255,255,255,0.42));
+        color: inherit;
+        cursor: pointer;
+        transition: border-color 0.14s ease, background 0.14s ease;
+      }
+      .gm-list-item:hover {
+        border-color: var(--gold);
+        background: rgba(184, 138, 53, 0.12);
+      }
+      .gm-list-item.active {
+        border-color: var(--wax);
+        border-left-width: 4px;
+        background: rgba(143, 29, 36, 0.08);
+      }
+      .gm-detail-col {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .gm-stat-panel {
+        padding: 0.85rem 0.95rem;
+        border-radius: 10px;
+        border: 1.5px solid var(--border-strong);
+        border-top: 4px solid var(--wax);
+        background: var(--parchment-card-strong, rgba(255,250,238,0.88));
+        box-shadow: var(--shadow-sm);
+      }
+      .gm-rule-priority {
+        border-left: 4px solid var(--wax) !important;
+        background: rgba(143, 29, 36, 0.06);
+      }
+      .gm-roll-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.15rem 0.45rem;
+        border-radius: 5px;
+        border: 1px solid var(--gold);
+        background: rgba(184, 138, 53, 0.15);
+        color: inherit;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .gm-roll-chip:hover {
+        background: var(--gold);
+        color: #1c1005;
+      }
+      .modal-dialog.modal-xl {
+        width: min(1160px, 95vw) !important;
+        max-width: 95vw !important;
+      }
+      @media (max-width: 860px) {
+        .gm-split-layout {
+          grid-template-columns: 1fr;
+        }
+        .gm-list-scroll {
+          max-height: 290px;
+        }
+      }
+    `;
+    global.document.head.appendChild(style);
+  }
+
+  /* --------------------------------------------------------------------------
+     2. ACESSORES, CSPRNG & UTILITÁRIOS COMPARTILHADOS
+     -------------------------------------------------------------------------- */
+  function getStore()      { return global.LIVRO_ALMA_STORE || null; }
+  function getShell()      { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getInvApi()     { return global.LIVRO_ALMA_INVENTARIO || null; }
+  function getEconomy()    { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getTitles()     { return global.LIVRO_ALMA_TITULOS || null; }
+  function getMonsters()   { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
+  function getMats()       { return global.GRIMORIO_MATERIAIS || null; }
+  function getVenenos()    { return global.LIVRO_ALMA_VENENOS || null; }
+  function getQrApi()      { return global.LIVRO_ALMA_QR || null; }
+  function getDmgItems()   { return global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || global.LIVRO_ALMA_DMG_ITENS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -66,7 +230,28 @@
   }
 
   function norm(str) {
-    return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+  }
+
+  function fmtPo(val) {
+    const econ = getEconomy();
+    if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
+    const n = Math.round((Number(val) || 0) * 100) / 100;
+    return `${n.toLocaleString("pt-BR")} po`;
+  }
+
+  function getRarityPriceRange(rarity, isConsumable) {
+    const entry = RARITY_PRICE_RANGES[norm(rarity)] || RARITY_PRICE_RANGES["incomum"];
+    return isConsumable ? entry.consumable : entry.label;
+  }
+
+  function getRarityBadgeClass(rarity) {
+    const entry = RARITY_PRICE_RANGES[norm(rarity)];
+    return entry ? entry.badge : "badge-arcane";
   }
 
   function playSfx(name) {
@@ -74,9 +259,9 @@
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
   }
 
-  function toast(html) {
+  function toast(html, ms) {
     const sh = getShell();
-    if (sh && typeof sh.toast === "function") sh.toast(html);
+    if (sh && typeof sh.toast === "function") sh.toast(html, ms);
   }
 
   function isGm() {
@@ -84,27 +269,286 @@
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
   }
 
-  /* --------------------------------------------------------------------------
-     2. MODAL DE CÓDIGO QR / PACOTE PRESENCIAL PARA O JOGADOR
-     -------------------------------------------------------------------------- */
-  function openQrPayloadModal(titleText, payloadObj) {
-    const sh = getShell();
-    const qr = getQrApi();
-    if (!sh || !payloadObj) return;
+  function rollDie(sides) {
+    const s = Math.max(2, parseInt(sides, 10) || 20);
+    const st = getStore();
+    if (st && typeof st.rollDie === "function") return st.rollDie(s);
+    if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(s);
+    return Math.floor(Math.random() * s) + 1;
+  }
 
-    let encoded = "";
-    if (qr && typeof qr.encodePayload === "function") {
-      encoded = qr.encodePayload(payloadObj);
-    } else {
-      const prefix = payloadObj.proto ? `${payloadObj.proto}:` : "";
-      encoded = prefix + JSON.stringify(payloadObj);
+  function rollFormula(expr, doubleDice) {
+    const raw = String(expr || "1d6").trim().replace(/\s+/g, "");
+    const tokens = raw.match(/[+-]?[^+-]+/g) || [];
+    let total = 0;
+    const parts = [];
+    tokens.forEach((tok) => {
+      const sign = tok.startsWith("-") ? -1 : 1;
+      const body = tok.replace(/^[+-]/, "");
+      const m = body.match(/^(\d+)d(\d+)$/i);
+      if (m) {
+        const cnt = parseInt(m[1], 10) * (doubleDice ? 2 : 1);
+        const sides = parseInt(m[2], 10);
+        let sub = 0;
+        for (let i = 0; i < cnt; i++) sub += rollDie(sides);
+        total += sign * sub;
+        parts.push(`${sign < 0 ? "−" : ""}${cnt}d${sides}=${sub}`);
+      } else {
+        const n = parseInt(body, 10);
+        if (Number.isFinite(n)) {
+          total += sign * n;
+          parts.push(`${sign < 0 ? "−" : "+"}${n}`);
+        }
+      }
+    });
+    return { total: Math.max(0, total), text: parts.join(" ") };
+  }
+
+  function getRuleVal(ruleKey, fallback) {
+    const st = getStore();
+    if (st && typeof st.isRuleEnabled === "function") return Boolean(st.isRuleEnabled(ruleKey));
+    const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
+    if (camp && camp.rules && ruleKey in camp.rules) return Boolean(camp.rules[ruleKey]);
+    return Boolean(fallback);
+  }
+
+  function setRuleVal(ruleKey, enabled) {
+    const st = getStore();
+    if (!st) return;
+    if (typeof st.setCampaignRule === "function") st.setCampaignRule(ruleKey, Boolean(enabled));
+    else if (typeof st.setRuleEnabled === "function") st.setRuleEnabled(ruleKey, Boolean(enabled));
+    else if (typeof st.getCampaign === "function" && st.getCampaign()) {
+      const camp = st.getCampaign();
+      if (!camp.rules) camp.rules = {};
+      camp.rules[ruleKey] = Boolean(enabled);
+      st.save(`mestre:rule:${ruleKey}`);
+    }
+  }
+
+  function bindSearchKeepFocus(selector, setterOrKey, redrawFn) {
+    const el = global.document.querySelector(selector);
+    if (!el) return;
+    el.oninput = (e) => {
+      const pos = e.target.selectionStart;
+      if (typeof setterOrKey === "function") setterOrKey(e.target.value);
+      else ui[setterOrKey] = e.target.value;
+      redrawFn();
+      const re = global.document.querySelector(selector);
+      if (re) {
+        re.focus();
+        try { re.setSelectionRange(pos, pos); } catch (_) {}
+      }
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     3. MODAL EXPANDIDO (Q1: C), PERSISTÊNCIA DE CAMPANHA & ENTREGA/QR (Q4: A)
+     -------------------------------------------------------------------------- */
+  function openExpandedModal(titleText, bodyHtml, onBindFn) {
+    const sh = getShell();
+    if (!sh || typeof sh.openDialog !== "function") return null;
+    playSfx("page");
+    const body = sh.openDialog(titleText || "Visão Expandida do Mestre", bodyHtml || "", "modal-xl");
+    if (body && typeof onBindFn === "function") onBindFn(body);
+    return body;
+  }
+
+  function ensureCampaignVaultArrays() {
+    const st = getStore();
+    const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
+    if (!camp) return null;
+    if (!Array.isArray(camp.customCreatures)) camp.customCreatures = [];
+    if (!Array.isArray(camp.savedStores)) camp.savedStores = [];
+    if (!Array.isArray(camp.savedDungeons)) camp.savedDungeons = [];
+    return camp;
+  }
+
+  // Persistência de Lojas (Q20: A)
+  function getSavedStores() {
+    const camp = ensureCampaignVaultArrays();
+    return camp ? camp.savedStores : [];
+  }
+  function saveStore(storeObj) {
+    const st = getStore();
+    const camp = ensureCampaignVaultArrays();
+    if (!camp || !storeObj) return null;
+    const copy = Object.assign({ id: st ? st.genId("shop") : `shop_${Date.now()}`, savedAt: st ? st.nowShortBr() : "" }, storeObj);
+    const idx = camp.savedStores.findIndex((s) => s && s.id === copy.id);
+    if (idx >= 0) camp.savedStores[idx] = copy;
+    else camp.savedStores.unshift(copy);
+    if (st) st.save("mestre:store-saved");
+    return copy;
+  }
+  function deleteStore(storeId) {
+    const st = getStore();
+    const camp = ensureCampaignVaultArrays();
+    if (!camp) return false;
+    camp.savedStores = camp.savedStores.filter((s) => s && s.id !== storeId);
+    if (st) st.save("mestre:store-deleted");
+    return true;
+  }
+
+  // Persistência de Dungeons SVG (Q22: A)
+  function getSavedDungeons() {
+    const camp = ensureCampaignVaultArrays();
+    return camp ? camp.savedDungeons : [];
+  }
+  function saveDungeon(dungeonObj) {
+    const st = getStore();
+    const camp = ensureCampaignVaultArrays();
+    if (!camp || !dungeonObj) return null;
+    const copy = Object.assign({ id: st ? st.genId("dng") : `dng_${Date.now()}`, savedAt: st ? st.nowShortBr() : "" }, dungeonObj);
+    const idx = camp.savedDungeons.findIndex((d) => d && d.id === copy.id);
+    if (idx >= 0) camp.savedDungeons[idx] = copy;
+    else camp.savedDungeons.unshift(copy);
+    if (st) st.save("mestre:dungeon-saved");
+    return copy;
+  }
+  function deleteDungeon(dungeonId) {
+    const st = getStore();
+    const camp = ensureCampaignVaultArrays();
+    if (!camp) return false;
+    camp.savedDungeons = camp.savedDungeons.filter((d) => d && d.id !== dungeonId);
+    if (st) st.save("mestre:dungeon-deleted");
+    return true;
+  }
+
+  // Persistência de Criaturas Homebrew (Q8: A)
+  function getCustomCreatures() {
+    const camp = ensureCampaignVaultArrays();
+    return camp ? camp.customCreatures : [];
+  }
+  function saveCustomCreature(monObj) {
+    const st = getStore();
+    const camp = ensureCampaignVaultArrays();
+    if (!camp || !monObj) return null;
+    const copy = Object.assign({ id: st ? st.genId("cmon") : `cmon_${Date.now()}`, isCustom: true }, monObj);
+    const idx = camp.customCreatures.findIndex((m) => m && m.id === copy.id);
+    if (idx >= 0) camp.customCreatures[idx] = copy;
+    else camp.customCreatures.unshift(copy);
+    if (st) st.save("mestre:custom-creature-saved");
+    return copy;
+  }
+  function deleteCustomCreature(monId) {
+    const st = getStore();
+    const camp = ensureCampaignVaultArrays();
+    if (!camp) return false;
+    camp.customCreatures = camp.customCreatures.filter((m) => m && m.id !== monId);
+    if (st) st.save("mestre:custom-creature-deleted");
+    return true;
+  }
+
+  // Entrega direta ao Personagem Ativo (Q4: A)
+  function deliverItemToActiveHero(itemObj, profOverride) {
+    const st = getStore();
+    const inv = getInvApi();
+    const sh = getShell();
+    const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
+    if (!prof || !itemObj) {
+      toast("⚠️ Selecione um personagem ativo no Capítulo 0 para entregar itens.");
+      return { ok: false };
+    }
+    const payload = Object.assign({
+      name: itemObj.name || "Item",
+      category: itemObj.category || "quest",
+      qty: Math.max(1, Number(itemObj.qty) || 1),
+      weightKg: Math.max(0, Number(itemObj.weightKg) || 0.25),
+      valuePo: Math.max(0, Number(itemObj.valuePo) || 0),
+      desc: itemObj.desc || ""
+    }, itemObj);
+
+    let res = { ok: false };
+    if (inv && typeof inv.addItem === "function") {
+      inv.addItem(payload, prof);
+      res = { ok: true };
+    } else if (st && typeof st.addItemToInventory === "function") {
+      res = st.addItemToInventory(payload, prof);
     }
 
-    const body = sh.openDialog(`📲 ${titleText}`, `
-      <p class="muted-note">Mostre este QR Code ou copie o código abaixo para o jogador colar em <strong>✒️ Crônica &amp; Títulos → Receber Código QR</strong>.</p>
+    if (res && res.ok !== false) {
+      playSfx("unlock");
+      if (sh) sh.renderHeaderAndChrome();
+      toast(`🎁 <strong>${esc(payload.name)}</strong> (×${payload.qty}) entregue a <strong>${esc(prof.character.name)}</strong>!`);
+      return { ok: true };
+    }
+    playSfx("jam");
+    toast(`⚠️ ${esc((res && res.reason) || "Não foi possível entregar o item.")}`);
+    return res;
+  }
+
+  function deliverLootBundleToActiveHero(bundle, profOverride) {
+    const st = getStore();
+    const inv = getInvApi();
+    const sh = getShell();
+    const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
+    if (!prof || !bundle) {
+      toast("⚠️ Nenhum personagem ativo selecionado.");
+      return { ok: false };
+    }
+    if (bundle.coins && inv && typeof inv.addCurrency === "function") {
+      inv.addCurrency(bundle.coins, prof);
+    } else if (bundle.coins && st && typeof st.addMoney === "function") {
+      ["pl", "po", "pe", "pp", "pc"].forEach((u) => {
+        const amt = Number(bundle.coins[u]) || 0;
+        if (amt > 0) st.addMoney(amt, u, { profile: prof, reason: "mestre:loot" });
+      });
+    }
+    const items = Array.isArray(bundle.items) ? bundle.items : [];
+    items.forEach((it) => {
+      if (inv && typeof inv.addItem === "function") inv.addItem(it, prof);
+      else if (st && typeof st.addItemToInventory === "function") st.addItemToInventory(it, prof);
+    });
+    if (bundle.orbs && st && typeof st.adjustOrbs === "function") {
+      Object.keys(bundle.orbs).forEach((tier) => {
+        const n = Number(bundle.orbs[tier]) || 0;
+        if (n > 0) st.adjustOrbs(tier, n, prof);
+      });
+    }
+    if (bundle.herbs && prof.inventory && prof.inventory.herbs) {
+      Object.keys(bundle.herbs).forEach((hk) => {
+        const n = Number(bundle.herbs[hk]) || 0;
+        if (n > 0) prof.inventory.herbs[hk] = (Number(prof.inventory.herbs[hk]) || 0) + n;
+      });
+      if (st) st.save("mestre:loot-herbs");
+    }
+    playSfx("coin");
+    if (sh) sh.renderHeaderAndChrome();
+    toast(`🎁 Pacote de Loot entregue a <strong>${esc(prof.character.name)}</strong>!`);
+    return { ok: true };
+  }
+
+  /* --------------------------------------------------------------------------
+     4. EXIBIDOR & EMISSORES QR UNIFICADOS
+     -------------------------------------------------------------------------- */
+  function encodeGenericLa4(typeCode, dataObj) {
+    const qr = getQrApi();
+    if (qr && typeof qr.encodePacket === "function") return qr.encodePacket(typeCode, dataObj);
+    if (qr && typeof qr.encodePayload === "function") return qr.encodePayload(Object.assign({ proto: `LA4:${typeCode}` }, dataObj));
+    return `LA4:${typeCode}:${JSON.stringify(dataObj)}`;
+  }
+
+  function showEncodedQr(typeCode, rawCode, titleText, subtitleText) {
+    const qr = getQrApi();
+    const sh = getShell();
+    if (!rawCode) { toast("⚠️ Não foi possível gerar o código QR."); return; }
+
+    if (qr && typeof qr.showQrModal === "function") {
+      playSfx("page");
+      qr.showQrModal({
+        type: typeCode || "INFO",
+        rawCode,
+        title: titleText || "Pacote QR do Mestre",
+        subtitle: subtitleText || "Peça ao jogador para escanear pelo botão 📷 no topo da tela ou colar na aba Crônica."
+      });
+      return;
+    }
+
+    if (!sh) return;
+    const body = sh.openDialog(`📲 ${titleText || "Código QR"}`, `
+      <p class="muted-note">${esc(subtitleText || "Mostre este QR ou copie o código para o jogador ler na Central QR.")}</p>
       <div id="gm-qr-canvas-wrap" style="text-align:center; margin:0.55rem 0;"></div>
       <label for="gm-qr-text" class="mini-label" style="display:block;">Código Transferível:
-        <textarea id="gm-qr-text" name="gmQrEncodedPayload" rows="3" readonly style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.78rem;">${esc(encoded)}</textarea>
+        <textarea id="gm-qr-text" name="gmQrEncodedPayload" rows="3" readonly style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.78rem;">${esc(rawCode)}</textarea>
       </label>
       <div style="text-align:right; margin-top:0.55rem;">
         <button type="button" id="btn-gm-qr-copy" class="btn btn-gold btn-sm">📋 Copiar Código</button>
@@ -113,20 +557,19 @@
     if (!body) return;
 
     const wrap = body.querySelector("#gm-qr-canvas-wrap");
-    if (qr && typeof qr.renderQrToElement === "function") {
-      qr.renderQrToElement(wrap, encoded);
-    } else if (qr && typeof qr.drawQrCanvas === "function") {
+    if (qr && typeof qr.renderQrToElement === "function") qr.renderQrToElement(wrap, rawCode);
+    else if (qr && typeof qr.drawQrCanvas === "function") {
       const cv = global.document.createElement("canvas");
-      cv.width = 200; cv.height = 200;
+      cv.width = 210; cv.height = 210;
       wrap.appendChild(cv);
-      qr.drawQrCanvas(cv, encoded);
+      qr.drawQrCanvas(cv, rawCode);
     }
 
     body.querySelector("#btn-gm-qr-copy").onclick = () => {
       const ta = body.querySelector("#gm-qr-text");
       ta.select();
       if (global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
-        global.navigator.clipboard.writeText(encoded).catch(() => {});
+        global.navigator.clipboard.writeText(rawCode).catch(() => {});
       } else {
         try { global.document.execCommand("copy"); } catch (_) {}
       }
@@ -135,16 +578,79 @@
     };
   }
 
+  function openQrPayloadModal(titleText, payloadObj, typeFallback) {
+    const typeCode = typeFallback || (payloadObj && payloadObj.proto ? String(payloadObj.proto).replace(/^LA4:/, "") : "TITL");
+    const qr = getQrApi();
+    let encoded = "";
+    if (qr && typeof qr.encodePayload === "function") encoded = qr.encodePayload(payloadObj);
+    else {
+      const prefix = payloadObj && payloadObj.proto ? `${payloadObj.proto}:` : `LA4:${typeCode}:`;
+      encoded = prefix + JSON.stringify(payloadObj);
+    }
+    showEncodedQr(typeCode, encoded, titleText, "Peça ao jogador para escanear este QR pelo botão 📷 no topo da ficha.");
+  }
+
+  function emitItemQr(itemObj, noteText) {
+    const qr = getQrApi();
+    const clean = {
+      name: itemObj.name || "Item",
+      category: itemObj.category || "quest",
+      qty: Math.max(1, Number(itemObj.qty) || 1),
+      weightKg: Math.max(0, Number(itemObj.weightKg) || 0.25),
+      valuePo: Math.max(0, Number(itemObj.valuePo) || 0),
+      desc: itemObj.desc || ""
+    };
+    const note = noteText || itemObj.sourceLabel || "Item do Mestre";
+    const raw = (qr && typeof qr.buildLootPacket === "function")
+      ? qr.buildLootPacket({ items: [clean], note })
+      : encodeGenericLa4("LOOT", { items: [clean], note });
+    showEncodedQr("LOOT", raw, `📦 ${clean.name}`, "Ao escanear, o item entra automaticamente no inventário do jogador.");
+  }
+
+  function emitLootQr(bundle) {
+    const qr = getQrApi();
+    const payload = {
+      coins: bundle.coins || null,
+      items: Array.isArray(bundle.items) ? bundle.items : [],
+      note: bundle.note || "Tesouro da Aventura"
+    };
+    const raw = (qr && typeof qr.buildLootPacket === "function")
+      ? qr.buildLootPacket(payload)
+      : encodeGenericLa4("LOOT", payload);
+    showEncodedQr("LOOT", raw, `💰 ${payload.note}`, "Mostre este QR na mesa para os jogadores receberem o espólio.");
+  }
+
+  function emitUnlockQr(kind, targetId, label) {
+    const qr = getQrApi();
+    const raw = (qr && typeof qr.buildUnlockPacket === "function")
+      ? qr.buildUnlockPacket({ kind, targetId, label })
+      : encodeGenericLa4("UNLK", { kind, targetId, label });
+    showEncodedQr("UNLK", raw, `🔓 ${label || targetId}`, "Ao escanear, o conteúdo é desbloqueado imediatamente na ficha.");
+  }
+
+  function emitTitleQr(titleId) {
+    const titApi = getTitles();
+    const def = titApi && titApi.getById ? titApi.getById(titleId) : null;
+    const qr = getQrApi();
+    if (qr && typeof qr.buildTitlePacket === "function") {
+      const raw = qr.buildTitlePacket({ titleId, reason: "Concedido pelo Mestre" });
+      showEncodedQr("TITL", raw, `👑 Título: ${(def && def.name) || titleId}`, "Escaneie no app do jogador para conceder o Título imediatamente.");
+      return;
+    }
+    if (titApi && typeof titApi.buildTitleQrPayload === "function") {
+      const payload = titApi.buildTitleQrPayload(titleId, {});
+      if (payload) openQrPayloadModal(payload.title || (def && def.name) || "Título", payload, "TITL");
+    }
+  }
+
   /* --------------------------------------------------------------------------
-     3. ABA 1: BIBLIOTECA COMPLETA DOS 150 TÍTULOS (HARPIA → MARUT)
+     5. ABAS NATIVAS PRESERVADAS (150 TÍTULOS, EMISSOR QR & MESA/REGRAS)
      -------------------------------------------------------------------------- */
   function renderTitulosTab(prof, bodyEl, rootRender) {
     const titApi = getTitles();
     const sh = getShell();
-    if (!titApi) {
-      bodyEl.innerHTML = `<div class="muted-note">Sistema dos 150 Títulos não carregado.</div>`;
-      return;
-    }
+    const st = getStore();
+    if (!titApi) { bodyEl.innerHTML = `<div class="muted-note">Sistema dos 150 Títulos não carregado.</div>`; return; }
 
     const filtered = titApi.filterTitles({
       query: ui.titleQuery,
@@ -166,28 +672,15 @@
         </div>
       </div>
 
-      <!-- 4 FILTROS COMBINÁVEIS + BUSCA LIVRE -->
       <div class="shelf-controls-row">
         <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="🔍 Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
-        <select id="gm-tit-tier" name="gmTitleTier" aria-label="Filtrar patamar">
-          <option value="all">Todos Patamares</option>
-          ${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].icon} ${titApi.TIERS[k].name}</option>`).join("")}
-        </select>
-        <select id="gm-tit-nat" name="gmTitleNature" aria-label="Filtrar natureza">
-          <option value="all">Todas Naturezas</option>
-          ${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].icon} ${titApi.NATURES[k].label}</option>`).join("")}
-        </select>
-        <select id="gm-tit-sty" name="gmTitleStyle" aria-label="Filtrar estilo">
-          <option value="all">Todos Estilos (9)</option>
-          ${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].icon} ${titApi.STYLES[k].label}</option>`).join("")}
-        </select>
-        <select id="gm-tit-eff" name="gmTitleEffect" aria-label="Filtrar tipo de efeito">
-          <option value="all">Todos Efeitos (4)</option>
-          ${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].icon} ${titApi.EFFECT_TYPES[k].label}</option>`).join("")}
-        </select>
+        <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].icon} ${titApi.TIERS[k].name}</option>`).join("")}</select>
+        <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].icon} ${titApi.NATURES[k].label}</option>`).join("")}</select>
+        <select id="gm-tit-sty" name="gmTitleStyle"><option value="all">Todos Estilos (9)</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].icon} ${titApi.STYLES[k].label}</option>`).join("")}</select>
+        <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].icon} ${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
       </div>
 
-      <div class="card-grid" style="max-height:520px; overflow-y:auto;">
+      <div class="card-grid" style="max-height:540px; overflow-y:auto;">
         ${filtered.map((tObj) => {
           const tierM = titApi.TIERS[tObj.tier] || { name: tObj.tier, icon: "👑", badgeClass: "badge-gold", color: "#b58328" };
           const natM = titApi.NATURES[tObj.nature] || { label: tObj.nature, icon: "🟢", badgeClass: "badge-emerald" };
@@ -217,16 +710,7 @@
       </div>
     `;
 
-    const qInp = bodyEl.querySelector("#gm-tit-q");
-    if (qInp) {
-      qInp.oninput = (e) => {
-        const pos = e.target.selectionStart;
-        ui.titleQuery = e.target.value;
-        rootRender();
-        const re = global.document.querySelector("#gm-tit-q");
-        if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
-      };
-    }
+    bindSearchKeepFocus("#gm-tit-q", "titleQuery", rootRender);
     const bindSel = (id, key) => { const el = bodyEl.querySelector(id); if (el) el.onchange = (e) => { ui[key] = e.target.value; rootRender(); }; };
     bindSel("#gm-tit-tier", "titleTier");
     bindSel("#gm-tit-nat", "titleNature");
@@ -239,10 +723,10 @@
         if (!def || !prof) return;
         const res = titApi.grantTitle(def.id, { note: "Concedido no Hub do Mestre" }, prof);
         if (res.ok) {
+          if (st && typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
           playSfx("unlock");
           if (sh) sh.renderHeaderAndChrome();
-          const opp = (res.removedOpposites && res.removedOpposites.length) ? ` (removeu oposto: ${res.removedOpposites.join(", ")})` : "";
-          toast(`👑 Título <strong>${esc(def.name)}</strong> concedido a ${esc(prof.character.name)}!${opp}`);
+          toast(`👑 Título <strong>${esc(def.name)}</strong> concedido a ${esc(prof.character.name)}!`);
           rootRender();
         }
       };
@@ -261,26 +745,517 @@
     });
 
     bodyEl.querySelectorAll("[data-gm-qr-tit]").forEach((btn) => {
-      btn.onclick = () => {
-        const payload = titApi.buildTitleQrPayload(btn.dataset.gmQrTit, {});
-        if (payload) openQrPayloadModal(payload.title, payload);
-      };
+      btn.onclick = () => emitTitleQr(btn.dataset.gmQrTit);
     });
   }
 
-  /* --------------------------------------------------------------------------
-     4. ABA 2: BESTIÁRIO COMPLETO DO MESTRE + CRIADOR DE CRIATURAS CUSTOM
-     -------------------------------------------------------------------------- */
-  function renderBestiarioTab(prof, bodyEl, rootRender) {
-    const monApi = getMonsters();
+  function renderCampanhaTab(prof, bodyEl, rootRender) {
     const st = getStore();
-    if (!monApi || !st) { bodyEl.innerHTML = `<div class="muted-note">Bestiário não carregado.</div>`; return; }
+    const sh = getShell();
+    const inv = getInvApi();
+    const xpProg = (prof && typeof st.getXpProgress === "function") ? (st.getXpProgress(prof) || null) : null;
 
-    const camp = st.getCampaign();
-    if (!Array.isArray(camp.customCreatures)) camp.customCreatures = [];
-    const allMons = typeof monApi.getAll === "function" ? monApi.getAll(camp.customCreatures) : [];
+    const heroLvl = prof
+      ? (Number(xpProg && (xpProg.level != null ? xpProg.level : xpProg.currentLevel)) ||
+        (typeof st.getProfileTotalLevel === "function" ? st.getProfileTotalLevel(prof) : 1))
+      : 1;
+    const heroXp = prof
+      ? (Math.max(0, Number(
+          (xpProg && (xpProg.xp != null ? xpProg.xp : (xpProg.currentXp != null ? xpProg.currentXp : xpProg.totalXp))) ??
+          (prof.character && prof.character.xp) ?? 0
+        ) || 0))
+      : 0;
+    const heroCanAsc = Boolean(xpProg && (xpProg.canLevelUp || xpProg.readyToLevelUp || Number(xpProg.pendingLevels) > 0));
+
+    bodyEl.innerHTML = `
+      <div class="two-col-layout">
+        <div class="feature-card" style="border-left-color:var(--gold);">
+          <h3 style="margin-bottom:0.45rem;">⚙️ Regras Opcionais da Campanha</h3>
+          <div style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.6rem;">
+            ${CAMPAIGN_OPTIONAL_RULES.map((r) => {
+              const checked = getRuleVal(r.key, r.defaultVal);
+              return `
+                <label class="check-pill" for="gm-rule-${esc(r.key)}" style="align-items:flex-start; justify-content:flex-start; padding:0.4rem 0.55rem;" title="${esc(r.desc)}">
+                  <input type="checkbox" id="gm-rule-${esc(r.key)}" name="gmRule_${esc(r.key)}" data-gm-rule-key="${esc(r.key)}" ${checked ? "checked" : ""}>
+                  <div>
+                    <strong>${esc(r.label)}</strong>
+                    <div class="muted-note" style="font-size:0.74rem; font-weight:400;">${esc(r.desc)}</div>
+                  </div>
+                </label>`;
+            }).join("")}
+          </div>
+
+          <div class="inline-controls wrap" style="margin-top:0.45rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
+            <label for="gm-new-pin" class="inline-field">Novo PIN do Mestre:
+              <input type="password" id="gm-new-pin" name="gmNewPinCode" placeholder="Ex.: 4321" style="width:110px;">
+            </label>
+            <button type="button" id="btn-gm-save-pin" class="btn btn-gold btn-sm">🔐 Atualizar PIN</button>
+          </div>
+
+          <div class="inline-controls wrap" style="margin-top:0.6rem;">
+            <button type="button" id="btn-gm-goto-oficina" class="btn btn-ink btn-sm">🔨 Editor de NPCs (Oficina)</button>
+            <button type="button" id="btn-gm-goto-time" class="btn btn-ink btn-sm">⏳ Relógio da Campanha</button>
+            <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">📲 Abrir Emissor QR</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:0.65rem;">
+          <div class="feature-card" style="border-left-color:var(--emerald);">
+            <h3 style="margin-bottom:0.4rem;">🧙 Ações Rápidas no Herói Ativo</h3>
+            ${prof ? `
+              <div class="tag-list" style="margin-bottom:0.5rem;">
+                <span class="badge badge-gold">🧙 ${esc(prof.character.name)}</span>
+                <span class="badge badge-steel">Nv. ${heroLvl} • ${heroXp.toLocaleString("pt-BR")} XP</span>
+                ${heroCanAsc ? `<span class="badge badge-emerald">✨ Ascensão Pendente!</span>` : ""}
+              </div>
+
+              <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
+                <label for="gm-xp-amt" class="inline-field">XP:<input type="number" id="gm-xp-amt" name="gmGrantXp" value="300" min="1" style="width:86px;"></label>
+                <button type="button" id="btn-gm-give-xp" class="btn btn-emerald btn-sm">+ Somar XP</button>
+                <button type="button" id="btn-gm-give-milestone" class="btn btn-arcane btn-sm">🌟 +1 Marco</button>
+              </div>
+
+              <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
+                <label for="gm-po-amt" class="inline-field">PO:<input type="number" id="gm-po-amt" name="gmGrantPo" value="100" min="1" style="width:86px;"></label>
+                <button type="button" id="btn-gm-give-po" class="btn btn-gold btn-sm">+ Conceder PO</button>
+                <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">⭐ Dar Inspiração</button>
+              </div>
+
+              <div class="inline-controls wrap">
+                <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">💚 Curar 100% PV &amp; Limpar Condições</button>
+                <button type="button" id="btn-gm-recalc-bloom" class="btn btn-ink btn-sm">🌸 Reavaliar Desabrochar</button>
+              </div>` : `<p class="muted-note">Nenhum personagem selecionado no Capítulo 0.</p>`}
+          </div>
+
+          <div class="feature-card" style="border-left-color:var(--arcane);">
+            <h4 style="margin-bottom:0.35rem;">💾 Acervo Salvo da Campanha (v5.0 • Incluído no Backup .json)</h4>
+            <div class="tag-list">
+              <span class="badge badge-wax">🐉 Criaturas Homebrew: ${getCustomCreatures().length}</span>
+              <span class="badge badge-gold">🏪 Lojas Salvas: ${getSavedStores().length}</span>
+              <span class="badge badge-arcane">🗺️ Dungeons Salvas: ${getSavedDungeons().length}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    bodyEl.querySelectorAll("[data-gm-rule-key]").forEach((chk) => {
+      chk.onchange = () => {
+        setRuleVal(chk.dataset.gmRuleKey, chk.checked);
+        playSfx("click");
+        if (sh) sh.renderHeaderAndChrome();
+        toast(`⚙️ Regra <strong>${esc(chk.dataset.gmRuleKey)}</strong> ${chk.checked ? "ATIVADA" : "desativada"}.`);
+      };
+    });
+
+    bodyEl.querySelector("#btn-gm-save-pin").onclick = () => {
+      const val = bodyEl.querySelector("#gm-new-pin").value.trim();
+      if (val.length < 3) { toast("⚠️ Use um PIN com pelo menos 3 caracteres."); return; }
+      if (typeof st.setGmPin === "function") st.setGmPin(val);
+      bodyEl.querySelector("#gm-new-pin").value = "";
+      playSfx("unlock");
+      toast("🔐 PIN do Mestre atualizado com sucesso!");
+    };
+
+    bodyEl.querySelector("#btn-gm-goto-oficina").onclick = () => { if (sh) sh.switchView("view-oficina"); };
+    bodyEl.querySelector("#btn-gm-goto-time").onclick = () => { if (sh) sh.openTimeModal(); };
+    bodyEl.querySelector("#btn-gm-goto-qr").onclick = () => { ui.activeTab = "emissor_qr"; playSfx("click"); rootRender(); };
+
+    if (prof) {
+      bodyEl.querySelector("#btn-gm-give-xp").onclick = () => {
+        const amt = Math.max(1, parseInt(bodyEl.querySelector("#gm-xp-amt").value, 10) || 100);
+        if (typeof st.addXp === "function") {
+          const r = st.addXp(amt, "Concedido no Hub do Mestre", prof);
+          playSfx(r && r.progress && (r.progress.canLevelUp || r.progress.readyToLevelUp) ? "ascension" : "xp_gain");
+        }
+        if (sh) sh.renderHeaderAndChrome();
+        toast(`⭐ <strong>+${amt} XP</strong> concedidos a ${esc(prof.character.name)}!`);
+        rootRender();
+      };
+      bodyEl.querySelector("#btn-gm-give-milestone").onclick = () => {
+        if (typeof st.grantMilestoneLevel === "function") st.grantMilestoneLevel(1, "Marco de Nível (Hub do Mestre)", prof);
+        playSfx("ascension");
+        if (sh) sh.renderHeaderAndChrome();
+        toast(`🌟 <strong>+1 Marco de Nível</strong> concedido a ${esc(prof.character.name)}!`);
+        rootRender();
+      };
+      bodyEl.querySelector("#btn-gm-give-po").onclick = () => {
+        const amt = Math.max(1, parseInt(bodyEl.querySelector("#gm-po-amt").value, 10) || 50);
+        if (inv) inv.addCurrency({ po: amt }, prof);
+        playSfx("coin");
+        if (sh) sh.renderHeaderAndChrome();
+        toast(`💰 <strong>+${amt} PO</strong> entregues a ${esc(prof.character.name)}!`);
+      };
+      bodyEl.querySelector("#btn-gm-heal-full").onclick = () => {
+        const ch = prof.character;
+        const maxHp = Math.max(1, Number(ch.hpMax != null ? ch.hpMax : (ch.vitals && ch.vitals.hpMax)) || 10);
+        ch.hpMax = maxHp; ch.hpCurrent = maxHp; ch.exhaustion = 0; ch.conditions = []; ch.humanoidConditions = [];
+        if (!ch.vitals) ch.vitals = {};
+        ch.vitals.hpMax = maxHp; ch.vitals.hpCurrent = maxHp; ch.vitals.exhaustion = 0; ch.vitals.conditions = [];
+        if (typeof st.syncCharacterCompatibility === "function") st.syncCharacterCompatibility(prof);
+        st.save("mestre:heal-full");
+        if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "mestre:heal-full");
+        playSfx("heal");
+        if (sh) sh.renderHeaderAndChrome();
+        toast(`💚 <strong>${esc(ch.name)}</strong> restaurado (100% PV e condições limpas)!`);
+      };
+      bodyEl.querySelector("#btn-gm-insp-give").onclick = () => {
+        prof.character.inspiration = true;
+        if (!prof.character.vitals) prof.character.vitals = {};
+        prof.character.vitals.heroicInspiration = true;
+        st.save("mestre:give-insp");
+        playSfx("unlock");
+        if (sh) sh.renderHeaderAndChrome();
+        toast(`⭐ Inspiração Heroica concedida a ${esc(prof.character.name)}!`);
+      };
+      bodyEl.querySelector("#btn-gm-recalc-bloom").onclick = () => {
+        if (typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
+        playSfx("unlock");
+        if (sh) sh.renderHeaderAndChrome();
+        toast("🌸 Desabrochar Progressivo reavaliado.");
+      };
+    }
+  }
+
+  function renderEmissorQrTab(prof, bodyEl, rootRender) {
+    const qr = getQrApi();
+    const matApi = getMats();
+    const venApi = getVenenos();
+    const poisonsList = (venApi && Array.isArray(venApi.LIST)) ? venApi.LIST : [];
+    const exoticMats = (matApi && Array.isArray(matApi.LIST))
+      ? matApi.LIST.filter((m) => !["D", "C"].includes(m.tier))
+      : [];
+
+    const qrModes = [
+      { id: "xpml",   label: "⭐ XP / Marco (XPML)" },
+      { id: "loot",   label: "💰 Tesouro (LOOT)" },
+      { id: "note",   label: "📜 Carta / Pista (NOTE)" },
+      { id: "cont",   label: "📌 Contrato (CONT)" },
+      { id: "unlk",   label: "🔓 Desbloqueio (UNLK)" },
+      { id: "poison", label: "🧪 Fórmula Veneno" }
+    ];
+
+    let formHtml = "";
+    if (ui.qrSubMode === "xpml") {
+      formHtml = `
+        <div class="feature-card" style="border-left-color:var(--gold);">
+          <h4>⭐ Emitir XP e/ou Marco de Nível (<code>LA4:XPML</code>)</h4>
+          <div class="field-pair" style="margin-top:0.35rem;">
+            <label for="qr-xp-val">Experiência (+XP)<input type="number" id="qr-xp-val" min="0" value="450"></label>
+            <label for="qr-ml-val">Marcos de Nível (+Marco)<input type="number" id="qr-ml-val" min="0" max="5" value="0"></label>
+          </div>
+          <label for="qr-xp-reason" class="mini-label" style="display:block; margin-top:0.45rem;">Motivo / Feito da Sessão
+            <input type="text" id="qr-xp-reason" placeholder="Ex.: Vitória na Cripta do Alvorecer" style="width:100%; margin-top:0.2rem;">
+          </label>
+          <div style="text-align:right; margin-top:0.65rem;">
+            <button type="button" id="btn-qr-emit-xpml" class="btn btn-gold">📷 Gerar QR de XP / Marco</button>
+          </div>
+        </div>`;
+    } else if (ui.qrSubMode === "loot") {
+      formHtml = `
+        <div class="feature-card" style="border-left-color:var(--emerald);">
+          <h4>💰 Emitir Tesouro, Moedas ou Item (<code>LA4:LOOT</code>)</h4>
+          <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); margin-top:0.4rem;">
+            <label for="qr-lt-pl">PL<input type="number" id="qr-lt-pl" min="0" value="0"></label>
+            <label for="qr-lt-po">PO<input type="number" id="qr-lt-po" min="0" value="50"></label>
+            <label for="qr-lt-pe">PE<input type="number" id="qr-lt-pe" min="0" value="0"></label>
+            <label for="qr-lt-pp">PP<input type="number" id="qr-lt-pp" min="0" value="0"></label>
+            <label for="qr-lt-pc">PC<input type="number" id="qr-lt-pc" min="0" value="0"></label>
+          </div>
+          <div class="field-pair" style="margin-top:0.5rem;">
+            <label for="qr-lt-item">Item Opcional (Nome)<input type="text" id="qr-lt-item" placeholder="Ex.: Poção de Cura Maior"></label>
+            <div class="inline-controls">
+              <label for="qr-lt-qty" class="mini-label">Qtd.<input type="number" id="qr-lt-qty" min="1" value="1" style="width:64px;"></label>
+              <label for="qr-lt-val" class="mini-label">Valor (po)<input type="number" id="qr-lt-val" min="0" value="50" style="width:82px;"></label>
+            </div>
+          </div>
+          <label for="qr-lt-desc" class="mini-label" style="display:block; margin-top:0.45rem;">Descrição / Origem
+            <input type="text" id="qr-lt-desc" placeholder="Efeito, notas ou local do achado..." style="width:100%; margin-top:0.2rem;">
+          </label>
+          <div style="text-align:right; margin-top:0.65rem;">
+            <button type="button" id="btn-qr-emit-loot" class="btn btn-emerald">📷 Gerar QR de Tesouro</button>
+          </div>
+        </div>`;
+    } else if (ui.qrSubMode === "note") {
+      formHtml = `
+        <div class="feature-card" style="border-left-color:var(--steel);">
+          <h4>📜 Emitir Carta, Pergaminho ou Pista (<code>LA4:NOTE</code>)</h4>
+          <div class="field-pair" style="margin-top:0.35rem;">
+            <label for="qr-nt-title">Título *<input type="text" id="qr-nt-title" placeholder="Ex.: Carta Selada da Guilda"></label>
+            <label for="qr-nt-author">Remetente<input type="text" id="qr-nt-author" placeholder="Ex.: Informante Desconhecido"></label>
+          </div>
+          <label for="qr-nt-body" class="mini-label" style="display:block; margin-top:0.45rem;">Texto da Carta *
+            <textarea id="qr-nt-body" rows="4" style="width:100%; margin-top:0.2rem;"></textarea>
+          </label>
+          <div style="text-align:right; margin-top:0.65rem;">
+            <button type="button" id="btn-qr-emit-note" class="btn btn-gold">📷 Gerar QR de Carta</button>
+          </div>
+        </div>`;
+    } else if (ui.qrSubMode === "cont") {
+      formHtml = `
+        <div class="feature-card" style="border-left-color:var(--wax);">
+          <h4>📌 Emitir Contrato / Missão (<code>LA4:CONT</code>)</h4>
+          <div class="field-pair" style="margin-top:0.35rem;">
+            <label for="qr-ct-title">Título do Contrato *<input type="text" id="qr-ct-title" placeholder="Ex.: Caça ao Grifo da Serra"></label>
+            <label for="qr-ct-reward">Recompensa<input type="text" id="qr-ct-reward" placeholder="Ex.: 250 PO + 1 Orbe Incomum"></label>
+          </div>
+          <label for="qr-ct-body" class="mini-label" style="display:block; margin-top:0.45rem;">Detalhes &amp; Condições
+            <textarea id="qr-ct-body" rows="3" style="width:100%; margin-top:0.2rem;"></textarea>
+          </label>
+          <div style="text-align:right; margin-top:0.65rem;">
+            <button type="button" id="btn-qr-emit-cont" class="btn btn-wax">📷 Gerar QR de Contrato</button>
+          </div>
+        </div>`;
+    } else if (ui.qrSubMode === "unlk") {
+      formHtml = `
+        <div class="feature-card" style="border-left-color:var(--arcane);">
+          <h4>🔓 Emitir Desbloqueio Narrativo (<code>LA4:UNLK</code>)</h4>
+          <div class="field-pair">
+            <label for="qr-ul-mat">Material Exótico (${exoticMats.length})
+              <select id="qr-ul-mat">${exoticMats.map((m) => `<option value="${esc(m.id)}">[T${esc(m.tier)}] ${esc(m.name)} (${esc(m.family)})</option>`).join("")}</select>
+            </label>
+            <div style="display:flex; align-items:flex-end;">
+              <button type="button" id="btn-qr-emit-unlk-mat" class="btn btn-arcane full-width">📷 QR Desbloquear Material</button>
+            </div>
+          </div>
+          <div class="field-pair" style="margin-top:0.65rem; padding-top:0.5rem; border-top:1px dashed var(--border);">
+            <label for="qr-ul-codex">Capítulo do Códex
+              <select id="qr-ul-codex">
+                <option value="reliquias">✨ Capítulo: Relíquias Evoluíveis</option>
+                <option value="bancadas">🌿 Capítulo: As 6 Bancadas &amp; Venenos</option>
+                <option value="titulos">👑 Capítulo: Sistema de Títulos</option>
+                <option value="combate">⚔️ Capítulo: Combate Tático &amp; Críticos</option>
+              </select>
+            </label>
+            <div style="display:flex; align-items:flex-end;">
+              <button type="button" id="btn-qr-emit-unlk-cdx" class="btn btn-gold full-width">📷 QR Desbloquear Capítulo</button>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      formHtml = `
+        <div class="feature-card" style="border-left-color:var(--arcane);">
+          <h4>🧪 Gerar Pergaminho QR de Fórmula de Veneno (${poisonsList.length})</h4>
+          <div class="inline-controls wrap" style="margin-top:0.4rem;">
+            <select id="gm-ven-qr-sel" style="flex:1;">
+              ${poisonsList.map((v) => `<option value="${esc(v.id)}" ${ui.selectedPoisonQrId === v.id ? "selected" : ""}>${v.isIllegal ? "⚠️ [ILEGAL] " : ""}${esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
+            </select>
+            <button type="button" id="btn-gm-ven-qr" class="btn btn-arcane btn-sm">📲 Gerar Pergaminho QR</button>
+          </div>
+        </div>`;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="segmented wrap" style="margin-bottom:0.65rem;">
+        ${qrModes.map((m) => `<button type="button" class="seg-btn ${ui.qrSubMode === m.id ? "active" : ""}" data-gm-qrm="${m.id}">${m.label}</button>`).join("")}
+      </div>
+      ${formHtml}
+    `;
+
+    bodyEl.querySelectorAll("[data-gm-qrm]").forEach((b) => {
+      b.onclick = () => { ui.qrSubMode = b.dataset.gmQrm; playSfx("click"); rootRender(); };
+    });
+
+    const btnXp = bodyEl.querySelector("#btn-qr-emit-xpml");
+    if (btnXp) btnXp.onclick = () => {
+      const xp = Math.max(0, parseInt(bodyEl.querySelector("#qr-xp-val").value, 10) || 0);
+      const ml = Math.max(0, parseInt(bodyEl.querySelector("#qr-ml-val").value, 10) || 0);
+      const reason = bodyEl.querySelector("#qr-xp-reason").value.trim() || "Recompensa da Sessão";
+      if (xp <= 0 && ml <= 0) { toast("⚠️ Informe XP ou Marco."); return; }
+      const raw = (qr && typeof qr.buildXpMilestonePacket === "function")
+        ? qr.buildXpMilestonePacket({ xp, milestones: ml, reason })
+        : encodeGenericLa4("XPML", { xp, milestones: ml, reason });
+      showEncodedQr("XPML", raw, `⭐ ${xp ? `+${xp} XP` : ""}${xp && ml ? " & " : ""}${ml ? `+${ml} Marco(s)` : ""}`, reason);
+    };
+
+    const btnLoot = bodyEl.querySelector("#btn-qr-emit-loot");
+    if (btnLoot) btnLoot.onclick = () => {
+      const coins = {
+        pl: Math.max(0, parseInt(bodyEl.querySelector("#qr-lt-pl").value, 10) || 0),
+        po: Math.max(0, parseInt(bodyEl.querySelector("#qr-lt-po").value, 10) || 0),
+        pe: Math.max(0, parseInt(bodyEl.querySelector("#qr-lt-pe").value, 10) || 0),
+        pp: Math.max(0, parseInt(bodyEl.querySelector("#qr-lt-pp").value, 10) || 0),
+        pc: Math.max(0, parseInt(bodyEl.querySelector("#qr-lt-pc").value, 10) || 0)
+      };
+      const hasCoins = Object.values(coins).some((v) => v > 0);
+      const itemName = bodyEl.querySelector("#qr-lt-item").value.trim();
+      const items = itemName ? [{
+        name: itemName, category: "quest",
+        qty: Math.max(1, parseInt(bodyEl.querySelector("#qr-lt-qty").value, 10) || 1),
+        valuePo: Math.max(0, Number(bodyEl.querySelector("#qr-lt-val").value) || 0),
+        weightKg: 0.5, desc: bodyEl.querySelector("#qr-lt-desc").value.trim()
+      }] : [];
+      if (!hasCoins && !items.length) { toast("⚠️ Informe moedas e/ou um item."); return; }
+      emitLootQr({ coins: hasCoins ? coins : null, items, note: bodyEl.querySelector("#qr-lt-desc").value.trim() || "Tesouro da Aventura" });
+    };
+
+    const btnNote = bodyEl.querySelector("#btn-qr-emit-note");
+    if (btnNote) btnNote.onclick = () => {
+      const title = bodyEl.querySelector("#qr-nt-title").value.trim();
+      const author = bodyEl.querySelector("#qr-nt-author").value.trim() || "Mestre";
+      const text = bodyEl.querySelector("#qr-nt-body").value.trim();
+      if (!title && !text) { toast("⚠️ Escreva um título ou texto."); return; }
+      const raw = (qr && typeof qr.buildNotePacket === "function")
+        ? qr.buildNotePacket({ title: title || "Pergaminho", author, body: text })
+        : encodeGenericLa4("NOTE", { title: title || "Pergaminho", author, body: text });
+      showEncodedQr("NOTE", raw, `📜 ${title || "Carta"}`, `Remetente: ${author}`);
+    };
+
+    const btnCont = bodyEl.querySelector("#btn-qr-emit-cont");
+    if (btnCont) btnCont.onclick = () => {
+      const title = bodyEl.querySelector("#qr-ct-title").value.trim();
+      const reward = bodyEl.querySelector("#qr-ct-reward").value.trim();
+      const text = bodyEl.querySelector("#qr-ct-body").value.trim();
+      if (!title) { toast("⚠️ Informe o título do contrato."); return; }
+      const raw = (qr && typeof qr.buildContractPacket === "function")
+        ? qr.buildContractPacket({ title, reward, body: text })
+        : encodeGenericLa4("CONT", { title, reward, body: text });
+      showEncodedQr("CONT", raw, `📌 Contrato: ${title}`, reward ? `Recompensa: ${reward}` : "Contrato oficial");
+    };
+
+    const btnUnlkMat = bodyEl.querySelector("#btn-qr-emit-unlk-mat");
+    if (btnUnlkMat) btnUnlkMat.onclick = () => {
+      const mid = bodyEl.querySelector("#qr-ul-mat").value;
+      const mObj = exoticMats.find((x) => x.id === mid);
+      if (mid) emitUnlockQr("material", mid, mObj ? `${mObj.name} (Tier ${mObj.tier})` : mid);
+    };
+
+    const btnUnlkCdx = bodyEl.querySelector("#btn-qr-emit-unlk-cdx");
+    if (btnUnlkCdx) btnUnlkCdx.onclick = () => {
+      const sel = bodyEl.querySelector("#qr-ul-codex");
+      emitUnlockQr("codex", sel.value, sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : sel.value);
+    };
+
+    const vSel = bodyEl.querySelector("#gm-ven-qr-sel");
+    if (vSel) vSel.onchange = (e) => { ui.selectedPoisonQrId = e.target.value; };
+    const vBtn = bodyEl.querySelector("#btn-gm-ven-qr");
+    if (vBtn && venApi) vBtn.onclick = () => {
+      const payload = typeof venApi.buildFormulaQrPayload === "function"
+        ? venApi.buildFormulaQrPayload(ui.selectedPoisonQrId)
+        : { kind: "receita_veneno", poisonId: ui.selectedPoisonQrId, title: `Fórmula: ${ui.selectedPoisonQrId}` };
+      if (payload) openQrPayloadModal(payload.title || "Pergaminho de Fórmula", payload, "UNLK");
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     6. FALLBACKS SEGUROS PARA AS ABAS MODULARES v5.0 (ANTES DOS LOTES 2–6)
+     -------------------------------------------------------------------------- */
+  function renderFallbackItensDmgTab(prof, bodyEl, rootRender) {
+    const dmgApi = getDmgItems();
+    const list = (dmgApi && (Array.isArray(dmgApi.LIST) ? dmgApi.LIST : (Array.isArray(dmgApi.ITEMS) ? dmgApi.ITEMS : []))) || [];
+    const q = norm(ui.dmgQuery);
+
+    const filtered = list.filter((it) => {
+      if (ui.dmgRarity !== "all" && norm(it.rarity || it.raridade) !== norm(ui.dmgRarity)) return false;
+      if (q && !norm(`${it.name || it.nome} ${it.enName || ""} ${it.effect || it.desc || ""} ${it.itemType || ""}`).includes(q)) return false;
+      return true;
+    });
+
+    if (filtered.length && (!ui.selectedDmgId || !filtered.some((x) => x.id === ui.selectedDmgId))) {
+      ui.selectedDmgId = filtered[0].id;
+    }
+    const sel = filtered.find((x) => x.id === ui.selectedDmgId) || null;
+
+    const buildDetailHtml = (it) => {
+      const name = it.name || it.nome || "Item Mágico";
+      const rar = it.rarity || it.raridade || "Incomum";
+      const rangeLbl = getRarityPriceRange(rar, Boolean(it.isConsumable));
+      return `
+        <div class="gm-stat-panel">
+          <div class="box-header" style="margin-bottom:0.35rem;">
+            <div>
+              <h3>✨ ${esc(name)}</h3>
+              ${it.enName ? `<div class="muted-note" style="font-size:0.77rem;"><em>${esc(it.enName)}</em></div>` : ""}
+            </div>
+            <div class="inline-controls">
+              <span class="badge ${getRarityBadgeClass(rar)}">${esc(rar)}</span>
+              <button type="button" class="btn btn-ink btn-sm" data-gm-exp-dmg="1" title="Expandir em janela ampla">⛶ Expandir</button>
+            </div>
+          </div>
+          <div class="tag-list" style="margin-bottom:0.5rem;">
+            <span class="tag-chip">${esc(it.itemType || "Item Mágico")}</span>
+            <span class="badge badge-gold">💰 Faixa: ${esc(rangeLbl)}</span>
+            <span class="tag-chip">⚖️ ${Number(it.weightKg) || 0.5} kg</span>
+            ${it.attunement ? `<span class="badge badge-arcane">🔮 ${esc(it.attunementNote || "Requer Sintonização")}</span>` : ""}
+            ${it.cursed ? `<span class="badge badge-wax">☠️ Amaldiçoado</span>` : ""}
+          </div>
+          <p style="font-size:0.86rem; line-height:1.5; margin:0 0 0.5rem;">${esc(it.effect || it.desc || "")}</p>
+          ${it.surfaceDesc ? `
+            <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.5rem;">
+              <strong>👁️ Descrição Zero-Spoiler (antes de Identificar):</strong>
+              <div style="font-size:0.8rem; margin-top:0.15rem;"><em>${esc(it.unidentifiedName || "")}</em> — ${esc(it.surfaceDesc)}</div>
+            </div>` : ""}
+          <div class="inline-controls wrap" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-ink btn-sm" data-gm-qr-dmg-sel="1">📷 Emitir QR</button>
+            ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-gm-give-dmg-sel="1">🎁 Entregar a ${esc(prof.character.name)}</button>` : ""}
+          </div>
+        </div>`;
+    };
+
+    bodyEl.innerHTML = `
+      <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
+        <strong>✨ Itens Mágicos DMG 2024 corrigidos (${list.length} itens carregados)</strong>
+        <span class="muted-note"> — No <strong>Lote 2</strong> esta aba passa a unificar 100% de todos os itens do app (Armas, Armaduras, Mundanos, Materiais, Venenos, Poções, Bombas e Tesouros).</span>
+      </div>
+
+      <div class="gm-split-layout">
+        <div class="gm-list-col">
+          <div class="shelf-controls-row">
+            <input type="text" id="gm-dmg-q" placeholder="🔍 Filtrar itens (${list.length})..." value="${esc(ui.dmgQuery)}">
+            <select id="gm-dmg-rar">
+              <option value="all">Raridades</option>
+              ${["Comum", "Incomum", "Raro", "Muito Raro", "Lendário", "Artefato"].map((r) => `<option value="${r}" ${ui.dmgRarity === r ? "selected" : ""}>${r}</option>`).join("")}
+            </select>
+          </div>
+          <div class="gm-list-scroll">
+            ${filtered.map((it) => `
+              <button type="button" class="gm-list-item ${sel && sel.id === it.id ? "active" : ""}" data-gm-dmg-pick="${esc(it.id)}">
+                <span><strong>${esc(it.name || it.nome)}</strong><br><small class="muted-note">${esc(it.itemType || "")}</small></span>
+                <span class="badge ${getRarityBadgeClass(it.rarity)}">${esc(it.rarity)}</span>
+              </button>`).join("") || `<div class="muted-note">Nenhum item encontrado.</div>`}
+          </div>
+        </div>
+        <div class="gm-detail-col">
+          ${sel ? buildDetailHtml(sel) : `<div class="muted-note">Selecione um item à esquerda.</div>`}
+        </div>
+      </div>`;
+
+    bindSearchKeepFocus("#gm-dmg-q", "dmgQuery", rootRender);
+    const dr = bodyEl.querySelector("#gm-dmg-rar");
+    if (dr) dr.onchange = (e) => { ui.dmgRarity = e.target.value; rootRender(); };
+    bodyEl.querySelectorAll("[data-gm-dmg-pick]").forEach((b) => {
+      b.onclick = () => { ui.selectedDmgId = b.dataset.gmDmgPick; playSfx("click"); rootRender(); };
+    });
+
+    if (sel) {
+      const bindDetailActions = (scope) => {
+        const bGive = scope.querySelector("[data-gm-give-dmg-sel]");
+        if (bGive) bGive.onclick = () => deliverItemToActiveHero({
+          name: sel.name, category: "quest", qty: 1, weightKg: sel.weightKg, valuePo: 0,
+          desc: `[${sel.rarity}] ${sel.effect || sel.desc || ""}`
+        }, prof);
+        const bQr = scope.querySelector("[data-gm-qr-dmg-sel]");
+        if (bQr) bQr.onclick = () => emitItemQr({
+          name: sel.name, category: "quest", qty: 1, weightKg: sel.weightKg, valuePo: 0,
+          desc: `[${sel.rarity}] ${sel.effect || sel.desc || ""}`, sourceLabel: `Item Mágico (${sel.rarity})`
+        });
+        const bExp = scope.querySelector("[data-gm-exp-dmg]");
+        if (bExp) bExp.onclick = () => openExpandedModal(`✨ ${sel.name}`, buildDetailHtml(sel), (mBody) => {
+          const innerExp = mBody.querySelector("[data-gm-exp-dmg]");
+          if (innerExp) innerExp.remove();
+          bindDetailActions(mBody);
+        });
+      };
+      bindDetailActions(bodyEl);
+    }
+  }
+
+  function renderFallbackBestiarioTab(prof, bodyEl, rootRender) {
+    const monApi = getMonsters();
+    if (!monApi) { bodyEl.innerHTML = `<div class="muted-note">Bestiário não carregado.</div>`; return; }
+
+    const allMons = typeof monApi.getAll === "function" ? monApi.getAll(getCustomCreatures()) : [];
     const q = norm(ui.monQuery);
-
     const filtered = allMons.filter((m) => {
       if (ui.monCrFilter !== "all") {
         const crN = parseFloat(String(m.cr || "0").replace("1/8", "0.125").replace("1/4", "0.25").replace("1/2", "0.5")) || 0;
@@ -289,7 +1264,7 @@
         if (ui.monCrFilter === "11_16" && (crN < 11 || crN > 16)) return false;
         if (ui.monCrFilter === "17_30" && crN < 17) return false;
       }
-      if (q && !norm(`${m.name} ${m.type} ${m.cr} ${m.size}`).includes(q)) return false;
+      if (q && !norm(`${m.name} ${m.en || ""} ${m.type} ${m.cr} ${m.size}`).includes(q)) return false;
       return true;
     });
 
@@ -299,309 +1274,94 @@
     const sel = filtered.find((m) => m.id === ui.selectedMonId) || null;
 
     bodyEl.innerHTML = `
-      <div class="two-col-layout">
-        <div>
+      <div class="gm-split-layout">
+        <div class="gm-list-col">
           <div class="shelf-controls-row">
-            <input type="text" id="gm-mon-q" name="gmMonsterSearch" placeholder="🔍 Filtrar Bestiário Completo (${allMons.length})..." value="${esc(ui.monQuery)}">
-            <select id="gm-mon-cr" name="gmMonsterCrFilter" aria-label="Filtrar ND">
-              <option value="all">Todos NDs</option>
+            <input type="text" id="gm-mon-q" placeholder="🔍 Filtrar Bestiário (${allMons.length})..." value="${esc(ui.monQuery)}">
+            <select id="gm-mon-cr">
+              <option value="all">NDs</option>
               <option value="0_4" ${ui.monCrFilter === "0_4" ? "selected" : ""}>ND 0–4</option>
               <option value="5_10" ${ui.monCrFilter === "5_10" ? "selected" : ""}>ND 5–10</option>
               <option value="11_16" ${ui.monCrFilter === "11_16" ? "selected" : ""}>ND 11–16</option>
               <option value="17_30" ${ui.monCrFilter === "17_30" ? "selected" : ""}>ND 17–30</option>
             </select>
           </div>
-          <div style="max-height:390px; overflow-y:auto; display:flex; flex-direction:column; gap:0.3rem;">
-            ${filtered.slice(0, 100).map((m) => `
-              <button type="button" class="vault-item" style="cursor:pointer; margin:0; border-color:${sel && sel.id === m.id ? "var(--wax)" : "var(--border)"};" data-gm-mon="${esc(m.id)}">
-                <span><strong>${esc(m.name)}</strong> <small class="muted-note">(${esc(m.type)})</small></span>
+          <div class="gm-list-scroll">
+            ${filtered.slice(0, 150).map((m) => `
+              <button type="button" class="gm-list-item ${sel && sel.id === m.id ? "active" : ""}" data-gm-mon="${esc(m.id)}">
+                <span><strong>${esc(m.name)}</strong><br><small class="muted-note">${esc(m.type)}</small></span>
                 <span class="badge badge-wax">ND ${esc(m.cr)}</span>
               </button>`).join("")}
           </div>
         </div>
-
-        <div style="display:flex; flex-direction:column; gap:0.65rem;">
+        <div class="gm-detail-col">
           ${sel ? `
-            <div class="feature-card" style="border-left-color:var(--wax);">
-              <div class="box-header" style="margin-bottom:0.2rem;">
+            <div class="gm-stat-panel">
+              <div class="box-header" style="margin-bottom:0.25rem;">
                 <h3>🐉 ${esc(sel.name)}</h3>
                 <span class="badge badge-wax">ND ${esc(sel.cr)}</span>
               </div>
-              <div class="tag-list" style="margin-bottom:0.35rem;">
+              <div class="tag-list" style="margin-bottom:0.4rem;">
                 <span class="badge badge-steel">🛡️ CA ${sel.ac}</span>
                 <span class="badge badge-emerald">❤️ PV ${sel.hp}</span>
                 <span class="badge badge-ink">🧭 ${esc(sel.speed)}</span>
                 <span class="tag-chip">${esc(sel.size)} • ${esc(sel.type)}</span>
               </div>
-              ${(sel.traits || []).map((tr) => `<div style="font-size:0.79rem; margin-top:0.15rem;"><strong>${esc(tr.name)}:</strong> ${esc(tr.desc)}</div>`).join("")}
-              ${(sel.actions || []).map((a) => `<div style="font-size:0.79rem; margin-top:0.2rem;"><strong>⚔️ ${esc(a.name)}:</strong> ${esc(a.desc)}</div>`).join("")}
+              ${(sel.traits || []).map((tr) => `<div style="font-size:0.8rem; margin-top:0.15rem;"><strong>${esc(tr.name)}:</strong> ${esc(tr.desc)}</div>`).join("")}
+              ${(sel.actions || []).map((a) => `<div style="font-size:0.8rem; margin-top:0.2rem;"><strong>⚔️ ${esc(a.name)}:</strong> ${esc(a.desc)}</div>`).join("")}
+              <div class="inline-controls wrap" style="margin-top:0.5rem; justify-content:flex-end;">
+                <button type="button" id="btn-gm-mon-qr-comp" class="btn btn-gold btn-sm">📲 Conceder Companheiro (QR)</button>
+              </div>
             </div>` : ""}
-
-          <!-- CRIADOR RÁPIDO DE CRIATURA CUSTOMIZADA -->
-          <div class="feature-card" style="border-left-color:var(--gold);">
-            <h4 style="margin-bottom:0.35rem;">✨ Criar Monstro / NPC Customizado</h4>
-            <div class="field-pair">
-              <label for="gm-cm-name">Nome *<input type="text" id="gm-cm-name" name="gmCustomMonName" placeholder="Ex.: Guardião da Cripta"></label>
-              <label for="gm-cm-type">Tipo<input type="text" id="gm-cm-type" name="gmCustomMonType" value="Monstruosidade"></label>
-            </div>
-            <div class="three-col-layout" style="margin-top:0.35rem;">
-              <label for="gm-cm-cr" class="mini-label">ND<input type="text" id="gm-cm-cr" name="gmCustomMonCr" value="3" style="width:100%;"></label>
-              <label for="gm-cm-ac" class="mini-label">CA<input type="number" id="gm-cm-ac" name="gmCustomMonAc" value="15" style="width:100%;"></label>
-              <label for="gm-cm-hp" class="mini-label">PV<input type="number" id="gm-cm-hp" name="gmCustomMonHp" value="58" style="width:100%;"></label>
-            </div>
-            <div class="field-pair" style="margin-top:0.35rem;">
-              <label for="gm-cm-atk">Ataque Principal (Nome)<input type="text" id="gm-cm-atk" name="gmCustomMonAtk" value="Golpe Brutal"></label>
-              <label for="gm-cm-dmg">Dano (ex.: 2d6+4)<input type="text" id="gm-cm-dmg" name="gmCustomMonDmg" value="2d6+4"></label>
-            </div>
-            <button type="button" id="btn-gm-cm-add" class="btn btn-gold btn-sm" style="margin-top:0.45rem;">+ Adicionar ao Bestiário &amp; Arena</button>
-          </div>
         </div>
       </div>`;
 
-    const mq = bodyEl.querySelector("#gm-mon-q");
-    if (mq) mq.oninput = (e) => { ui.monQuery = e.target.value; rootRender(); };
+    bindSearchKeepFocus("#gm-mon-q", "monQuery", rootRender);
     const mc = bodyEl.querySelector("#gm-mon-cr");
     if (mc) mc.onchange = (e) => { ui.monCrFilter = e.target.value; rootRender(); };
     bodyEl.querySelectorAll("[data-gm-mon]").forEach((b) => {
       b.onclick = () => { ui.selectedMonId = b.dataset.gmMon; playSfx("click"); rootRender(); };
     });
-
-    bodyEl.querySelector("#btn-gm-cm-add").onclick = () => {
-      const name = bodyEl.querySelector("#gm-cm-name").value.trim();
-      if (!name) { toast("⚠️ Informe o nome da criatura."); return; }
-      const cr = bodyEl.querySelector("#gm-cm-cr").value.trim() || "1";
-      const ac = Math.max(1, parseInt(bodyEl.querySelector("#gm-cm-ac").value, 10) || 12);
-      const hp = Math.max(1, parseInt(bodyEl.querySelector("#gm-cm-hp").value, 10) || 30);
-      const atkName = bodyEl.querySelector("#gm-cm-atk").value.trim() || "Ataque";
-      const dmg = bodyEl.querySelector("#gm-cm-dmg").value.trim() || "1d8+3";
-
-      const novo = {
-        id: `custom_mon_${Date.now()}`,
-        name,
-        size: "Médio",
-        type: bodyEl.querySelector("#gm-cm-type").value.trim() || "Monstruosidade",
-        cr,
-        ac,
-        hp,
-        speed: "9 m",
-        attrs: { FOR: 16, DES: 12, CON: 14, INT: 10, SAB: 12, CAR: 10 },
-        senses: "Visão no Escuro 18 m",
-        languages: "Comum",
-        tags: [],
-        traits: [],
-        actions: [{ name: atkName, atkBonus: 5, dmg, dmgType: "Cortante", desc: `+5 para acertar, alcance 1,5 m. Acerto: ${dmg}.` }]
-      };
-      camp.customCreatures.unshift(novo);
-      ui.selectedMonId = novo.id;
-      st.save("mestre:custom-creature");
-      playSfx("unlock");
-      toast(`🐉 Criatura <strong>${esc(name)}</strong> criada no Bestiário e liberada na Arena 2D!`);
-      rootRender();
-    };
+    const btnQrComp = bodyEl.querySelector("#btn-gm-mon-qr-comp");
+    if (btnQrComp && sel) btnQrComp.onclick = () => emitUnlockQr("companion", sel.id, sel.name);
   }
 
-  /* --------------------------------------------------------------------------
-     5. ABA 3: REGRAS DA CAMPANHA, AÇÕES DE MESA & QR DE FÓRMULAS
-     -------------------------------------------------------------------------- */
-  function renderCampanhaTab(prof, bodyEl, rootRender) {
-    const st = getStore();
-    const sh = getShell();
-    const inv = getInvApi();
-    const venApi = getVenenos();
-    const highLoot = typeof st.isRuleEnabled === "function" ? st.isRuleEnabled("highLoot") : true;
-    const poisonsList = (venApi && Array.isArray(venApi.LIST)) ? venApi.LIST : [];
-
+  function renderPendingLoteBox(title, loteInfo, bodyEl) {
     bodyEl.innerHTML = `
-      <div class="two-col-layout">
-        <div class="feature-card" style="border-left-color:var(--gold);">
-          <h3 style="margin-bottom:0.4rem;">⚙️ Regras &amp; Segurança da Mesa</h3>
-          <label class="check-pill" for="gm-rule-highloot" style="margin-bottom:0.5rem;">
-            <input type="checkbox" id="gm-rule-highloot" name="gmRuleHighLoot" ${highLoot ? "checked" : ""}>
-            <span>⚡ Modo High Loot (desativa +1 Atributo nos Graus II e IV das Relíquias)</span>
-          </label>
-
-          <div class="inline-controls wrap" style="margin-top:0.45rem;">
-            <label for="gm-new-pin" class="inline-field">Novo PIN do Mestre:
-              <input type="password" id="gm-new-pin" name="gmNewPinCode" placeholder="Ex.: 4321" style="width:110px;">
-            </label>
-            <button type="button" id="btn-gm-save-pin" class="btn btn-gold btn-sm">🔐 Atualizar PIN</button>
-          </div>
-
-          <div class="inline-controls wrap" style="margin-top:0.65rem;">
-            <button type="button" id="btn-gm-goto-oficina" class="btn btn-ink btn-sm">🔨 Abrir Editor de NPCs na Oficina</button>
-            <button type="button" id="btn-gm-goto-time" class="btn btn-ink btn-sm">⏳ Controlar Relógio da Campanha</button>
-          </div>
-        </div>
-
-        <div class="feature-card" style="border-left-color:var(--emerald);">
-          <h3 style="margin-bottom:0.4rem;">🧙 Ações Rápidas no Herói Ativo</h3>
-          ${prof ? `
-            <p class="muted-note" style="margin-bottom:0.45rem;">Alvo: <strong>${esc(prof.character.name)}</strong></p>
-            <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
-              <label for="gm-xp-amt" class="inline-field">XP:<input type="number" id="gm-xp-amt" name="gmGrantXp" value="300" min="1" style="width:86px;"></label>
-              <button type="button" id="btn-gm-give-xp" class="btn btn-emerald btn-sm">+ Conceder XP</button>
-              <label for="gm-po-amt" class="inline-field">PO:<input type="number" id="gm-po-amt" name="gmGrantPo" value="100" min="1" style="width:86px;"></label>
-              <button type="button" id="btn-gm-give-po" class="btn btn-gold btn-sm">+ Conceder PO</button>
-            </div>
-            <div class="inline-controls wrap">
-              <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">💚 Curar 100% PV &amp; Zerar Exaustão</button>
-              <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">⭐ Dar Inspiração Heroica</button>
-            </div>` : `<p class="muted-note">Nenhum personagem selecionado no Capítulo 0.</p>`}
-        </div>
-      </div>
-
-      ${poisonsList.length ? `
-        <div class="feature-card" style="border-left-color:var(--arcane); margin-top:0.65rem;">
-          <h4 style="margin-bottom:0.35rem;">📲 Gerar Pergaminho QR de Fórmula de Veneno (Mesa Presencial)</h4>
-          <div class="inline-controls wrap">
-            <select id="gm-ven-qr-sel" name="gmPoisonQrSelect" style="flex:1;">
-              ${poisonsList.map((v) => `<option value="${esc(v.id)}" ${ui.selectedPoisonQrId === v.id ? "selected" : ""}>${v.isIllegal ? "⚠️ [ILEGAL] " : ""}${esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
-            </select>
-            <button type="button" id="btn-gm-ven-qr" class="btn btn-arcane btn-sm">📲 Gerar Pergaminho QR</button>
-          </div>
-        </div>` : ""}
-    `;
-
-    bodyEl.querySelector("#gm-rule-highloot").onchange = (e) => {
-      if (typeof st.setRuleEnabled === "function") st.setRuleEnabled("highLoot", e.target.checked);
-      else if (st.getCampaign()) {
-        if (!st.getCampaign().rules) st.getCampaign().rules = {};
-        st.getCampaign().rules.highLoot = e.target.checked;
-        st.save("mestre:highloot");
-      }
-      playSfx("click");
-      toast(e.target.checked ? "⚡ Modo High Loot ATIVADO." : "Modo High Loot desativado.");
-    };
-
-    bodyEl.querySelector("#btn-gm-save-pin").onclick = () => {
-      const val = bodyEl.querySelector("#gm-new-pin").value.trim();
-      if (val.length < 3) { toast("⚠️ Use um PIN com pelo menos 3 caracteres."); return; }
-      if (typeof st.setGmPin === "function") st.setGmPin(val);
-      else if (st.getCampaign()) { st.getCampaign().gmPin = val; st.save("mestre:pin"); }
-      bodyEl.querySelector("#gm-new-pin").value = "";
-      playSfx("unlock");
-      toast("🔐 PIN do Mestre atualizado com sucesso!");
-    };
-
-    bodyEl.querySelector("#btn-gm-goto-oficina").onclick = () => { if (sh) sh.switchView("view-oficina"); };
-    bodyEl.querySelector("#btn-gm-goto-time").onclick = () => { if (sh) sh.openTimeModal(); };
-
-    if (prof) {
-      bodyEl.querySelector("#btn-gm-give-xp").onclick = () => {
-        const amt = Math.max(1, parseInt(bodyEl.querySelector("#gm-xp-amt").value, 10) || 100);
-        prof.character.xp = (Number(prof.character.xp) || 0) + amt;
-        st.save("mestre:give-xp");
-        playSfx("unlock");
-        toast(`⭐ +${amt} XP concedidos a ${esc(prof.character.name)}!`);
-      };
-      bodyEl.querySelector("#btn-gm-give-po").onclick = () => {
-        const amt = Math.max(1, parseInt(bodyEl.querySelector("#gm-po-amt").value, 10) || 50);
-        if (inv) inv.addCurrency({ po: amt }, prof);
-        playSfx("coin");
-        if (sh) sh.renderHeaderAndChrome();
-        toast(`💰 +${amt} PO entregues a ${esc(prof.character.name)}!`);
-      };
-      bodyEl.querySelector("#btn-gm-heal-full").onclick = () => {
-        if (prof.character.vitals) {
-          prof.character.vitals.hpCurrent = prof.character.vitals.hpMax || 10;
-          prof.character.vitals.exhaustion = 0;
-          prof.character.vitals.conditions = [];
-        }
-        st.save("mestre:heal-full");
-        playSfx("heal");
-        if (sh) sh.renderHeaderAndChrome();
-        toast(`💚 ${esc(prof.character.name)} totalmente restaurado!`);
-      };
-      bodyEl.querySelector("#btn-gm-insp-give").onclick = () => {
-        if (prof.character.vitals) prof.character.vitals.heroicInspiration = true;
-        st.save("mestre:give-insp");
-        playSfx("unlock");
-        toast(`⭐ Inspiração Heroica concedida a ${esc(prof.character.name)}!`);
-      };
-    }
-
-    const vSel = bodyEl.querySelector("#gm-ven-qr-sel");
-    if (vSel) vSel.onchange = (e) => { ui.selectedPoisonQrId = e.target.value; };
-    const vBtn = bodyEl.querySelector("#btn-gm-ven-qr");
-    if (vBtn && venApi) {
-      vBtn.onclick = () => {
-        const payload = typeof venApi.buildFormulaQrPayload === "function"
-          ? venApi.buildFormulaQrPayload(ui.selectedPoisonQrId)
-          : { kind: "receita_veneno", poisonId: ui.selectedPoisonQrId, title: `Fórmula: ${ui.selectedPoisonQrId}` };
-        if (payload) openQrPayloadModal(payload.title || "Pergaminho de Fórmula", payload);
-      };
-    }
-  }
-
-  /* --------------------------------------------------------------------------
-     6. ABA 4: ITENS MÁGICOS & TESOUROS DMG (ENVIO DIRETO AO INVENTÁRIO)
-     -------------------------------------------------------------------------- */
-  function renderTesourosTab(prof, bodyEl, rootRender) {
-    const dmgItemsApi = global.GRIMORIO_DMG_ITENS || global.LIVRO_ALMA_DMG_ITENS || null;
-    const inv = getInvApi();
-    const list = (dmgItemsApi && (Array.isArray(dmgItemsApi.LIST) ? dmgItemsApi.LIST : (Array.isArray(dmgItemsApi.ITEMS) ? dmgItemsApi.ITEMS : []))) || [];
-    const q = norm(ui.dmgQuery);
-
-    const filtered = list.filter((it) => {
-      if (ui.dmgRarity !== "all" && norm(it.rarity || it.raridade) !== norm(ui.dmgRarity)) return false;
-      if (q && !norm(`${it.name || it.nome} ${it.desc || it.efeito || ""} ${it.rarity || ""}`).includes(q)) return false;
-      return true;
-    });
-
-    bodyEl.innerHTML = `
-      <div class="shelf-controls-row">
-        <input type="text" id="gm-dmg-q" name="gmDmgSearch" placeholder="🔍 Filtrar Itens Mágicos DMG (${list.length})..." value="${esc(ui.dmgQuery)}">
-        <select id="gm-dmg-rar" name="gmDmgRarity" aria-label="Filtrar raridade">
-          <option value="all">Todas Raridades</option>
-          ${["Comum", "Incomum", "Raro", "Muito Raro", "Lendário", "Artefato"].map((r) => `<option value="${r}" ${ui.dmgRarity === r ? "selected" : ""}>${r}</option>`).join("")}
-        </select>
-        <span class="badge badge-ink">${filtered.length}</span>
-      </div>
-      <div class="card-grid" style="max-height:480px; overflow-y:auto;">
-        ${filtered.length ? filtered.slice(0, 80).map((it, idx) => {
-          const name = it.name || it.nome || "Item Mágico";
-          const rar = it.rarity || it.raridade || "Incomum";
-          const desc = it.desc || it.efeito || it.summary || "";
-          return `
-            <article class="feature-card" style="border-left-color:var(--arcane);">
-              <div class="spell-card-head">
-                <strong>✨ ${esc(name)}</strong>
-                <span class="badge badge-arcane">${esc(rar)}</span>
-              </div>
-              <p style="font-size:0.79rem;">${esc(desc)}</p>
-              ${prof ? `<div style="text-align:right; margin-top:0.25rem;"><button type="button" class="btn btn-gold btn-sm" data-gm-give-dmg="${idx}">🎁 Entregar a ${esc(prof.character.name)}</button></div>` : ""}
-            </article>`;
-        }).join("") : `<div class="muted-note">Nenhum item mágico encontrado para este filtro.</div>`}
+      <div class="feature-card" style="border-left-color:var(--gold); text-align:center; padding:1.2rem;">
+        <h3>${esc(title)}</h3>
+        <p class="muted-note" style="margin-top:0.35rem;">${esc(loteInfo)}</p>
       </div>`;
-
-    const dq = bodyEl.querySelector("#gm-dmg-q");
-    if (dq) dq.oninput = (e) => { ui.dmgQuery = e.target.value; rootRender(); };
-    const dr = bodyEl.querySelector("#gm-dmg-rar");
-    if (dr) dr.onchange = (e) => { ui.dmgRarity = e.target.value; rootRender(); };
-
-    bodyEl.querySelectorAll("[data-gm-give-dmg]").forEach((btn) => {
-      btn.onclick = () => {
-        const it = filtered[parseInt(btn.dataset.gmGiveDmg, 10)];
-        if (!it || !prof || !inv) return;
-        const name = it.name || it.nome || "Item Mágico";
-        inv.addItem({
-          name,
-          category: "quest",
-          qty: 1,
-          weightKg: Number(it.weightKg) || 0.5,
-          valuePo: Number(it.valuePo) || 0,
-          desc: `[${it.rarity || it.raridade || "Mágico"}] ${it.desc || it.efeito || it.summary || ""}`
-        }, prof);
-        playSfx("unlock");
-        toast(`🎁 <strong>${esc(name)}</strong> entregue ao Inventário de ${esc(prof.character.name)}!`);
-      };
-    });
   }
 
   /* --------------------------------------------------------------------------
-     7. RENDER PRINCIPAL DO HUB DO MESTRE
+     7. REGISTRO DE MÓDULOS EXTERNOS & RENDER PRINCIPAL DO HUB v5.0
      -------------------------------------------------------------------------- */
+  function registerTabModule(tabId, modObj) {
+    if (!tabId || !modObj) return;
+    externalModules[String(tabId).trim().toLowerCase()] = modObj;
+  }
+
+  function resolveTabModule(tabId) {
+    if (externalModules[tabId]) return externalModules[tabId];
+    if (tabId === "bestiario" && global.LIVRO_ALMA_MESTRE_BESTIARIO) return global.LIVRO_ALMA_MESTRE_BESTIARIO;
+    if (tabId === "itens"     && global.LIVRO_ALMA_MESTRE_ITENS)     return global.LIVRO_ALMA_MESTRE_ITENS;
+    if (tabId === "regras"    && global.LIVRO_ALMA_MESTRE_REGRAS)    return global.LIVRO_ALMA_MESTRE_REGRAS;
+    if (tabId === "geradores" && global.LIVRO_ALMA_MESTRE_GERADORES) return global.LIVRO_ALMA_MESTRE_GERADORES;
+    return null;
+  }
+
+  function switchTab(tabId, opts) {
+    ui.activeTab = tabId || "bestiario";
+    const mod = resolveTabModule(ui.activeTab);
+    if (mod && opts && typeof mod.applyFocus === "function") {
+      mod.applyFocus(opts);
+    }
+    render();
+  }
+
   function render(profOverride) {
+    injectMasterStyles();
     const root = global.document.getElementById("mestre-root");
     const st = getStore();
     const sh = getShell();
@@ -611,8 +1371,8 @@
     if (!isGm()) {
       root.innerHTML = `
         <div style="text-align:center; padding:1.5rem;">
-          <h2>🔒 Hub Exclusivo do Mestre</h2>
-          <p class="muted-note">Esta área protege os 150 Títulos, o Bestiário completo e os controles de campanha contra spoilers.</p>
+          <h2>🔒 Escudo Exclusivo do Mestre</h2>
+          <p class="muted-note">Protege o Bestiário Completo, Compêndio Universal de Itens, Enciclopédia de Regras, 5 Geradores, 150 Títulos e Emissor QR contra spoilers.</p>
           <button type="button" id="btn-gm-hub-unlock" class="btn btn-gold" style="margin-top:0.6rem;">👑 Desbloquear com PIN do Mestre</button>
         </div>`;
       root.querySelector("#btn-gm-hub-unlock").onclick = () => { if (sh) sh.openGmPinModal(); };
@@ -620,16 +1380,19 @@
     }
 
     const tabs = [
-      { id: "titulos",   label: "👑 150 Títulos" },
-      { id: "bestiario", label: "🐉 Bestiário Completo" },
-      { id: "campanha",  label: "⚙️ Mesa & Regras" },
-      { id: "tesouros",  label: "🎁 Itens Mágicos DMG" }
+      { id: "bestiario",  label: "🐉 Bestiário" },
+      { id: "itens",      label: "📦 Itens" },
+      { id: "regras",     label: "📘 Regras" },
+      { id: "geradores",  label: "🎲 Geradores" },
+      { id: "titulos",    label: "👑 150 Títulos" },
+      { id: "emissor_qr", label: "📲 Emissor QR" },
+      { id: "campanha",   label: "⚙️ Mesa" }
     ];
 
     root.innerHTML = `
       <div class="box-header">
         <div>
-          <h2>👑 Hub do Mestre — Controle da Campanha</h2>
+          <h2>👑 Escudo do Mestre — Livro da Alma v5.0</h2>
           <p class="muted-note">Herói Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
         </div>
         <div class="inline-controls wrap">
@@ -649,10 +1412,20 @@
 
     const bodyEl = root.querySelector("#mestre-tab-body");
     const redraw = () => render(prof);
-    if (ui.activeTab === "titulos") renderTitulosTab(prof, bodyEl, redraw);
-    else if (ui.activeTab === "bestiario") renderBestiarioTab(prof, bodyEl, redraw);
-    else if (ui.activeTab === "campanha") renderCampanhaTab(prof, bodyEl, redraw);
-    else renderTesourosTab(prof, bodyEl, redraw);
+    const mod = resolveTabModule(ui.activeTab);
+
+    if (mod && typeof mod.render === "function") {
+      mod.render({ prof, bodyEl, rootRender: redraw, hub: API });
+      return;
+    }
+
+    if (ui.activeTab === "titulos")         renderTitulosTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "emissor_qr") renderEmissorQrTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "campanha")   renderCampanhaTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "itens")      renderFallbackItensDmgTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "bestiario")  renderFallbackBestiarioTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "regras")     renderPendingLoteBox("📘 Enciclopédia Única (PHB 5.5e + Regras Adicionais)", "Será ativada ao instalar o Lote 3 (js/ui/mestre/mestre-regras.js).", bodyEl);
+    else if (ui.activeTab === "geradores")  renderPendingLoteBox("🎲 Central dos 5 Geradores (Encontros, Loot, Lojas, Dungeon SVG & 100 Armadilhas)", "Será ativada ao instalar os Lotes 4 e 5 (js/ui/mestre/mestre-geradores.js).", bodyEl);
   }
 
   function init(shell) {
@@ -661,8 +1434,47 @@
     initialized = true;
   }
 
-  global.LIVRO_ALMA_MESTRE_HUB = {
+  const API = {
     init,
-    render
+    render,
+    switchTab,
+    registerTabModule,
+    openExpandedModal,
+
+    // Entrega & QR (Q4: A)
+    deliverItemToActiveHero,
+    deliverLootBundleToActiveHero,
+    emitItemQr,
+    emitLootQr,
+    emitUnlockQr,
+    emitTitleQr,
+    showEncodedQr,
+    openQrPayloadModal,
+
+    // Persistência v5.0 (salva junto no Backup .json)
+    getSavedStores,
+    saveStore,
+    deleteStore,
+    getSavedDungeons,
+    saveDungeon,
+    deleteDungeon,
+    getCustomCreatures,
+    saveCustomCreature,
+    deleteCustomCreature,
+
+    // Helpers & CSPRNG
+    getRarityPriceRange,
+    getRarityBadgeClass,
+    rollDie,
+    rollFormula,
+    bindSearchKeepFocus,
+    esc,
+    norm,
+    fmtPo,
+    playSfx,
+    toast,
+    isGm
   };
+
+  global.LIVRO_ALMA_MESTRE_HUB = API;
 })(window);

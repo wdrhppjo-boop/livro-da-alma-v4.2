@@ -1,16 +1,19 @@
 {
   "id": "./",
-  "name": "Livro da Alma v4.0",
+  "name": "Livro da Alma v4.3",
   "short_name": "Livro da Alma",
-  "description": "O Tomo Vivo do Seu Personagem para D&D 5.5e e Campanha",
+  "description": "Compêndio Vivo de D&D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Críticos Brutais, Central QR e 150 Títulos.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
   "background_color": "#16110e",
   "theme_color": "#2c1810",
   "lang": "pt-BR",
-    "icons": [
+  "dir": "ltr",
+  "categories": ["games", "entertainment", "utilities"],
+  "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",

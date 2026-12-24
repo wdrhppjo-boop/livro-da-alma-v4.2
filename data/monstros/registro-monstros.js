@@ -1,43 +1,27 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 5, ENTREGA 62: REGISTRADOR MODULAR DO BESTIÁRIO
+   LIVRO DA ALMA v5.0 — MOTOR DO BESTIÁRIO COMPLETO POR ND (LOTE 7 FINAL)
    Arquivo: data/monstros/registro-monstros.js
-   Dependências (lidas dinamicamente):
-     - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
-   Responsabilidades (Fix B5.4 & B9):
-     - Registrar e normalizar todos os lotes de criaturas (`companheiros.js` e
-       os 4 lotes por faixa de ND: `nd-0-a-4.js` .. `nd-17-a-30.js`)
-     - Aplicar filtro Zero-Spoiler para jogadores via `LIVRO_ALMA_PREREQ`
-       enquanto libera 100% da ficha completa dos próprios companheiros (B5.4)
-     - Fornecer tabela oficial ND → XP (5.5e, ND 0 a 30), parser de ND,
-       fábrica `createCompanionInstance()` e dados de preparo para Cozinha
-       Monstruosa (porções e faixa de mutação por tamanho/ND)
-     - Exportar `LIVRO_ALMA_MONSTROS` (e alias `GRIMORIO_BESTIARIO` para a Arena)
+   Exportação Global: window.LIVRO_ALMA_MONSTROS & window.GRIMORIO_BESTIARIO
+   Arquitetura v5.0:
+     - 34 arquivos individuais por ND (`nd-0.js` até `nd-30.js`)
+       + `nd-campanha.js` (exclusivas da campanha) + `companheiros.js`
+       + Criaturas Homebrew criadas no Hub do Mestre (salvas no Backup .json)
+     - Normalização completa de Statblock 5.5e (inclui suporte unificado a
+       `legendary` / `legendaryActions`, `lair` / `lairActions`, tipo `Feérico`
+       / `Fada`, habitats `Planar (...)`, filtro por fonte dos 7 livros e
+       retrocompatibilidade total com `registerMonsterPack` de `companheiros.js`)
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const CREATURE_TYPES = [
-    "Aberração",
-    "Besta",
-    "Celestial",
-    "Constructo",
-    "Corruptor",
-    "Dragão",
-    "Elemental",
-    "Feérico",
-    "Gigante",
-    "Humanoide",
-    "Limo",
-    "Monstruosidade",
-    "Morto-Vivo",
-    "Planta"
+  const CR_ORDER = [
+    "0", "1/8", "1/4", "1/2",
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+    "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"
   ];
 
-  const SIZES = ["Miúdo", "Pequeno", "Médio", "Grande", "Enorme", "Imenso"];
-
-  // Tabela oficial de XP por Nível de Desafio (5.5e / MM 2025)
   const CR_XP_TABLE = {
     "0": 10, "1/8": 25, "1/4": 50, "1/2": 100,
     "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800,
@@ -48,11 +32,34 @@
     "26": 90000, "27": 105000, "28": 120000, "29": 135000, "30": 155000
   };
 
-  const LIST = [];
-  const BY_ID = {};
-  const BY_NORM_NAME = {};
-  const LOADED_PACKS = [];
+  const CREATURE_TYPES = [
+    "Aberração", "Besta", "Celestial", "Constructo", "Corruptor",
+    "Dragão", "Elemental", "Feérico", "Gigante", "Humanoide",
+    "Limo", "Monstruosidade", "Morto-Vivo", "Planta"
+  ];
 
+  const CREATURE_SIZES = ["Miúdo", "Pequeno", "Médio", "Grande", "Enorme", "Imenso"];
+
+  const HABITATS = [
+    "Ártico", "Colina", "Costa", "Deserto", "Floresta", "Montanha",
+    "Pântano", "Planície", "Planos", "Subaquático", "Subterrâneo", "Urbano"
+  ];
+
+  const SOURCES = [
+    "MM 2024", "MPMM", "MToF", "ToB", "ToB2", "ToB3", "CC",
+    "PHB 2024", "Campanha", "Homebrew"
+  ];
+
+  const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
+
+  // Armazenamento interno
+  const registryMap = new Map();     // id -> criatura normalizada
+  const companionMap = new Map();    // id -> criatura de companheiros.js
+  const loadedPacks = {};            // packId -> count
+
+  /* --------------------------------------------------------------------------
+     1. UTILITÁRIOS DE ND, MODIFICADORES & NORMALIZAÇÃO
+     -------------------------------------------------------------------------- */
   function norm(str) {
     return String(str || "")
       .normalize("NFD")
@@ -61,317 +68,505 @@
       .toLowerCase();
   }
 
-  function slugify(str) {
-    return norm(str).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  function slug(str) {
+    return norm(str).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   }
 
-  function getStore()  { return global.LIVRO_ALMA_STORE || null; }
-  function getPrereq() { return global.LIVRO_ALMA_PREREQ || null; }
-
-  function isGm() {
-    const st = getStore();
-    return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+  function normalizeCrString(rawCr) {
+    if (rawCr == null || rawCr === "") return "0";
+    const s = String(rawCr).trim().replace(",", ".");
+    if (s === "0.125" || s === "1/8") return "1/8";
+    if (s === "0.25"  || s === "1/4") return "1/4";
+    if (s === "0.5"   || s === "1/2") return "1/2";
+    const n = parseInt(s, 10);
+    if (Number.isFinite(n)) return String(Math.max(0, Math.min(30, n)));
+    return "0";
   }
 
-  function parseCR(cr) {
-    if (typeof cr === "number" && !Number.isNaN(cr)) return cr;
-    const s = String(cr == null ? "0" : cr).trim();
-    if (s === "1/8") return 0.125;
-    if (s === "1/4") return 0.25;
-    if (s === "1/2") return 0.5;
-    const n = parseFloat(s.replace(",", "."));
-    return Number.isNaN(n) ? 0 : n;
+  function parseCr(cr) {
+    const c = normalizeCrString(cr);
+    if (c === "1/8") return 0.125;
+    if (c === "1/4") return 0.25;
+    if (c === "1/2") return 0.5;
+    return parseFloat(c) || 0;
   }
 
-  function formatCR(cr) {
-    const n = parseCR(cr);
-    if (n === 0.125) return "1/8";
-    if (n === 0.25) return "1/4";
-    if (n === 0.5) return "1/2";
-    return String(Math.round(n));
+  function getXpForCr(cr) {
+    const key = normalizeCrString(cr);
+    return CR_XP_TABLE[key] != null ? CR_XP_TABLE[key] : 10;
   }
 
-  function getXpForCR(cr) {
-    const key = formatCR(cr);
-    return CR_XP_TABLE[key] != null ? CR_XP_TABLE[key] : 0;
+  function getBpForCr(cr) {
+    const n = parseCr(cr);
+    if (n < 5) return 2;
+    return Math.min(9, Math.floor((n - 1) / 4) + 2);
   }
 
-  function inferSpriteKey(type, name) {
-    const n = norm(name);
-    const t = norm(type);
-    if (n.includes("dragao") || t === "dragao") return "dragon";
-    if (n.includes("golem") || n.includes("defensor") || t === "constructo") return "construct";
-    if (n.includes("vampiro") || n.includes("lich") || n.includes("esqueleto") || n.includes("zumbi") || t === "morto-vivo") return "vampire";
-    if (n.includes("observador") || n.includes("beholder")) return "beholder";
-    if (n.includes("devorador") || n.includes("aberracao") || t === "aberracao") return "mindflayer";
-    if (n.includes("diabo") || n.includes("demonio") || n.includes("diabrete") || t === "corruptor") return "devil";
-    if (n.includes("cavaleiro da morte") || n.includes("guerreiro")) return "deathknight";
-    if (n.includes("goblin") || n.includes("orc") || n.includes("kobold")) return "goblin";
-    return "owlbear";
+  function getMod(score) {
+    return Math.floor(((Number(score) || 10) - 10) / 2);
   }
 
-  /* --------------------------------------------------------------------------
-     1. NORMALIZAÇÃO & REGISTRO DE LOTES DE CRIATURAS
-     -------------------------------------------------------------------------- */
-  function normalizeCreature(raw, packName) {
-    const name = raw.name || raw.n || "Criatura";
-    const id = raw.id || slugify(name);
-    const crStr = formatCR(raw.cr != null ? raw.cr : raw.nd);
-    const crNum = parseCR(crStr);
-    const speedTxt = String(raw.speed || "9 m");
-    const speedNorm = norm(speedTxt);
-    const hasFly = raw.hasFly != null ? Boolean(raw.hasFly) : speedNorm.includes("voo");
-    const hasSwim = raw.hasSwim != null ? Boolean(raw.hasSwim) : speedNorm.includes("natac");
+  function fmtMod(n) {
+    const v = Math.round(Number(n) || 0);
+    return v >= 0 ? `+${v}` : `${v}`;
+  }
 
-    const attrs = Object.assign(
-      { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 },
-      raw.attrs || {}
+  function toStringArray(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) return val.map((x) => String(x || "").trim()).filter(Boolean);
+    return String(val).split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
+  }
+
+  function parseBonusMap(rawVal, upperKey) {
+    if (!rawVal) return {};
+    if (typeof rawVal === "object" && !Array.isArray(rawVal)) return Object.assign({}, rawVal);
+    const out = {};
+    String(rawVal).split(/[,;]+/).forEach((part) => {
+      const m = part.trim().match(/^(.+?)\s+([+-]?\d+)$/);
+      if (m) {
+        const k = upperKey ? m[1].trim().toUpperCase() : m[1].trim();
+        out[k] = parseInt(m[2], 10);
+      }
+    });
+    return out;
+  }
+
+  function formatSpeedObject(sp) {
+    if (!sp) return "9 m";
+    if (typeof sp === "string") return sp;
+    const parts = [];
+    if (sp.walk) parts.push(`${sp.walk} m`);
+    if (sp.burrow) parts.push(`Escavação ${sp.burrow} m`);
+    if (sp.climb) parts.push(`Escalada ${sp.climb} m`);
+    if (sp.fly) parts.push(`Voo ${sp.fly} m${sp.hover ? " (pairar)" : ""}`);
+    if (sp.swim) parts.push(`Natação ${sp.swim} m`);
+    return parts.length ? parts.join(", ") : "9 m";
+  }
+
+  function normalizeActionEntry(a) {
+    if (!a) return null;
+    if (typeof a === "string") {
+      const idx = a.indexOf(":");
+      if (idx > 0 && idx < 45) {
+        return { name: a.slice(0, idx).trim(), desc: a.slice(idx + 1).trim() };
+      }
+      return { name: "Ação", desc: a };
+    }
+    const out = Object.assign({ name: "Ação", desc: "" }, a);
+    if (out.atkBonus == null && out.desc) {
+      const mAtk = out.desc.match(/([+-]\d+)\s*(?:para acertar|no ataque|acerto)/i);
+      if (mAtk) out.atkBonus = parseInt(mAtk[1], 10);
+    }
+    if (!out.dmg && out.desc) {
+      const mDmg = out.desc.match(/\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)/);
+      if (mDmg) out.dmg = mDmg[1].replace(/\s+/g, "");
+    }
+    if (!out.save && out.desc) {
+      const mSave = out.desc.match(/TR\s+(?:de\s+)?(FOR|DES|CON|INT|SAB|CAR)[^0-9]{0,12}CD\s*(\d+)/i);
+      if (mSave) out.save = `${mSave[1].toUpperCase()} CD ${mSave[2]}`;
+    }
+    if (!out.recharge && out.name) {
+      const mRec = out.name.match(/Recarga\s*(\d)(?:\s*[–-]\s*(\d))?/i);
+      if (mRec) out.recharge = mRec[2] ? `${mRec[1]}-${mRec[2]}` : mRec[1];
+    }
+    return out;
+  }
+
+  function normalizeCreatureType(rawType) {
+    const t = String(rawType || "Monstruosidade").trim();
+    if (norm(t) === "fada") return "Feérico";
+    return t;
+  }
+
+  function normalizeMonster(raw, meta) {
+    if (!raw || typeof raw !== "object") return null;
+    const m = meta || {};
+    const name = String(raw.name || raw.nome || "").trim();
+    if (!name) return null;
+
+    const id = String(raw.id || slug(name)).trim();
+    const cr = normalizeCrString(raw.cr != null ? raw.cr : (raw.nd != null ? raw.nd : m.cr));
+    const crNum = parseCr(cr);
+    const bp = Number(raw.bp) || getBpForCr(cr);
+    const xp = Number(raw.xp) > 0 ? Number(raw.xp) : getXpForCr(cr);
+
+    const rawAttrs = raw.attrs || raw.attributes || {};
+    const attrs = {
+      FOR: Number(rawAttrs.FOR != null ? rawAttrs.FOR : (raw.str || 10)) || 10,
+      DES: Number(rawAttrs.DES != null ? rawAttrs.DES : (raw.dex || 10)) || 10,
+      CON: Number(rawAttrs.CON != null ? rawAttrs.CON : (raw.con || 10)) || 10,
+      INT: Number(rawAttrs.INT != null ? rawAttrs.INT : (raw.int || 10)) || 10,
+      SAB: Number(rawAttrs.SAB != null ? rawAttrs.SAB : (raw.wis || 10)) || 10,
+      CAR: Number(rawAttrs.CAR != null ? rawAttrs.CAR : (raw.cha || 10)) || 10
+    };
+
+    const dexMod = getMod(attrs.DES);
+    const sabMod = getMod(attrs.SAB);
+    const initBonus = raw.initBonus != null ? Number(raw.initBonus) : (raw.init != null ? Number(raw.init) : dexMod);
+
+    const skills = parseBonusMap(raw.skills, false);
+    const saves = parseBonusMap(raw.saves, true);
+    const percBonus = skills["Percepção"] != null ? Number(skills["Percepção"]) : (skills["percepcao"] != null ? Number(skills["percepcao"]) : sabMod);
+    const passivePerception = Number(raw.passivePerception) || (10 + percBonus);
+
+    const speedObj = (raw.speed && typeof raw.speed === "object") ? Object.assign({}, raw.speed) : null;
+    const speedText = typeof raw.speed === "string" ? raw.speed : formatSpeedObject(speedObj);
+    const hasFly = Boolean(raw.hasFly || (speedObj && speedObj.fly) || /voo/i.test(speedText));
+    const hasSwim = Boolean(raw.hasSwim || (speedObj && speedObj.swim) || /nata[cç][aã]o/i.test(speedText));
+
+    const traits = Array.isArray(raw.traits) ? raw.traits.map((t) => (typeof t === "string" ? { name: "Traço", desc: t } : t)).filter(Boolean) : [];
+    const actions = Array.isArray(raw.actions) ? raw.actions.map(normalizeActionEntry).filter(Boolean) : [];
+    const bonusActions = Array.isArray(raw.bonusActions) ? raw.bonusActions.map(normalizeActionEntry).filter(Boolean) : [];
+    const reactions = Array.isArray(raw.reactions) ? raw.reactions.map(normalizeActionEntry).filter(Boolean) : [];
+
+    // Suporte unificado a `legendary` (objeto) e `legendaryActions` (array do Lote 7)
+    let legendary = null;
+    if (raw.legendary && typeof raw.legendary === "object") {
+      legendary = {
+        uses: Number(raw.legendary.uses) || 3,
+        desc: raw.legendary.desc || "",
+        actions: Array.isArray(raw.legendary.actions) ? raw.legendary.actions.map(normalizeActionEntry).filter(Boolean) : []
+      };
+    } else if (Array.isArray(raw.legendaryActions) && raw.legendaryActions.length) {
+      legendary = {
+        uses: Number(raw.legendaryUses) || 3,
+        desc: "",
+        actions: raw.legendaryActions.map(normalizeActionEntry).filter(Boolean)
+      };
+    }
+
+    // Suporte unificado a `lair` (objeto) e `lairActions` (array do Lote 7)
+    let lair = null;
+    if (raw.lair && typeof raw.lair === "object") {
+      lair = {
+        desc: raw.lair.desc || "",
+        actions: Array.isArray(raw.lair.actions) ? raw.lair.actions : [],
+        regionEffects: Array.isArray(raw.lair.regionEffects) ? raw.lair.regionEffects : []
+      };
+    } else if (Array.isArray(raw.lairActions) && raw.lairActions.length) {
+      lair = {
+        desc: "",
+        actions: raw.lairActions.map((a) => (typeof a === "string" ? a : `${a.name ? a.name + ". " : ""}${a.desc || ""}`.trim())).filter(Boolean),
+        regionEffects: []
+      };
+    }
+
+    const spellcasting = raw.spellcasting && typeof raw.spellcasting === "object" ? Object.assign({}, raw.spellcasting) : null;
+    const hasSpells = Boolean(
+      spellcasting ||
+      traits.some((t) => /conjura|magia/i.test(t.name || "")) ||
+      actions.some((a) => /conjura/i.test(a.name || ""))
     );
 
-    const actions = Array.isArray(raw.actions) ? raw.actions.map((a) => {
-      if (typeof a === "string") return { name: "Ataque", desc: a };
-      return Object.assign({ name: "Ação", atkBonus: null, dmg: null, dmgType: null, desc: "" }, a);
-    }) : [];
+    const isLegendary = Boolean(
+      (legendary && ((legendary.actions && legendary.actions.length) || legendary.uses > 0)) ||
+      traits.some((t) => /lend[áa]ri/i.test(t.name || ""))
+    );
 
-    const traits = Array.isArray(raw.traits) ? raw.traits.map((tr) => {
-      if (typeof tr === "string") return { name: "Traço", desc: tr };
-      return { name: tr.name || "Traço", desc: tr.desc || "" };
-    }) : [];
-
-    const firstAtk = actions.find((a) => a && (a.atkBonus != null || a.dmg));
+    const playerTags = Array.isArray(raw.playerTags) ? raw.playerTags.slice() : [];
+    const tags = Array.isArray(raw.tags) ? raw.tags.slice() : [];
+    const typeStr = normalizeCreatureType(raw.type);
+    const isCompanion = Boolean(
+      raw.companionEligible || m.isCompanion || playerTags.length > 0 ||
+      tags.some((tg) => /familiar|montaria|companheiro|forma_selvagem|servo/i.test(String(tg))) ||
+      (norm(typeStr) === "besta" && crNum <= 1)
+    );
 
     return {
       id,
       name,
-      enName: raw.enName || raw.en || "",
-      size: raw.size || "Médio",
-      type: raw.type || "Besta",
-      alignment: raw.alignment || "Imparcial",
-      cr: crStr,
+      en: String(raw.en || raw.enName || "").trim(),
+      size: String(raw.size || "Médio").trim(),
+      type: typeStr,
+      tag: String(raw.tag || raw.subtype || "").trim(),
+      alignment: String(raw.alignment || "Sem Alinhamento").trim(),
+      cr,
       crNum,
-      xp: raw.xp != null ? Number(raw.xp) : getXpForCR(crStr),
-      ac: Math.max(1, parseInt(raw.ac, 10) || 10),
-      acNote: raw.acNote || "",
-      hp: Math.max(1, parseInt(raw.hp, 10) || 10),
-      hpFormula: raw.hpFormula || "",
-      speed: speedTxt,
+      xp,
+      bp,
+      ac: Math.max(1, Number(raw.ac) || 10),
+      acNote: String(raw.acNote || "").trim(),
+      hp: Math.max(1, Number(raw.hp) || 10),
+      hpFormula: String(raw.hpFormula || raw.hitDice || "").trim(),
+      initBonus,
+      speed: speedText,
+      speedObj,
       hasFly,
       hasSwim,
       attrs,
-      saves: raw.saves || "",
-      skills: raw.skills || "",
-      resistances: raw.resistances || "",
-      immunities: raw.immunities || "",
-      vulnerabilities: raw.vulnerabilities || "",
-      senses: raw.senses || "Percepção passiva 10",
-      languages: raw.languages || "—",
+      saves,
+      skills,
+      vulnerabilities: toStringArray(raw.vulnerabilities),
+      resistances: toStringArray(raw.resistances),
+      immunities: toStringArray(raw.immunities),
+      conditionImmunities: toStringArray(raw.conditionImmunities),
+      gear: toStringArray(raw.gear),
+      senses: String(raw.senses || `Percepção Passiva ${passivePerception}`).trim(),
+      passivePerception,
+      languages: String(raw.languages || "—").trim(),
+      habitats: toStringArray(raw.habitats),
+      treasure: String(raw.treasure || "—").trim(),
+      tags,
+      playerTags,
+      sprite: raw.sprite ? String(raw.sprite).trim() : "",
+      scalesWithOwner: Boolean(raw.scalesWithOwner),
+      scalingNote: String(raw.scalingNote || "").trim(),
+      companionEligible: isCompanion,
+      isLegendary,
+      isSpellcaster: hasSpells,
       traits,
       actions,
-      bonusActions: Array.isArray(raw.bonusActions) ? raw.bonusActions.slice() : [],
-      reactions: Array.isArray(raw.reactions) ? raw.reactions.slice() : [],
-      legendaryActions: Array.isArray(raw.legendaryActions) ? raw.legendaryActions.slice() : [],
-      playerTags: Array.isArray(raw.playerTags) ? raw.playerTags.slice() : [],
-      scalesWithOwner: Boolean(raw.scalesWithOwner),
-      scalingNote: raw.scalingNote || "",
-      sprite: raw.sprite || inferSpriteKey(raw.type, name),
-      // Campos de acesso rápido para a Arena 2D (Fix B9)
-      atkBonus: raw.atkBonus != null ? Number(raw.atkBonus) : (firstAtk && firstAtk.atkBonus != null ? Number(firstAtk.atkBonus) : Math.max(2, Math.floor(crNum / 2) + 2)),
-      dmg: raw.dmg || (firstAtk && firstAtk.dmg) || "1d6+1",
-      dmgType: raw.dmgType || (firstAtk && firstAtk.dmgType) || "Concussão",
-      source: raw.source || packName || "MM 2025",
-      isCustom: Boolean(raw.isCustom)
+      bonusActions,
+      reactions,
+      spellcasting,
+      legendary,
+      legendaryActions: legendary ? legendary.actions : [],
+      lair,
+      lairActions: lair ? lair.actions : [],
+      lore: String(raw.lore || raw.desc || "").trim(),
+      source: String(raw.source || m.source || "MM 2024").trim(),
+      priority: raw.priority != null ? Number(raw.priority) : (m.priority != null ? Number(m.priority) : 99),
+      isCampaign: Boolean(raw.isCampaign || m.isCampaign),
+      isCustom: Boolean(raw.isCustom || m.isCustom),
+      packId: String(m.packId || raw.packId || "core")
     };
   }
 
-  function registerMonsterPack(packName, entries) {
-    let added = 0;
-    (entries || []).forEach((raw) => {
-      if (!raw) return;
-      const mon = normalizeCreature(raw, packName);
-      const idx = LIST.findIndex((x) => x.id === mon.id);
-      if (idx >= 0) LIST[idx] = mon;
-      else {
-        LIST.push(mon);
-        added++;
+  /* --------------------------------------------------------------------------
+     2. REGISTRO MODULAR (34 NDs + COMPANHEIROS + CAMPANHA + LEGADO v4.x)
+     -------------------------------------------------------------------------- */
+  function registerMonsters(list, meta) {
+    if (!Array.isArray(list)) return 0;
+    const m = meta || {};
+    let count = 0;
+    list.forEach((raw) => {
+      const normalized = normalizeMonster(raw, m);
+      if (!normalized) return;
+      const prev = registryMap.get(normalized.id);
+      if (!prev || m.override !== false) {
+        registryMap.set(normalized.id, normalized);
+        count++;
       }
-      BY_ID[mon.id] = mon;
-      BY_NORM_NAME[norm(mon.name)] = mon;
-      if (mon.enName) BY_NORM_NAME[norm(mon.enName)] = mon;
+      if (m.isCompanion || (normalized.playerTags && normalized.playerTags.length > 0)) {
+        companionMap.set(normalized.id, normalized);
+      }
     });
+    if (m.packId) loadedPacks[m.packId] = (loadedPacks[m.packId] || 0) + count;
+    return count;
+  }
 
-    if (packName && !LOADED_PACKS.some((p) => p.name === packName)) {
-      LOADED_PACKS.push({ name: packName, count: (entries || []).length });
+  function registerByCr(crKey, list, sourceLabel) {
+    const cr = normalizeCrString(crKey);
+    return registerMonsters(list, {
+      packId: `nd_${cr.replace("/", "_")}`,
+      cr,
+      source: sourceLabel || "MM 2024",
+      override: true
+    });
+  }
+
+  function registerCampaignMonsters(list) {
+    return registerMonsters(list, {
+      packId: "nd_campanha",
+      source: "Campanha",
+      isCampaign: true,
+      override: true
+    });
+  }
+
+  function registerCompanions(list) {
+    if (!Array.isArray(list)) return 0;
+    let count = 0;
+    list.forEach((raw) => {
+      const n = normalizeMonster(raw, {
+        packId: "companheiros",
+        isCompanion: true,
+        source: raw && raw.source ? raw.source : "PHB 2024"
+      });
+      if (!n) return;
+      companionMap.set(n.id, n);
+      if (!registryMap.has(n.id)) registryMap.set(n.id, n);
+      count++;
+    });
+    loadedPacks["companheiros"] = (loadedPacks["companheiros"] || 0) + count;
+    return count;
+  }
+
+  function registerPack(packIdOrList, maybeList) {
+    if (Array.isArray(packIdOrList)) return registerMonsters(packIdOrList, { packId: "legacy", override: false });
+    if (Array.isArray(maybeList)) {
+      const label = String(packIdOrList || "legacy");
+      if (/companheir|montaria|forma|familiar/i.test(label)) {
+        return registerCompanions(maybeList);
+      }
+      return registerMonsters(maybeList, { packId: label, override: true });
     }
-    return added;
+    return 0;
+  }
+
+  function registerBatch(list, packId) {
+    return registerMonsters(list, { packId: packId || "batch", override: true });
   }
 
   /* --------------------------------------------------------------------------
-     2. BUSCA, FILTRO ZERO-SPOILER & FICHA COMPLETA DE COMPANHEIROS (FIX B5.4)
+     3. CONSULTAS, FILTROS COMPLETOS & ADAPTERS (ARENA / COMPANHEIROS)
      -------------------------------------------------------------------------- */
-  function getAll(customCreatures) {
-    const customs = Array.isArray(customCreatures)
-      ? customCreatures.map((c) => normalizeCreature(Object.assign({}, c, { isCustom: true, source: "Mestre (Custom)" })))
-      : [];
-    return LIST.concat(customs);
+  function getStoredCustomList(explicitCustom) {
+    if (Array.isArray(explicitCustom)) return explicitCustom;
+    if (global.LIVRO_ALMA_MESTRE_HUB && typeof global.LIVRO_ALMA_MESTRE_HUB.getCustomCreatures === "function") {
+      return global.LIVRO_ALMA_MESTRE_HUB.getCustomCreatures();
+    }
+    if (global.LIVRO_ALMA_STORE && typeof global.LIVRO_ALMA_STORE.getCampaign === "function") {
+      const camp = global.LIVRO_ALMA_STORE.getCampaign();
+      if (camp && Array.isArray(camp.customCreatures)) return camp.customCreatures;
+    }
+    return [];
   }
 
-  function getById(id, customCreatures) {
+  function getAll(customList) {
+    const customs = getStoredCustomList(customList).map((c) => normalizeMonster(c, { isCustom: true, source: c.source || "Homebrew" })).filter(Boolean);
+    const merged = new Map();
+    registryMap.forEach((v, k) => merged.set(k, v));
+    customs.forEach((c) => merged.set(c.id, c));
+    return Array.from(merged.values()).sort((a, b) => (a.crNum - b.crNum) || a.name.localeCompare(b.name, "pt-BR"));
+  }
+
+  function getById(id, customList) {
     if (!id) return null;
-    if (BY_ID[id]) return BY_ID[id];
-    const k = norm(id);
-    if (BY_ID[k]) return BY_ID[k];
-    if (Array.isArray(customCreatures)) {
-      const found = customCreatures.find((c) => c && (c.id === id || slugify(c.name || c.n) === k));
-      if (found) return normalizeCreature(Object.assign({}, found, { isCustom: true }));
-    }
-    return null;
+    const customs = getStoredCustomList(customList);
+    const hitCustom = customs.find((c) => c && c.id === id);
+    if (hitCustom) return normalizeMonster(hitCustom, { isCustom: true, source: hitCustom.source || "Homebrew" });
+    return registryMap.get(id) || companionMap.get(id) || null;
   }
 
-  function findByName(name, customCreatures) {
-    if (!name) return null;
-    const k = norm(name);
-    if (BY_NORM_NAME[k]) return BY_NORM_NAME[k];
-    if (Array.isArray(customCreatures)) {
-      const found = customCreatures.find((c) => c && norm(c.name || c.n) === k);
-      if (found) return normalizeCreature(Object.assign({}, found, { isCustom: true }));
-    }
-    return null;
+  function findByName(name, customList) {
+    const q = norm(name);
+    if (!q) return null;
+    return getAll(customList).find((m) => norm(m.name) === q || norm(m.en) === q) || null;
   }
 
-  function isVisibleForProfile(creature, profile) {
-    if (!creature) return false;
-    if (isGm()) return true;
-    const prereq = getPrereq();
-    if (prereq && typeof prereq.isCreatureVisibleToPlayer === "function") {
-      return prereq.isCreatureVisibleToPlayer(creature, profile);
-    }
-    return Array.isArray(creature.playerTags) && creature.playerTags.includes("mount_common");
+  function getCompanions(customList) {
+    const out = new Map();
+    companionMap.forEach((v, k) => out.set(k, v));
+    getAll(customList).forEach((m) => { if (m.companionEligible) out.set(m.id, m); });
+    return Array.from(out.values()).sort((a, b) => (a.crNum - b.crNum) || a.name.localeCompare(b.name, "pt-BR"));
   }
 
-  /**
-   * B5.4: Devolve a ficha completa de qualquer criatura quando:
-   *  - Modo Mestre está ativo, OU
-   *  - A criatura é um companheiro pertencente ao jogador, OU
-   *  - A criatura é elegível ao jogador no catálogo Zero-Spoiler.
-   */
-  function getFullStatBlock(creatureOrId, profile, customCreatures) {
-    const mon = typeof creatureOrId === "string"
-      ? getById(creatureOrId, customCreatures)
-      : creatureOrId;
-    if (!mon) return null;
-    if (isGm()) return mon;
-
-    const prereq = getPrereq();
-    if (prereq && typeof prereq.canViewFullCompanionStats === "function" && prereq.canViewFullCompanionStats(mon.id, profile)) {
-      return mon;
-    }
-    if (isVisibleForProfile(mon, profile)) return mon;
-    return null;
+  function getByPlayerTag(tagKey, customList) {
+    const t = norm(tagKey);
+    if (!t) return getCompanions(customList);
+    return getCompanions(customList).filter((m) => Array.isArray(m.playerTags) && m.playerTags.some((pt) => norm(pt) === t));
   }
 
-  function filterCreatures(filters, profile, customCreatures) {
-    const f = filters || {};
+  function getByCr(crKey, customList) {
+    const target = normalizeCrString(crKey);
+    return getAll(customList).filter((m) => m.cr === target);
+  }
+
+  function getCrCounts(customList) {
+    const counts = {};
+    CR_ORDER.forEach((k) => { counts[k] = 0; });
+    getAll(customList).forEach((m) => {
+      counts[m.cr] = (counts[m.cr] || 0) + 1;
+    });
+    return counts;
+  }
+
+  function matchesHabitat(monsterHabitats, targetHabitat) {
+    const hq = norm(targetHabitat);
+    if (hq === "planos" || hq === "planar") {
+      return monsterHabitats.some((h) => {
+        const nh = norm(h);
+        return nh.includes("planar") || nh.includes("plano");
+      });
+    }
+    return monsterHabitats.some((h) => {
+      const nh = norm(h);
+      return nh.includes(hq) || hq.includes(nh);
+    });
+  }
+
+  function filter(opts, customList) {
+    const f = opts || {};
     const q = norm(f.query || "");
-    const gmMode = Boolean(f.ignoreZeroSpoiler || isGm());
+    const minCr = f.minCr != null && f.minCr !== "" && f.minCr !== "all" ? parseCr(f.minCr) : null;
+    const maxCr = f.maxCr != null && f.maxCr !== "" && f.maxCr !== "all" ? parseCr(f.maxCr) : null;
 
-    return getAll(customCreatures)
-      .filter((m) => {
-        if (!gmMode && !isVisibleForProfile(m, profile)) return false;
-        if (f.type && f.type !== "all" && m.type !== f.type) return false;
-        if (f.tag && f.tag !== "all" && !(m.playerTags || []).includes(f.tag)) return false;
-        if (f.minCr != null && m.crNum < Number(f.minCr)) return false;
-        if (f.maxCr != null && m.crNum > Number(f.maxCr)) return false;
-        if (q) {
-          const hay = norm(`${m.name} ${m.enName} ${m.type} ${m.size} nd ${m.cr}`);
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => (a.crNum - b.crNum) || a.name.localeCompare(b.name, "pt-BR"));
+    return getAll(customList).filter((m) => {
+      if (minCr != null && m.crNum < minCr) return false;
+      if (maxCr != null && m.crNum > maxCr) return false;
+      if (f.type && f.type !== "all") {
+        const tq = norm(f.type);
+        const mt = norm(m.type);
+        const sameFey = (tq === "fada" || tq === "feerico") && (mt === "fada" || mt === "feerico");
+        if (!sameFey && mt !== tq) return false;
+      }
+      if (f.size && f.size !== "all" && norm(m.size) !== norm(f.size)) return false;
+      if (f.source && f.source !== "all" && norm(m.source) !== norm(f.source)) return false;
+      if (f.habitat && f.habitat !== "all" && !matchesHabitat(m.habitats, f.habitat)) return false;
+      if (f.legendaryOnly && !m.isLegendary) return false;
+      if (f.spellcasterOnly && !m.isSpellcaster) return false;
+      if (f.companionOnly && !m.companionEligible) return false;
+      if (f.campaignOrCustomOnly && !m.isCampaign && !m.isCustom) return false;
+      if (q) {
+        const traitTxt = (m.traits || []).map((t) => `${t.name} ${t.desc}`).join(" ");
+        const actTxt = (m.actions || []).map((a) => `${a.name} ${a.desc}`).join(" ");
+        const hay = norm(`${m.name} ${m.en} ${m.type} ${m.tag} ${m.cr} ${m.size} ${m.source} ${m.habitats.join(" ")} ${traitTxt} ${actTxt}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
   }
 
   /* --------------------------------------------------------------------------
-     3. FÁBRICA DE COMPANHEIRO ATIVO (FICHA COMPLETA SALVA NO PERFIL — B5.4)
-     -------------------------------------------------------------------------- */
-  function createCompanionInstance(creatureOrId, opts) {
-    const o = opts || {};
-    const mon = typeof creatureOrId === "string" ? getById(creatureOrId) : creatureOrId;
-    if (!mon) return null;
-
-    const uid = `comp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    return {
-      id: uid,
-      creatureId: mon.id,
-      name: o.customName || mon.name,
-      speciesName: mon.name,
-      role: o.role || (mon.playerTags[0] || "companion"),
-      size: mon.size,
-      type: mon.type,
-      cr: mon.cr,
-      crNum: mon.crNum,
-      ac: mon.ac,
-      acNote: mon.acNote,
-      hpMax: mon.hp,
-      hpCurrent: mon.hp,
-      hpTemp: 0,
-      speed: mon.speed,
-      attrs: Object.assign({}, mon.attrs),
-      saves: mon.saves,
-      skills: mon.skills,
-      resistances: mon.resistances,
-      immunities: mon.immunities,
-      senses: mon.senses,
-      languages: mon.languages,
-      traits: (mon.traits || []).map((t) => Object.assign({}, t)),
-      actions: (mon.actions || []).map((a) => Object.assign({}, a)),
-      bonusActions: (mon.bonusActions || []).slice(),
-      reactions: (mon.reactions || []).slice(),
-      scalingNote: mon.scalingNote || "",
-      sprite: mon.sprite,
-      notes: o.notes || ""
-    };
-  }
-
-  /* --------------------------------------------------------------------------
-     4. INTEGRAÇÃO COZINHA MONSTRUOSA (PORÇÕES & TIER DE MUTAÇÃO POR ND/PORTE)
-     -------------------------------------------------------------------------- */
-  function getCookableInfo(creature) {
-    if (!creature) return null;
-    const inedibleTypes = ["Constructo", "Elemental", "Morto-Vivo"];
-    const portionsBySize = { "Miúdo": 1, "Pequeno": 2, "Médio": 4, "Grande": 8, "Enorme": 16, "Imenso": 32 };
-    const mutationTier = creature.crNum >= 11 ? "Forte" : creature.crNum >= 5 ? "Média" : "Fraca";
-    return {
-      edibleDefault: !inedibleTypes.includes(creature.type),
-      requiresExoticChef: inedibleTypes.includes(creature.type),
-      portions: portionsBySize[creature.size] || 4,
-      mutationTier
-    };
-  }
-
-  /* --------------------------------------------------------------------------
-     5. EXPORTAÇÃO DUPLA (LIVRO_ALMA_MONSTROS & GRIMORIO_BESTIARIO)
+     4. EXPORTAÇÃO GLOBAL (`LIVRO_ALMA_MONSTROS` & `GRIMORIO_BESTIARIO` v5.0)
      -------------------------------------------------------------------------- */
   const API = {
-    CREATURE_TYPES,
-    SIZES,
+    VERSION: "5.0.2",
+    CR_ORDER,
     CR_XP_TABLE,
-    LIST,
-    BY_ID,
-    LOADED_PACKS,
+    CREATURE_TYPES,
+    CREATURE_SIZES,
+    HABITATS,
+    SOURCES,
+    ATTRS,
+    loadedPacks,
 
-    registerMonsterPack,
-    normalizeCreature,
-    parseCR,
-    formatCR,
-    getXpForCR,
+    // Registro modular (v5.0 + aliases de retrocompatibilidade v4.x)
+    registerMonsters,
+    registerMonsterPack: registerPack,
+    registerByCr,
+    registerCampaignMonsters,
+    registerCompanions,
+    registerPack,
+    registerBatch,
+    registerTier: registerPack,
+    registerList: registerMonsters,
+    register: registerPack,
+    normalizeMonster,
+
+    // Consulta & Filtros
     getAll,
     getById,
     findByName,
-    isVisibleForProfile,
-    getFullStatBlock,
-    filterCreatures,
-    createCompanionInstance,
-    getCookableInfo
+    getCompanions,
+    getByPlayerTag,
+    getByCr,
+    getCrCounts,
+    filter,
+
+    // Helpers
+    normalizeCrString,
+    parseCr,
+    getXpForCr,
+    getBpForCr,
+    getMod,
+    fmtMod,
+    formatSpeedObject,
+
+    // Getters dinâmicos para consumidores que acessam `.LIST` diretamente
+    get LIST() { return getAll(); },
+    get COMPANIONS() { return getCompanions(); }
   };
 
   global.LIVRO_ALMA_MONSTROS = API;
