@@ -1,11 +1,14 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — OFICINA DE ARTESÃOS NPC (ORBES TIPADOS & ROUPAS/VESTES)
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.7A: OFICINA NPC UNIFICADA AO RELÓGIO
    Arquivo: js/ui/oficina-npc-ui.js
+   Exportação Global: window.LIVRO_ALMA_OFICINA_UI (+ alias GRIMORIO_OFICINA)
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
      - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO / GRIMORIO_VISUAL_AUDIO)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
@@ -17,12 +20,11 @@
      - data/oficina/modificacoes.js (GRIMORIO_MODS)
      - data/oficina/artesaos-npc.js (GRIMORIO_NPCS_MONSTROS)
      - data/oficina/focos-municoes.js (GRIMORIO_FOCOS_MUNICOES)
-   Novidades v5.0:
-     - Suporte a Roupas & Vestes (Robes, Capas, Mantos, Trajes) como alvos de
-       Encantamento na Oficina NPC (usando Orbe de Roupas ou Universal)
-     - Trava estrita de subtipo de Orbe na aba ✨ Encantar: Escudo só aceita
-       Orbe de Escudos (ou Universal), Armadura Pesada só Armaduras Pesadas,
-       etc., exibindo o estoque exato e consumindo o subtipo correto primeiro
+   Novidades v6.0 (Item 33):
+     - Fila de Encomendas unificada com `store.getWorkshopOrders()` / `time-engine.js`
+       com botão "✓ Retirar" direto na Oficina e atalho "+8h" de trabalho
+     - Registro de rolagens de Obra-Prima e rendimento de munições na Central 5.5e
+     - Glossário Vivo clicável no painel de serviços (Materiais, Modif. & Encantar)
    ============================================================================ */
 
 (function (global) {
@@ -97,6 +99,8 @@
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
   function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getInvApi()   { return global.LIVRO_ALMA_INVENTARIO || null; }
   function getTimeApi()  { return global.LIVRO_ALMA_TIME || null; }
@@ -142,7 +146,23 @@
     if (sh && typeof sh.toast === "function") sh.toast(html);
   }
 
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
   function rollD20() {
+    const dice = getDice();
+    if (dice && typeof dice.rollDie === "function") return dice.rollDie(20);
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(20);
     if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(20);
@@ -162,14 +182,15 @@
 
   function getCampaign() {
     const st = getStore();
-    if (!st) return { artisans: [], workshopLog: [], craftingOrders: [] };
+    if (!st) return { artisans: [], workshopLog: [], workshopOrders: [], craftingOrders: [] };
     const camp = typeof st.getCampaign === "function" ? st.getCampaign() : (st.state && st.state.campaign);
-    if (!camp) return { artisans: [], workshopLog: [], craftingOrders: [] };
+    if (!camp) return { artisans: [], workshopLog: [], workshopOrders: [], craftingOrders: [] };
     if (!Array.isArray(camp.artisans) || !camp.artisans.length) {
       const npcApi = getNpcApi();
       camp.artisans = npcApi && typeof npcApi.getDefaultArtisansCopy === "function" ? npcApi.getDefaultArtisansCopy() : [];
     }
     if (!Array.isArray(camp.workshopLog)) camp.workshopLog = [];
+    if (!Array.isArray(camp.workshopOrders)) camp.workshopOrders = [];
     if (!Array.isArray(camp.craftingOrders)) camp.craftingOrders = [];
     return camp;
   }
@@ -613,7 +634,6 @@
     const duploFactor = (item && isDuploItem(item) && ui.duploHalfPde) ? 0.5 : 1;
     const effPde = Math.max(1, Math.round(pdeWithMods * duploFactor));
 
-    /* ---------- SERVIÇO 1: MATERIAIS ---------- */
     if (ui.activeService === "srv-forjar") {
       const mat = matApi && matApi.getById ? matApi.getById(ui.selectedMaterialId) : null;
       if (!mat) { baseResult.reason = "Selecione um material na lista acima."; return baseResult; }
@@ -657,7 +677,6 @@
       });
     }
 
-    /* ---------- SERVIÇO 2: 25 MODIFICAÇÕES ---------- */
     if (ui.activeService === "srv-modificar") {
       if (!disc.canSeeAdvancedMods && !isGmUnlocked()) { baseResult.reason = "Modificações estruturais desabrocham no Nível 3+."; return baseResult; }
       const mod = getModById(ui.selectedModId);
@@ -691,7 +710,6 @@
       });
     }
 
-    /* ---------- SERVIÇO 3: ENCANTAMENTO (ORBE TIPADO ESTRITO 1× | OURO 3×) ---------- */
     if (ui.activeService === "srv-encantar") {
       if (!disc.canSeeEnchanting && !isGmUnlocked()) {
         baseResult.reason = "Rituais de Encantamento desabrocham no Nível 3+, ao obter um Orbe ou via Mestre.";
@@ -753,7 +771,6 @@
       });
     }
 
-    /* ---------- SERVIÇO 4: REPARO, ÓLEO, MUNIÇÃO & 11 PÓLVORAS ---------- */
     if (ui.activeService === "srv-municao") {
       const qty = Math.max(1, Math.min(50, parseInt(ui.shopQty, 10) || 1));
 
@@ -868,7 +885,6 @@
       }
     }
 
-    /* ---------- SERVIÇO 5: 18 FERRAMENTAS & 10 INSTRUMENTOS ---------- */
     if (ui.activeService === "srv-ferramentas") {
       const toolsList = (origApi && Array.isArray(origApi.TOOLS_DB)) ? origApi.TOOLS_DB : [];
       const instsList = (origApi && Array.isArray(origApi.INSTRUMENTS_DB)) ? origApi.INSTRUMENTS_DB : [];
@@ -903,8 +919,9 @@
     return baseResult;
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     5. EXECUÇÃO DA ENCOMENDA (CONSUMO ESTRITO DE ORBE TIPADO)
+     5. EXECUÇÃO DA ENCOMENDA (ORBE TIPADO, ROLAGENS AUDITADAS & FILA UNIFICADA)
      -------------------------------------------------------------------------- */
   function executeOrder() {
     const order = computeCurrentOrder();
@@ -942,7 +959,6 @@
 
     const paid = chargePlayer(order.totalCostPo, prof, `Oficina (${order.npc.name}): ${order.title}`);
     if (!paid.ok) {
-      // Estorna orbe caso o pagamento falhe
       if (p.consumeOrbId && econ) econ.adjustOrbs(p.consumeOrbId, 1, prof, "oficina:refund-orb", p.consumeOrbCategory);
       playSfx("jam");
       toast(`⚠️ ${esc(paid.reason)}`);
@@ -957,17 +973,27 @@
     if (p.type === "material") {
       const d20 = rollD20();
       let chosenMatId = p.mat.id;
+      const isCritMw = d20 === 20 && !order.isHaste;
       if (d20 === 20 && p.mat.id === "samambaia_metamorfica") {
         chosenMatId = "samambaia_primordial";
         receiptExtra += " 🌟 <strong>20 NATURAL! DESPERTAR:</strong> Samambaia Primordial (+3)!";
         sfxToPlay = "crit";
-      } else if (d20 === 20 && !order.isHaste) {
+      } else if (isCritMw) {
         rec.isMasterwork = true;
         receiptExtra += " ★ <strong>20 NATURAL! OBRA-PRIMA!</strong>";
         sfxToPlay = "crit";
       } else {
         receiptExtra += ` (Obra-Prima: ${d20}/20)`;
       }
+      recordInDice({
+        label: `Oficina NPC — Obra-Prima (${p.mat.name})`,
+        source: npc.name,
+        expression: "1d20",
+        total: d20,
+        breakdown: isCritMw ? "20 Natural! Obra-Prima (★)!" : `Forja em ${p.mat.name}${order.isHaste ? " (com Pressa)" : ""}`,
+        isCrit: d20 === 20
+      });
+
       if (p.mode === "join") {
         if (!Array.isArray(rec.materials) || !rec.materials.length) rec.materials = [itemDef.defaultMaterial || "ferro"];
         rec.materials.push(chosenMatId);
@@ -1018,6 +1044,13 @@
         valuePo: Math.max(0.1, Math.round((calc.totalCostPo / Math.max(1, rolled.total)) * 100) / 100),
         desc: `Forjada por ${npc.name} em ${calc.mat.name} (${fmtMod(calc.effectiveDmgBonus)} no dano).`
       }, prof);
+      recordInDice({
+        label: `Oficina NPC — Munição (${calc.ammoType.name} de ${calc.mat.name})`,
+        source: npc.name,
+        expression: calc.diceExpr,
+        total: `${rolled.total} unid.`,
+        breakdown: `${calc.batches} lote(s) forjado(s)`
+      });
       receiptExtra += ` 🎲 Rolou <strong>${calc.diceExpr} = ${rolled.total} unid.</strong>!`;
     } else if (p.type === "ammo") {
       const units = p.qty * (p.item.qty || 1);
@@ -1040,6 +1073,14 @@
         isMasterwork: isMw, qty: 1, weightKg, valuePo: order.totalCostPo, nonStackable: true,
         desc: `${p.isTool ? "Ferramenta" : "Instrumento"} (T${p.mat.tier}${isMw ? " ★" : ""}) — ${fmtMod(effBonus)} nos testes • Dureza ${p.mat.hardness}.`
       }, prof);
+      recordInDice({
+        label: `Oficina NPC — Obra-Prima (${p.gear.name})`,
+        source: npc.name,
+        expression: "1d20",
+        total: d20,
+        breakdown: isMw ? `20 Natural! Obra-Prima (${fmtMod(effBonus)})` : `Forja em ${p.mat.name} (${fmtMod(effBonus)})`,
+        isCrit: d20 === 20
+      });
       receiptExtra += isMw ? ` ★ <strong>OBRA-PRIMA!</strong> (${fmtMod(effBonus)})` : ` (${fmtMod(effBonus)})`;
       sfxToPlay = isMw ? "crit" : sfxToPlay;
     }
@@ -1047,8 +1088,22 @@
     const targetName = (p.type === "gear") ? p.gear.name : (["craft_ammo", "ammo", "ammomod", "powder", "oil"].includes(p.type) ? "Inventário" : ((rec && rec.customName) || (itemDef && itemDef.name) || "Equipamento"));
     if (order.hours > 0) {
       const orderTitle = order.hasCourier ? `${order.title} (🏇 Entregador)` : order.title;
-      if (timeApi && typeof timeApi.addCraftingOrder === "function") timeApi.addCraftingOrder({ title: orderTitle, npcName: npc.name, targetName, hours: order.hours, viaCourier: order.hasCourier });
-      else camp.craftingOrders.unshift({ id: "ord_" + Date.now(), title: orderTitle, npcName: npc.name, targetName, hours: order.hours, done: false });
+      const orderPayload = {
+        profileId: prof.id,
+        title: orderTitle,
+        npcName: npc.name,
+        targetName,
+        hours: order.hours,
+        hoursRemaining: order.hours,
+        viaCourier: order.hasCourier
+      };
+      if (timeApi && typeof timeApi.addCraftingOrder === "function") {
+        timeApi.addCraftingOrder(orderPayload);
+      } else if (st && typeof st.addWorkshopOrder === "function") {
+        st.addWorkshopOrder(orderPayload);
+      } else {
+        camp.workshopOrders.unshift(Object.assign({ id: "ord_" + Date.now(), completed: false }, orderPayload));
+      }
     }
 
     camp.workshopLog.unshift({
@@ -1061,11 +1116,11 @@
     if (st) { st.save("oficina:order"); if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "oficina:order"); }
     if (sh) sh.renderHeaderAndChrome();
     render(prof);
-    toast(`🔨 Encomenda concluída por <strong>${esc(npc.name)}</strong>!`);
+    toast(`🔨 Encomenda registrada com <strong>${esc(npc.name)}</strong>${order.hours > 0 ? ` (⏱️ ${order.hours}h no Relógio)` : ""}!`);
   }
 
   /* --------------------------------------------------------------------------
-     6. RENDERIZAÇÃO: COLUNA ESQUERDA (NPCS, EDITOR GM & FILA)
+     6. RENDERIZAÇÃO: COLUNA ESQUERDA (NPCS, EDITOR GM & FILA UNIFICADA)
      -------------------------------------------------------------------------- */
   function renderNpcSection(prof) {
     const gmUnlocked = isGmUnlocked();
@@ -1140,7 +1195,7 @@
       if (goldInput) goldInput.value = Math.floor(getPlayerTotalGoldPo(prof));
       renderGmNpcEditor(npc, prof);
     }
-    renderOrdersQueue();
+    renderOrdersQueue(prof);
   }
 
   function renderGmNpcEditor(npc, prof) {
@@ -1228,24 +1283,102 @@
     };
   }
 
-  function renderOrdersQueue() {
+  function renderOrdersQueue(profOverride) {
     const el = global.document.getElementById("oficina-orders-list");
     if (!el) return;
+    const st = getStore();
+    const sh = getShell();
     const timeApi = getTimeApi();
     const camp = getCampaign();
-    const nowH = (timeApi && typeof timeApi.getTotalHours === "function") ? timeApi.getTotalHours() : 0;
-    const orders = (timeApi && typeof timeApi.getCraftingOrders === "function") ? timeApi.getCraftingOrders() : (camp.craftingOrders || []);
-    if (!orders.length) { el.innerHTML = `<div class="muted-note">Nenhuma encomenda pendente.</div>`; return; }
+    const prof = getActiveProfile(profOverride);
 
-    el.innerHTML = orders.slice(0, 8).map((o) => {
-      const rem = o.readyAtTotalHours != null ? Math.max(0, Math.round(o.readyAtTotalHours - nowH)) : (Number(o.remainingHours) || 0);
-      const ready = o.done || rem <= 0;
-      return `
-        <div class="vault-item">
-          <div><strong>${ready ? "✅" : "⏳"} ${esc(o.title)}</strong><div class="muted-note">${esc(o.npcName || "Artesão")} • ${esc(o.targetName || "")}</div></div>
-          <span class="badge ${ready ? "badge-emerald" : "badge-gold"}">${ready ? "Pronto!" : `${rem}h`}</span>
-        </div>`;
-    }).join("");
+    // Migração suave de eventuais pedidos antigos em `camp.craftingOrders` para `camp.workshopOrders`
+    if (Array.isArray(camp.craftingOrders) && camp.craftingOrders.length) {
+      camp.craftingOrders.forEach((old) => {
+        if (!old) return;
+        const hrs = Math.max(0, Number(old.hoursRemaining != null ? old.hoursRemaining : (old.remainingHours != null ? old.remainingHours : old.hours)) || 0);
+        camp.workshopOrders.push({
+          id: old.id || `ord_${Date.now().toString(36)}`,
+          profileId: old.profileId || (prof ? prof.id : null),
+          title: old.title || "Encomenda",
+          npcName: old.npcName || "Artesão",
+          targetName: old.targetName || "",
+          hoursRemaining: hrs,
+          completed: Boolean(old.completed || old.done || hrs <= 0)
+        });
+      });
+      camp.craftingOrders = [];
+      if (st) st.save("oficina:migrate-orders");
+    }
+
+    const orders = (st && typeof st.getWorkshopOrders === "function")
+      ? st.getWorkshopOrders(prof ? prof.id : null)
+      : (camp.workshopOrders || []);
+
+    if (!orders.length) {
+      el.innerHTML = `<div class="muted-note">Nenhuma encomenda pendente na Oficina NPC.</div>`;
+      return;
+    }
+
+    const pendingCount = orders.filter((o) => o && !o.completed).length;
+
+    el.innerHTML = `
+      ${pendingCount > 0 ? `
+        <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.4rem;">
+          <span class="muted-note" style="font-size:0.74rem;">Avançar expediente do artesão:</span>
+          <div class="inline-controls">
+            <button type="button" id="btn-of-adv-8h" class="btn btn-ink btn-sm">⏳ +8h (1 Dia útil)</button>
+            <button type="button" id="btn-of-adv-24h" class="btn btn-gold btn-sm">⏳ +24h</button>
+          </div>
+        </div>` : ""}
+      ${orders.slice(0, 10).map((o) => {
+        const rem = Math.max(0, Math.round((Number(o.hoursRemaining) || 0) * 10) / 10);
+        const ready = Boolean(o.completed || rem <= 0);
+        return `
+          <div class="vault-item" style="${ready ? "border-color:var(--emerald); background:rgba(36,107,71,0.09);" : ""}">
+            <div style="min-width:0; flex:1;">
+              <strong>${ready ? "✅" : "⏳"} ${esc(o.title)}</strong>
+              <div class="muted-note">${esc(o.npcName || "Artesão")}${o.targetName ? ` • ${esc(o.targetName)}` : ""}</div>
+            </div>
+            <div class="inline-controls">
+              ${ready
+                ? `<button type="button" class="btn btn-emerald btn-sm" data-of-claim="${esc(o.id)}">✓ Retirar</button>`
+                : `<span class="badge badge-gold">${rem}h</span>`}
+            </div>
+          </div>`;
+      }).join("")}
+    `;
+
+    const advWork = (hrs) => {
+      if (timeApi && typeof timeApi.advanceHours === "function") {
+        const r = timeApi.advanceHours(hrs, { reason: "oficina:work-advance", isTravel: false });
+        playSfx(r.completedOrders && r.completedOrders.length ? "unlock" : "click");
+        toast(`⏳ +${hrs}h avançadas na Oficina!${r.completedOrders && r.completedOrders.length ? ` <strong>${r.completedOrders.length} encomenda(s) pronta(s)!</strong>` : ""}`);
+        if (sh) sh.renderHeaderAndChrome();
+        renderOrdersQueue(prof);
+      }
+    };
+
+    const b8 = el.querySelector("#btn-of-adv-8h");
+    if (b8) b8.onclick = () => advWork(8);
+    const b24 = el.querySelector("#btn-of-adv-24h");
+    if (b24) b24.onclick = () => advWork(24);
+
+    el.querySelectorAll("[data-of-claim]").forEach((btn) => {
+      btn.onclick = () => {
+        const oid = btn.dataset.ofClaim;
+        if (timeApi && typeof timeApi.claimCompletedOrder === "function") {
+          timeApi.claimCompletedOrder(oid);
+        } else {
+          camp.workshopOrders = (camp.workshopOrders || []).filter((x) => x && x.id !== oid);
+          if (st) st.save("oficina:order-claimed");
+        }
+        playSfx("coin");
+        if (sh) sh.renderHeaderAndChrome();
+        toast("✅ Encomenda retirada da Oficina!");
+        renderOrdersQueue(prof);
+      };
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -1298,7 +1431,6 @@
     const origApi = getOrigApi();
     const inv = getInvApi();
     const econ = getEconomy();
-    const audio = getAudio();
     const disc = getDiscoveryState(prof);
     const gm = isGmUnlocked();
 
@@ -1315,11 +1447,11 @@
 
     syncOrderCheckboxLabels(prof);
 
-    /* ================= SERVIÇO 1: MATERIAIS ================= */
     if (ui.activeService === "srv-forjar") {
       if (!item || !rec) { panel.innerHTML = `<div class="lock-notice">Adicione um equipamento no Inventário para forjar materiais.</div>`; return; }
       if (kind === "clothing") {
         panel.innerHTML = `<div class="feature-card" style="border-left-color:var(--arcane);"><strong>🧥 Roupas &amp; Vestes (${esc(item.name)})</strong><p style="font-size:0.8rem;">Robes, Capas e Mantos são encantados na aba <strong>✨ Encantar</strong> usando <strong>🧥 Orbe de Roupas</strong> (ou 🌟 Universal).</p></div>`;
+        enhanceScope(panel);
         return;
       }
       const curIds = rec.materials && rec.materials.length ? rec.materials : [item.defaultMaterial || "ferro"];
@@ -1383,15 +1515,24 @@
       panel.querySelector("#btn-mat-mode-replace").onclick = () => { ui.matMode = "replace"; renderServicePanel(prof); renderOrderSummary(prof); };
       panel.querySelector("#btn-mat-mode-join").onclick = () => { ui.matMode = "join"; renderServicePanel(prof); renderOrderSummary(prof); };
       const dupChk = panel.querySelector("#chk-duplo-half"); if (dupChk) dupChk.onchange = (e) => { ui.duploHalfPde = e.target.checked; renderOrderSummary(prof); };
-      panel.querySelector("#mat-search-inp").oninput = (e) => { ui.matSearch = e.target.value; renderServicePanel(prof); };
+      const msInp = panel.querySelector("#mat-search-inp");
+      if (msInp) {
+        msInp.oninput = (e) => {
+          const pos = e.target.selectionStart;
+          ui.matSearch = e.target.value;
+          renderServicePanel(prof);
+          const re = panel.querySelector("#mat-search-inp");
+          if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+        };
+      }
       panel.querySelector("#mat-fam-sel").onchange = (e) => { ui.matFamilyFilter = e.target.value; renderServicePanel(prof); };
       panel.querySelector("#mat-tier-sel").onchange = (e) => { ui.matTierFilter = e.target.value; renderServicePanel(prof); };
       panel.querySelectorAll("[data-el-choice]").forEach((b) => { b.onclick = () => { ui.selectedElementiumType = b.dataset.elChoice; renderServicePanel(prof); }; });
       panel.querySelectorAll("[data-mat-id]").forEach((card) => { card.onclick = () => { ui.selectedMaterialId = card.dataset.matId; playSfx("click"); renderServicePanel(prof); renderOrderSummary(prof); }; });
+      enhanceScope(panel);
       return;
     }
 
-    /* ================= SERVIÇO 2: 25 MODIFICAÇÕES ================= */
     if (ui.activeService === "srv-modificar") {
       if (!item || !rec) { panel.innerHTML = `<div class="lock-notice">Selecione um equipamento para modificar.</div>`; return; }
       const mods = getAllModsList();
@@ -1432,17 +1573,26 @@
           }).join("")}
         </div>`;
 
-      panel.querySelector("#mod-search-inp").oninput = (e) => { ui.modSearch = e.target.value; renderServicePanel(prof); };
+      const modsInp = panel.querySelector("#mod-search-inp");
+      if (modsInp) {
+        modsInp.oninput = (e) => {
+          const pos = e.target.selectionStart;
+          ui.modSearch = e.target.value;
+          renderServicePanel(prof);
+          const re = panel.querySelector("#mod-search-inp");
+          if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+        };
+      }
       panel.querySelectorAll("[data-mod-dmg]").forEach((b) => { b.onclick = () => { ui.modExtraDmgType = b.dataset.modDmg; renderServicePanel(prof); }; });
       panel.querySelectorAll("[data-rem-choice]").forEach((b) => { b.onclick = () => { ui.modRemovalChoice = b.dataset.remChoice; renderServicePanel(prof); renderOrderSummary(prof); }; });
       const mSel = panel.querySelector("#sel-mod-mastery"); if (mSel) mSel.onchange = (e) => { ui.modSelectedMastery = e.target.value; };
       const tInp = panel.querySelector("#inp-mod-tool"); if (tInp) tInp.oninput = (e) => { ui.modToolName = e.target.value; };
       const bSel = panel.querySelector("#sel-mod-bayonet"); if (bSel) bSel.onchange = (e) => { ui.modBayonetId = e.target.value; };
       panel.querySelectorAll("[data-mod-id]").forEach((card) => { card.onclick = () => { ui.selectedModId = card.dataset.modId; playSfx("click"); renderServicePanel(prof); renderOrderSummary(prof); }; });
+      enhanceScope(panel);
       return;
     }
 
-    /* ================= SERVIÇO 3: ENCANTAMENTO COM ORBES TIPADOS ================= */
     if (ui.activeService === "srv-encantar") {
       if (!item || !rec) { panel.innerHTML = `<div class="lock-notice">Selecione um equipamento (ou Roupa/Veste) no Inventário para encantar.</div>`; return; }
       const curIds = rec.materials && rec.materials.length ? rec.materials : [item.defaultMaterial || "ferro"];
@@ -1492,10 +1642,10 @@
       panel.querySelectorAll("[data-enc-id]").forEach((card) => { card.onclick = () => { ui.selectedEnchantId = card.dataset.encId; playSfx("click"); renderServicePanel(prof); renderOrderSummary(prof); }; });
       panel.querySelector("#inp-enc-name").oninput = (e) => { ui.enchantName = e.target.value; };
       panel.querySelector("#inp-enc-desc").oninput = (e) => { ui.enchantDesc = e.target.value; };
+      enhanceScope(panel);
       return;
     }
 
-    /* ================= SERVIÇO 4: REPARO, ÓLEO, MUNIÇÃO & 11 PÓLVORAS ================= */
     if (ui.activeService === "srv-municao") {
       const pen = rec ? (Number(rec.durabilityPenalty) || 0) : 0;
       const catTabs = [
@@ -1559,10 +1709,10 @@
       const caMod = panel.querySelector("#sel-ca-mod"); if (caMod) caMod.onchange = (e) => { ui.craftAmmoModId = e.target.value; renderOrderSummary(prof); };
       const caBat = panel.querySelector("#inp-ca-batches"); if (caBat) caBat.oninput = (e) => { ui.craftAmmoBatches = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)); renderOrderSummary(prof); };
       const caCol = panel.querySelector("#chk-ca-colossal"); if (caCol) caCol.onchange = (e) => { ui.craftAmmoColossal = e.target.checked; renderOrderSummary(prof); };
+      enhanceScope(panel);
       return;
     }
 
-    /* ================= SERVIÇO 5: 18 FERRAMENTAS & 10 INSTRUMENTOS ================= */
     if (ui.activeService === "srv-ferramentas") {
       const toolsList = (origApi && Array.isArray(origApi.TOOLS_DB)) ? origApi.TOOLS_DB : [];
       const instsList = (origApi && Array.isArray(origApi.INSTRUMENTS_DB)) ? origApi.INSTRUMENTS_DB : [];
@@ -1696,7 +1846,7 @@
     if (byId("btn-gm-export-npcs")) byId("btn-gm-export-npcs").onclick = () => {
       const blob = new Blob([JSON.stringify(getCampaign().artisans, null, 2)], { type: "application/json" });
       const url = global.URL.createObjectURL(blob); const a = global.document.createElement("a");
-      a.href = url; a.download = "livro-alma-v50-npcs-artesaos.json"; a.click(); global.URL.revokeObjectURL(url);
+      a.href = url; a.download = "livro-alma-v60-npcs-artesaos.json"; a.click(); global.URL.revokeObjectURL(url);
     };
     if (byId("btn-gm-import-npcs") && byId("input-gm-import-npcs")) {
       byId("btn-gm-import-npcs").onclick = () => byId("input-gm-import-npcs").click();
@@ -1718,7 +1868,10 @@
     const st = getStore();
     if (!storeListenersBound && st && typeof st.on === "function") {
       storeListenersBound = true;
-      ["gm:changed", "economy:changed", "level:ascended", "material:unlocked", "qr:unlock-received"].forEach((evName) => {
+      [
+        "gm:changed", "economy:changed", "level:ascended", "material:unlocked",
+        "qr:unlock-received", "time:changed", "workshop:orders-changed", "workshop:order-completed"
+      ].forEach((evName) => {
         st.on(evName, () => {
           const sh = getShell();
           if (sh && sh.getActiveView && sh.getActiveView() === "view-oficina") render(getActiveProfile());

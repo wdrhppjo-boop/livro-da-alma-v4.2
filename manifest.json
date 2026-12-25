@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Livro da Alma v4.3",
+  "name": "Livro da Alma v6.0",
   "short_name": "Livro da Alma",
-  "description": "Compêndio Vivo de D&D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Críticos Brutais, Central QR e 150 Títulos.",
+  "description": "Livro da Alma v6.0 — Compêndio Vivo de D&D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Bestiário de 2.373 Criaturas, Hub do Mestre, Central QR e 150 Títulos.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

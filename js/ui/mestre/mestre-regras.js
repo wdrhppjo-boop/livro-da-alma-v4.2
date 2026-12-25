@@ -1,9 +1,13 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 3 (PARTE 2): ENCICLOPÉDIA ÚNICA DO MESTRE
+   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.1: ENCICLOPÉDIA ÚNICA DO MESTRE
    Arquivo: js/ui/mestre/mestre-regras.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_REGRAS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - data/mestre/phb-referencia-mestre.js (LIVRO_ALMA_MESTRE_REGRAS_DATA)
      - data/codex/regras-adicionais.js (LIVRO_ALMA_REGRAS_ADICIONAIS / GRIMORIO_REGRAS)
      - data/magias/motor-magias.js (LIVRO_ALMA_MAGIAS)
@@ -14,10 +18,20 @@
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
      - data/bancadas/herbalismo.js (LIVRO_ALMA_HERBALISMO)
+   Novidades v6.0 (Lote 6):
+     - Lista progressiva (lotes de 60) no catálogo de Magias sem corte de 160
+     - Correção de pré-requisitos em Talentos (`prereqText`) e leitura universal
+       das 40 Origens
+     - Registro de Críticos Brutais (1d100), Teste de Dureza e Sangue (1d8) na
+       Central de Rolagens 5.5e
+     - Críticos Brutais e 11 Condições reconhecidos como ATIVOS por padrão
+     - Glossário Vivo clicável nos painéis de detalhe e modais expandidos
    ============================================================================ */
 
 (function (global) {
   "use strict";
+
+  const SPELLS_BATCH_SIZE = 60;
 
   const SUB_TABS = [
     { id: "regras",     label: "📘 Regras & Prioridade" },
@@ -45,6 +59,15 @@
     { id: "energia",    label: "✨ Energia" }
   ];
 
+  const DEFAULT_ON_RULE_KEYS = new Set([
+    "optCriticosBrutais",
+    "optCondicoesHumanoides",
+    "optAtaqueRaspao",
+    "optPesoMoedas",
+    "highLoot",
+    "allowMulticlass"
+  ]);
+
   const FALLBACK_HUMANOID_CONDITIONS = [
     { id: "hemorragia",      icon: "🩸", name: "Hemorragia",         effect: "Sofre dano contínuo de sangramento no início do turno até receber cura mágica ou teste de Medicina (CD 10–15)." },
     { id: "queimando",       icon: "🔥", name: "Queimando",          effect: "Sofre 1d4+ de dano de Fogo no início do turno até gastar Ação (ou cair Caído/rolar) para apagar as chamas." },
@@ -67,17 +90,16 @@
     { id: "n5", name: "Pressão Implacável",desc: "O alvo perde a Reação até o início do seu próximo turno e reduz deslocamento em −3 m." }
   ];
 
+  let activeSpellsListRenderer = null;
+
   const ui = {
     subTab: "regras",
-    // Regras
     ruleQuery: "",
     ruleCat: "all",
     onlyOverrides: false,
     selectedRuleId: null,
-    // Condições
     condQuery: "",
     condSource: "all", // all | phb | campaign
-    // Magias
     spellQuery: "",
     spellClass: "all",
     spellCircle: "all",
@@ -85,19 +107,15 @@
     spellRitual: false,
     spellConc: false,
     selectedSpellKey: null,
-    // Talentos
     featQuery: "",
     featCat: "all",
     selectedFeatId: null,
-    // Classes
     classQuery: "",
     selectedClassId: null,
     selectedSubclass: "",
-    // Espécies & Origens
     eoMode: "especies", // especies | origens
     eoQuery: "",
     selectedEoId: null,
-    // Roladores
     critDmgType: "cortante",
     lastCritResult: null,
     durabilityDie: "d6",
@@ -110,21 +128,75 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS
+     1. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getData()    { return global.LIVRO_ALMA_MESTRE_REGRAS_DATA || null; }
-  function getAddApi()  { return global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.GRIMORIO_REGRAS_ADICIONAIS || null; }
-  function getSpells()  { return global.LIVRO_ALMA_MAGIAS || null; }
-  function getFeats()   { return global.LIVRO_ALMA_TALENTOS || null; }
-  function getClasses() { return global.LIVRO_ALMA_CLASSES || null; }
-  function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
-  function getOrigins() { return global.LIVRO_ALMA_ORIGENS || null; }
-  function getMats()    { return global.GRIMORIO_MATERIAIS || null; }
-  function getVenenos() { return global.LIVRO_ALMA_VENENOS || null; }
-  function getHerbApi() { return global.LIVRO_ALMA_HERBALISMO || null; }
+  function getData()     { return global.LIVRO_ALMA_MESTRE_REGRAS_DATA || null; }
+  function getAddApi()   { return global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.GRIMORIO_REGRAS_ADICIONAIS || null; }
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getSpells()   { return global.LIVRO_ALMA_MAGIAS || null; }
+  function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getClasses()  { return global.LIVRO_ALMA_CLASSES || null; }
+  function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getOrigins()  { return global.LIVRO_ALMA_ORIGENS || null; }
+  function getMats()     { return global.GRIMORIO_MATERIAIS || null; }
+  function getVenenos()  { return global.LIVRO_ALMA_VENENOS || null; }
+  function getHerbApi()  { return global.LIVRO_ALMA_HERBALISMO || null; }
 
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
+  function destroyProgressiveSpells() {
+    if (activeSpellsListRenderer && typeof activeSpellsListRenderer.destroy === "function") {
+      try { activeSpellsListRenderer.destroy(); } catch (_) {}
+    }
+    activeSpellsListRenderer = null;
+  }
+
+  function isRuleFlagActive(ruleFlagKey) {
+    if (!ruleFlagKey) return true;
+    const st = global.LIVRO_ALMA_STORE || null;
+    const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
+    if (camp && camp.rules && camp.rules[ruleFlagKey] !== undefined) {
+      return Boolean(camp.rules[ruleFlagKey]);
+    }
+    if (DEFAULT_ON_RULE_KEYS.has(ruleFlagKey)) return true;
+    if (st && typeof st.isRuleEnabled === "function") return Boolean(st.isRuleEnabled(ruleFlagKey));
+    return false;
+  }
+
+  function getFeatPrereqLabel(ft) {
+    if (!ft) return "";
+    if (ft.prereqText) return String(ft.prereqText);
+    if (typeof ft.prereq === "string") return ft.prereq;
+    return "";
+  }
+
+  function getAllOriginsNormalized() {
+    const orApi = getOrigins();
+    if (!orApi) return [];
+    if (typeof orApi.getAllBackgrounds === "function") return orApi.getAllBackgrounds();
+    if (typeof orApi.getAll === "function") return orApi.getAll();
+    if (Array.isArray(orApi.BACKGROUNDS_DB)) return orApi.BACKGROUNDS_DB;
+    if (Array.isArray(orApi.BACKGROUNDS)) return orApi.BACKGROUNDS;
+    if (Array.isArray(orApi.LIST)) return orApi.LIST;
+    return [];
   }
 
   function getSpellLevel(s) {
@@ -151,7 +223,6 @@
     const data = getData();
     if (!data) { bodyEl.innerHTML = `<div class="muted-note">Arquivo <code>data/mestre/phb-referencia-mestre.js</code> não carregado.</div>`; return; }
 
-    const st = global.LIVRO_ALMA_STORE || null;
     const q = norm(ui.ruleQuery);
     const topics = (data.TOPICS || []).filter((t) => {
       if (ui.ruleCat !== "all" && t.category !== ui.ruleCat) return false;
@@ -166,12 +237,10 @@
     const sel = topics.find((t) => t.id === ui.selectedRuleId) || null;
 
     const buildTopicHtml = (t, hideExpand) => {
-      const flagActive = t.ruleFlagKey && st && typeof st.isRuleEnabled === "function"
-        ? st.isRuleEnabled(t.ruleFlagKey)
-        : true;
+      const flagActive = isRuleFlagActive(t.ruleFlagKey);
       return `
         <div class="gm-stat-panel ${t.priorityOverride ? "gm-rule-priority" : ""}">
-          <div class="box-header" style="margin-bottom:0.35rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
               <h3>${t.priorityOverride ? "⚡ " : "📘 "}${hub.esc(t.title)}</h3>
               <div class="muted-note" style="font-size:0.78rem;">${hub.esc(t.summary)}</div>
@@ -205,7 +274,7 @@
     };
 
     bodyEl.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+      <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <input type="text" id="gm-reg-q" placeholder="🔍 Buscar regra (ações, combate, viagem, carga, comércio, críticos...)" value="${hub.esc(ui.ruleQuery)}">
         <select id="gm-reg-cat">
           <option value="all">Todas Seções (${(data.TOPICS || []).length})</option>
@@ -218,7 +287,7 @@
       </div>
 
       <div class="gm-split-layout">
-        <div class="gm-list-col">
+        <div class="gm-list-col no-glossary">
           <div class="gm-list-scroll">
             ${topics.map((t) => `
               <button type="button" class="gm-list-item ${sel && sel.id === t.id ? "active" : ""}" data-mr-pick="${hub.esc(t.id)}">
@@ -230,7 +299,7 @@
               </button>`).join("") || `<div class="muted-note">Nenhuma regra encontrada.</div>`}
           </div>
         </div>
-        <div class="gm-detail-col">
+        <div id="mr-rule-detail" class="gm-detail-col">
           ${sel ? buildTopicHtml(sel, false) : `<div class="muted-note">Selecione um tópico à esquerda.</div>`}
         </div>
       </div>`;
@@ -243,6 +312,8 @@
     });
     const bExp = bodyEl.querySelector("[data-mr-exp-rule]");
     if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(sel.title, buildTopicHtml(sel, true));
+
+    enhanceScope(bodyEl.querySelector("#mr-rule-detail"));
   }
 
   /* --------------------------------------------------------------------------
@@ -264,6 +335,7 @@
       badge: "⚡ Campanha"
     }));
 
+    const humActive = isRuleFlagActive("optCondicoesHumanoides");
     const q = norm(ui.condQuery);
     const all = campList.concat(phbList).filter((c) => {
       if (ui.condSource !== "all" && c.source !== ui.condSource) return false;
@@ -272,16 +344,17 @@
     });
 
     bodyEl.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+      <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <input type="text" id="gm-cnd-q" placeholder="🔍 Filtrar condições (hemorragia, paralisado, exaustão, invisível...)" value="${hub.esc(ui.condQuery)}">
         <div class="segmented">
           <button type="button" class="seg-btn ${ui.condSource === "all" ? "active" : ""}" data-cnd-src="all">Todas (${phbList.length + campList.length})</button>
           <button type="button" class="seg-btn ${ui.condSource === "campaign" ? "active" : ""}" data-cnd-src="campaign">⚡ Campanha (${campList.length})</button>
           <button type="button" class="seg-btn ${ui.condSource === "phb" ? "active" : ""}" data-cnd-src="phb">📘 PHB 5.5e (${phbList.length})</button>
         </div>
+        <span class="badge ${humActive ? "badge-emerald" : "badge-ink"}">11 Condições: ${humActive ? "ATIVAS (Padrão)" : "Desativadas"}</span>
       </div>
 
-      <div class="card-grid" style="max-height:540px; overflow-y:auto;">
+      <div id="mr-cond-grid" class="card-grid" style="max-height:540px; overflow-y:auto;">
         ${all.map((c) => `
           <article class="feature-card ${c.source === "campaign" ? "gm-rule-priority" : ""}" style="border-left-color:${c.source === "campaign" ? "var(--wax)" : "var(--steel)"};">
             <div class="spell-card-head" style="margin-bottom:0.2rem;">
@@ -297,15 +370,19 @@
     bodyEl.querySelectorAll("[data-cnd-src]").forEach((b) => {
       b.onclick = () => { ui.condSource = b.dataset.cndSrc; hub.playSfx("click"); rootRender(); };
     });
+    enhanceScope(bodyEl.querySelector("#mr-cond-grid"));
   }
 
   /* --------------------------------------------------------------------------
-     4. SUB-ABA 3: CATÁLOGO DE MAGIAS POR CLASSE, CÍRCULO & ESCOLA
+     4. SUB-ABA 3: CATÁLOGO DE MAGIAS PROGRESSIVO POR CLASSE, CÍRCULO & ESCOLA
      -------------------------------------------------------------------------- */
   function renderMagiasSub(bodyEl, rootRender, hub) {
     const magApi = getSpells();
     const clsApi = getClasses();
+    const sr = getSearch();
     if (!magApi) { bodyEl.innerHTML = `<div class="muted-note">Motor de Magias não carregado.</div>`; return; }
+
+    destroyProgressiveSpells();
 
     const allSpells = typeof magApi.getAll === "function" ? magApi.getAll() : (magApi.LIST || magApi.SPELLS || []);
     const allClasses = clsApi && typeof clsApi.getAllClasses === "function" ? clsApi.getAllClasses() : [];
@@ -327,14 +404,14 @@
     if (filtered.length && (!ui.selectedSpellKey || !filtered.some((s) => keyOf(s) === ui.selectedSpellKey))) {
       ui.selectedSpellKey = keyOf(filtered[0]);
     }
-    const sel = filtered.find((s) => keyOf(s) === ui.selectedSpellKey) || null;
+    const byKeyMap = new Map(filtered.map((s) => [keyOf(s), s]));
 
     const buildSpellDetail = (s, hideExpand) => {
       const lvl = getSpellLevel(s);
       const clsList = Array.isArray(s.cls) ? s.cls : (Array.isArray(s.classes) ? s.classes : []);
       return `
         <div class="gm-stat-panel">
-          <div class="box-header" style="margin-bottom:0.35rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
               <h3>${lvl === 0 ? "✨" : "🔮"} ${hub.esc(s.n || s.name)}</h3>
               ${s.en ? `<div class="muted-note" style="font-size:0.77rem;"><em>${hub.esc(s.en)}</em></div>` : ""}
@@ -344,7 +421,7 @@
               ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-sp="1">⛶ Expandir</button>` : ""}
             </div>
           </div>
-          <div class="tag-list" style="margin-bottom:0.45rem;">
+          <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
             <span class="tag-chip">${hub.esc(s.s || s.school || "Magia")}</span>
             <span class="tag-chip">⏱️ ${hub.esc(s.t || "1 Ação")}</span>
             <span class="tag-chip">📏 ${hub.esc(s.r || "—")}</span>
@@ -358,15 +435,25 @@
           <p style="font-size:0.86rem; line-height:1.5; margin:0 0 0.45rem;">${hub.esc(s.desc || "")}</p>
           ${s.up ? `<div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.4rem; font-size:0.81rem;"><strong>Em Círculos Superiores:</strong> ${hub.esc(s.up)}</div>` : ""}
           ${s.mat ? `<div class="muted-note" style="font-size:0.78rem; margin-bottom:0.4rem;"><strong>Materiais:</strong> ${hub.esc(s.mat)}</div>` : ""}
-          <div class="tag-list" style="padding-top:0.35rem; border-top:1px dashed var(--border);">
+          <div class="tag-list no-glossary" style="padding-top:0.35rem; border-top:1px dashed var(--border);">
             <span class="mini-label">Classes que podem conjurar:</span>
             ${clsList.length ? clsList.map((c) => `<span class="badge badge-ink">${hub.esc(c)}</span>`).join("") : `<span class="muted-note">Universal / Especial</span>`}
           </div>
         </div>`;
     };
 
+    const renderSpellRowHtml = (s) => {
+      const k = keyOf(s);
+      const l = getSpellLevel(s);
+      return `
+        <button type="button" class="gm-list-item ${ui.selectedSpellKey === k ? "active" : ""}" data-mr-sp="${hub.esc(k)}">
+          <span><strong>${hub.esc(s.n || s.name)}</strong><br><small class="muted-note">${hub.esc(s.s || "Magia")} • ${hub.esc(s.t || "1 Ação")}</small></span>
+          <span class="badge ${l === 0 ? "badge-emerald" : "badge-arcane"}">${l === 0 ? "0" : `${l}º`}</span>
+        </button>`;
+    };
+
     bodyEl.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+      <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <input type="text" id="gm-sp-q" placeholder="🔍 Buscar magia (${allSpells.length} no compêndio)..." value="${hub.esc(ui.spellQuery)}">
         <select id="gm-sp-cls">
           <option value="all">Todas as Classes</option>
@@ -387,23 +474,45 @@
       </div>
 
       <div class="gm-split-layout">
-        <div class="gm-list-col">
-          <div class="gm-list-scroll">
-            ${filtered.slice(0, 160).map((s) => {
-              const k = keyOf(s);
-              const l = getSpellLevel(s);
-              return `
-                <button type="button" class="gm-list-item ${sel && keyOf(sel) === k ? "active" : ""}" data-mr-sp="${hub.esc(k)}">
-                  <span><strong>${hub.esc(s.n || s.name)}</strong><br><small class="muted-note">${hub.esc(s.s || "Magia")} • ${hub.esc(s.t || "1 Ação")}</small></span>
-                  <span class="badge ${l === 0 ? "badge-emerald" : "badge-arcane"}">${l === 0 ? "0" : `${l}º`}</span>
-                </button>`;
-            }).join("") || `<div class="muted-note">Nenhuma magia encontrada.</div>`}
-          </div>
+        <div class="gm-list-col no-glossary">
+          <div id="mr-sp-list" class="gm-list-scroll"></div>
         </div>
-        <div class="gm-detail-col">
-          ${sel ? buildSpellDetail(sel, false) : `<div class="muted-note">Selecione uma magia à esquerda.</div>`}
-        </div>
+        <div id="mr-sp-detail" class="gm-detail-col"></div>
       </div>`;
+
+    const listEl = bodyEl.querySelector("#mr-sp-list");
+    const detailEl = bodyEl.querySelector("#mr-sp-detail");
+
+    const renderDetail = () => {
+      const sel = byKeyMap.get(ui.selectedSpellKey) || null;
+      detailEl.innerHTML = sel ? buildSpellDetail(sel, false) : `<div class="muted-note">Selecione uma magia à esquerda.</div>`;
+      const bExp = detailEl.querySelector("[data-mr-exp-sp]");
+      if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(`🔮 ${sel.n || sel.name}`, buildSpellDetail(sel, true));
+      enhanceScope(detailEl);
+    };
+
+    if (sr && typeof sr.createProgressiveRenderer === "function") {
+      activeSpellsListRenderer = sr.createProgressiveRenderer({
+        items: filtered,
+        container: listEl,
+        scrollRoot: listEl,
+        batchSize: SPELLS_BATCH_SIZE,
+        emptyHtml: `<div class="muted-note">Nenhuma magia encontrada.</div>`,
+        renderItemHtml: renderSpellRowHtml
+      });
+    } else {
+      listEl.innerHTML = filtered.map(renderSpellRowHtml).join("") || `<div class="muted-note">Nenhuma magia encontrada.</div>`;
+    }
+
+    listEl.onclick = (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-mr-sp]") : null;
+      if (!btn) return;
+      ui.selectedSpellKey = btn.dataset.mrSp;
+      listEl.querySelectorAll("[data-mr-sp].active").forEach((el) => el.classList.remove("active"));
+      btn.classList.add("active");
+      hub.playSfx("click");
+      renderDetail();
+    };
 
     hub.bindSearchKeepFocus("#gm-sp-q", (v) => { ui.spellQuery = v; }, rootRender);
     bodyEl.querySelector("#gm-sp-cls").onchange = (e) => { ui.spellClass = e.target.value; rootRender(); };
@@ -411,13 +520,12 @@
     bodyEl.querySelector("#gm-sp-sch").onchange = (e) => { ui.spellSchool = e.target.value; rootRender(); };
     bodyEl.querySelector("#gm-sp-rit").onchange = (e) => { ui.spellRitual = e.target.checked; rootRender(); };
     bodyEl.querySelector("#gm-sp-conc").onchange = (e) => { ui.spellConc = e.target.checked; rootRender(); };
-    bodyEl.querySelectorAll("[data-mr-sp]").forEach((b) => { b.onclick = () => { ui.selectedSpellKey = b.dataset.mrSp; hub.playSfx("click"); rootRender(); }; });
-    const bExp = bodyEl.querySelector("[data-mr-exp-sp]");
-    if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(`🔮 ${sel.n || sel.name}`, buildSpellDetail(sel, true));
+
+    renderDetail();
   }
 
   /* --------------------------------------------------------------------------
-     5. SUB-ABA 4: TALENTOS & DÁDIVAS ÉPICAS
+     5. SUB-ABA 4: TALENTOS & DÁDIVAS ÉPICAS (CORRIGIDO `prereqText`)
      -------------------------------------------------------------------------- */
   function renderTalentosSub(bodyEl, rootRender, hub) {
     const fApi = getFeats();
@@ -427,7 +535,7 @@
     const q = norm(ui.featQuery);
     const filtered = all.filter((ft) => {
       if (ui.featCat !== "all" && norm(ft.category) !== norm(ui.featCat)) return false;
-      if (q && !norm(`${ft.name} ${ft.enName || ""} ${ft.summary || ""} ${ft.desc || ""} ${ft.source || ""}`).includes(q)) return false;
+      if (q && !norm(`${ft.name} ${ft.enName || ""} ${getFeatPrereqLabel(ft)} ${ft.summary || ""} ${ft.desc || ""} ${ft.source || ""}`).includes(q)) return false;
       return true;
     }).sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"));
 
@@ -437,30 +545,33 @@
     const sel = filtered.find((f) => f.id === ui.selectedFeatId) || null;
 
     const catLabels = { origem: "Origem", estilo: "Estilo de Luta", geral: "Talento Geral", guia: "Guia da Campanha", epica: "👑 Dádiva Épica" };
-    const buildFeatHtml = (ft, hideExpand) => `
-      <div class="gm-stat-panel">
-        <div class="box-header" style="margin-bottom:0.35rem;">
-          <div>
-            <h3>${ft.category === "epica" ? "👑 " : "🏆 "}${hub.esc(ft.name)}</h3>
-            <div class="muted-note" style="font-size:0.77rem;">${hub.esc(catLabels[ft.category] || ft.category || "Talento")} • ${hub.esc(ft.source || "PHB 2024")}</div>
+    const buildFeatHtml = (ft, hideExpand) => {
+      const prereqStr = getFeatPrereqLabel(ft);
+      return `
+        <div class="gm-stat-panel">
+          <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
+            <div>
+              <h3>${ft.category === "epica" ? "👑 " : "🏆 "}${hub.esc(ft.name)}</h3>
+              <div class="muted-note" style="font-size:0.77rem;">${hub.esc(catLabels[ft.category] || ft.category || "Talento")} • ${hub.esc(ft.source || "PHB 2024")}</div>
+            </div>
+            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-ft="1">⛶ Expandir</button>` : ""}
           </div>
-          ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-ft="1">⛶ Expandir</button>` : ""}
-        </div>
-        <div class="tag-list" style="margin-bottom:0.45rem;">
-          ${ft.prereq ? `<span class="badge badge-wax">Prérreq.: ${hub.esc(ft.prereq)}</span>` : `<span class="badge badge-emerald">Sem pré-requisito</span>`}
-          ${Array.isArray(ft.asiChoices) && ft.asiChoices.length ? `<span class="badge badge-gold">+1 ${ft.asiChoices.join(" / ")} (teto ${ft.asiCap || 20})</span>` : ""}
-          ${ft.repeatable ? `<span class="badge badge-steel">Repetível</span>` : ""}
-        </div>
-        ${ft.summary ? `<p style="font-size:0.86rem; font-weight:600; margin:0 0 0.4rem;">${hub.esc(ft.summary)}</p>` : ""}
-        ${ft.desc ? `<p style="font-size:0.84rem; line-height:1.5; margin:0 0 0.4rem;">${hub.esc(ft.desc)}</p>` : ""}
-        ${Array.isArray(ft.benefits) && ft.benefits.length ? `
-          <ul style="margin:0 0 0 1.15rem; font-size:0.82rem; line-height:1.45;">
-            ${ft.benefits.map((b) => `<li style="margin-bottom:0.18rem;">${hub.esc(typeof b === "string" ? b : `${b.name}: ${b.desc}`)}</li>`).join("")}
-          </ul>` : ""}
-      </div>`;
+          <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
+            ${prereqStr ? `<span class="badge badge-wax">Prérreq.: ${hub.esc(prereqStr)}</span>` : `<span class="badge badge-emerald">Sem pré-requisito</span>`}
+            ${Array.isArray(ft.asiChoices) && ft.asiChoices.length ? `<span class="badge badge-gold">+1 ${ft.asiChoices.join(" / ")} (teto ${ft.asiCap || 20})</span>` : ""}
+            ${ft.repeatable ? `<span class="badge badge-steel">Repetível</span>` : ""}
+          </div>
+          ${ft.summary ? `<p style="font-size:0.86rem; font-weight:600; margin:0 0 0.4rem;">${hub.esc(ft.summary)}</p>` : ""}
+          ${ft.desc ? `<p style="font-size:0.84rem; line-height:1.5; margin:0 0 0.4rem;">${hub.esc(ft.desc)}</p>` : ""}
+          ${Array.isArray(ft.benefits) && ft.benefits.length ? `
+            <ul style="margin:0 0 0 1.15rem; font-size:0.82rem; line-height:1.45;">
+              ${ft.benefits.map((b) => `<li style="margin-bottom:0.18rem;">${hub.esc(typeof b === "string" ? b : `${b.name}: ${b.desc}`)}</li>`).join("")}
+            </ul>` : ""}
+        </div>`;
+    };
 
     bodyEl.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+      <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <input type="text" id="gm-ft-q" placeholder="🔍 Filtrar talentos e dádivas (${all.length})..." value="${hub.esc(ui.featQuery)}">
         <select id="gm-ft-cat">
           <option value="all">Todas Categorias (${all.length})</option>
@@ -470,7 +581,7 @@
       </div>
 
       <div class="gm-split-layout">
-        <div class="gm-list-col">
+        <div class="gm-list-col no-glossary">
           <div class="gm-list-scroll">
             ${filtered.map((ft) => `
               <button type="button" class="gm-list-item ${sel && sel.id === ft.id ? "active" : ""}" data-mr-ft="${hub.esc(ft.id)}">
@@ -479,7 +590,7 @@
               </button>`).join("") || `<div class="muted-note">Nenhum talento encontrado.</div>`}
           </div>
         </div>
-        <div class="gm-detail-col">
+        <div id="mr-feat-detail" class="gm-detail-col">
           ${sel ? buildFeatHtml(sel, false) : `<div class="muted-note">Selecione um talento à esquerda.</div>`}
         </div>
       </div>`;
@@ -489,6 +600,8 @@
     bodyEl.querySelectorAll("[data-mr-ft]").forEach((b) => { b.onclick = () => { ui.selectedFeatId = b.dataset.mrFt; hub.playSfx("click"); rootRender(); }; });
     const bExp = bodyEl.querySelector("[data-mr-exp-ft]");
     if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(`🏆 ${sel.name}`, buildFeatHtml(sel, true));
+
+    enhanceScope(bodyEl.querySelector("#mr-feat-detail"));
   }
 
   /* --------------------------------------------------------------------------
@@ -520,14 +633,14 @@
 
       return `
         <div class="gm-stat-panel">
-          <div class="box-header" style="margin-bottom:0.35rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
               <h3>⚔️ ${hub.esc(c.name)}</h3>
               <div class="muted-note" style="font-size:0.78rem;">Dado de Vida: d${c.hitDie || 8} • Conjuração: ${hub.esc(c.casterType || "none")}${c.spellAttr ? ` (${c.spellAttr})` : ""}</div>
             </div>
             ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-cls="1">⛶ Expandir</button>` : ""}
           </div>
-          <div class="tag-list" style="margin-bottom:0.45rem;">
+          <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
             ${c.saves ? `<span class="badge badge-steel">TR: ${hub.esc(Array.isArray(c.saves) ? c.saves.join(", ") : c.saves)}</span>` : ""}
             ${c.primaryAttrs ? `<span class="badge badge-gold">Primários: ${hub.esc(Array.isArray(c.primaryAttrs) ? c.primaryAttrs.join(", ") : c.primaryAttrs)}</span>` : ""}
             ${c.asiLevels ? `<span class="badge badge-emerald">Marcos ASI: ${c.asiLevels.join(", ")}</span>` : ""}
@@ -536,7 +649,7 @@
 
           ${subList.length ? `
             <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
-              <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.3rem;">
+              <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-bottom:0.3rem;">
                 <strong>🔱 Subclasses (${subList.length})</strong>
                 <select id="gm-cls-sub-sel" style="max-width:260px;">
                   ${subList.map((sc) => `<option value="${hub.esc(sc.name)}" ${ui.selectedSubclass === sc.name ? "selected" : ""}>${hub.esc(sc.name)}</option>`).join("")}
@@ -545,7 +658,7 @@
               ${subDetails.length ? subDetails.map((sf) => `<div style="font-size:0.79rem; margin-top:0.2rem;"><strong>Nv. ${sf.lvl} — ${hub.esc(sf.name)}:</strong> ${hub.esc(sf.desc || "")}</div>`).join("") : `<div class="muted-note" style="font-size:0.78rem;">${hub.esc((subList.find((x) => x.name === ui.selectedSubclass) || {}).summary || "Subclasse disponível no marco de classe.")}</div>`}
             </div>` : ""}
 
-          <div class="mini-label" style="margin-bottom:0.25rem;">📈 Progressão Completa (Níveis 1–20)</div>
+          <div class="mini-label no-glossary" style="margin-bottom:0.25rem;">📈 Progressão Completa (Níveis 1–20)</div>
           <div style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:0.25rem;">
             ${Object.keys(byLvl).sort((a, b) => Number(a) - Number(b)).map((lvl) => `
               <div style="padding:0.35rem 0.45rem; border-radius:6px; border:1px solid var(--border); font-size:0.79rem;">
@@ -557,11 +670,11 @@
     };
 
     bodyEl.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+      <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <input type="text" id="gm-cls-q" placeholder="🔍 Filtrar as ${all.length} classes ou subclasses..." value="${hub.esc(ui.classQuery)}">
       </div>
       <div class="gm-split-layout">
-        <div class="gm-list-col">
+        <div class="gm-list-col no-glossary">
           <div class="gm-list-scroll">
             ${filtered.map((c) => `
               <button type="button" class="gm-list-item ${sel && sel.id === c.id ? "active" : ""}" data-mr-cls="${hub.esc(c.id)}">
@@ -570,7 +683,7 @@
               </button>`).join("")}
           </div>
         </div>
-        <div class="gm-detail-col">${sel ? buildClassHtml(sel, false) : ""}</div>
+        <div id="mr-class-detail" class="gm-detail-col">${sel ? buildClassHtml(sel, false) : ""}</div>
       </div>`;
 
     hub.bindSearchKeepFocus("#gm-cls-q", (v) => { ui.classQuery = v; }, rootRender);
@@ -579,6 +692,8 @@
     if (subSel) subSel.onchange = (e) => { ui.selectedSubclass = e.target.value; rootRender(); };
     const bExp = bodyEl.querySelector("[data-mr-exp-cls]");
     if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(`⚔️ ${sel.name}`, buildClassHtml(sel, true));
+
+    enhanceScope(bodyEl.querySelector("#mr-class-detail"));
   }
 
   /* --------------------------------------------------------------------------
@@ -586,14 +701,13 @@
      -------------------------------------------------------------------------- */
   function renderEspeciesOrigensSub(bodyEl, rootRender, hub) {
     const spApi = getSpecies();
-    const orApi = getOrigins();
     const isSp = ui.eoMode === "especies";
     const list = isSp
       ? (spApi ? (typeof spApi.getAll === "function" ? spApi.getAll() : (spApi.LIST || [])) : [])
-      : (orApi ? (orApi.BACKGROUNDS_DB || (typeof orApi.getAllBackgrounds === "function" ? orApi.getAllBackgrounds() : []) || []) : []);
+      : getAllOriginsNormalized();
 
     const q = norm(ui.eoQuery);
-    const filtered = list.filter((x) => !q || norm(`${x.name} ${x.summary || ""} ${x.desc || ""} ${x.source || ""}`).includes(q))
+    const filtered = list.filter((x) => !q || norm(`${x.name} ${x.summary || ""} ${x.flavor || ""} ${x.desc || ""} ${x.source || ""}`).includes(q))
       .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"));
 
     if (filtered.length && (!ui.selectedEoId || !filtered.some((x) => x.id === ui.selectedEoId))) {
@@ -607,7 +721,7 @@
         const subs = Array.isArray(x.subraces) ? x.subraces : [];
         return `
           <div class="gm-stat-panel">
-            <div class="box-header" style="margin-bottom:0.35rem;">
+            <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
               <div>
                 <h3>🧬 ${hub.esc(x.name)}</h3>
                 <div class="muted-note" style="font-size:0.78rem;">${hub.esc(x.creatureType || "Humanoide")} • Porte ${hub.esc(x.size || "Médio")} • Desl. ${x.speedMeters || x.speed || 9} m • ${hub.esc(x.source || "PHB 2024")}</div>
@@ -623,28 +737,29 @@
               </div>` : ""}
           </div>`;
       }
+      const toolLabel = (x.toolProfsChoice && x.toolProfsChoice.label) || x.tool || "";
       return `
         <div class="gm-stat-panel">
-          <div class="box-header" style="margin-bottom:0.35rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
               <h3>📜 ${hub.esc(x.name)}</h3>
               <div class="muted-note" style="font-size:0.78rem;">Origem / Antecedente • ${hub.esc(x.source || "PHB 2024")}</div>
             </div>
             ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-eo="1">⛶ Expandir</button>` : ""}
           </div>
-          <div class="tag-list" style="margin-bottom:0.45rem;">
+          <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
             ${x.originFeat ? `<span class="badge badge-gold">🏆 Talento: ${hub.esc(x.originFeat)}</span>` : ""}
             ${Array.isArray(x.attrs || x.asiChoices) ? `<span class="badge badge-steel">Atributos: ${(x.attrs || x.asiChoices).join(", ")}</span>` : ""}
             ${Array.isArray(x.skills) ? `<span class="badge badge-emerald">Perícias: ${x.skills.join(", ")}</span>` : ""}
-            ${x.tool ? `<span class="badge badge-ink">🛠️ ${hub.esc(x.tool)}</span>` : ""}
+            ${toolLabel ? `<span class="badge badge-ink">🛠️ ${hub.esc(toolLabel)}</span>` : ""}
           </div>
-          ${x.summary || x.desc ? `<p style="font-size:0.84rem; line-height:1.5;">${hub.esc(x.summary || x.desc)}</p>` : ""}
+          ${x.summary || x.flavor || x.desc ? `<p style="font-size:0.84rem; line-height:1.5;">${hub.esc(x.summary || x.flavor || x.desc)}</p>` : ""}
           ${x.equipment ? `<div class="muted-note" style="font-size:0.79rem; margin-top:0.35rem;"><strong>Equipamento Inicial:</strong> ${hub.esc(typeof x.equipment === "string" ? x.equipment : JSON.stringify(x.equipment))}</div>` : ""}
         </div>`;
     };
 
     bodyEl.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+      <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <div class="segmented">
           <button type="button" class="seg-btn ${isSp ? "active" : ""}" data-eo-m="especies">🧬 40 Espécies</button>
           <button type="button" class="seg-btn ${!isSp ? "active" : ""}" data-eo-m="origens">📜 40 Origens</button>
@@ -654,7 +769,7 @@
       </div>
 
       <div class="gm-split-layout">
-        <div class="gm-list-col">
+        <div class="gm-list-col no-glossary">
           <div class="gm-list-scroll">
             ${filtered.map((x) => `
               <button type="button" class="gm-list-item ${sel && sel.id === x.id ? "active" : ""}" data-mr-eo="${hub.esc(x.id)}">
@@ -663,7 +778,7 @@
               </button>`).join("")}
           </div>
         </div>
-        <div class="gm-detail-col">${sel ? buildDetail(sel, false) : ""}</div>
+        <div id="mr-eo-detail" class="gm-detail-col">${sel ? buildDetail(sel, false) : ""}</div>
       </div>`;
 
     bodyEl.querySelectorAll("[data-eo-m]").forEach((b) => { b.onclick = () => { ui.eoMode = b.dataset.eoM; ui.selectedEoId = null; hub.playSfx("click"); rootRender(); }; });
@@ -671,25 +786,36 @@
     bodyEl.querySelectorAll("[data-mr-eo]").forEach((b) => { b.onclick = () => { ui.selectedEoId = b.dataset.mrEo; hub.playSfx("click"); rootRender(); }; });
     const bExp = bodyEl.querySelector("[data-mr-exp-eo]");
     if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(sel.name, buildDetail(sel, true));
+
+    enhanceScope(bodyEl.querySelector("#mr-eo-detail"));
   }
 
   /* --------------------------------------------------------------------------
-     8. SUB-ABA 7: 4 ROLADORES & CALCULADORAS RÁPIDAS DA CAMPANHA (Q15: A)
+     8. SUB-ABA 7: 4 ROLADORES & CALCULADORAS RÁPIDAS (CENTRAL DE ROLAGENS 5.5e)
      -------------------------------------------------------------------------- */
   function rollBrutalCritNow(dmgTypeId, hub) {
     const addApi = getAddApi();
     if (addApi && typeof addApi.rollBrutalCrit === "function") {
       const r = addApi.rollBrutalCrit(dmgTypeId);
-      if (r) return { roll: r.roll || r.d100, title: r.title || r.name || `Resultado #${r.roll}`, effect: r.effect || r.desc || "", dmgType: dmgTypeId };
+      if (r) {
+        return {
+          roll: r.roll || r.d100,
+          range: r.range || "",
+          title: r.title || r.name || `Resultado #${r.roll}`,
+          effect: r.effect || r.desc || "",
+          dmgType: r.damageTypeId || dmgTypeId,
+          dmgTypeName: r.damageTypeName || dmgTypeId
+        };
+      }
     }
     const tables = addApi && (addApi.BRUTAL_CRIT_TABLES || addApi.CRIT_TABLES || addApi.TABELAS_CRITICOS);
     const d100 = hub.rollDie(100);
     if (tables && tables[dmgTypeId] && Array.isArray(tables[dmgTypeId])) {
       const hit = tables[dmgTypeId].find((e) => d100 >= (e.min || 1) && d100 <= (e.max || 100)) || tables[dmgTypeId][0];
-      return { roll: d100, title: hit.title || hit.name || `Efeito ${d100}`, effect: hit.effect || hit.desc || "", dmgType: dmgTypeId };
+      return { roll: d100, range: "", title: hit.title || hit.name || `Efeito ${d100}`, effect: hit.effect || hit.desc || "", dmgType: dmgTypeId, dmgTypeName: dmgTypeId };
     }
     const sev = d100 >= 95 ? "Catastrófico (+2 dados maximizados + condição severa!)" : (d100 >= 75 ? "Grave (+1 dado extra + condição do elemento)" : (d100 >= 40 ? "Moderado (efeito tático do elemento)" : "Leve (impacto padrão reforçado)"));
-    return { roll: d100, title: `Crítico ${dmgTypeId.toUpperCase()} (${d100})`, effect: sev, dmgType: dmgTypeId };
+    return { roll: d100, range: "", title: `Crítico ${dmgTypeId.toUpperCase()} (${d100})`, effect: sev, dmgType: dmgTypeId, dmgTypeName: dmgTypeId };
   }
 
   function renderRoladoresSub(bodyEl, rootRender, hub) {
@@ -705,18 +831,22 @@
     const fineUnitPo = selPoison ? Number(selPoison.pricePo || 0) : Number(ui.fineCustomPo || 0);
     const fineTotalPo = fineUnitPo * Math.max(1, ui.fineQty) * 10;
 
-    const neutralCrits = (addApi && Array.isArray(addApi.NEUTRAL_CRITS) && addApi.NEUTRAL_CRITS.length)
-      ? addApi.NEUTRAL_CRITS
-      : FALLBACK_NEUTRAL_CRITS;
+    const neutralCrits = (addApi && Array.isArray(addApi.NEUTRAL_CRIT_EFFECTS) && addApi.NEUTRAL_CRIT_EFFECTS.length)
+      ? addApi.NEUTRAL_CRIT_EFFECTS
+      : ((addApi && Array.isArray(addApi.NEUTRAL_CRITS) && addApi.NEUTRAL_CRITS.length) ? addApi.NEUTRAL_CRITS : FALLBACK_NEUTRAL_CRITS);
 
     const bloodTable = (herbApi && Array.isArray(herbApi.BLOOD_COMPATIBILITY)) ? herbApi.BLOOD_COMPATIBILITY : [];
+    const critsActive = isRuleFlagActive("optCriticosBrutais");
 
     bodyEl.innerHTML = `
       <div class="two-col-layout">
         <!-- 1. ROLADOR DE CRÍTICOS BRUTAIS (1d100 × 13 TIPOS + 5 NEUTROS) -->
         <div class="gm-stat-panel">
-          <h3>💥 Rolador de Críticos Brutais (1d100)</h3>
-          <div class="inline-controls wrap" style="margin:0.45rem 0;">
+          <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
+            <h3>💥 Rolador de Críticos Brutais (1d100)</h3>
+            <span class="badge ${critsActive ? "badge-emerald" : "badge-ink"}">${critsActive ? "ATIVO (Padrão)" : "Desativado"}</span>
+          </div>
+          <div class="inline-controls wrap no-glossary" style="margin:0.45rem 0;">
             <select id="gm-rl-crit-type" style="flex:1;">
               ${CRIT_DAMAGE_TYPES.map((t) => `<option value="${t.id}" ${ui.critDmgType === t.id ? "selected" : ""}>${t.label}</option>`).join("")}
             </select>
@@ -730,7 +860,7 @@
           <details style="margin-top:0.35rem;">
             <summary style="cursor:pointer; font-size:0.79rem; font-weight:700;">Ver os 5 Efeitos Críticos Neutros (alternativa ao d100)</summary>
             <div style="margin-top:0.3rem; font-size:0.78rem;">
-              ${neutralCrits.map((n) => `<div style="margin-bottom:0.18rem;"><strong>• ${hub.esc(n.name)}:</strong> ${hub.esc(n.desc || n.effect || "")}</div>`).join("")}
+              ${neutralCrits.map((n) => `<div style="margin-bottom:0.18rem;"><strong>• ${hub.esc(n.name)}:</strong> ${hub.esc(n.summary || n.desc || n.effect || "")}</div>`).join("")}
             </div>
           </details>
         </div>
@@ -739,7 +869,7 @@
         <div class="gm-stat-panel">
           <h3>⚒️ Teste de Dureza &amp; Desgaste</h3>
           <p class="muted-note" style="font-size:0.77rem;">Tirar <strong>1 ou 2</strong> no Dado de Dureza causa <strong>−1 de Desgaste</strong> no equipamento (quebra em −5).</p>
-          <div class="inline-controls wrap" style="margin:0.45rem 0;">
+          <div class="inline-controls wrap no-glossary" style="margin:0.45rem 0;">
             ${matsList.length ? `
               <select id="gm-rl-dur-mat" style="flex:1;">
                 <option value="">Escolher dado manualmente...</option>
@@ -758,7 +888,7 @@
         </div>
 
         <!-- 3. CALCULADORA DE MULTA 10× (8 VENENOS ILEGAIS) -->
-        <div class="gm-stat-panel">
+        <div class="gm-stat-panel no-glossary">
           <h3>⚖️ Calculadora de Multa 10× (Venenos Ilegais)</h3>
           <div class="field-pair" style="margin:0.45rem 0;">
             ${illegalPoisons.length ? `
@@ -779,7 +909,7 @@
         </div>
 
         <!-- 4. SORTEADOR DE TIPO SANGUÍNEO (1d8 • CURANDEIRO) -->
-        <div class="gm-stat-panel">
+        <div class="gm-stat-panel no-glossary">
           <div class="box-header" style="margin-bottom:0.35rem;">
             <h3>🩸 Tipo Sanguíneo (1d8 • Hematologia)</h3>
             <button type="button" id="btn-gm-roll-blood" class="btn btn-wax btn-sm">🎲 Rolar 1d8</button>
@@ -799,6 +929,15 @@
     bodyEl.querySelector("#gm-rl-crit-type").onchange = (e) => { ui.critDmgType = e.target.value; };
     bodyEl.querySelector("#btn-gm-roll-crit").onclick = () => {
       ui.lastCritResult = rollBrutalCritNow(ui.critDmgType, hub);
+      recordInDice({
+        label: `Crítico Brutal (${ui.lastCritResult.dmgTypeName})`,
+        source: "Regras do Mestre",
+        expression: "1d100",
+        total: ui.lastCritResult.roll,
+        breakdown: `${ui.lastCritResult.title} — ${ui.lastCritResult.effect}`,
+        isCrit: true,
+        damageType: ui.lastCritResult.dmgType
+      });
       hub.playSfx("crit");
       rootRender();
     };
@@ -830,6 +969,13 @@
         worn,
         msg: `Rolou 1${ui.durabilityDie} = ${r}. ${worn ? "Caiu 1 ou 2: o item sofre −1 de Desgaste!" : "Caiu 3+: o equipamento resistiu sem danos."}`
       };
+      recordInDice({
+        label: `Teste de Dureza (1${ui.durabilityDie})`,
+        source: "Regras do Mestre",
+        expression: `1${ui.durabilityDie}`,
+        total: r,
+        breakdown: worn ? "Sofreu −1 de Desgaste!" : "Resistiu intacto!"
+      });
       hub.playSfx(worn ? "jam" : "anvil");
       rootRender();
     };
@@ -845,9 +991,18 @@
       const r = hub.rollDie(8);
       const hit = bloodTable.find((b) => Number(b.d8) === r) || { d8: r, type: ["O−", "O+", "A−", "A+", "B−", "B+", "AB−", "AB+"][r - 1], donatesTo: ["Compatíveis"], receivesFrom: ["Compatíveis"] };
       ui.lastBloodResult = hit;
+      recordInDice({
+        label: "Tipo Sanguíneo (Hematologia)",
+        source: "Regras do Mestre",
+        expression: "1d8",
+        total: `${r} (${hit.type})`,
+        breakdown: `Doa p/: ${(hit.donatesTo || []).join(", ")}`
+      });
       hub.playSfx("dice");
       rootRender();
     };
+
+    enhanceScope(bodyEl);
   }
 
   /* --------------------------------------------------------------------------
@@ -855,8 +1010,10 @@
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { bodyEl, rootRender, hub } = ctx;
+    destroyProgressiveSpells();
+
     bodyEl.innerHTML = `
-      <div class="segmented wrap" style="margin-bottom:0.65rem;">
+      <div class="segmented wrap no-glossary" style="margin-bottom:0.65rem;">
         ${SUB_TABS.map((t) => `<button type="button" class="seg-btn ${ui.subTab === t.id ? "active" : ""}" data-mr-sub="${t.id}">${t.label}</button>`).join("")}
       </div>
       <div id="mestre-regras-body"></div>`;

@@ -1,5 +1,5 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 5 (PARTE 2): GERADOR DE DUNGEON PROCEDURAL EM SVG
+   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.4B: GERADOR DE DUNGEON EM SVG
    Arquivo: js/ui/mestre/geradores/gen-dungeon-svg.js
    Exportação Global: window.LIVRO_ALMA_GEN_DUNGEON
    Dependências (lidas dinamicamente):
@@ -7,13 +7,14 @@
      - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
      - js/ui/mestre/geradores/gen-encontros.js (LIVRO_ALMA_GEN_ENCONTROS)
      - js/ui/mestre/geradores/gen-loot.js (LIVRO_ALMA_GEN_LOOT)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - data/mestre/armadilhas-100.js (LIVRO_ALMA_ARMADILHAS_100)
-   Recursos:
-     - Grid 1,5 m (5 pés), portas Comuns/Trancadas/Secretas, pan/zoom e 6 temas
-     - 👁️ Modo Jogador (oculta segredos, armadilhas, monstros e salas sob Névoa)
-     - 🌫️ Pincel de Névoa (revelar/ocultar sala por sala em 1 clique)
-     - ⛶ Tela Cheia para tablet/TV + 🖼️ Exportação PNG (Mestre & Jogador)
-     - 💾 Salvar / Carregar / 🗑️ Apagar Dungeons no Backup .json da campanha
+   Novidades v6.0 (Lote 6):
+     - Botão rápido "⚔️" para enviar monstros da sala direto para a Arena 2D
+     - Botão "💥 Rolar" para disparar a armadilha da sala (gravado na Central 5.5e)
+     - Botão "🎁 Entregar" para entregar o tesouro da sala direto ao Herói Ativo
+     - Glossário Vivo clicável na chave da sala selecionada
    ============================================================================ */
 
 (function (global) {
@@ -88,7 +89,7 @@
       id: "esgoto", icon: "🐀", label: "Esgotos & Submundo", terrainId: "urbano",
       palette: { bg: "#101614", wall: "#253830", floor: "#c9cfc0", corr: "#b3baa8", grid: "rgba(25,45,35,0.24)", fog: "#080d0b", accent: "#10b981" },
       nameA: ["Esgotos", "Cisterna", "Dutos", "Galeria", "Submundo"],
-      nameB: ["da Cidade Baixa", "dos Contrabandistas", "do Canal Negro", "da Praga", "das Ratos"],
+      nameB: ["da Cidade Baixa", "dos Contrabandistas", "do Canal Negro", "da Praga", "dos Ratos"],
       roomRoles: ["Bueiro de Acesso", "Canal de Drenagem", "Cisterna Central", "Esconderijo de Guilda", "Comporta Enferrujada", "Depósito Clandestino", "Câmara de Válvulas", "Cais Subterrâneo"],
       descs: [
         "Passarelas estreitas de tijolos limosos margeiam canais de água turva e odor fétido.",
@@ -139,7 +140,6 @@
     tierNum: 1,
     locationId: "subterraneo",
 
-    // Estado de visualização (Q23: A)
     playerMode: false,
     fogBrush: false,
     showGrid: true,
@@ -147,7 +147,6 @@
     showSecrets: true,
     showIcons: true,
 
-    // Câmera pan/zoom
     camX: 0,
     camY: 0,
     zoom: 1,
@@ -157,8 +156,29 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. UTILITÁRIOS ALEATÓRIOS & POPULADORES INTEGRADOS AOS OUTROS SISTEMAS
+     1. ACESSORES, CENTRAL 5.5e, GLOSSÁRIO VIVO & POPULADORES INTEGRADOS
      -------------------------------------------------------------------------- */
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function enhanceScope(el, hub) {
+    if (hub && typeof hub.enhanceScope === "function") {
+      hub.enhanceScope(el);
+      return;
+    }
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
   function d(sides, hub) {
     if (hub && typeof hub.rollDie === "function") return hub.rollDie(sides);
     if (global.LIVRO_ALMA_STORE && typeof global.LIVRO_ALMA_STORE.rollDie === "function") return global.LIVRO_ALMA_STORE.rollDie(sides);
@@ -213,6 +233,7 @@
           dmgType: rolled.trap.dmgType,
           detectDC: rolled.scaled.detectDC,
           disarmDC: rolled.scaled.disarmDC,
+          saveDC: rolled.scaled.saveDC,
           dmgExpr: rolled.scaled.dmgExpr,
           avgDmg: rolled.scaled.avgDmg,
           trigger: rolled.trap.trigger,
@@ -227,7 +248,20 @@
     const lootApi = global.LIVRO_ALMA_GEN_LOOT || null;
     if (lootApi && typeof lootApi.rollQuickLootForDungeon === "function") {
       const r = lootApi.rollQuickLootForDungeon(tierNum);
-      if (r) return { summary: r.summary, coins: r.pkg.coins, items: (r.pkg.entries || []).map((e) => ({ name: e.name, qty: e.qty, badge: e.badge, payload: e.payload })) };
+      if (r) {
+        return {
+          summary: r.summary,
+          coins: r.pkg.coins,
+          items: (r.pkg.entries || []).map((e) => ({
+            name: e.name,
+            qty: e.qty,
+            badge: e.badge,
+            orbTier: e.orbTier || null,
+            orbCategory: e.orbCategory || null,
+            payload: e.payload || (e.rawItem ? { name: e.rawItem.name, category: "quest", qty: e.qty || 1, weightKg: e.rawItem.weightKg || 0.5, valuePo: 0, desc: `[${e.rawItem.rarity}] ${e.rawItem.effect || ""}` } : null)
+          }))
+        };
+      }
     }
     return { summary: `${50 * tierNum} PO + 1 Gema`, coins: { po: 50 * tierNum }, items: [] };
   }
@@ -243,7 +277,7 @@
     const H = sizeCfg.gridH;
     const targetRooms = randInt(sizeCfg.minRooms, sizeCfg.maxRooms, hub);
 
-    const grid = Array.from({ length: H }, () => new Array(W).fill(0)); // 0=pedra, 1=sala, 2=corredor
+    const grid = Array.from({ length: H }, () => new Array(W).fill(0));
     const rooms = [];
 
     const overlaps = (rx, ry, rw, rh) => {
@@ -274,7 +308,7 @@
         cy: ry + Math.floor(rh / 2),
         isEntrance: num === 1,
         isBossRoom: false,
-        revealed: num === 1, // Entrada começa revelada na Névoa de Guerra
+        revealed: num === 1,
         role: "",
         desc: "",
         light: pick(typeCfg.lights, hub),
@@ -291,7 +325,6 @@
 
     if (!rooms.length) return null;
 
-    // Marca a sala mais distante da Entrada como Câmara do Chefe / Clímax
     let farthest = rooms[rooms.length - 1];
     let maxDist = -1;
     rooms.forEach((rm) => {
@@ -301,7 +334,6 @@
     });
     if (farthest && farthest.num !== 1) farthest.isBossRoom = true;
 
-    // Conecta todas as salas via Árvore Geradora Mínima (Prim) + 1–3 laços extras
     const connected = new Set([0]);
     const connections = [];
     while (connected.size < rooms.length) {
@@ -317,7 +349,6 @@
       connections.push({ a: rooms[bestA].id, b: rooms[bestB].id, isSecretLoop: false });
     }
 
-    // Adiciona 1 a 3 conexões extras (loops táticos / passagens secretas)
     const extraLoops = Math.min(3, Math.max(1, Math.floor(rooms.length / 4)));
     for (let l = 0; l < extraLoops; l++) {
       const a = pick(rooms, hub);
@@ -327,7 +358,6 @@
       }
     }
 
-    // Escava corredores em L e registra os segmentos + portas nas entradas das salas
     const corridors = [];
     const doors = [];
     const doorKeys = new Set();
@@ -338,8 +368,8 @@
       doorKeys.add(key);
       doors.push({
         x: gx, y: gy,
-        orient, // "h" | "v"
-        kind,   // "common" | "locked" | "secret"
+        orient,
+        kind,
         dc: kind === "secret" ? (13 + tierNum * 2) : (kind === "locked" ? (12 + tierNum * 2) : 0),
         roomA, roomB
       });
@@ -372,7 +402,6 @@
             cells.push([cx, cy]);
           }
 
-          // Detecta transição sala <-> corredor para posicionar Porta
           if (Boolean(prevRoom) !== Boolean(curRoom)) {
             const doorX = curRoom ? prevX : cx;
             const doorY = curRoom ? prevY : cy;
@@ -395,7 +424,6 @@
       corridors.push({ a: rA.id, b: rB.id, isSecretLoop: conn.isSecretLoop, cells });
     });
 
-    // Popula cada sala com Papel, Descrição, Encontros reais, Armadilhas das 100 e Tesouros
     const terrainForEnc = ui.locationId || typeCfg.terrainId || "subterraneo";
     rooms.forEach((rm, idx) => {
       if (rm.isEntrance) {
@@ -408,7 +436,7 @@
       if (rm.isBossRoom) {
         rm.role = `Câmara Principal — ${typeCfg.roomRoles[typeCfg.roomRoles.length - 1]}`;
         rm.desc = `${pick(typeCfg.descs, hub)} O clímax desta masmorra aguarda aqui.`;
-        rm.encounter = rollEncounterForRoom(Math.min(4, tierNum + (d(2, hub) === 2 ? 0 : 0)), terrainForEnc);
+        rm.encounter = rollEncounterForRoom(tierNum, terrainForEnc);
         rm.treasure = rollTreasureForRoom(tierNum);
         if (d(100, hub) <= 60) rm.trap = rollTrapForRoom(tierNum, rm.role, hub);
         return;
@@ -428,7 +456,6 @@
         rm.encounter = rollEncounterForRoom(tierNum, terrainForEnc);
         rm.trap = rollTrapForRoom(tierNum, rm.role, hub);
       } else {
-        // Sala de descanso, pista ou tesouro oculto
         if (d(100, hub) <= 50) rm.treasure = rollTreasureForRoom(tierNum);
         rm.notes = "Sala sem combate imediato — boa para pistas, exploração ou Descanso Curto arriscado.";
       }
@@ -476,7 +503,6 @@
     const roomMap = {};
     (dng.rooms || []).forEach((r) => { roomMap[r.id] = r; });
 
-    // 1. Camada de corredores (no Modo Jogador só desenha corredor se pelo menos 1 das pontas estiver revelada)
     const corrParts = [];
     (dng.corridors || []).forEach((cor) => {
       const rA = roomMap[cor.a];
@@ -490,7 +516,6 @@
       });
     });
 
-    // 2. Contorno de paredes externas ao redor de corredores e salas
     const wallOutlines = [];
     (dng.corridors || []).forEach((cor) => {
       const rA = roomMap[cor.a];
@@ -506,7 +531,6 @@
       wallOutlines.push(`<rect x="${rm.x * C - 4}" y="${rm.y * C - 4}" width="${rm.w * C + 8}" height="${rm.h * C + 8}" rx="4" fill="${pal.wall}"/>`);
     });
 
-    // 3. Salas + Grid Interno + Seleção + Ícones + Névoa de Guerra
     const roomLayers = [];
     (dng.rooms || []).forEach((rm) => {
       const rx = rm.x * C;
@@ -516,7 +540,6 @@
       const isSel = !o.forExport && selectedId === rm.id;
 
       if (playerView && !rm.revealed) {
-        // Sala oculta no Modo Jogador: coberta por Névoa de Guerra clicável pelo Mestre
         roomLayers.push(`
           <g class="dng-room-hit" data-dng-room="${rm.id}" style="cursor:pointer;">
             <rect x="${rx - 2}" y="${ry - 2}" width="${rw + 4}" height="${rh + 4}" rx="4" fill="${pal.fog}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
@@ -524,14 +547,12 @@
         return;
       }
 
-      // Piso da sala
       const strokeCol = isSel ? "#facc15" : (rm.isBossRoom && !playerView ? "#ef4444" : (rm.isEntrance ? "#22c55e" : pal.wall));
       const strokeW = isSel ? 3.5 : 2;
       const fogOverlayGm = !playerView && !rm.revealed
         ? `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="rgba(8,10,18,0.48)"/>`
         : "";
 
-      // Escada simbólica na Entrada
       const stairsSvg = rm.isEntrance
         ? `<g opacity="0.72">
              <rect x="${rx + 6}" y="${ry + 6}" width="18" height="18" fill="none" stroke="#15803d" stroke-width="1.5"/>
@@ -541,7 +562,6 @@
            </g>`
         : "";
 
-      // Ícones táticos do Mestre (ocultos automaticamente no Modo Jogador!)
       const icons = [];
       if (showIcons) {
         if (rm.encounter) icons.push({ sym: "⚔️", bg: "#991b1b" });
@@ -554,7 +574,6 @@
         return `<circle cx="${ix}" cy="${iy}" r="9" fill="${ic.bg}" stroke="#fff8eb" stroke-width="1"/><text x="${ix}" y="${iy + 3.5}" text-anchor="middle" font-size="10">${ic.sym}</text>`;
       }).join("");
 
-      // Número da sala + dimensões em metros
       const numSvg = showNumbers
         ? `<circle cx="${rx + rw / 2}" cy="${ry + rh / 2}" r="11" fill="${rm.isBossRoom && !playerView ? "#991b1b" : (rm.isEntrance ? "#15803d" : "#1e1b2e")}" stroke="#facc15" stroke-width="1.4"/>
            <text x="${rx + rw / 2}" y="${ry + rh / 2 + 4}" text-anchor="middle" fill="#fffbeb" font-family="sans-serif" font-size="11" font-weight="800">${rm.num}</text>
@@ -576,7 +595,6 @@
         </g>`);
     });
 
-    // 4. Grid 1,5 m (5 pés) sobreposto sobre o piso
     const gridLines = [];
     if (showGrid) {
       for (let gx = 0; gx <= dng.gridW; gx++) {
@@ -587,7 +605,6 @@
       }
     }
 
-    // 5. Portas (no Modo Jogador, portas secretas ficam 100% invisíveis!)
     const doorParts = [];
     (dng.doors || []).forEach((dr) => {
       const rA = roomMap[dr.roomA];
@@ -610,7 +627,6 @@
       }
     });
 
-    // 6. Rosa dos Ventos, Título & Barra de Escala (1 quadrado = 1,5 m)
     const compassSvg = `
       <g transform="translate(${svgW - 42}, 36)">
         <circle cx="0" cy="0" r="18" fill="rgba(15,18,28,0.82)" stroke="#eab308" stroke-width="1.3"/>
@@ -694,13 +710,13 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. INTERAÇÃO PAN/ZOOM & MODAL TELA CHEIA (MODO MESA / TV — Q23: A)
+     5. INTERAÇÃO PAN/ZOOM & MODAL TELA CHEIA (MODO MESA / TV)
      -------------------------------------------------------------------------- */
   function mountInteractiveViewport(hostEl, dng, onRoomClick, opts) {
     if (!hostEl || !dng) return;
     const svgHtml = buildDungeonSvgString(dng, opts);
     hostEl.innerHTML = `
-      <div class="dng-pan-stage" style="position:relative; width:100%; height:${opts.heightPx || 470}px; overflow:hidden; border-radius:8px; border:1.5px solid var(--border-strong); background:#0d0e14; cursor:grab; touch-action:none;">
+      <div class="dng-pan-stage no-glossary" style="position:relative; width:100%; height:${opts.heightPx || 470}px; overflow:hidden; border-radius:8px; border:1.5px solid var(--border-strong); background:#0d0e14; cursor:grab; touch-action:none;">
         <div class="dng-pan-inner" style="transform-origin:0 0; will-change:transform; display:inline-block;">
           ${svgHtml}
         </div>
@@ -776,7 +792,7 @@
       if (!mBody) return;
       const revCount = dng.rooms.filter((r) => r.revealed).length;
       mBody.innerHTML = `
-        <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.5rem;">
+        <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-bottom:0.5rem;">
           <div class="inline-controls wrap">
             <button type="button" id="fs-mode-toggle" class="btn btn-sm ${ui.playerMode ? "btn-emerald" : "btn-wax"}">
               ${ui.playerMode ? "👁️ Modo Jogador ATIVO (Segredos Ocultos)" : "👑 Visão do Mestre"}
@@ -831,10 +847,10 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. RENDER PRINCIPAL DO GERADOR DE DUNGEON SVG
+     6. RENDER PRINCIPAL DO GERADOR DE DUNGEON SVG (v6.0)
      -------------------------------------------------------------------------- */
   function render(ctx) {
-    const { container, rootRender, hub } = ctx;
+    const { prof, container, rootRender, hub } = ctx;
     const savedDungeons = hub.getSavedDungeons();
     const dng = ui.activeDungeon;
 
@@ -844,7 +860,7 @@
     const selRoom = dng ? dng.rooms.find((r) => r.id === ui.selectedRoomId) : null;
 
     container.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.6rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--arcane); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
             <h3>🗺️ Gerador de Dungeon Procedural em SVG (Grid 1,5 m)</h3>
@@ -881,7 +897,7 @@
 
       ${dng ? `
         <div class="parchment-box" style="margin-bottom:0.65rem;">
-          <div class="box-header" style="margin-bottom:0.4rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.4rem;">
             <div style="flex:1; min-width:200px;">
               <input type="text" id="dng-name-inp" value="${hub.esc(dng.name)}" style="font-size:1.02rem; font-weight:800; width:100%; max-width:340px;">
               <div class="tag-list" style="margin-top:0.2rem;">
@@ -903,8 +919,7 @@
             </div>
           </div>
 
-          <!-- CAMADAS, NÉVOA & EXPORTAÇÃO PNG (Q23: A) -->
-          <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.45rem; gap:0.35rem;">
+          <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-bottom:0.45rem; gap:0.35rem;">
             <div class="tactical-checks">
               <label class="check-pill" for="dng-l-grid"><input type="checkbox" id="dng-l-grid" ${ui.showGrid ? "checked" : ""}><span>Grid 1,5 m</span></label>
               <label class="check-pill" for="dng-l-num"><input type="checkbox" id="dng-l-num" ${ui.showNumbers ? "checked" : ""}><span>Números</span></label>
@@ -924,10 +939,10 @@
             <div id="dng-svg-viewport"></div>
 
             <!-- CHAVE COMPLETA DA SALA SELECIONADA -->
-            <div class="gm-detail-col">
+            <div id="dng-room-detail" class="gm-detail-col">
               ${selRoom ? `
                 <div class="gm-stat-panel">
-                  <div class="box-header" style="margin-bottom:0.3rem;">
+                  <div class="box-header no-glossary" style="margin-bottom:0.3rem;">
                     <div>
                       <h3>Sala #${selRoom.num} — ${hub.esc(selRoom.role)}</h3>
                       <div class="muted-note" style="font-size:0.76rem;">
@@ -943,37 +958,44 @@
 
                   <!-- ENCONTRO DA SALA -->
                   <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.45rem; font-size:0.8rem;">
-                    <div class="box-header" style="margin-bottom:0.15rem;">
+                    <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
                       <strong>⚔️ Encontro</strong>
                       <button type="button" id="btn-rm-reroll-enc" class="btn btn-ink btn-sm" title="Sortear novo encontro do Bestiário">🎲</button>
                     </div>
                     ${selRoom.encounter ? `
-                      <div><strong>${hub.esc(selRoom.encounter.title)}</strong> <span class="badge badge-wax">${(selRoom.encounter.totalXp || 0).toLocaleString("pt-BR")} XP</span></div>
-                      <div class="tag-list" style="margin-top:0.25rem;">
+                      <div><strong>${hub.esc(selRoom.encounter.title)}</strong> <span class="badge badge-wax no-glossary">${(selRoom.encounter.totalXp || 0).toLocaleString("pt-BR")} XP</span></div>
+                      <div class="tag-list no-glossary" style="margin-top:0.25rem;">
                         ${(selRoom.encounter.members || []).map((m) => `
-                          <button type="button" class="gm-roll-chip" data-dng-open-mon="${hub.esc(m.id || "")}">
-                            🐉 ${m.qty}× ${hub.esc(m.name)} (ND ${hub.esc(m.cr)} • CA ${m.ac} • PV ${m.hp})
-                          </button>`).join("")}
+                          <span class="inline-controls" style="gap:0.15rem;">
+                            <button type="button" class="gm-roll-chip" data-dng-open-mon="${hub.esc(m.id || "")}" title="Abrir no Bestiário">
+                              🐉 ${m.qty}× ${hub.esc(m.name)} (ND ${hub.esc(m.cr)} • CA ${m.ac} • PV ${m.hp})
+                            </button>
+                            ${m.id ? `<button type="button" class="btn btn-wax btn-sm" style="padding:0.08rem 0.35rem;" data-dng-arena-mon="${hub.esc(m.id)}" title="Testar na Arena 2D">⚔️</button>` : ""}
+                          </span>`).join("")}
                       </div>` : `<div class="muted-note">Sem inimigos nesta sala.</div>`}
                   </div>
 
                   <!-- ARMADILHA DA SALA -->
                   <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.45rem; font-size:0.8rem;">
-                    <div class="box-header" style="margin-bottom:0.15rem;">
+                    <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
                       <strong>🪤 Armadilha</strong>
-                      <button type="button" id="btn-rm-reroll-trap" class="btn btn-ink btn-sm" title="Sortear nova armadilha das 100">🎲</button>
+                      <div class="inline-controls">
+                        ${selRoom.trap ? `<button type="button" id="btn-rm-roll-trap" class="btn btn-wax btn-sm" title="Rolar dano desta armadilha na Central 5.5e">💥 Rolar</button>` : ""}
+                        <button type="button" id="btn-rm-reroll-trap" class="btn btn-ink btn-sm" title="Sortear nova armadilha das 100">🎲</button>
+                      </div>
                     </div>
                     ${selRoom.trap ? `
                       <div><strong>#${String(selRoom.trap.num).padStart(3, "0")} ${hub.esc(selRoom.trap.name)}</strong></div>
-                      <div class="muted-note" style="font-size:0.75rem;">Detectar/Desarmar CD ${selRoom.trap.detectDC} • ${hub.esc(selRoom.trap.mode)} • 💥 ${hub.esc(selRoom.trap.dmgExpr)} ${hub.esc(selRoom.trap.dmgType)}</div>
+                      <div class="muted-note no-glossary" style="font-size:0.75rem;">Detectar/Desarmar CD ${selRoom.trap.detectDC} • ${hub.esc(selRoom.trap.mode)} • 💥 ${hub.esc(selRoom.trap.dmgExpr)} ${hub.esc(selRoom.trap.dmgType)}</div>
                       <div style="font-size:0.76rem; margin-top:0.15rem;">${hub.esc(selRoom.trap.trigger)} ${hub.esc(selRoom.trap.effect)}</div>` : `<div class="muted-note">Nenhuma armadilha detectada.</div>`}
                   </div>
 
                   <!-- TESOURO DA SALA -->
                   <div class="feature-card" style="border-left-color:var(--emerald); margin-bottom:0.45rem; font-size:0.8rem;">
-                    <div class="box-header" style="margin-bottom:0.15rem;">
+                    <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
                       <strong>💰 Tesouro</strong>
                       <div class="inline-controls">
+                        ${selRoom.treasure && prof ? `<button type="button" id="btn-rm-loot-deliver" class="btn btn-emerald btn-sm" title="Entregar tesouro desta sala a ${hub.esc(prof.character.name)}">🎁 Entregar</button>` : ""}
                         ${selRoom.treasure ? `<button type="button" id="btn-rm-loot-qr" class="btn btn-gold btn-sm" title="Emitir QR deste tesouro">📷 QR</button>` : ""}
                         <button type="button" id="btn-rm-reroll-loot" class="btn btn-ink btn-sm" title="Sortear novo tesouro">🎲</button>
                       </div>
@@ -981,7 +1003,7 @@
                     ${selRoom.treasure ? `<div>${hub.esc(selRoom.treasure.summary)}</div>` : `<div class="muted-note">Nenhum tesouro óbvio nesta sala.</div>`}
                   </div>
 
-                  <label for="dng-rm-notes" class="mini-label" style="display:block;">📝 Notas do Mestre (Sala #${selRoom.num}):
+                  <label for="dng-rm-notes" class="mini-label no-glossary" style="display:block;">📝 Notas do Mestre (Sala #${selRoom.num}):
                     <textarea id="dng-rm-notes" rows="2" style="width:100%; margin-top:0.2rem; font-size:0.78rem;" placeholder="Pistas, NPCs presos, senhas...">${hub.esc(selRoom.notes || "")}</textarea>
                   </label>
                 </div>` : ""}
@@ -989,7 +1011,7 @@
           </div>
         </div>
       ` : `
-        <div class="feature-card" style="border-left-color:var(--arcane); text-align:center; padding:1.1rem;">
+        <div class="feature-card no-glossary" style="border-left-color:var(--arcane); text-align:center; padding:1.1rem;">
           <p class="muted-note" style="margin:0;">Escolha o <strong>Tamanho</strong>, <strong>Tipo</strong>, <strong>Dificuldade</strong> e <strong>Localização</strong> acima e clique em <strong>🎲 Gerar Nova Dungeon</strong>.</p>
         </div>`}
     `;
@@ -1005,6 +1027,15 @@
       ui.selectedRoomId = 1;
       ui.playerMode = false;
       ui.fogBrush = false;
+      if (ui.activeDungeon) {
+        recordInDice({
+          label: `Dungeon Gerada: ${ui.activeDungeon.name}`,
+          source: "Dungeon SVG",
+          expression: ui.activeDungeon.sizeLabel,
+          total: `${ui.activeDungeon.rooms.length} salas`,
+          breakdown: `${ui.activeDungeon.typeLabel} • ${ui.activeDungeon.tierLabel} • ${(ui.activeDungeon.doors || []).length} portas`
+        });
+      }
       hub.playSfx("unlock");
       rootRender();
     };
@@ -1085,6 +1116,43 @@
       container.querySelector("#btn-rm-reroll-trap").onclick = () => { selRoom.trap = rollTrapForRoom(dng.tierNum, selRoom.role, hub); hub.playSfx("dice"); rootRender(); };
       container.querySelector("#btn-rm-reroll-loot").onclick = () => { selRoom.treasure = rollTreasureForRoom(dng.tierNum); hub.playSfx("coin"); rootRender(); };
 
+      const bRollTrap = container.querySelector("#btn-rm-roll-trap");
+      if (bRollTrap && selRoom.trap) {
+        bRollTrap.onclick = () => {
+          const tr = selRoom.trap;
+          const dr = hub.rollFormula(tr.dmgExpr || "2d6", false);
+          const msg = `🪤 <strong>${hub.esc(tr.name)}</strong> (Sala #${selRoom.num} • ${hub.esc(tr.mode)}) → <strong>${dr.total} ${hub.esc(tr.dmgType || "")}</strong> [${dr.text}]`;
+          recordInDice({
+            label: `Dungeon Sala #${selRoom.num}: ${tr.name}`,
+            source: "Dungeon SVG",
+            expression: tr.dmgExpr || "2d6",
+            total: dr.total,
+            breakdown: `${dr.text} ${tr.dmgType || ""} (${tr.mode})`,
+            damageType: tr.dmgType
+          });
+          hub.playSfx("bomb");
+          hub.toast(msg, 4500);
+        };
+      }
+
+      const bDeliver = container.querySelector("#btn-rm-loot-deliver");
+      if (bDeliver && selRoom.treasure && prof) {
+        bDeliver.onclick = () => {
+          const tr = selRoom.treasure;
+          const orbsArr = (tr.items || [])
+            .filter((x) => x.orbTier)
+            .map((x) => ({ tier: x.orbTier, category: x.orbCategory || "universal", qty: x.qty || 1 }));
+          const directItems = (tr.items || [])
+            .filter((x) => !x.orbTier && x.payload)
+            .map((x) => x.payload);
+          hub.deliverLootBundleToActiveHero({
+            coins: tr.coins || null,
+            items: directItems,
+            orbs: orbsArr.length ? orbsArr : null
+          }, prof);
+        };
+      }
+
       const bLq = container.querySelector("#btn-rm-loot-qr");
       if (bLq && selRoom.treasure) {
         bLq.onclick = () => hub.emitLootQr({
@@ -1097,9 +1165,15 @@
       container.querySelectorAll("[data-dng-open-mon]").forEach((b) => {
         b.onclick = () => { if (b.dataset.dngOpenMon) hub.switchTab("bestiario", { monsterId: b.dataset.dngOpenMon }); };
       });
+      container.querySelectorAll("[data-dng-arena-mon]").forEach((b) => {
+        b.onclick = () => { if (b.dataset.dngArenaMon) hub.sendMonsterToArena(b.dataset.dngArenaMon); };
+      });
 
       const nTa = container.querySelector("#dng-rm-notes");
       if (nTa) nTa.oninput = (e) => { selRoom.notes = e.target.value; };
+
+      const rmDetail = container.querySelector("#dng-room-detail");
+      if (rmDetail) enhanceScope(rmDetail, hub);
     }
   }
 

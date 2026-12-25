@@ -1,41 +1,45 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 2 (PARTE 2): COMPÊNDIO UNIVERSAL DE ITENS (MESTRE)
+   LIVRO DA ALMA v6.0 — LOTE 5, ENTREGA 5.4A: COMPÊNDIO UNIVERSAL DE ITENS
    Arquivo: js/ui/mestre/mestre-itens.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_ITENS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
      - Todos os bancos de itens carregados (DMG, Mundanos, Armas, Defesas,
        Ferramentas, Materiais, Modificações, Venenos, Herbalismo, Bombas,
        Munições e 65 Orbes Tipados)
-   Recursos:
-     - Indexador dinâmico universal (`getUniversalCatalog()`) reutilizado pelos
-       Geradores de Loot e Lojas (acompanha novos itens automaticamente)
-     - Split-Screen + `⛶ Expandir` + `🌳 Constelação SVG` por categoria
-     - Itens Mágicos DMG exibem Faixa de Preço por Raridade (Q12: B) e suportam
-       entrega/QR Identificado OU Zero-Spoiler
+   Novidades v6.0 (Lote 5):
+     - Renderização progressiva em lotes de 60 com preservação de scroll
+     - ⭐ Favoritos do Mestre (persistidos em localStorage) com filtro dedicado
+     - Glossário Vivo clicável nos detalhes do item e no modal expandido
+     - Método `applyFocus()` para salto direto a partir da Omnibox ou Geradores
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
+  const PROGRESSIVE_BATCH = 60;
+  const FAVORITES_STORAGE_KEY = "livro_alma_v6_master_items_favs";
+
   const CATEGORIES = {
-    all:          { id: "all",          label: "Todas Categorias",      icon: "📦", bough: "center" },
-    magico:       { id: "magico",       label: "Itens Mágicos DMG",     icon: "✨", bough: "center" },
-    orbe:         { id: "orbe",         label: "Orbes de Essência (65)",icon: "🔮", bough: "center" },
-    arma:         { id: "arma",         label: "Armas",                 icon: "⚔️", bough: "left" },
+    all:          { id: "all",          label: "Todas Categorias",       icon: "📦", bough: "center" },
+    magico:       { id: "magico",       label: "Itens Mágicos DMG",      icon: "✨", bough: "center" },
+    orbe:         { id: "orbe",         label: "Orbes de Essência (65)", icon: "🔮", bough: "center" },
+    arma:         { id: "arma",         label: "Armas",                  icon: "⚔️", bough: "left" },
     defesa:       { id: "defesa",       label: "Armaduras, Esc. & Focos",icon: "🛡️", bough: "left" },
-    roupa:        { id: "roupa",        label: "Roupas & Vestes",       icon: "🧥", bough: "right" },
-    ferramenta:   { id: "ferramenta",   label: "Ferram. & Instrumentos",icon: "🛠️", bough: "left" },
-    material:     { id: "material",     label: "Materiais (68)",        icon: "💎", bough: "left" },
-    modificacao:  { id: "modificacao",  label: "Modificações (25)",     icon: "⚙️", bough: "left" },
-    veneno:       { id: "veneno",       label: "Venenos & Ingredientes",icon: "☠️", bough: "right" },
-    herbalismo:   { id: "herbalismo",   label: "Poções & Herbalismo",   icon: "🌿", bough: "right" },
+    roupa:        { id: "roupa",        label: "Roupas & Vestes",        icon: "🧥", bough: "right" },
+    ferramenta:   { id: "ferramenta",   label: "Ferram. & Instrumentos", icon: "🛠️", bough: "left" },
+    material:     { id: "material",     label: "Materiais (68)",         icon: "💎", bough: "left" },
+    modificacao:  { id: "modificacao",  label: "Modificações (25)",      icon: "⚙️", bough: "left" },
+    veneno:       { id: "veneno",       label: "Venenos & Ingredientes", icon: "☠️", bough: "right" },
+    herbalismo:   { id: "herbalismo",   label: "Poções & Herbalismo",    icon: "🌿", bough: "right" },
     bomba:        { id: "bomba",        label: "Bombas, Pólvoras & Mun.",icon: "💣", bough: "right" },
-    aventura:     { id: "aventura",     label: "Aventura, Pacotes & Serv.",icon: "🎒", bough: "right" },
-    tesouro:      { id: "tesouro",      label: "Gemas, Arte & Mercad.", icon: "👑", bough: "center" }
+    aventura:     { id: "aventura",     label: "Aventura, Pacotes & Serv.", icon: "🎒", bough: "right" },
+    tesouro:      { id: "tesouro",      label: "Gemas, Arte & Mercad.",  icon: "👑", bough: "center" }
   };
 
   const CATEGORY_ORDER = [
@@ -50,16 +54,70 @@
     category: "all",
     rarity: "all",
     source: "all",
+    favoritesOnly: false,
     attunementOnly: false,
     selectedId: null,
     limit: 120
   };
 
+  let activeListRenderer = null;
+  let favoritesCache = null;
+
   /* --------------------------------------------------------------------------
-     1. INDEXADOR UNIVERSAL DINÂMICO (LÊ TODOS OS BANCOS CARREGADOS NO APP)
+     1. ACESSORES SEGUROS, FAVORITOS & GLOSSÁRIO VIVO
      -------------------------------------------------------------------------- */
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function loadFavoritesSet() {
+    if (favoritesCache instanceof Set) return favoritesCache;
+    try {
+      const raw = global.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          favoritesCache = new Set(arr.filter((x) => typeof x === "string" && x));
+          return favoritesCache;
+        }
+      }
+    } catch (_) {}
+    favoritesCache = new Set();
+    return favoritesCache;
+  }
+
+  function saveFavoritesSet() {
+    try {
+      global.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(Array.from(loadFavoritesSet())));
+    } catch (_) {}
+  }
+
+  function isFavoriteItem(uid) {
+    return Boolean(uid && loadFavoritesSet().has(uid));
+  }
+
+  function toggleFavoriteItem(uid) {
+    if (!uid) return false;
+    const set = loadFavoritesSet();
+    let added = false;
+    if (set.has(uid)) {
+      set.delete(uid);
+    } else {
+      set.add(uid);
+      added = true;
+    }
+    saveFavoritesSet();
+    return added;
   }
 
   function tierToRarity(tier) {
@@ -71,6 +129,31 @@
     return "Lendário";
   }
 
+  function applyFocus(opts) {
+    if (!opts) return;
+    ui.viewMode = "split";
+    ui.query = "";
+    ui.rarity = "all";
+    ui.source = "all";
+    ui.favoritesOnly = false;
+    ui.attunementOnly = false;
+    if (opts.category && CATEGORIES[opts.category]) {
+      ui.category = opts.category;
+    } else {
+      ui.category = "all";
+    }
+    if (opts.itemUid) {
+      ui.selectedId = opts.itemUid;
+    } else if (opts.itemId) {
+      const all = getUniversalCatalog();
+      const hit = all.find((x) => x.uid === opts.itemId || x.id === opts.itemId);
+      if (hit) ui.selectedId = hit.uid;
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     2. INDEXADOR UNIVERSAL DINÂMICO (LÊ TODOS OS BANCOS CARREGADOS NO APP)
+     -------------------------------------------------------------------------- */
   function getUniversalCatalog() {
     const out = [];
     const seen = new Set();
@@ -83,7 +166,7 @@
     const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
     const econ = global.LIVRO_ALMA_ECONOMY || null;
 
-    // 1. Itens Mágicos DMG 2024 (Faixa de preço por raridade — Q12: B)
+    // 1. Itens Mágicos DMG 2024
     const dmgApi = global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || null;
     const dmgList = (dmgApi && (Array.isArray(dmgApi.LIST) ? dmgApi.LIST : dmgApi.ITEMS)) || [];
     dmgList.forEach((it) => {
@@ -145,7 +228,7 @@
         orbTier: it.orbTier || null,
         orbCategory: it.orbCategory || null,
         packId: isPack ? it.id : null,
-        invCategory: it.invCategory || (cat === "roupa" ? "clothing" : (it.group === "Serviço" ? "quest" : "quest")),
+        invCategory: it.invCategory || (cat === "roupa" ? "clothing" : "quest"),
         raw: it
       });
     });
@@ -357,7 +440,9 @@
     const f = filters || {};
     const list = prebuiltList || getUniversalCatalog();
     const q = norm(f.query || "");
+    const favSet = loadFavoritesSet();
     return list.filter((it) => {
+      if (f.favoritesOnly && !favSet.has(it.uid)) return false;
       if (f.category && f.category !== "all" && it.category !== f.category) return false;
       if (f.rarity && f.rarity !== "all" && norm(it.rarity) !== norm(f.rarity)) return false;
       if (f.source && f.source !== "all" && it.source !== f.source) return false;
@@ -372,7 +457,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. CONSTRUÇÃO DE PAYLOAD PARA ENTREGA DIRETA OU QR (Q4: A)
+     3. CONSTRUÇÃO DE PAYLOAD PARA ENTREGA DIRETA OU QR
      -------------------------------------------------------------------------- */
   function buildInventoryPayload(it, unidentifiedMode) {
     if (it.isMagicItem && unidentifiedMode && global.LIVRO_ALMA_ITENS_MAGICOS && typeof global.LIVRO_ALMA_ITENS_MAGICOS.toUnidentifiedLootEntry === "function") {
@@ -407,7 +492,6 @@
     const sh = global.LIVRO_ALMA_SHELL || null;
     if (!prof) { hub.toast("⚠️ Selecione um personagem ativo no Capítulo 0."); return; }
 
-    // Orbe Tipado vai direto para a Bolsa de Orbes Tipados!
     if (it.orbTier && it.orbCategory && econ && typeof econ.adjustOrbs === "function") {
       econ.adjustOrbs(it.orbTier, 1, prof, "mestre:deliver-orb", it.orbCategory);
       hub.playSfx("unlock");
@@ -420,28 +504,32 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RENDERIZAÇÃO DO PAINEL DE DETALHES & MODO CONSTELAÇÃO SVG
+     4. PAINEL DE DETALHES (COM FAVORITO & GLOSSÁRIO VIVO) + CONSTELAÇÃO SVG
      -------------------------------------------------------------------------- */
   function buildItemDetailHtml(it, prof, hub, hideExpand) {
     const rarCls = hub.getRarityBadgeClass(it.rarity);
     const priceText = it.priceMode === "range"
       ? `Faixa: ${it.priceLabel}`
       : (it.valuePo > 0 ? hub.fmtPo(it.valuePo) : "Sem valor fixo");
+    const isFav = isFavoriteItem(it.uid);
 
     return `
       <div class="gm-stat-panel">
         <div class="box-header" style="margin-bottom:0.35rem;">
-          <div>
-            <h3>${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</h3>
-            ${it.enName ? `<div class="muted-note" style="font-size:0.77rem;"><em>${hub.esc(it.enName)}</em></div>` : ""}
+          <div class="inline-controls" style="gap:0.35rem; align-items:flex-start;">
+            <button type="button" class="btn btn-ink btn-sm no-glossary" style="padding:0.12rem 0.38rem; min-height:30px;" data-mi-fav="${hub.esc(it.uid)}" title="${isFav ? "Remover dos Favoritos do Mestre" : "Favoritar item"}">${isFav ? "⭐" : "☆"}</button>
+            <div>
+              <h3>${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</h3>
+              ${it.enName ? `<div class="muted-note" style="font-size:0.77rem;"><em>${hub.esc(it.enName)}</em></div>` : ""}
+            </div>
           </div>
-          <div class="inline-controls wrap">
+          <div class="inline-controls wrap no-glossary">
             <span class="badge ${rarCls}">${hub.esc(it.rarity)}</span>
             ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mi-expand="1">⛶ Expandir</button>` : ""}
           </div>
         </div>
 
-        <div class="tag-list" style="margin-bottom:0.45rem;">
+        <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
           <span class="badge badge-ink">${hub.esc(it.subType)}</span>
           <span class="badge badge-gold">💰 ${hub.esc(priceText)}</span>
           ${it.weightKg > 0 ? `<span class="tag-chip">⚖️ ${it.weightKg} kg</span>` : ""}
@@ -464,7 +552,7 @@
           </div>` : ""}
 
         ${!it.isReferenceOnly ? `
-          <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.4rem; border-top:1px dashed var(--border);">
+          <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; padding-top:0.4rem; border-top:1px dashed var(--border);">
             ${it.isMagicItem ? `
               <button type="button" class="btn btn-ink btn-sm" data-mi-qr-unid="1">📷 QR Zero-Spoiler</button>
               <button type="button" class="btn btn-arcane btn-sm" data-mi-qr="1">📷 QR Identificado</button>
@@ -479,8 +567,19 @@
       </div>`;
   }
 
-  function bindDetailButtons(scope, it, prof, hub) {
+  function bindDetailButtons(scope, it, prof, hub, onFavToggle) {
     if (!scope || !it) return;
+    const bFav = scope.querySelector("[data-mi-fav]");
+    if (bFav) {
+      bFav.onclick = () => {
+        const added = toggleFavoriteItem(it.uid);
+        bFav.textContent = added ? "⭐" : "☆";
+        bFav.title = added ? "Remover dos Favoritos do Mestre" : "Favoritar item";
+        hub.playSfx("click");
+        hub.toast(added ? `⭐ <strong>${hub.esc(it.name)}</strong> adicionado aos Favoritos!` : `Removido dos Favoritos.`);
+        if (typeof onFavToggle === "function") onFavToggle(added);
+      };
+    }
     const bGive = scope.querySelector("[data-mi-give]");
     if (bGive) bGive.onclick = () => deliverCatalogItem(it, prof, hub, false);
     const bGiveUn = scope.querySelector("[data-mi-give-unid]");
@@ -492,7 +591,10 @@
     const bUnlk = scope.querySelector("[data-mi-qr-unlk]");
     if (bUnlk && it.isMaterial) bUnlk.onclick = () => hub.emitUnlockQr("material", it.materialId, it.name);
     const bExp = scope.querySelector("[data-mi-expand]");
-    if (bExp) bExp.onclick = () => hub.openExpandedModal(`📦 ${it.name}`, buildItemDetailHtml(it, prof, hub, true), (mBody) => bindDetailButtons(mBody, it, prof, hub));
+    if (bExp) bExp.onclick = () => hub.openExpandedModal(`📦 ${it.name}`, buildItemDetailHtml(it, prof, hub, true), (mBody) => {
+      bindDetailButtons(mBody, it, prof, hub, onFavToggle);
+      enhanceScope(mBody);
+    });
   }
 
   function renderSvgConstellation(allItems, prof, bodyEl, rootRender, hub) {
@@ -561,9 +663,9 @@
       treeId: "mestre_compendio_itens",
       width: W, height: H, heightPx: 540,
       boughs: [
-        { id: "left",   label: "Armamentos & Ofício", shortLabel: "Armamentos", icon: "⚔️", color: "#22d37a", glow: "#4ade80", dark: "#0a2a1a", text: "#042111", count: leftCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 350, y: 885 }, focusCam: { x: 250, y: -60, scale: 1.4 } },
-        { id: "center", label: "Mágicos, Orbes & Arte",shortLabel: "Mágicos",   icon: "✨", color: "#facc15", glow: "#fde047", dark: "#2b2006", text: "#1c1304", count: centerCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 800, y: 855 }, focusCam: { x: -320, y: -60, scale: 1.35 } },
-        { id: "right",  label: "Consumíveis & Aventura",shortLabel: "Aventura", icon: "🧪", color: "#f43f5e", glow: "#fb7185", dark: "#2d0b14", text: "#fff1f2", count: rightCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 1250, y: 885 }, focusCam: { x: -910, y: -60, scale: 1.4 } }
+        { id: "left",   label: "Armamentos & Ofício",   shortLabel: "Armamentos", icon: "⚔️", color: "#22d37a", glow: "#4ade80", dark: "#0a2a1a", text: "#042111", count: leftCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 350, y: 885 }, focusCam: { x: 250, y: -60, scale: 1.4 } },
+        { id: "center", label: "Mágicos, Orbes & Arte", shortLabel: "Mágicos",    icon: "✨", color: "#facc15", glow: "#fde047", dark: "#2b2006", text: "#1c1304", count: centerCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 800, y: 855 }, focusCam: { x: -320, y: -60, scale: 1.35 } },
+        { id: "right",  label: "Consumíveis & Aventura",shortLabel: "Aventura",   icon: "🧪", color: "#f43f5e", glow: "#fb7185", dark: "#2d0b14", text: "#fff1f2", count: rightCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 1250, y: 885 }, focusCam: { x: -910, y: -60, scale: 1.4 } }
       ],
       nodes, edges,
       extraTopControlsHtml: `
@@ -581,10 +683,29 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DA ABA COMPÊNDIO UNIVERSAL DE ITENS
+     5. RENDER PRINCIPAL DA ABA COMPÊNDIO UNIVERSAL DE ITENS (v6.0)
      -------------------------------------------------------------------------- */
+  function renderItemRowHtml(it, hub) {
+    const isAct = ui.selectedId === it.uid;
+    const fav = isFavoriteItem(it.uid);
+    return `
+      <button type="button" class="gm-list-item ${isAct ? "active" : ""}" data-mi-pick="${hub.esc(it.uid)}">
+        <span style="min-width:0;">
+          <strong>${fav ? "⭐ " : ""}${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</strong><br>
+          <small class="muted-note">${hub.esc(it.subType)} • ${it.priceMode === "range" ? hub.esc(it.priceLabel) : (it.valuePo > 0 ? hub.fmtPo(it.valuePo) : "—")}</small>
+        </span>
+        <span class="badge ${hub.getRarityBadgeClass(it.rarity)}">${hub.esc(it.rarity)}</span>
+      </button>`;
+  }
+
   function render(ctx) {
     const { prof, bodyEl, rootRender, hub } = ctx;
+
+    if (activeListRenderer && typeof activeListRenderer.destroy === "function") {
+      activeListRenderer.destroy();
+      activeListRenderer = null;
+    }
+
     const allItems = getUniversalCatalog();
 
     if (ui.viewMode === "svg" && global.LIVRO_ALMA_SVG_TREE) {
@@ -592,31 +713,46 @@
       return;
     }
 
+    const favSet = loadFavoritesSet();
     const sources = Array.from(new Set(allItems.map((x) => x.source).filter(Boolean))).sort();
-    const filtered = filterCatalog({
+    let filtered = filterCatalog({
       query: ui.query,
       category: ui.category,
       rarity: ui.rarity,
       source: ui.source,
+      favoritesOnly: ui.favoritesOnly,
       attunementOnly: ui.attunementOnly
     }, allItems);
+
+    // Ordenação prioritária: favoritos do Mestre sempre no topo
+    if (!ui.favoritesOnly && favSet.size > 0) {
+      const favs = [];
+      const rest = [];
+      filtered.forEach((it) => (favSet.has(it.uid) ? favs : rest).push(it));
+      filtered = favs.concat(rest);
+    }
 
     if (filtered.length && (!ui.selectedId || !filtered.some((x) => x.uid === ui.selectedId))) {
       ui.selectedId = filtered[0].uid;
     }
-    const sel = filtered.find((x) => x.uid === ui.selectedId) || null;
-    const shown = filtered.slice(0, ui.limit);
+
+    const byUidMap = new Map(filtered.map((it) => [it.uid, it]));
+    const sr = getSearch();
+    const hasProgressive = Boolean(sr && typeof sr.createProgressiveRenderer === "function");
 
     bodyEl.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
           <div>
             <strong>📦 Compêndio Universal de Itens (${allItems.length} indexados • ${filtered.length} no filtro)</strong>
             <div class="muted-note" style="font-size:0.76rem;">Unifica DMG Mágicos, 65 Orbes Tipados, Armas, Defesas, Roupas, Materiais, Modificações, Venenos, Herbalismo, Bombas, Mundanos, Gemas e Obras de Arte.</div>
           </div>
-          <div class="segmented">
-            <button type="button" class="seg-btn active" data-mi-vm="split">📋 Split-Screen</button>
-            <button type="button" class="seg-btn" data-mi-vm="svg">🌳 Mapa SVG</button>
+          <div class="inline-controls wrap">
+            <button type="button" id="btn-mi-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
+            <div class="segmented">
+              <button type="button" class="seg-btn active" data-mi-vm="split">📋 Split-Screen</button>
+              <button type="button" class="seg-btn" data-mi-vm="svg">🌳 Mapa SVG</button>
+            </div>
           </div>
         </div>
 
@@ -637,49 +773,103 @@
             <option value="all">Todas Fontes</option>
             ${sources.map((s) => `<option value="${hub.esc(s)}" ${ui.source === s ? "selected" : ""}>${hub.esc(s)}</option>`).join("")}
           </select>
+        </div>
+
+        <div class="tactical-checks" style="margin-top:0.35rem;">
+          <label class="check-pill" for="gm-ui-fav">
+            <input type="checkbox" id="gm-ui-fav" ${ui.favoritesOnly ? "checked" : ""}>
+            <span id="gm-ui-fav-lbl">⭐ Favoritos (${favSet.size})</span>
+          </label>
           <label class="check-pill" for="gm-ui-att">
             <input type="checkbox" id="gm-ui-att" ${ui.attunementOnly ? "checked" : ""}>
-            <span>🔮 Sintonização</span>
+            <span>🔮 Requer Sintonização</span>
           </label>
         </div>
       </div>
 
       <div class="gm-split-layout">
         <div class="gm-list-col">
-          <div class="gm-list-scroll">
-            ${shown.map((it) => `
-              <button type="button" class="gm-list-item ${sel && sel.uid === it.uid ? "active" : ""}" data-mi-pick="${hub.esc(it.uid)}">
-                <span style="min-width:0;">
-                  <strong>${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</strong><br>
-                  <small class="muted-note">${hub.esc(it.subType)} • ${it.priceMode === "range" ? hub.esc(it.priceLabel) : (it.valuePo > 0 ? hub.fmtPo(it.valuePo) : "—")}</small>
-                </span>
-                <span class="badge ${hub.getRarityBadgeClass(it.rarity)}">${hub.esc(it.rarity)}</span>
-              </button>`).join("") || `<div class="muted-note">Nenhum item encontrado para os filtros aplicados.</div>`}
-            ${filtered.length > shown.length ? `
-              <button type="button" id="btn-mi-more" class="btn btn-ink btn-sm full-width">Carregar mais (+120 • restam ${filtered.length - shown.length})</button>` : ""}
-          </div>
+          <div id="mi-list-scroll" class="gm-list-scroll"></div>
         </div>
 
-        <div class="gm-detail-col">
-          ${sel ? buildItemDetailHtml(sel, prof, hub, false) : `<div class="muted-note">Selecione um item à esquerda para ver todos os detalhes.</div>`}
-        </div>
+        <div id="mi-detail-col" class="gm-detail-col"></div>
       </div>`;
+
+    const listEl = bodyEl.querySelector("#mi-list-scroll");
+    const detailEl = bodyEl.querySelector("#mi-detail-col");
+
+    const renderDetailCol = () => {
+      const sel = byUidMap.get(ui.selectedId) || null;
+      detailEl.innerHTML = sel
+        ? buildItemDetailHtml(sel, prof, hub, false)
+        : `<div class="muted-note">Selecione um item à esquerda para ver todos os detalhes.</div>`;
+
+      if (sel) {
+        bindDetailButtons(detailEl, sel, prof, hub, () => {
+          const favLbl = bodyEl.querySelector("#gm-ui-fav-lbl");
+          if (favLbl) favLbl.textContent = `⭐ Favoritos (${loadFavoritesSet().size})`;
+          if (ui.favoritesOnly) {
+            rootRender();
+            return;
+          }
+          // Atualiza o destaque visual na linha correspondente sem perder o scroll da lista
+          const activeRow = listEl.querySelector(".gm-list-item.active");
+          if (activeRow && activeRow.dataset.miPick === sel.uid) {
+            const strong = activeRow.querySelector("strong");
+            if (strong) {
+              const icon = (CATEGORIES[sel.category] && CATEGORIES[sel.category].icon) || "📦";
+              strong.textContent = `${isFavoriteItem(sel.uid) ? "⭐ " : ""}${icon} ${sel.name}`;
+            }
+          }
+        });
+        enhanceScope(detailEl);
+      }
+    };
+
+    if (hasProgressive) {
+      activeListRenderer = sr.createProgressiveRenderer({
+        items: filtered,
+        container: listEl,
+        scrollRoot: listEl,
+        batchSize: PROGRESSIVE_BATCH,
+        emptyHtml: `<div class="muted-note">${ui.favoritesOnly ? "Nenhum item favoritado neste filtro. Toque em ☆ no topo de qualquer item para favoritar!" : "Nenhum item encontrado para os filtros aplicados."}</div>`,
+        renderItemHtml: (it) => renderItemRowHtml(it, hub)
+      });
+    } else {
+      const shown = filtered.slice(0, ui.limit);
+      listEl.innerHTML = (shown.map((it) => renderItemRowHtml(it, hub)).join("") || `<div class="muted-note">Nenhum item encontrado para os filtros aplicados.</div>`) +
+        (filtered.length > shown.length ? `<button type="button" id="btn-mi-more" class="btn btn-ink btn-sm full-width">Carregar mais (+120 • restam ${filtered.length - shown.length})</button>` : "");
+      const bMore = listEl.querySelector("#btn-mi-more");
+      if (bMore) bMore.onclick = () => { ui.limit += 120; rootRender(); };
+    }
+
+    // Delegação única preserva o scroll da lista ao navegar pelos lotes progressivos
+    listEl.onclick = (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-mi-pick]") : null;
+      if (!btn) return;
+      ui.selectedId = btn.dataset.miPick;
+      listEl.querySelectorAll("[data-mi-pick].active").forEach((el) => el.classList.remove("active"));
+      btn.classList.add("active");
+      hub.playSfx("click");
+      renderDetailCol();
+    };
 
     bodyEl.querySelectorAll("[data-mi-vm]").forEach((b) => { b.onclick = () => { ui.viewMode = b.dataset.miVm; hub.playSfx("click"); rootRender(); }; });
     hub.bindSearchKeepFocus("#gm-ui-q", (v) => { ui.query = v; ui.limit = 120; }, rootRender);
     bodyEl.querySelector("#gm-ui-cat").onchange = (e) => { ui.category = e.target.value; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#gm-ui-rar").onchange = (e) => { ui.rarity = e.target.value; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#gm-ui-src").onchange = (e) => { ui.source = e.target.value; ui.limit = 120; rootRender(); };
+    bodyEl.querySelector("#gm-ui-fav").onchange = (e) => { ui.favoritesOnly = e.target.checked; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#gm-ui-att").onchange = (e) => { ui.attunementOnly = e.target.checked; ui.limit = 120; rootRender(); };
 
-    bodyEl.querySelectorAll("[data-mi-pick]").forEach((b) => {
-      b.onclick = () => { ui.selectedId = b.dataset.miPick; hub.playSfx("click"); rootRender(); };
-    });
+    bodyEl.querySelector("#btn-mi-reset").onclick = () => {
+      ui.query = ""; ui.category = "all"; ui.rarity = "all"; ui.source = "all";
+      ui.favoritesOnly = false; ui.attunementOnly = false; ui.limit = 120;
+      hub.playSfx("click");
+      rootRender();
+    };
 
-    const bMore = bodyEl.querySelector("#btn-mi-more");
-    if (bMore) bMore.onclick = () => { ui.limit += 120; rootRender(); };
-
-    if (sel) bindDetailButtons(bodyEl, sel, prof, hub);
+    renderDetailCol();
   }
 
   const API = {
@@ -688,6 +878,9 @@
     getUniversalCatalog,
     filterCatalog,
     buildInventoryPayload,
+    toggleFavoriteItem,
+    isFavoriteItem,
+    applyFocus,
     render
   };
 

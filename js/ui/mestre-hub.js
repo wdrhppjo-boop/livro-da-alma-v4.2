@@ -1,31 +1,49 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 1: ESCUDO DO MESTRE SUPREMO (HUB ORQUESTRADOR)
+   LIVRO DA ALMA v6.0 — ENTREGA EXTRA: ESCUDO DO MESTRE (CRÍTICOS BRUTAIS &
+   11 CONDIÇÕES ATIVOS POR PADRÃO + OPÇÃO PARA DESATIVAR)
    Arquivo: js/ui/mestre-hub.js
-   Arquitetura Modular v5.0 (7 Sub-abas • Exclusivo PIN do Mestre):
-     1. 🐉 Bestiário      -> delega p/ LIVRO_ALMA_MESTRE_BESTIARIO (Lote 6)
-     2. 📦 Itens          -> delega p/ LIVRO_ALMA_MESTRE_ITENS (Lote 2)
-                             (fallback imediato corrigido p/ LIVRO_ALMA_ITENS_MAGICOS)
-     3. 📘 Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS (Lote 3)
-     4. 🎲 Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES (Lotes 4–5)
-     5. 👑 150 Títulos    -> nativo (preservado integralmente)
+   Exportação Global: window.LIVRO_ALMA_MESTRE_HUB
+   Arquitetura Modular (7 Sub-abas • Exclusivo PIN do Mestre):
+     1. 🐉 Bestiário      -> delega p/ LIVRO_ALMA_MESTRE_BESTIARIO
+     2. 📦 Itens          -> delega p/ LIVRO_ALMA_MESTRE_ITENS
+     3. 📘 Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS
+     4. 🎲 Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES
+     5. 👑 150 Títulos    -> nativo (Lista Progressiva & Glossário Vivo)
      6. 📲 Emissor QR     -> nativo + integrado em 1 clique a todas as abas
-     7. ⚙️ Mesa & Regras  -> nativo (regras, PIN, ações rápidas e salvos v5.0)
-   Recursos Compartilhados (`LIVRO_ALMA_MESTRE_HUB`):
-     - Split-Screen responsivo + botão `⛶ Expandir` em modal amplo (`openExpandedModal`)
-     - Entrega direta ao herói ativo (`deliverItemToActiveHero` / `deliverLootBundleToActiveHero`)
-     - Emissão QR em 1 clique (`emitItemQr`, `emitLootQr`, `emitUnlockQr`, `emitTitleQr`)
-     - Persistência na campanha (salva no IndexedDB + Backup .json):
-       Lojas (`savedStores`), Dungeons (`savedDungeons`) e Monstros (`customCreatures`)
+     7. ⚙️ Mesa & Regras  -> nativo (regras, PIN, ações rápidas e salvos)
+   Ajustes da Entrega Extra:
+     - `optCriticosBrutais` e `optCondicoesHumanoides` ativados por padrão
+       automaticamente no carregamento (`ensureDefaultActiveRules`)
+     - Checkboxes na aba ⚙️ Mesa invertidos para "🚫 Desativar..." com selo
+       visual imediato ("ATIVO (Padrão)" / "Desativada")
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
+  const TITLES_BATCH_SIZE = 36;
+  const DEFAULT_ACTIVE_RULES = ["optCriticosBrutais", "optCondicoesHumanoides"];
+
   let shellRef = null;
   let initialized = false;
+  let activeTitlesRenderer = null;
   const externalModules = {};
 
   const CAMPAIGN_OPTIONAL_RULES = [
+    {
+      key: "optCriticosBrutais",
+      defaultVal: true,
+      invertToggle: true,
+      label: "🚫 Desativar Críticos Brutais (5 Neutros + 13 Tabelas d100)",
+      desc: "Vem ATIVO por padrão na Ficha, Grimório, Companheiros, Bestiário e Arena 2D. Marque apenas se quiser desativar na mesa."
+    },
+    {
+      key: "optCondicoesHumanoides",
+      defaultVal: true,
+      invertToggle: true,
+      label: "🚫 Desativar as 11 Condições Humanoides",
+      desc: "Vem ATIVO por padrão (Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno, Manco, Mudo, Visão Prejudicada e Vulnerável). Marque apenas para ocultar."
+    },
     {
       key: "allowMulticlass",
       defaultVal: true,
@@ -37,18 +55,6 @@
       defaultVal: true,
       label: "⚡ Modo High Loot (Relíquias)",
       desc: "Desativa o +1 de Atributo nos Graus II e IV das Relíquias para equilibrar mesas ricas em itens mágicos."
-    },
-    {
-      key: "optCriticosBrutais",
-      defaultVal: true,
-      label: "💥 Críticos Brutais (5 Neutros + 13 Tabelas d100)",
-      desc: "Em um 20 natural, ativa o rolador de Críticos Brutais na Ficha, Grimório, Companheiros, Bestiário e Arena 2D."
-    },
-    {
-      key: "optCondicoesHumanoides",
-      defaultVal: true,
-      label: "🩸 11 Condições Humanoides Opcionais",
-      desc: "Exibe Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno, Manco, Mudo, Visão Prejudicada e Vulnerável."
     },
     {
       key: "optRegra50",
@@ -70,7 +76,7 @@
     }
   ];
 
-  // Faixas de preço sugeridas por raridade (Q12: B — sem valor fixo obrigatório)
+  // Faixas de preço sugeridas por raridade
   const RARITY_PRICE_RANGES = {
     "comum":      { label: "50 – 100 po",          consumable: "25 – 50 po",          badge: "badge-ink" },
     "incomum":    { label: "101 – 500 po",         consumable: "50 – 250 po",         badge: "badge-emerald" },
@@ -82,27 +88,23 @@
 
   const ui = {
     activeTab: "bestiario", // bestiario | itens | regras | geradores | titulos | emissor_qr | campanha
-    // Filtros dos 150 Títulos
     titleQuery: "",
     titleTier: "all",
     titleNature: "all",
     titleStyle: "all",
     titleEffect: "all",
-    // Fallback Bestiário (usado até Lote 6 carregar mestre-bestiario.js)
     monQuery: "",
     monCrFilter: "all",
     selectedMonId: null,
-    // Fallback Itens DMG (usado até Lote 2 carregar mestre-itens.js)
     dmgQuery: "",
     dmgRarity: "all",
     selectedDmgId: null,
-    // Emissor QR
     qrSubMode: "xpml",
     selectedPoisonQrId: "veneno_basico"
   };
 
   /* --------------------------------------------------------------------------
-     1. ESTILOS COMPARTILHADOS DO ESCUDO DO MESTRE v5.0
+     1. ESTILOS COMPARTILHADOS DO ESCUDO DO MESTRE
      -------------------------------------------------------------------------- */
   function injectMasterStyles() {
     if (!global.document || global.document.getElementById("la-mestre-v50-style")) return;
@@ -208,18 +210,22 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. ACESSORES, CSPRNG & UTILITÁRIOS COMPARTILHADOS
+     2. ACESSORES, CSPRNG, GARANTIA DE REGRAS PADRÃO & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getStore()      { return global.LIVRO_ALMA_STORE || null; }
-  function getShell()      { return shellRef || global.LIVRO_ALMA_SHELL || null; }
-  function getInvApi()     { return global.LIVRO_ALMA_INVENTARIO || null; }
-  function getEconomy()    { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getTitles()     { return global.LIVRO_ALMA_TITULOS || null; }
-  function getMonsters()   { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
-  function getMats()       { return global.GRIMORIO_MATERIAIS || null; }
-  function getVenenos()    { return global.LIVRO_ALMA_VENENOS || null; }
-  function getQrApi()      { return global.LIVRO_ALMA_QR || null; }
-  function getDmgItems()   { return global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || global.LIVRO_ALMA_DMG_ITENS || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getArena()    { return global.LIVRO_ALMA_ARENA || null; }
+  function getInvApi()   { return global.LIVRO_ALMA_INVENTARIO || null; }
+  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
+  function getMonsters() { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
+  function getMats()     { return global.GRIMORIO_MATERIAIS || null; }
+  function getVenenos()  { return global.LIVRO_ALMA_VENENOS || null; }
+  function getQrApi()    { return global.LIVRO_ALMA_QR || null; }
+  function getDmgItems() { return global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || global.LIVRO_ALMA_DMG_ITENS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -264,6 +270,13 @@
     if (sh && typeof sh.toast === "function") sh.toast(html, ms);
   }
 
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
   function isGm() {
     const st = getStore();
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
@@ -271,6 +284,8 @@
 
   function rollDie(sides) {
     const s = Math.max(2, parseInt(sides, 10) || 20);
+    const dice = getDice();
+    if (dice && typeof dice.rollDie === "function") return dice.rollDie(s);
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(s);
     if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(s);
@@ -304,12 +319,37 @@
     return { total: Math.max(0, total), text: parts.join(" ") };
   }
 
+  /**
+   * Garante que Críticos Brutais e as 11 Condições Humanoides venham ATIVOS
+   * por padrão sempre que não tiverem sido explicitamente desativados (`false`).
+   */
+  function ensureDefaultActiveRules() {
+    const st = getStore();
+    if (!st) return;
+    const camp = typeof st.getCampaign === "function" ? st.getCampaign() : (st.state && st.state.campaign);
+    if (!camp) return;
+    if (!camp.rules || typeof camp.rules !== "object") camp.rules = {};
+    let changed = false;
+    DEFAULT_ACTIVE_RULES.forEach((ruleKey) => {
+      if (camp.rules[ruleKey] === undefined) {
+        camp.rules[ruleKey] = true;
+        changed = true;
+      }
+    });
+    if (changed && typeof st.save === "function") {
+      st.save("mestre:default-active-rules");
+    }
+  }
+
   function getRuleVal(ruleKey, fallback) {
     const st = getStore();
-    if (st && typeof st.isRuleEnabled === "function") return Boolean(st.isRuleEnabled(ruleKey));
     const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
-    if (camp && camp.rules && ruleKey in camp.rules) return Boolean(camp.rules[ruleKey]);
-    return Boolean(fallback);
+    if (camp && camp.rules && camp.rules[ruleKey] !== undefined) {
+      return Boolean(camp.rules[ruleKey]);
+    }
+    if (fallback !== undefined) return Boolean(fallback);
+    if (st && typeof st.isRuleEnabled === "function") return Boolean(st.isRuleEnabled(ruleKey));
+    return false;
   }
 
   function setRuleVal(ruleKey, enabled) {
@@ -342,15 +382,28 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. MODAL EXPANDIDO (Q1: C), PERSISTÊNCIA DE CAMPANHA & ENTREGA/QR (Q4: A)
+     3. MODAL EXPANDIDO, PERSISTÊNCIA DE CAMPANHA, ARENA & ENTREGA/QR
      -------------------------------------------------------------------------- */
   function openExpandedModal(titleText, bodyHtml, onBindFn) {
     const sh = getShell();
     if (!sh || typeof sh.openDialog !== "function") return null;
     playSfx("page");
     const body = sh.openDialog(titleText || "Visão Expandida do Mestre", bodyHtml || "", "modal-xl");
-    if (body && typeof onBindFn === "function") onBindFn(body);
+    if (body) {
+      if (typeof onBindFn === "function") onBindFn(body);
+      enhanceScope(body);
+    }
     return body;
+  }
+
+  function sendMonsterToArena(monsterId) {
+    const arena = getArena();
+    if (arena && typeof arena.openWithMonster === "function") {
+      playSfx("click");
+      return arena.openWithMonster(monsterId);
+    }
+    toast("⚠️ Módulo da Arena 2D não carregado.");
+    return false;
   }
 
   function ensureCampaignVaultArrays() {
@@ -363,7 +416,6 @@
     return camp;
   }
 
-  // Persistência de Lojas (Q20: A)
   function getSavedStores() {
     const camp = ensureCampaignVaultArrays();
     return camp ? camp.savedStores : [];
@@ -388,7 +440,6 @@
     return true;
   }
 
-  // Persistência de Dungeons SVG (Q22: A)
   function getSavedDungeons() {
     const camp = ensureCampaignVaultArrays();
     return camp ? camp.savedDungeons : [];
@@ -413,7 +464,6 @@
     return true;
   }
 
-  // Persistência de Criaturas Homebrew (Q8: A)
   function getCustomCreatures() {
     const camp = ensureCampaignVaultArrays();
     return camp ? camp.customCreatures : [];
@@ -438,7 +488,6 @@
     return true;
   }
 
-  // Entrega direta ao Personagem Ativo (Q4: A)
   function deliverItemToActiveHero(itemObj, profOverride) {
     const st = getStore();
     const inv = getInvApi();
@@ -479,6 +528,7 @@
   function deliverLootBundleToActiveHero(bundle, profOverride) {
     const st = getStore();
     const inv = getInvApi();
+    const econ = getEconomy();
     const sh = getShell();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
     if (!prof || !bundle) {
@@ -498,12 +548,34 @@
       if (inv && typeof inv.addItem === "function") inv.addItem(it, prof);
       else if (st && typeof st.addItemToInventory === "function") st.addItemToInventory(it, prof);
     });
-    if (bundle.orbs && st && typeof st.adjustOrbs === "function") {
-      Object.keys(bundle.orbs).forEach((tier) => {
-        const n = Number(bundle.orbs[tier]) || 0;
-        if (n > 0) st.adjustOrbs(tier, n, prof);
-      });
+
+    if (bundle.orbs) {
+      if (Array.isArray(bundle.orbs)) {
+        bundle.orbs.forEach((entry) => {
+          if (!entry) return;
+          const n = Number(entry.qty) || 1;
+          if (econ && typeof econ.adjustOrbs === "function") {
+            econ.adjustOrbs(entry.tier, n, prof, "mestre:loot-orb", entry.category || "universal");
+          } else if (st && typeof st.adjustOrbs === "function") {
+            st.adjustOrbs(entry.tier, n, prof);
+          }
+        });
+      } else if (typeof bundle.orbs === "object") {
+        Object.keys(bundle.orbs).forEach((key) => {
+          const n = Number(bundle.orbs[key]) || 0;
+          if (n <= 0) return;
+          const parts = key.split(":");
+          const tier = parts[0];
+          const cat = parts[1] || "universal";
+          if (econ && typeof econ.adjustOrbs === "function") {
+            econ.adjustOrbs(tier, n, prof, "mestre:loot-orb", cat);
+          } else if (st && typeof st.adjustOrbs === "function") {
+            st.adjustOrbs(tier, n, prof);
+          }
+        });
+      }
     }
+
     if (bundle.herbs && prof.inventory && prof.inventory.herbs) {
       Object.keys(bundle.herbs).forEach((hk) => {
         const n = Number(bundle.herbs[hk]) || 0;
@@ -545,13 +617,15 @@
 
     if (!sh) return;
     const body = sh.openDialog(`📲 ${titleText || "Código QR"}`, `
-      <p class="muted-note">${esc(subtitleText || "Mostre este QR ou copie o código para o jogador ler na Central QR.")}</p>
-      <div id="gm-qr-canvas-wrap" style="text-align:center; margin:0.55rem 0;"></div>
-      <label for="gm-qr-text" class="mini-label" style="display:block;">Código Transferível:
-        <textarea id="gm-qr-text" name="gmQrEncodedPayload" rows="3" readonly style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.78rem;">${esc(rawCode)}</textarea>
-      </label>
-      <div style="text-align:right; margin-top:0.55rem;">
-        <button type="button" id="btn-gm-qr-copy" class="btn btn-gold btn-sm">📋 Copiar Código</button>
+      <div class="no-glossary">
+        <p class="muted-note">${esc(subtitleText || "Mostre este QR ou copie o código para o jogador ler na Central QR.")}</p>
+        <div id="gm-qr-canvas-wrap" style="text-align:center; margin:0.55rem 0;"></div>
+        <label for="gm-qr-text" class="mini-label" style="display:block;">Código Transferível:
+          <textarea id="gm-qr-text" name="gmQrEncodedPayload" rows="3" readonly style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.78rem;">${esc(rawCode)}</textarea>
+        </label>
+        <div style="text-align:right; margin-top:0.55rem;">
+          <button type="button" id="btn-gm-qr-copy" class="btn btn-gold btn-sm">📋 Copiar Código</button>
+        </div>
       </div>
     `, "modal-sm");
     if (!body) return;
@@ -644,13 +718,23 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. ABAS NATIVAS PRESERVADAS (150 TÍTULOS, EMISSOR QR & MESA/REGRAS)
+     5. ABAS NATIVAS (150 TÍTULOS PROGRESSIVO, EMISSOR QR & MESA/REGRAS)
      -------------------------------------------------------------------------- */
+  function destroyTitlesProgressive() {
+    if (activeTitlesRenderer && typeof activeTitlesRenderer.destroy === "function") {
+      try { activeTitlesRenderer.destroy(); } catch (_) {}
+    }
+    activeTitlesRenderer = null;
+  }
+
   function renderTitulosTab(prof, bodyEl, rootRender) {
     const titApi = getTitles();
     const sh = getShell();
     const st = getStore();
+    const sr = getSearch();
     if (!titApi) { bodyEl.innerHTML = `<div class="muted-note">Sistema dos 150 Títulos não carregado.</div>`; return; }
+
+    destroyTitlesProgressive();
 
     const filtered = titApi.filterTitles({
       query: ui.titleQuery,
@@ -661,8 +745,35 @@
       ignoreZeroSpoiler: true
     }, prof);
 
+    const renderTitleCardHtml = (tObj) => {
+      const tierM = titApi.TIERS[tObj.tier] || { name: tObj.tier, icon: "👑", badgeClass: "badge-gold", color: "#b58328" };
+      const natM = titApi.NATURES[tObj.nature] || { label: tObj.nature, icon: "🟢", badgeClass: "badge-emerald" };
+      const styM = titApi.STYLES[tObj.style] || { label: tObj.style, icon: "⚔️" };
+      const owned = prof && titApi.hasActiveTitle(prof, tObj.id);
+      return `
+        <article class="feature-card" style="border-left-color:${tierM.color};">
+          <div class="spell-card-head">
+            <strong>#${tObj.num} ${tierM.icon} ${esc(tObj.name)}</strong>
+            <div class="inline-controls">
+              <span class="badge ${tierM.badgeClass}">${esc(tierM.name)}</span>
+              <span class="badge ${natM.badgeClass}">${natM.icon}</span>
+            </div>
+          </div>
+          <div class="muted-note" style="font-size:0.74rem;">${styM.icon} ${esc(styM.label)} • ${esc(tObj.summary)}</div>
+          <p style="font-size:0.78rem;">${esc(tObj.effect)}</p>
+          <div class="inline-controls wrap no-glossary" style="margin-top:0.3rem; justify-content:space-between;">
+            ${prof
+              ? (owned
+                ? `<button type="button" class="btn btn-wax btn-sm" data-gm-rev-tit="${esc(tObj.id)}">✕ Revogar</button>`
+                : `<button type="button" class="btn btn-emerald btn-sm" data-gm-grant-tit="${esc(tObj.id)}">👑 Conceder a ${esc(prof.character.name)}</button>`)
+              : `<span class="muted-note">Sem herói ativo</span>`}
+            <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">📲 QR</button>
+          </div>
+        </article>`;
+    };
+
     bodyEl.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.15rem;">
           <strong>👑 Biblioteca Exclusiva dos ${titApi.COUNTS.total} Títulos (Zero-Spoiler p/ Jogadores)</strong>
           <span class="badge badge-gold">${filtered.length} exibido(s)</span>
@@ -672,7 +783,7 @@
         </div>
       </div>
 
-      <div class="shelf-controls-row">
+      <div class="shelf-controls-row no-glossary">
         <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="🔍 Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
         <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].icon} ${titApi.TIERS[k].name}</option>`).join("")}</select>
         <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].icon} ${titApi.NATURES[k].label}</option>`).join("")}</select>
@@ -680,35 +791,68 @@
         <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].icon} ${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
       </div>
 
-      <div class="card-grid" style="max-height:540px; overflow-y:auto;">
-        ${filtered.map((tObj) => {
-          const tierM = titApi.TIERS[tObj.tier] || { name: tObj.tier, icon: "👑", badgeClass: "badge-gold", color: "#b58328" };
-          const natM = titApi.NATURES[tObj.nature] || { label: tObj.nature, icon: "🟢", badgeClass: "badge-emerald" };
-          const styM = titApi.STYLES[tObj.style] || { label: tObj.style, icon: "⚔️" };
-          const owned = prof && titApi.hasActiveTitle(prof, tObj.id);
-          return `
-            <article class="feature-card" style="border-left-color:${tierM.color};">
-              <div class="spell-card-head">
-                <strong>#${tObj.num} ${tierM.icon} ${esc(tObj.name)}</strong>
-                <div class="inline-controls">
-                  <span class="badge ${tierM.badgeClass}">${esc(tierM.name)}</span>
-                  <span class="badge ${natM.badgeClass}">${natM.icon}</span>
-                </div>
-              </div>
-              <div class="muted-note" style="font-size:0.74rem;">${styM.icon} ${esc(styM.label)} • ${esc(tObj.summary)}</div>
-              <p style="font-size:0.78rem;">${esc(tObj.effect)}</p>
-              <div class="inline-controls wrap" style="margin-top:0.3rem; justify-content:space-between;">
-                ${prof
-                  ? (owned
-                    ? `<button type="button" class="btn btn-wax btn-sm" data-gm-rev-tit="${esc(tObj.id)}">✕ Revogar</button>`
-                    : `<button type="button" class="btn btn-emerald btn-sm" data-gm-grant-tit="${esc(tObj.id)}">👑 Conceder a ${esc(prof.character.name)}</button>`)
-                  : `<span class="muted-note">Sem herói ativo</span>`}
-                <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">📲 QR</button>
-              </div>
-            </article>`;
-        }).join("")}
-      </div>
+      <div id="gm-titulos-grid" class="card-grid" style="max-height:540px; overflow-y:auto;"></div>
     `;
+
+    const gridEl = bodyEl.querySelector("#gm-titulos-grid");
+    if (gridEl) {
+      if (sr && typeof sr.createProgressiveRenderer === "function") {
+        activeTitlesRenderer = sr.createProgressiveRenderer({
+          items: filtered,
+          container: gridEl,
+          scrollRoot: gridEl,
+          batchSize: TITLES_BATCH_SIZE,
+          emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum Título corresponde aos filtros.</div>`,
+          renderItemHtml: renderTitleCardHtml,
+          onAfterChunk: (el) => {
+            const sent = el.querySelector(":scope > button.full-width");
+            if (sent) sent.style.gridColumn = "1 / -1";
+            enhanceScope(el);
+          }
+        });
+      } else {
+        gridEl.innerHTML = filtered.length
+          ? filtered.map(renderTitleCardHtml).join("")
+          : `<div class="muted-note">Nenhum Título corresponde aos filtros.</div>`;
+        enhanceScope(gridEl);
+      }
+
+      gridEl.onclick = (ev) => {
+        const target = ev.target && ev.target.closest
+          ? ev.target.closest("[data-gm-grant-tit], [data-gm-rev-tit], [data-gm-qr-tit]")
+          : null;
+        if (!target) return;
+
+        if (target.hasAttribute("data-gm-grant-tit")) {
+          const def = titApi.getById(target.dataset.gmGrantTit);
+          if (!def || !prof) return;
+          const res = titApi.grantTitle(def.id, { note: "Concedido no Hub do Mestre" }, prof);
+          if (res.ok) {
+            if (st && typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
+            playSfx("unlock");
+            if (sh) sh.renderHeaderAndChrome();
+            toast(`👑 Título <strong>${esc(def.name)}</strong> concedido a ${esc(prof.character.name)}!`);
+            rootRender();
+          }
+          return;
+        }
+
+        if (target.hasAttribute("data-gm-rev-tit")) {
+          const res = titApi.revokeTitle(target.dataset.gmRevTit, "Revogado no Hub do Mestre", prof);
+          if (res.ok) {
+            playSfx("click");
+            if (sh) sh.renderHeaderAndChrome();
+            toast(`🗑️ Título <strong>${esc(res.title.name)}</strong> revogado.`);
+            rootRender();
+          }
+          return;
+        }
+
+        if (target.hasAttribute("data-gm-qr-tit")) {
+          emitTitleQr(target.dataset.gmQrTit);
+        }
+      };
+    }
 
     bindSearchKeepFocus("#gm-tit-q", "titleQuery", rootRender);
     const bindSel = (id, key) => { const el = bodyEl.querySelector(id); if (el) el.onchange = (e) => { ui[key] = e.target.value; rootRender(); }; };
@@ -716,43 +860,13 @@
     bindSel("#gm-tit-nat", "titleNature");
     bindSel("#gm-tit-sty", "titleStyle");
     bindSel("#gm-tit-eff", "titleEffect");
-
-    bodyEl.querySelectorAll("[data-gm-grant-tit]").forEach((btn) => {
-      btn.onclick = () => {
-        const def = titApi.getById(btn.dataset.gmGrantTit);
-        if (!def || !prof) return;
-        const res = titApi.grantTitle(def.id, { note: "Concedido no Hub do Mestre" }, prof);
-        if (res.ok) {
-          if (st && typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
-          playSfx("unlock");
-          if (sh) sh.renderHeaderAndChrome();
-          toast(`👑 Título <strong>${esc(def.name)}</strong> concedido a ${esc(prof.character.name)}!`);
-          rootRender();
-        }
-      };
-    });
-
-    bodyEl.querySelectorAll("[data-gm-rev-tit]").forEach((btn) => {
-      btn.onclick = () => {
-        const res = titApi.revokeTitle(btn.dataset.gmRevTit, "Revogado no Hub do Mestre", prof);
-        if (res.ok) {
-          playSfx("click");
-          if (sh) sh.renderHeaderAndChrome();
-          toast(`🗑️ Título <strong>${esc(res.title.name)}</strong> revogado.`);
-          rootRender();
-        }
-      };
-    });
-
-    bodyEl.querySelectorAll("[data-gm-qr-tit]").forEach((btn) => {
-      btn.onclick = () => emitTitleQr(btn.dataset.gmQrTit);
-    });
   }
 
   function renderCampanhaTab(prof, bodyEl, rootRender) {
     const st = getStore();
     const sh = getShell();
     const inv = getInvApi();
+    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v6.0";
     const xpProg = (prof && typeof st.getXpProgress === "function") ? (st.getXpProgress(prof) || null) : null;
 
     const heroLvl = prof
@@ -768,17 +882,21 @@
     const heroCanAsc = Boolean(xpProg && (xpProg.canLevelUp || xpProg.readyToLevelUp || Number(xpProg.pendingLevels) > 0));
 
     bodyEl.innerHTML = `
-      <div class="two-col-layout">
+      <div class="two-col-layout no-glossary">
         <div class="feature-card" style="border-left-color:var(--gold);">
-          <h3 style="margin-bottom:0.45rem;">⚙️ Regras Opcionais da Campanha</h3>
+          <h3 style="margin-bottom:0.45rem;">⚙️ Regras da Campanha</h3>
           <div style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.6rem;">
             ${CAMPAIGN_OPTIONAL_RULES.map((r) => {
-              const checked = getRuleVal(r.key, r.defaultVal);
+              const isEnabled = getRuleVal(r.key, r.defaultVal);
+              const isChecked = r.invertToggle ? !isEnabled : isEnabled;
               return `
-                <label class="check-pill" for="gm-rule-${esc(r.key)}" style="align-items:flex-start; justify-content:flex-start; padding:0.4rem 0.55rem;" title="${esc(r.desc)}">
-                  <input type="checkbox" id="gm-rule-${esc(r.key)}" name="gmRule_${esc(r.key)}" data-gm-rule-key="${esc(r.key)}" ${checked ? "checked" : ""}>
-                  <div>
-                    <strong>${esc(r.label)}</strong>
+                <label class="check-pill" for="gm-rule-${esc(r.key)}" style="align-items:flex-start; justify-content:flex-start; padding:0.4rem 0.55rem; ${r.invertToggle && !isEnabled ? "border-color:var(--wax); background:rgba(143,29,36,0.08);" : ""}" title="${esc(r.desc)}">
+                  <input type="checkbox" id="gm-rule-${esc(r.key)}" name="gmRule_${esc(r.key)}" data-gm-rule-key="${esc(r.key)}" data-gm-rule-inv="${r.invertToggle ? "1" : "0"}" ${isChecked ? "checked" : ""}>
+                  <div style="flex:1;">
+                    <div class="inline-controls wrap" style="justify-content:space-between; gap:0.35rem;">
+                      <strong>${esc(r.label)}</strong>
+                      <span class="badge ${isEnabled ? "badge-emerald" : "badge-ink"}">${isEnabled ? (r.invertToggle ? "ATIVO (Padrão)" : "Ativa") : "Desativada"}</span>
+                    </div>
                     <div class="muted-note" style="font-size:0.74rem; font-weight:400;">${esc(r.desc)}</div>
                   </div>
                 </label>`;
@@ -828,7 +946,7 @@
           </div>
 
           <div class="feature-card" style="border-left-color:var(--arcane);">
-            <h4 style="margin-bottom:0.35rem;">💾 Acervo Salvo da Campanha (v5.0 • Incluído no Backup .json)</h4>
+            <h4 style="margin-bottom:0.35rem;">💾 Acervo Salvo da Campanha (${esc(verShort)} • Incluído no Backup .json)</h4>
             <div class="tag-list">
               <span class="badge badge-wax">🐉 Criaturas Homebrew: ${getCustomCreatures().length}</span>
               <span class="badge badge-gold">🏪 Lojas Salvas: ${getSavedStores().length}</span>
@@ -841,10 +959,13 @@
 
     bodyEl.querySelectorAll("[data-gm-rule-key]").forEach((chk) => {
       chk.onchange = () => {
-        setRuleVal(chk.dataset.gmRuleKey, chk.checked);
+        const isInv = chk.dataset.gmRuleInv === "1";
+        const nextEnabled = isInv ? !chk.checked : chk.checked;
+        setRuleVal(chk.dataset.gmRuleKey, nextEnabled);
         playSfx("click");
         if (sh) sh.renderHeaderAndChrome();
-        toast(`⚙️ Regra <strong>${esc(chk.dataset.gmRuleKey)}</strong> ${chk.checked ? "ATIVADA" : "desativada"}.`);
+        toast(`⚙️ Regra <strong>${esc(chk.dataset.gmRuleKey)}</strong> ${nextEnabled ? (isInv ? "ATIVA (padrão)" : "ATIVADA") : "DESATIVADA na mesa"}.`);
+        rootRender();
       };
     });
 
@@ -1046,10 +1167,12 @@
     }
 
     bodyEl.innerHTML = `
-      <div class="segmented wrap" style="margin-bottom:0.65rem;">
-        ${qrModes.map((m) => `<button type="button" class="seg-btn ${ui.qrSubMode === m.id ? "active" : ""}" data-gm-qrm="${m.id}">${m.label}</button>`).join("")}
+      <div class="no-glossary">
+        <div class="segmented wrap" style="margin-bottom:0.65rem;">
+          ${qrModes.map((m) => `<button type="button" class="seg-btn ${ui.qrSubMode === m.id ? "active" : ""}" data-gm-qrm="${m.id}">${m.label}</button>`).join("")}
+        </div>
+        ${formHtml}
       </div>
-      ${formHtml}
     `;
 
     bodyEl.querySelectorAll("[data-gm-qrm]").forEach((b) => {
@@ -1138,7 +1261,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. FALLBACKS SEGUROS PARA AS ABAS MODULARES v5.0 (ANTES DOS LOTES 2–6)
+     6. FALLBACKS SEGUROS PARA AS ABAS MODULARES
      -------------------------------------------------------------------------- */
   function renderFallbackItensDmgTab(prof, bodyEl, rootRender) {
     const dmgApi = getDmgItems();
@@ -1193,11 +1316,6 @@
     };
 
     bodyEl.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
-        <strong>✨ Itens Mágicos DMG 2024 corrigidos (${list.length} itens carregados)</strong>
-        <span class="muted-note"> — No <strong>Lote 2</strong> esta aba passa a unificar 100% de todos os itens do app (Armas, Armaduras, Mundanos, Materiais, Venenos, Poções, Bombas e Tesouros).</span>
-      </div>
-
       <div class="gm-split-layout">
         <div class="gm-list-col">
           <div class="shelf-controls-row">
@@ -1310,6 +1428,7 @@
               ${(sel.traits || []).map((tr) => `<div style="font-size:0.8rem; margin-top:0.15rem;"><strong>${esc(tr.name)}:</strong> ${esc(tr.desc)}</div>`).join("")}
               ${(sel.actions || []).map((a) => `<div style="font-size:0.8rem; margin-top:0.2rem;"><strong>⚔️ ${esc(a.name)}:</strong> ${esc(a.desc)}</div>`).join("")}
               <div class="inline-controls wrap" style="margin-top:0.5rem; justify-content:flex-end;">
+                <button type="button" id="btn-gm-mon-arena" class="btn btn-wax btn-sm">⚔️ Testar na Arena</button>
                 <button type="button" id="btn-gm-mon-qr-comp" class="btn btn-gold btn-sm">📲 Conceder Companheiro (QR)</button>
               </div>
             </div>` : ""}
@@ -1322,20 +1441,22 @@
     bodyEl.querySelectorAll("[data-gm-mon]").forEach((b) => {
       b.onclick = () => { ui.selectedMonId = b.dataset.gmMon; playSfx("click"); rootRender(); };
     });
+    const btnArena = bodyEl.querySelector("#btn-gm-mon-arena");
+    if (btnArena && sel) btnArena.onclick = () => sendMonsterToArena(sel.id);
     const btnQrComp = bodyEl.querySelector("#btn-gm-mon-qr-comp");
     if (btnQrComp && sel) btnQrComp.onclick = () => emitUnlockQr("companion", sel.id, sel.name);
   }
 
-  function renderPendingLoteBox(title, loteInfo, bodyEl) {
+  function renderPendingLoteBox(title, info, bodyEl) {
     bodyEl.innerHTML = `
       <div class="feature-card" style="border-left-color:var(--gold); text-align:center; padding:1.2rem;">
         <h3>${esc(title)}</h3>
-        <p class="muted-note" style="margin-top:0.35rem;">${esc(loteInfo)}</p>
+        <p class="muted-note" style="margin-top:0.35rem;">${esc(info)}</p>
       </div>`;
   }
 
   /* --------------------------------------------------------------------------
-     7. REGISTRO DE MÓDULOS EXTERNOS & RENDER PRINCIPAL DO HUB v5.0
+     7. REGISTRO DE MÓDULOS EXTERNOS & RENDER PRINCIPAL DO HUB v6.0
      -------------------------------------------------------------------------- */
   function registerTabModule(tabId, modObj) {
     if (!tabId || !modObj) return;
@@ -1362,6 +1483,9 @@
 
   function render(profOverride) {
     injectMasterStyles();
+    ensureDefaultActiveRules();
+    destroyTitlesProgressive();
+
     const root = global.document.getElementById("mestre-root");
     const st = getStore();
     const sh = getShell();
@@ -1370,7 +1494,7 @@
 
     if (!isGm()) {
       root.innerHTML = `
-        <div style="text-align:center; padding:1.5rem;">
+        <div class="no-glossary" style="text-align:center; padding:1.5rem;">
           <h2>🔒 Escudo Exclusivo do Mestre</h2>
           <p class="muted-note">Protege o Bestiário Completo, Compêndio Universal de Itens, Enciclopédia de Regras, 5 Geradores, 150 Títulos e Emissor QR contra spoilers.</p>
           <button type="button" id="btn-gm-hub-unlock" class="btn btn-gold" style="margin-top:0.6rem;">👑 Desbloquear com PIN do Mestre</button>
@@ -1379,6 +1503,7 @@
       return;
     }
 
+    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v6.0";
     const tabs = [
       { id: "bestiario",  label: "🐉 Bestiário" },
       { id: "itens",      label: "📦 Itens" },
@@ -1390,25 +1515,41 @@
     ];
 
     root.innerHTML = `
-      <div class="box-header">
+      <div class="box-header no-glossary" style="margin-bottom:0.5rem;">
         <div>
-          <h2>👑 Escudo do Mestre — Livro da Alma v5.0</h2>
+          <h2>👑 Escudo do Mestre — Livro da Alma ${esc(verShort)}</h2>
           <p class="muted-note">Herói Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
         </div>
         <div class="inline-controls wrap">
-          <div class="segmented wrap">
-            ${tabs.map((tb) => `<button type="button" class="seg-btn ${ui.activeTab === tb.id ? "active" : ""}" data-gm-tab="${tb.id}">${tb.label}</button>`).join("")}
-          </div>
-          <button type="button" id="btn-gm-hub-lock" class="btn btn-wax btn-sm">🔒 Travar</button>
+          <button type="button" id="btn-gm-hub-omni" class="btn btn-gold btn-sm" title="Busca Global Omnibox (Ctrl+K)">🔍 Omnibox</button>
+          <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens 5.5e (Alt+D)">🎲 Dados</button>
+          <button type="button" id="btn-gm-hub-lock" class="btn btn-wax btn-sm" title="Travar Hub do Mestre em 1 clique">🔒 Travar</button>
         </div>
       </div>
+
+      <div class="segmented wrap no-glossary" style="margin-bottom:0.65rem;">
+        ${tabs.map((tb) => `<button type="button" class="seg-btn ${ui.activeTab === tb.id ? "active" : ""}" data-gm-tab="${tb.id}">${tb.label}</button>`).join("")}
+      </div>
+
       <div id="mestre-tab-body"></div>
     `;
 
     root.querySelectorAll("[data-gm-tab]").forEach((b) => {
       b.onclick = () => { ui.activeTab = b.dataset.gmTab; playSfx("click"); render(prof); };
     });
-    root.querySelector("#btn-gm-hub-lock").onclick = () => { if (sh) sh.openGmPinModal(); };
+
+    root.querySelector("#btn-gm-hub-omni").onclick = () => {
+      if (sh && typeof sh.openOmnibox === "function") sh.openOmnibox();
+      else if (getSearch() && typeof getSearch().openOmnibox === "function") getSearch().openOmnibox();
+    };
+    root.querySelector("#btn-gm-hub-dice").onclick = () => {
+      if (sh && typeof sh.openDiceDrawer === "function") sh.openDiceDrawer();
+      else if (getDice() && typeof getDice().toggleDrawer === "function") getDice().toggleDrawer();
+    };
+    root.querySelector("#btn-gm-hub-lock").onclick = () => {
+      if (sh && typeof sh.quickLockGm === "function") sh.quickLockGm();
+      else if (sh && typeof sh.openGmPinModal === "function") sh.openGmPinModal();
+    };
 
     const bodyEl = root.querySelector("#mestre-tab-body");
     const redraw = () => render(prof);
@@ -1424,14 +1565,20 @@
     else if (ui.activeTab === "campanha")   renderCampanhaTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "itens")      renderFallbackItensDmgTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "bestiario")  renderFallbackBestiarioTab(prof, bodyEl, redraw);
-    else if (ui.activeTab === "regras")     renderPendingLoteBox("📘 Enciclopédia Única (PHB 5.5e + Regras Adicionais)", "Será ativada ao instalar o Lote 3 (js/ui/mestre/mestre-regras.js).", bodyEl);
-    else if (ui.activeTab === "geradores")  renderPendingLoteBox("🎲 Central dos 5 Geradores (Encontros, Loot, Lojas, Dungeon SVG & 100 Armadilhas)", "Será ativada ao instalar os Lotes 4 e 5 (js/ui/mestre/mestre-geradores.js).", bodyEl);
+    else if (ui.activeTab === "regras")     renderPendingLoteBox("📘 Enciclopédia Única (PHB 5.5e + Regras Adicionais)", "Módulo js/ui/mestre/mestre-regras.js não carregado.", bodyEl);
+    else if (ui.activeTab === "geradores")  renderPendingLoteBox("🎲 Central dos 5 Geradores", "Módulo js/ui/mestre/mestre-geradores.js não carregado.", bodyEl);
   }
 
   function init(shell) {
     if (initialized) return;
     shellRef = shell || global.LIVRO_ALMA_SHELL || null;
     initialized = true;
+    ensureDefaultActiveRules();
+    const st = getStore();
+    if (st && typeof st.on === "function") {
+      st.on("store:ready", ensureDefaultActiveRules);
+      st.on("profile:switched", ensureDefaultActiveRules);
+    }
   }
 
   const API = {
@@ -1440,8 +1587,10 @@
     switchTab,
     registerTabModule,
     openExpandedModal,
+    sendMonsterToArena,
+    ensureDefaultActiveRules,
 
-    // Entrega & QR (Q4: A)
+    // Entrega & QR
     deliverItemToActiveHero,
     deliverLootBundleToActiveHero,
     emitItemQr,
@@ -1451,7 +1600,7 @@
     showEncodedQr,
     openQrPayloadModal,
 
-    // Persistência v5.0 (salva junto no Backup .json)
+    // Persistência (salva junto no Backup .json)
     getSavedStores,
     saveStore,
     deleteStore,
@@ -1468,6 +1617,7 @@
     rollDie,
     rollFormula,
     bindSearchKeepFocus,
+    enhanceScope,
     esc,
     norm,
     fmtPo,

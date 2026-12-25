@@ -1,16 +1,18 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 4 (PARTE 1): GERADOR DE ENCONTROS (d100 × TERRENO)
+   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.2B: GERADOR DE ENCONTROS (d100)
    Arquivo: js/ui/mestre/geradores/gen-encontros.js
    Exportação Global: window.LIVRO_ALMA_GEN_ENCONTROS
-   Recursos:
-     - Lê dinamicamente todas as criaturas do Bestiário + Criaturas Homebrew
-     - Modo Duplo: Orçamento Oficial de XP (DMG 2024: Jogadores × Nível ×
-       Baixa/Moderada/Alta) OU ND Alvo direto
-     - Tabela d100 dinâmica (80% Combate real do Bestiário / 20% Narrativo &
-       Ambiental específico do terreno), com opção de inspecionar toda a d100
-     - Alternância 📋 Gerador | 🌳 Mapa SVG de Biomas (via svg-tree-engine.js)
-     - Helper público `rollQuickEncounterForDungeon()` consumido pelo Gerador
-       de Dungeon SVG (Lote 5)
+   Dependências (lidas dinamicamente):
+     - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
+     - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE — Mapa de Biomas SVG)
+     - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
+   Novidades v6.0 (Lote 6):
+     - Registro automático de todas as rolagens 1d100 na Central de Dados 5.5e
+     - Botão "⚡ Iniciativa" para rolar a iniciativa dos inimigos do encontro
+     - Botão "⚔️ Arena" enviando qualquer monstro sorteado direto p/ Arena 2D
+     - Glossário Vivo clicável nos eventos narrativos, statblocks e Mapa SVG
    ============================================================================ */
 
 (function (global) {
@@ -54,7 +56,7 @@
     {
       id: "floresta", name: "Floresta", icon: "🌲", bough: "selvagem",
       typesHint: ["besta", "fada", "planta", "monstruosidade", "humanoide"],
-      nameHints: ["lobo", "urso", "aranha", "goblin", "elfo", "dríade", "ente", "javali", "coruja", "pantera", "gnoll", "troll"],
+      nameHints: ["lobo", "urso", "aranha", "goblin", "elfo", "driade", "ente", "javali", "coruja", "pantera", "gnoll", "troll"],
       narratives: [
         { title: "Santuário Silvestre Esquecido", desc: "Um altar coberto de musgo com oferendas frescas e ervas raras crescendo ao redor (1d4 Ramos aleatórios; Natureza CD 13)." },
         { title: "Caravana de Lenhadores Encurralada", desc: "Três carroças com um eixo partido cercadas por pegadas recentes; pagam 30 po por escolta até a estrada principal." },
@@ -102,7 +104,7 @@
     {
       id: "urbano", name: "Urbano & Esgotos", icon: "🏰", bough: "civilizacao",
       typesHint: ["humanoide", "morto-vivo", "corruptor", "constructo", "monstruosidade"],
-      nameHints: ["bandido", "assassino", "guarda", "nobre", "cultista", "espio", "mago", "rato", "vampiro", "gargula", "mimico", "doppelganger"],
+      nameHints: ["bandido", "assassino", "guarda", "nobre", "cultista", "espiao", "mago", "rato", "vampiro", "gargula", "mimico", "doppelganger"],
       narratives: [
         { title: "Batedor de Carteiras na Multidão", desc: "Um jovem ágil tenta furtar a bolsa de um personagem (Percepção Passiva vs 15); se pego, oferece informação sobre a guilda local." },
         { title: "Pregador de Praça & Tumulto", desc: "Uma multidão cerca um orador denunciando desaparecimentos noturnos nos esgotos — gancho imediato de missão." },
@@ -182,16 +184,50 @@
     difficulty: "mod",     // "low" | "mod" | "high"
     targetCr: "3",
     showFullTable: false,
-    lastRoll: null,        // { d100, entry, budgetXp, terrain, rolledAt }
+    lastRoll: null,        // { d100, entry, budget, terrain, rolledAt }
+    lastInitList: null,    // [{ name, qty, roll, bonus, total }]
     cachedTableKey: "",
     cachedTable: []
   };
 
   /* --------------------------------------------------------------------------
-     1. UTILITÁRIOS DE CR / XP & LEITURA DINÂMICA DO BESTIÁRIO
+     1. ACESSORES, UTILITÁRIOS DE CR / XP & LEITURA DINÂMICA DO BESTIÁRIO
      -------------------------------------------------------------------------- */
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  }
+
+  function enhanceScope(el, hub) {
+    if (hub && typeof hub.enhanceScope === "function") {
+      hub.enhanceScope(el);
+      return;
+    }
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
+  function sendMonsterToArena(monId, hub) {
+    if (!monId) return;
+    if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.closeDialog === "function") {
+      global.LIVRO_ALMA_SHELL.closeDialog();
+    }
+    if (hub && typeof hub.sendMonsterToArena === "function") {
+      hub.sendMonsterToArena(monId);
+    } else if (global.LIVRO_ALMA_ARENA && typeof global.LIVRO_ALMA_ARENA.openWithMonster === "function") {
+      global.LIVRO_ALMA_ARENA.openWithMonster(monId);
+    }
   }
 
   function parseCrNum(cr) {
@@ -209,6 +245,12 @@
     if (CR_XP_MAP[key] != null) return CR_XP_MAP[key];
     const num = Math.round(parseCrNum(key));
     return CR_XP_MAP[String(num)] || 200;
+  }
+
+  function getMonsterInitBonus(m) {
+    if (m && m.initBonus != null && Number.isFinite(Number(m.initBonus))) return Number(m.initBonus);
+    const des = (m && m.attrs && Number(m.attrs.DES)) || 10;
+    return Math.floor((des - 10) / 2);
   }
 
   function getAllBestiaryMonsters(hub) {
@@ -267,14 +309,12 @@
     const maxXp = budgetInfo.maxSingleXp;
     const minXp = budgetInfo.minSingleXp;
 
-    // 1. Filtra criaturas compatíveis com o orçamento + terreno
     const inBudget = allMonsters.filter((m) => {
       const xp = getMonsterXp(m);
       return xp >= minXp && xp <= maxXp;
     });
     const terrainInBudget = inBudget.filter((m) => monsterMatchesTerrain(m, terrain));
 
-    // Fallbacks progressivos para nunca ficar vazio em nenhum ND
     let pool = terrainInBudget;
     if (pool.length < 6) {
       const nearBudget = allMonsters
@@ -289,7 +329,6 @@
       pool = Array.from(new Set(pool.concat(anyNear.slice(0, 16))));
     }
 
-    // Ordena por proximidade ao orçamento e gera 16 faixas de 5 pontos (01–80)
     const combatSlots = 16;
     const rows = [];
     const sortedPool = pool.slice().sort((a, b) => getMonsterXp(a) - getMonsterXp(b));
@@ -309,11 +348,9 @@
       const mon = sortedPool[idx % sortedPool.length];
       const monXp = Math.max(10, getMonsterXp(mon));
       let qty = Math.max(1, Math.min(10, Math.round(budgetInfo.budgetXp / monXp)));
-      // Evita grupos excessivos de criaturas lendárias
       if (parseCrNum(mon.cr) >= 10) qty = Math.min(2, qty);
       else if (parseCrNum(mon.cr) >= 5) qty = Math.min(4, qty);
 
-      // Opcionalmente mistura 1 líder + lacaios em faixas ímpares quando há pool variado
       const members = [{ monster: mon, qty, xpEach: monXp }];
       if (i % 3 === 2 && sortedPool.length > 2 && qty >= 2) {
         const buddy = sortedPool[(idx + 1) % sortedPool.length];
@@ -340,7 +377,6 @@
       });
     }
 
-    // 20% Narrativos & Ambientais (81–100: 5 faixas de 4 pontos)
     const narrs = terrain.narratives || [];
     for (let j = 0; j < 5; j++) {
       const nItem = narrs[j % narrs.length] || { title: "Evento Ambiental", desc: "Um presságio incomum marca o horizonte." };
@@ -358,7 +394,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. HELPER PÚBLICO PARA O GERADOR DE DUNGEON SVG (LOTE 5)
+     3. HELPER PÚBLICO PARA O GERADOR DE DUNGEON SVG
      -------------------------------------------------------------------------- */
   function rollQuickEncounterForDungeon(tierNum, terrainId) {
     const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
@@ -379,8 +415,40 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. VISUALIZAÇÃO RÁPIDA DE STATBLOCK & MAPA SVG DE BIOMAS
+     4. VISUALIZAÇÃO RÁPIDA DE STATBLOCK, INICIATIVA & MAPA SVG DE BIOMAS
      -------------------------------------------------------------------------- */
+  function rollEncounterInitiative(entry, hub) {
+    if (!entry || entry.kind !== "combat" || !Array.isArray(entry.members)) return;
+    const rolled = entry.members.map((mb) => {
+      const m = mb.monster;
+      const bonus = getMonsterInitBonus(m);
+      const d20 = hub.rollDie(20);
+      return {
+        name: m.name,
+        qty: mb.qty,
+        d20,
+        bonus,
+        total: d20 + bonus
+      };
+    }).sort((a, b) => b.total - a.total);
+
+    ui.lastInitList = rolled;
+    const summaryTxt = rolled
+      .map((r) => `${r.qty}× ${r.name}: ${r.total} (d20=${r.d20}${r.bonus >= 0 ? `+${r.bonus}` : r.bonus})`)
+      .join(" | ");
+
+    recordInDice({
+      label: `Iniciativa do Encontro (${entry.title})`,
+      source: "Gerador de Encontros",
+      expression: "1d20 + DES",
+      total: rolled[0] ? rolled[0].total : 10,
+      breakdown: summaryTxt
+    });
+
+    hub.playSfx("dice");
+    hub.toast(`⚡ <strong>Iniciativa rolada:</strong> ${hub.esc(summaryTxt)}`, 4800);
+  }
+
   function openQuickMonsterModal(mon, hub) {
     if (!mon || !hub) return;
     const attrs = mon.attrs || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
@@ -391,37 +459,44 @@
 
     const html = `
       <div class="gm-stat-panel">
-        <div class="box-header" style="margin-bottom:0.35rem;">
+        <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
           <div>
             <h3>🐉 ${hub.esc(mon.name)}</h3>
             <div class="muted-note">${hub.esc(mon.size || "Médio")} • ${hub.esc(mon.type || "Criatura")}${mon.alignment ? ` • ${hub.esc(mon.alignment)}` : ""}</div>
           </div>
           <span class="badge badge-wax">ND ${hub.esc(mon.cr)} (${getMonsterXp(mon).toLocaleString("pt-BR")} XP)</span>
         </div>
-        <div class="tag-list" style="margin-bottom:0.45rem;">
+        <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
           <span class="badge badge-steel">🛡️ CA ${mon.ac}</span>
           <span class="badge badge-emerald">❤️ PV ${mon.hp}${mon.hpFormula ? ` (${hub.esc(mon.hpFormula)})` : ""}</span>
           <span class="badge badge-ink">🧭 ${hub.esc(speedTxt)}</span>
         </div>
-        <div class="tag-list" style="margin-bottom:0.5rem;">
+        <div class="tag-list no-glossary" style="margin-bottom:0.5rem;">
           ${["FOR", "DES", "CON", "INT", "SAB", "CAR"].map((k) => `<span class="tag-chip"><strong>${k}</strong> ${attrs[k] || 10} (${modStr(attrs[k])})</span>`).join("")}
         </div>
+        ${(mon.resistances && mon.resistances.length) ? `<div style="font-size:0.79rem;"><strong>Resistências:</strong> ${hub.esc(mon.resistances.join(", "))}</div>` : ""}
+        ${(mon.immunities && mon.immunities.length) ? `<div style="font-size:0.79rem; margin-bottom:0.3rem;"><strong>Imunidades:</strong> ${hub.esc(mon.immunities.join(", "))}</div>` : ""}
         ${(mon.traits || []).map((t) => `<div style="font-size:0.82rem; margin-bottom:0.25rem;"><strong>${hub.esc(t.name)}:</strong> ${hub.esc(t.desc)}</div>`).join("")}
-        ${(mon.actions || []).length ? `<div class="mini-label" style="margin-top:0.4rem;">⚔️ Ações</div>` : ""}
+        ${(mon.actions || []).length ? `<div class="mini-label no-glossary" style="margin-top:0.4rem;">⚔️ Ações</div>` : ""}
         ${(mon.actions || []).map((a) => `<div style="font-size:0.82rem; margin-top:0.2rem;"><strong>${hub.esc(a.name)}:</strong> ${hub.esc(a.desc)}</div>`).join("")}
-        <div style="text-align:right; margin-top:0.65rem;">
+        <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; margin-top:0.65rem;">
+          <button type="button" id="btn-enc-goto-arena" class="btn btn-wax btn-sm">⚔️ Testar na Arena</button>
           <button type="button" id="btn-enc-goto-best" class="btn btn-gold btn-sm">🐉 Abrir no Bestiário Completo</button>
         </div>
       </div>`;
 
     hub.openExpandedModal(`🐉 ${mon.name} (ND ${mon.cr})`, html, (mBody) => {
-      const b = mBody.querySelector("#btn-enc-goto-best");
-      if (b) {
-        b.onclick = () => {
+      const bArena = mBody.querySelector("#btn-enc-goto-arena");
+      if (bArena) bArena.onclick = () => sendMonsterToArena(mon.id, hub);
+
+      const bBest = mBody.querySelector("#btn-enc-goto-best");
+      if (bBest) {
+        bBest.onclick = () => {
           if (global.LIVRO_ALMA_SHELL) global.LIVRO_ALMA_SHELL.closeDialog();
           hub.switchTab("bestiario", { monsterId: mon.id });
         };
       }
+      enhanceScope(mBody, hub);
     });
   }
 
@@ -504,12 +579,13 @@
             rootRender();
           };
         });
+        enhanceScope(inspEl, hub);
       }
     });
   }
 
   /* --------------------------------------------------------------------------
-     5. EXECUÇÃO DO ROLADOR d100 & RENDER PRINCIPAL
+     5. EXECUÇÃO DO ROLADOR d100 (GRAVADO NA CENTRAL 5.5e) & RENDER PRINCIPAL
      -------------------------------------------------------------------------- */
   function executeRoll(allMonsters, hub, forcedD100) {
     const budget = computeTargetXpBudget();
@@ -517,6 +593,7 @@
     const d100 = forcedD100 != null ? forcedD100 : hub.rollDie(100);
     const hit = tbl.find((r) => d100 >= r.min && d100 <= r.max) || tbl[0];
     const terrain = TERRAINS.find((t) => t.id === ui.terrainId) || TERRAINS[0];
+    ui.lastInitList = null;
     ui.lastRoll = {
       d100,
       entry: hit,
@@ -524,6 +601,17 @@
       terrain,
       rolledAt: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     };
+
+    recordInDice({
+      label: `Encontro (${terrain.name})`,
+      source: "Gerador de Encontros",
+      expression: "1d100",
+      total: d100,
+      breakdown: hit.kind === "combat"
+        ? `⚔️ ${hit.title} (${(hit.totalXp || 0).toLocaleString("pt-BR")} XP)`
+        : `📜 ${hit.title}`
+    });
+
     hub.playSfx(hit.kind === "combat" ? "dice" : "page");
   }
 
@@ -546,7 +634,7 @@
     const terrain = TERRAINS.find((t) => t.id === ui.terrainId) || TERRAINS[0];
 
     container.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
             <h3>⚔️ Gerador de Encontros Aleatórios (d100 × Terreno)</h3>
@@ -595,20 +683,27 @@
         const ent = lr.entry;
         const isCombat = ent.kind === "combat";
         return `
-          <div class="gm-stat-panel" style="margin-bottom:0.65rem;">
-            <div class="box-header" style="margin-bottom:0.35rem;">
+          <div id="enc-result-panel" class="gm-stat-panel" style="margin-bottom:0.65rem;">
+            <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
               <div>
                 <h3>${isCombat ? "⚔️" : "📜"} [d100 = ${lr.d100}] ${hub.esc(ent.title)}</h3>
                 <div class="muted-note" style="font-size:0.77rem;">${lr.terrain.icon} ${hub.esc(lr.terrain.name)} • ${hub.esc(lr.budget.label)} • Rolado às ${lr.rolledAt}</div>
               </div>
               <div class="inline-controls wrap">
                 <span class="badge ${isCombat ? "badge-wax" : "badge-emerald"}">${isCombat ? `Combate • ${ent.totalXp.toLocaleString("pt-BR")} XP` : "Evento Narrativo / Ambiental"}</span>
+                ${isCombat ? `<button type="button" id="btn-enc-init" class="btn btn-emerald btn-sm">⚡ Iniciativa</button>` : ""}
                 <button type="button" id="btn-enc-reroll" class="btn btn-gold btn-sm">🎲 Rolar Outro</button>
               </div>
             </div>
 
+            ${isCombat && ui.lastInitList && ui.lastInitList.length ? `
+              <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
+                <span class="mini-label">⚡ Ordem dos Inimigos:</span>
+                ${ui.lastInitList.map((r) => `<span class="badge badge-gold">${r.total} — ${r.qty}× ${hub.esc(r.name)} (d20=${r.d20}${r.bonus >= 0 ? `+${r.bonus}` : r.bonus})</span>`).join("")}
+              </div>` : ""}
+
             ${isCombat ? `
-              <div class="card-grid" style="margin-top:0.4rem;">
+              <div class="card-grid no-glossary" style="margin-top:0.4rem;">
                 ${ent.members.map((mb, mIdx) => {
                   const m = mb.monster;
                   return `
@@ -622,7 +717,8 @@
                         <span class="badge badge-emerald">❤️ PV ${m.hp}</span>
                         <span class="tag-chip">${hub.esc(m.type || "Criatura")}</span>
                       </div>
-                      <div style="text-align:right; margin-top:0.25rem;">
+                      <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
+                        <button type="button" class="btn btn-wax btn-sm" data-enc-arena="${hub.esc(m.id || "")}">⚔️ Arena</button>
                         <button type="button" class="btn btn-ink btn-sm" data-enc-inspect="${mIdx}">👁️ Statblock</button>
                       </div>
                     </div>`;
@@ -633,12 +729,12 @@
             `}
           </div>`;
       })() : `
-        <div class="feature-card" style="border-left-color:var(--gold); text-align:center; padding:1rem; margin-bottom:0.6rem;">
+        <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem; margin-bottom:0.6rem;">
           <p class="muted-note" style="margin:0;">Escolha o <strong>Terreno</strong> e o <strong>Orçamento do Grupo / ND</strong> acima e clique em <strong>🎲 Rolar 1d100</strong> para sortear um encontro pronto para a mesa.</p>
         </div>`}
 
       ${ui.showFullTable ? `
-        <div class="parchment-box">
+        <div class="parchment-box no-glossary">
           <div class="box-header" style="margin-bottom:0.35rem;">
             <h4>📋 Tabela d100 Dinâmica — ${terrain.icon} ${hub.esc(terrain.name)} (${hub.esc(budget.label)})</h4>
             <span class="badge badge-ink">Clique em qualquer linha para selecionar</span>
@@ -675,6 +771,12 @@
     });
 
     if (ui.lastRoll && ui.lastRoll.entry && ui.lastRoll.entry.kind === "combat") {
+      const bInit = container.querySelector("#btn-enc-init");
+      if (bInit) bInit.onclick = () => { rollEncounterInitiative(ui.lastRoll.entry, hub); rootRender(); };
+
+      container.querySelectorAll("[data-enc-arena]").forEach((b) => {
+        b.onclick = () => { if (b.dataset.encArena) sendMonsterToArena(b.dataset.encArena, hub); };
+      });
       container.querySelectorAll("[data-enc-inspect]").forEach((b) => {
         b.onclick = () => {
           const mb = ui.lastRoll.entry.members[parseInt(b.dataset.encInspect, 10)];
@@ -682,6 +784,9 @@
         };
       });
     }
+
+    const resPanel = container.querySelector("#enc-result-panel");
+    if (resPanel) enhanceScope(resPanel, hub);
   }
 
   const API = {

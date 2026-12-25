@@ -1,6 +1,8 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — INVENTÁRIO UNIFICADO: PACOTES-RECIPIENTE, ROUPAS & ORBES
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.3: INVENTÁRIO, SINTONIZAÇÃO,
+   LARGAR MOCHILA EM COMBATE & FAVORITOS
    Arquivo: js/ui/inventario.js
+   Exportação Global: window.LIVRO_ALMA_INVENTARIO
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
@@ -16,17 +18,17 @@
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-   Novidades v5.0:
-     - Pacotes de Equipamento (7 PHB 2024) exibidos como Recipientes separados
-       que dividem a carga com a Mochila, com itens individualizados
-     - Categoria 🧥 Roupas & Vestes (Robes, Capas, Mantos, Trajes) equipável
-       e encantável na Oficina NPC com Orbe de Roupas
-     - Gestão limpa dos 65 Orbes Tipados (5 Raridades × 13 Subtipos) exibindo
-       apenas orbes em posse + seletor rápido para adicionar
+   Novidades v6.0 (Itens 34 & 37):
+     - Interruptor tático "Largar Mochila em Combate" integrado à carga/velocidade
+     - Barra visual de Sintonização (3 slots; Artífice 4/5/6) & Relíquias equipadas
+     - Favoritos (⭐) na mochila com filtro dedicado e ordenação prioritária
+     - Sincronização dupla de Loadout (`armorId`/`armorItemId` e `shieldId`/`shieldItemId`)
    ============================================================================ */
 
 (function (global) {
   "use strict";
+
+  const GRAU_ROMAN = ["0", "I", "II", "III", "IV", "V"];
 
   const CATEGORY_META = {
     all:        { id: "all",        label: "Todos",           icon: "📦" },
@@ -42,15 +44,16 @@
   };
 
   const DEFAULT_CONTAINERS = [
-    { id: "cont_mochila", name: "Mochila",      icon: "🎒", capacityKg: 35,  weightKg: 2.5, extradimensional: false },
-    { id: "cont_cinto",   name: "Cinto Tático", icon: "💼", capacityKg: 10,  weightKg: 0.5, extradimensional: false },
-    { id: "cont_corpo",   name: "No Corpo",     icon: "🛡️", capacityKg: 999, weightKg: 0,   extradimensional: false }
+    { id: "cont_mochila", name: "Mochila",      icon: "🎒", capacityKg: 35,  weightKg: 2.5, ownWeightKg: 2.5, extradimensional: false, weightless: false, carried: true },
+    { id: "cont_cinto",   name: "Cinto Tático", icon: "💼", capacityKg: 10,  weightKg: 0.5, ownWeightKg: 0.5, extradimensional: false, weightless: false, carried: true },
+    { id: "cont_corpo",   name: "No Corpo",     icon: "🛡️", capacityKg: 999, weightKg: 0,   ownWeightKg: 0,   extradimensional: false, weightless: false, carried: true }
   ];
 
   const ui = {
     activeSub: "itens", // itens | mercado | ramos | estoque | recipientes
     catFilter: "all",
     contFilter: "all",
+    favoritesOnly: false,
     search: "",
     marketMode: "buy",  // buy | sell
     marketGroup: "ALL",
@@ -121,11 +124,17 @@
       inv.currencies = { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 };
     }
     if (!Array.isArray(inv.items)) inv.items = [];
+    if (!Array.isArray(inv.attunedIds)) inv.attunedIds = [];
+    if (!Array.isArray(inv.droppedPackIds)) inv.droppedPackIds = [];
     if (!Array.isArray(inv.containers) || !inv.containers.length) {
       inv.containers = DEFAULT_CONTAINERS.map((c) => Object.assign({}, c));
     }
     if (!inv.loadout || typeof inv.loadout !== "object") {
-      inv.loadout = { armorItemId: null, shieldItemId: null, mainHandId: null, offHandId: null, focusItemId: null };
+      inv.loadout = {
+        armorId: null, armorItemId: null,
+        shieldId: null, shieldItemId: null,
+        mainHandId: null, offHandId: null, focusItemId: null
+      };
     }
     if (!inv.herbs || typeof inv.herbs !== "object") {
       inv.herbs = { amarelo: 0, verde: 0, laranja: 0, roxo: 0, vermelho: 0, azul: 0, branco: 0, preto: 0, marrom: 0 };
@@ -143,6 +152,9 @@
     if (st && typeof st.unpackPendingPackItems === "function") {
       st.unpackPendingPackItems(p);
     }
+    // Remove IDs órfãos de sintonização caso o item tenha sido excluído
+    const validIds = new Set(inv.items.filter((x) => x && (Number(x.qty) || 0) > 0).map((x) => x.id));
+    inv.attunedIds = inv.attunedIds.filter((id) => validIds.has(id));
     return inv;
   }
 
@@ -173,20 +185,144 @@
   function syncLoadoutFromEquipped(prof) {
     const inv = ensureInventory(prof);
     if (!inv) return;
-    const eqArmor  = inv.items.find((x) => x && x.equipped && isItemArmorOnly(x));
-    const eqShield = inv.items.find((x) => x && x.equipped && isItemShield(x));
-    const eqFocus  = inv.items.find((x) => x && x.equipped && classifyItemCategory(x) === "focus");
+    const eqArmor   = inv.items.find((x) => x && x.equipped && isItemArmorOnly(x));
+    const eqShield  = inv.items.find((x) => x && x.equipped && isItemShield(x));
+    const eqFocus   = inv.items.find((x) => x && x.equipped && classifyItemCategory(x) === "focus");
     const eqWeapons = inv.items.filter((x) => x && x.equipped && classifyItemCategory(x) === "weapon");
 
-    inv.loadout.armorItemId  = eqArmor  ? eqArmor.id  : null;
-    inv.loadout.shieldItemId = eqShield ? eqShield.id : null;
-    inv.loadout.focusItemId  = eqFocus  ? eqFocus.id  : null;
+    const armorVal  = eqArmor  ? eqArmor.id  : null;
+    const shieldVal = eqShield ? eqShield.id : null;
+
+    inv.loadout.armorId      = armorVal;
+    inv.loadout.armorItemId  = armorVal;
+    inv.loadout.shieldId     = shieldVal;
+    inv.loadout.shieldItemId = shieldVal;
+    inv.loadout.focusItemId  = eqFocus ? eqFocus.id : null;
     inv.loadout.mainHandId   = eqWeapons[0] ? eqWeapons[0].id : null;
     inv.loadout.offHandId    = eqWeapons[1] ? eqWeapons[1].id : null;
   }
 
   /* --------------------------------------------------------------------------
-     2. CÁLCULO DE CARGA (MOCHILA + PACOTES-RECIPIENTE + PORTE PODEROSO)
+     2. SINTONIZAÇÃO (3 SLOTS; ARTÍFICE 4/5/6) & RELÍQUIAS EQUIPADAS (ITEM 37)
+     -------------------------------------------------------------------------- */
+  function getMaxAttunementSlots(prof) {
+    const p = getActiveProfile(prof);
+    if (!p || !p.character) return 3;
+    const prereq = getPrereq();
+    const artLvl = prereq && typeof prereq.getClassLevel === "function"
+      ? prereq.getClassLevel(p, "artifice")
+      : ((p.character.classes || [])
+          .filter((c) => c && norm(c.classId) === "artifice")
+          .reduce((a, c) => a + (parseInt(c.level, 10) || 0), 0));
+
+    if (artLvl >= 18) return 6;
+    if (artLvl >= 14) return 5;
+    if (artLvl >= 10) return 4;
+    return 3;
+  }
+
+  function getItemRelicRecord(prof, itemId) {
+    const st = getStore();
+    if (st && typeof st.getRelicRecord === "function") return st.getRelicRecord(itemId, prof);
+    return (prof && prof.relics && prof.relics.byItemId && prof.relics.byItemId[itemId]) || null;
+  }
+
+  function isItemAttunable(prof, item) {
+    if (!item) return false;
+    if (item.requiresAttunement || item.isMagic) return true;
+    if (Array.isArray(item.enchantments) && item.enchantments.length > 0) return true;
+    const rel = getItemRelicRecord(prof, item.id);
+    if (rel && Number(rel.grau) > 0) return true;
+    const cat = classifyItemCategory(item);
+    return ["weapon", "armor", "focus", "clothing"].includes(cat);
+  }
+
+  function toggleItemAttunement(prof, itemId) {
+    const p = getActiveProfile(prof);
+    const inv = ensureInventory(p);
+    const st = getStore();
+    if (!p || !inv || !st || !itemId) return { ok: false };
+
+    const item = inv.items.find((x) => x && x.id === itemId);
+    if (!item) return { ok: false, reason: "Item não encontrado." };
+
+    const isGm = Boolean(typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    const maxSlots = getMaxAttunementSlots(p);
+    const isAlready = inv.attunedIds.includes(itemId);
+
+    if (isAlready) {
+      inv.attunedIds = inv.attunedIds.filter((id) => id !== itemId);
+      st.save("inventory:unattune");
+      st.notifyVitalsRecalc(p, "inventory:unattune");
+      playSfx("click");
+      if (getShell()) getShell().renderHeaderAndChrome();
+      toast(`🔓 Sintonização encerrada com <strong>${esc(item.name)}</strong>.`);
+      return { ok: true, attuned: false };
+    }
+
+    if (!isGm && inv.attunedIds.length >= maxSlots) {
+      playSfx("jam");
+      toast(`🔒 Limite de Sintonização atingido (${inv.attunedIds.length}/${maxSlots}). Encerre um vínculo antes de sintonizar <strong>${esc(item.name)}</strong>.`);
+      return { ok: false, reason: "Limite de sintonização atingido." };
+    }
+
+    inv.attunedIds.push(itemId);
+    st.save("inventory:attune");
+    st.notifyVitalsRecalc(p, "inventory:attune");
+    playSfx("unlock");
+    if (getShell()) getShell().renderHeaderAndChrome();
+    toast(`✨ <strong>${esc(item.name)}</strong> sintonizado (${inv.attunedIds.length}/${maxSlots})!`);
+    return { ok: true, attuned: true };
+  }
+
+  function renderAttunementAndRelicsBarHtml(prof, inv) {
+    const maxSlots = getMaxAttunementSlots(prof);
+    const attunedItems = inv.attunedIds
+      .map((id) => inv.items.find((x) => x && x.id === id))
+      .filter(Boolean);
+
+    const awakenedRelics = inv.items
+      .map((it) => {
+        const rec = getItemRelicRecord(prof, it.id);
+        return rec && Number(rec.grau) > 0 ? { item: it, rec } : null;
+      })
+      .filter(Boolean);
+
+    const slotPills = [];
+    for (let i = 0; i < maxSlots; i++) {
+      const it = attunedItems[i] || null;
+      if (it) {
+        slotPills.push(`
+          <span class="check-pill" style="border-color:var(--arcane); background:rgba(90,36,122,0.12); gap:0.32rem;">
+            <span>✨ <strong>${esc(it.name)}</strong></span>
+            <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.32rem; min-height:24px;" data-toggle-attune="${esc(it.id)}" title="Encerrar Sintonização">✕</button>
+          </span>`);
+      } else {
+        slotPills.push(`<span class="tag-chip" style="border-style:dashed; opacity:0.75;">◇ Espaço ${i + 1} Livre</span>`);
+      }
+    }
+
+    return `
+      <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem; padding:0.48rem 0.6rem;">
+        <div class="box-header" style="margin-bottom:0.28rem;">
+          <strong style="font-size:0.84rem;">✨ Sintonização (${attunedItems.length}/${maxSlots}) &amp; Relíquias Despertadas (${awakenedRelics.length})</strong>
+          ${awakenedRelics.length ? `<button type="button" id="btn-inv-goto-relics" class="btn btn-ink btn-sm">✨ Abrir Relíquias</button>` : ""}
+        </div>
+        <div class="tag-list" style="gap:0.35rem;">
+          ${slotPills.join("")}
+        </div>
+        ${awakenedRelics.length ? `
+          <div class="tag-list" style="margin-top:0.35rem; padding-top:0.3rem; border-top:1px dashed var(--border);">
+            ${awakenedRelics.map(({ item, rec }) => `
+              <span class="badge ${Number(rec.grau) >= 2 ? "badge-wax" : "badge-gold"}">
+                ${item.equipped ? "⚔️ " : ""}✨ ${esc(rec.customName || item.name)} (Grau ${GRAU_ROMAN[rec.grau] || rec.grau})
+              </span>`).join("")}
+          </div>` : ""}
+      </div>`;
+  }
+
+  /* --------------------------------------------------------------------------
+     3. CÁLCULO DE CARGA (UNIFICADO COM ENCUMBRANCE-ENGINE & LARGAR MOCHILA)
      -------------------------------------------------------------------------- */
   function computeWeightSummary(prof) {
     const enc = getEncumb();
@@ -212,21 +348,16 @@
     const spCarryMult = (sp && Number(sp.carryMultiplier) > 1) ? Number(sp.carryMultiplier) : 1;
     const maxKg = Math.max(10, Math.round(10 * ((Number(attrs.FOR) || 10) + (Number(attrs.CON) || 10)) * sizeMult * spCarryMult));
 
-    const extraDimIds = new Set(inv.containers.filter((c) => c && c.extradimensional).map((c) => c.id));
+    const extraDimIds = new Set(inv.containers.filter((c) => c && (c.extradimensional || c.weightless)).map((c) => c.id));
     const uncarriedIds = new Set(inv.containers.filter((c) => c && c.carried === false).map((c) => c.id));
+    const droppedIds = new Set(inv.droppedPackIds || []);
 
     let itemsKg = 0;
     inv.items.forEach((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return;
       const cid = it.containerId || "cont_mochila";
-      if (extraDimIds.has(cid) || uncarriedIds.has(cid)) return;
+      if (!it.equipped && (extraDimIds.has(cid) || uncarriedIds.has(cid) || droppedIds.has(cid))) return;
       itemsKg += (Number(it.weightKg) || 0) * Math.max(1, Number(it.qty) || 1);
-    });
-
-    inv.containers.forEach((c) => {
-      if (!c || c.carried === false) return;
-      if (c.extradimensional) itemsKg += Number(c.weightKg) || 7.5;
-      else if (c.isPackContainer) itemsKg += Number(c.weightKg) || 0;
     });
 
     const cur = inv.currencies || {};
@@ -243,12 +374,15 @@
       maxKg,
       pct,
       powerfulBuild: spCarryMult > 1,
-      overloaded: currentKg > maxKg
+      overloaded: currentKg > maxKg,
+      droppedInCombat: droppedIds.size > 0,
+      droppedKg: 0,
+      droppedNames: []
     };
   }
 
   /* --------------------------------------------------------------------------
-     3. PONTE ECONÔMICA & ESTOQUE (ORBES TIPADOS v5.0 & MATERIAIS)
+     4. PONTE ECONÔMICA & ESTOQUE (ORBES TIPADOS v5.0+ & MATERIAIS)
      -------------------------------------------------------------------------- */
   function getTotalGoldPo(profOverride) {
     const p = getActiveProfile(profOverride);
@@ -395,7 +529,7 @@
     const econ = getEconomy();
     if (econ && typeof econ.consumeOrb === "function") {
       if (typeof categoryOrProf === "string") return econ.consumeOrb(rarityId, 1, profOverride, categoryOrProf).ok;
-      return econ.consumeOrb(rarityId, 1, categoryOrProf).ok;
+      return econ.consumeOrb(rarityId, 1, profOverride).ok;
     }
     return false;
   }
@@ -420,7 +554,6 @@
 
     const nextEquipped = !target.equipped;
 
-    // Trava mecânica do Tortuga: bloqueia Armaduras (Escudos e Roupas/Capas são permitidos!)
     if (nextEquipped && isItemArmorOnly(target)) {
       const sp = spApi && spApi.getById ? spApi.getById(p.character.speciesId) : null;
       const blocksArmor = Boolean((sp && sp.mechanics && sp.mechanics.blocksArmor) || norm(p.character.speciesId) === "tortuga");
@@ -453,7 +586,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. MODAL DE TRANSFERÊNCIA QR ENTRE JOGADORES (`LA4:XFER`)
+     5. MODAL DE TRANSFERÊNCIA QR ENTRE JOGADORES (`LA4:XFER`)
      -------------------------------------------------------------------------- */
   function openTransferQrModal(prof, container) {
     const sh = getShell();
@@ -548,7 +681,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. MODAL "+ ADICIONAR ITEM" (COM ABA DE 7 PACOTES-RECIPIENTE & ROUPAS)
+     6. MODAL "+ ADICIONAR ITEM" (COM ABA DE 7 PACOTES-RECIPIENTE & ROUPAS)
      -------------------------------------------------------------------------- */
   function openAddItemModal(prof, container) {
     const sh = getShell();
@@ -747,8 +880,9 @@
     renderModalBody();
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     6. SUB-ABA: MERCADO DE VIAGEM (±50% FIXO)
+     7. SUB-ABA: MERCADO DE VIAGEM (±50% FIXO)
      -------------------------------------------------------------------------- */
   function renderTravelMarketSub(prof, inv, body, rootContainer) {
     const econ = getEconomy();
@@ -877,8 +1011,12 @@
       if (econ && typeof econ.addMoney === "function") econ.addMoney(gainPo, "po", { profile: prof, reason: "travel_market:sell", label: `Venda: ${qSell}× ${it.name}` });
       else addCurrency({ po: Math.floor(gainPo) }, prof);
       it.qty = (Number(it.qty) || 1) - qSell;
-      if (it.qty <= 0) inv.items = inv.items.filter((x) => x && x.id !== it.id);
+      if (it.qty <= 0) {
+        inv.items = inv.items.filter((x) => x && x.id !== it.id);
+        inv.attunedIds = inv.attunedIds.filter((id) => id !== it.id);
+      }
       st.save("travel_market:sell");
+      st.notifyVitalsRecalc(prof, "travel_market:sell");
       playSfx("coin");
       if (sh) sh.renderHeaderAndChrome();
       render(prof, rootContainer);
@@ -892,8 +1030,46 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v5.0)
+     8. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v6.0)
      -------------------------------------------------------------------------- */
+  function toggleDropPacksAction(prof) {
+    const enc = getEncumb();
+    const st = getStore();
+    const sh = getShell();
+    if (!prof || !st) return;
+
+    if (enc && typeof enc.toggleDropPacksInCombat === "function") {
+      const res = enc.toggleDropPacksInCombat(prof);
+      if (!res || !res.ok) {
+        playSfx("jam");
+        toast(`⚠️ ${esc((res && res.reason) || "Não foi possível alterar o estado das mochilas.")}`);
+        return;
+      }
+      playSfx(res.dropped ? "click" : "unlock");
+      if (sh) sh.renderHeaderAndChrome();
+      toast(res.dropped
+        ? `🎒 <strong>Mochila largada em combate!</strong> −${res.freedKg} kg aliviados (${esc(res.containerNames.join(", "))}). Deslocamento recalculado.`
+        : `🎒 <strong>Mochila recolhida</strong> (${res.count} recipiente[s] de volta às costas).`);
+      return;
+    }
+
+    // Fallback seguro caso encumbrance-engine não esteja presente
+    const inv = ensureInventory(prof);
+    if (inv.droppedPackIds.length > 0) {
+      inv.droppedPackIds = [];
+      toast("🎒 Mochila recolhida.");
+    } else {
+      inv.droppedPackIds = inv.containers
+        .filter((c) => c && c.carried !== false && c.id !== "cont_corpo" && c.id !== "cont_cinto")
+        .map((c) => c.id);
+      toast("🎒 Mochila largada em combate!");
+    }
+    st.save("inventory:toggle-drop-packs");
+    st.notifyVitalsRecalc(prof, "inventory:toggle-drop-packs");
+    playSfx("click");
+    if (sh) sh.renderHeaderAndChrome();
+  }
+
   function render(prof, container) {
     const st = getStore();
     const sh = getShell();
@@ -923,15 +1099,29 @@
               <span class="badge badge-ink">Itens/Pacotes: ${weight.itemsKg} kg • Moedas: ${weight.coinsKg} kg</span>
               <span class="badge badge-gold">💰 ${fmtPo(totalPo)}</span>
               ${totalOrbs > 0 ? `<span class="badge badge-arcane">🔮 ${totalOrbs} Orbe(s)</span>` : ""}
+              ${weight.droppedInCombat ? `<span class="badge badge-gold">🏃 Mochila no Chão (−${weight.droppedKg} kg)</span>` : ""}
             </div>
           </div>
           <div class="inline-controls wrap">
+            <button type="button" id="btn-inv-drop-packs" class="btn btn-sm ${weight.droppedInCombat ? "btn-emerald" : "btn-gold"}" title="Desconta temporariamente o peso das mochilas/pacotes ao iniciar o combate para recuperar deslocamento">
+              ${weight.droppedInCombat ? "🎒 Recolher Mochila" : "🏃 Largar Mochila (Combate)"}
+            </button>
             <button type="button" id="btn-inv-gold" class="btn btn-gold btn-sm">💰 5 Moedas</button>
             <button type="button" id="btn-inv-xfer" class="btn btn-ink btn-sm">🤝 Enviar QR</button>
             <button type="button" id="btn-inv-scan-qr" class="btn btn-ink btn-sm">📷 Receber QR</button>
             <button type="button" id="btn-inv-add" class="btn btn-wax btn-sm">+ Adicionar Item / Pacote</button>
           </div>
         </div>
+
+        ${weight.overloaded && weight.summary ? `
+          <div class="lock-notice" style="margin-bottom:0.45rem; font-size:0.79rem;">
+            ⚠️ <strong>${esc(weight.label || "Sobrecarregado")}:</strong> ${esc(weight.summary)}
+          </div>` : ""}
+
+        ${weight.droppedInCombat ? `
+          <div class="feature-card" style="border-left-color:var(--gold); background:rgba(184,138,53,0.12); margin-bottom:0.45rem; padding:0.42rem 0.58rem; font-size:0.79rem;">
+            🏃 <strong>Modo Combate Leve ativo:</strong> ${esc((weight.droppedNames || []).join(", ") || "Mochilas")} no chão (−${weight.droppedKg} kg). Itens equipados no corpo e Cinto continuam acessíveis. Clique em <strong>🎒 Recolher Mochila</strong> ao fim do combate.
+          </div>` : ""}
 
         <div class="tag-list" style="margin-bottom:0.5rem;">
           <span class="tag-chip">PL: <strong>${inv.currencies.pl || 0}</strong></span>
@@ -940,6 +1130,8 @@
           <span class="tag-chip">PP: <strong>${inv.currencies.pp || 0}</strong></span>
           <span class="tag-chip">PC: <strong>${inv.currencies.pc || 0}</strong></span>
         </div>
+
+        ${renderAttunementAndRelicsBarHtml(prof, inv)}
 
         ${illegalAudit.hasIllegal ? `
           <div class="lock-notice" style="margin-bottom:0.5rem;">
@@ -959,10 +1151,30 @@
       <div id="inv-sub-body"></div>
     `;
 
+    container.querySelector("#btn-inv-drop-packs").onclick = () => {
+      toggleDropPacksAction(prof);
+      render(prof, container);
+    };
     container.querySelector("#btn-inv-gold").onclick = () => { if (sh) sh.openGoldModal(); };
     container.querySelector("#btn-inv-xfer").onclick = () => openTransferQrModal(prof, container);
     container.querySelector("#btn-inv-scan-qr").onclick = () => { if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal(); };
     container.querySelector("#btn-inv-add").onclick = () => openAddItemModal(prof, container);
+
+    const bGotoRel = container.querySelector("#btn-inv-goto-relics");
+    if (bGotoRel && sh) {
+      bGotoRel.onclick = () => {
+        sh.switchView("view-arsenal");
+        sh.switchArsenalSub("sub-arsenal-forja");
+      };
+    }
+
+    container.querySelectorAll("[data-toggle-attune]").forEach((btn) => {
+      btn.onclick = () => {
+        toggleItemAttunement(prof, btn.dataset.toggleAttune);
+        render(prof, container);
+      };
+    });
+
     container.querySelectorAll("[data-inv-sub]").forEach((b) => {
       b.onclick = () => { ui.activeSub = b.dataset.invSub; playSfx("click"); render(prof, container); };
     });
@@ -975,15 +1187,23 @@
     else renderRecipientesSub(prof, inv, body, container);
   }
 
+  /* --------------------------------------------------------------------------
+     9. SUB-ABA: ITENS (FAVORITOS, SINTONIZAÇÃO, RELÍQUIAS & CAPACIDADE RÍGIDA)
+     -------------------------------------------------------------------------- */
   function renderItemsSub(prof, inv, body, rootContainer) {
     const st = getStore();
     const sh = getShell();
+    const enc = getEncumb();
     const nowHrs = (global.LIVRO_ALMA_TIME && typeof global.LIVRO_ALMA_TIME.getTotalHours === "function")
       ? global.LIVRO_ALMA_TIME.getTotalHours()
       : 0;
 
+    const favCount = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && it.favorite).length;
+    const attunedSet = new Set(inv.attunedIds || []);
+
     const filtered = inv.items.filter((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return false;
+      if (ui.favoritesOnly && !it.favorite) return false;
       const cat = classifyItemCategory(it);
       if (ui.catFilter !== "all" && cat !== ui.catFilter) return false;
       if (ui.contFilter !== "all" && (it.containerId || "cont_mochila") !== ui.contFilter) return false;
@@ -992,6 +1212,12 @@
         if (!norm(`${it.name} ${it.desc || ""} ${(it.materials || []).join(" ")}`).includes(q)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      const favDiff = (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
+      if (favDiff !== 0) return favDiff;
+      const eqDiff = (b.equipped ? 1 : 0) - (a.equipped ? 1 : 0);
+      if (eqDiff !== 0) return eqDiff;
+      return String(a.name || "").localeCompare(String(b.name || ""), "pt-BR");
     });
 
     const contMap = {};
@@ -1008,6 +1234,9 @@
             <option value="all">Todos Recipientes (${inv.containers.length})</option>
             ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${ui.contFilter === c.id ? "selected" : ""}>${esc(c.icon || "🎒")} ${esc(c.name)}${c.isPackContainer ? " [Pacote]" : ""}</option>`).join("")}
           </select>
+          <button type="button" id="btn-inv-fav-filter" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas itens marcados como favoritos">
+            ⭐ Favoritos (${favCount})
+          </button>
         </div>
 
         ${filtered.length ? `
@@ -1015,20 +1244,29 @@
             ${filtered.map((it) => {
               const cat = classifyItemCategory(it);
               const canEquip = ["weapon", "armor", "focus", "clothing"].includes(cat);
+              const canAttune = isItemAttunable(prof, it);
+              const isAttuned = attunedSet.has(it.id);
+              const rel = getItemRelicRecord(prof, it.id);
+              const grau = Number((rel && rel.grau) || 0);
               const expRem = it.expiresAtTotalHours != null ? Math.round(it.expiresAtTotalHours - nowHrs) : null;
               const isExpired = expRem != null && expRem <= 0;
+
               return `
-                <div class="feature-card" style="border-left-color:${it.isIllegal ? "var(--wax)" : (it.equipped ? "var(--emerald)" : (cat === "clothing" ? "var(--arcane)" : "var(--gold)"))};">
+                <div class="feature-card" style="border-left-color:${it.isIllegal ? "var(--wax)" : (isAttuned ? "var(--arcane)" : (it.equipped ? "var(--emerald)" : (cat === "clothing" ? "var(--arcane)" : "var(--gold)")))};">
                   <div class="box-header" style="margin-bottom:0.15rem;">
                     <div>
-                      <strong>${it.equipped ? "✅ " : ""}${cat === "clothing" ? "🧥 " : ""}${it.isIllegal ? "☠️ " : ""}${esc(it.name)}</strong>
+                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.1rem 0.35rem; min-height:28px; margin-right:0.2rem;" data-fav-item="${esc(it.id)}" title="${it.favorite ? "Remover dos Favoritos" : "Marcar como Favorito"}">${it.favorite ? "⭐" : "☆"}</button>
+                      <strong>${it.equipped ? "✅ " : ""}${cat === "clothing" ? "🧥 " : ""}${it.isIllegal ? "☠️ " : ""}${esc((rel && rel.customName) || it.name)}</strong>
                       <span class="badge badge-ink">×${it.qty}</span>
                       <span class="badge badge-ink">⚖️ ${Math.round((Number(it.weightKg) || 0) * (Number(it.qty) || 1) * 100) / 100} kg</span>
+                      ${grau > 0 ? `<span class="badge ${grau >= 2 ? "badge-wax" : "badge-gold"}">✨ Relíquia G.${GRAU_ROMAN[grau] || grau}</span>` : ""}
+                      ${isAttuned ? `<span class="badge badge-arcane">✨ Sintonizado</span>` : ""}
                       ${it.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
                       ${expRem != null ? `<span class="badge ${isExpired ? "badge-wax" : "badge-gold"}">${isExpired ? "⚠️ Estragado" : `⏳ ${expRem}h`}</span>` : ""}
                     </div>
                     <div class="inline-controls wrap">
                       ${canEquip ? `<button type="button" class="btn btn-sm ${it.equipped ? "btn-emerald" : "btn-gold"}" data-equip-id="${esc(it.id)}">${it.equipped ? "Guard." : (cat === "clothing" ? "🧥 Vestir" : "⚔️ Equipar")}</button>` : ""}
+                      ${canAttune ? `<button type="button" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" data-attune-item="${esc(it.id)}" title="${isAttuned ? "Encerrar sintonização" : "Sintonizar item"}">${isAttuned ? "✨ Sint." : "◇ Sint."}</button>` : ""}
                       <button type="button" class="btn btn-ink btn-sm" data-qty-dec="${esc(it.id)}">−</button>
                       <button type="button" class="btn btn-ink btn-sm" data-qty-inc="${esc(it.id)}">+</button>
                       <button type="button" class="btn btn-wax btn-sm" data-del-item="${esc(it.id)}" title="Descartar">🗑️</button>
@@ -1058,33 +1296,117 @@
     body.querySelector("#inv-cat-sel").onchange = (e) => { ui.catFilter = e.target.value; renderItemsSub(prof, inv, body, rootContainer); };
     body.querySelector("#inv-cont-sel").onchange = (e) => { ui.contFilter = e.target.value; renderItemsSub(prof, inv, body, rootContainer); };
 
-    body.querySelectorAll("[data-equip-id]").forEach((b) => { b.onclick = () => { equipInventoryItem(prof, b.dataset.equipId); render(prof, rootContainer); }; });
-    body.querySelectorAll("[data-qty-inc]").forEach((b) => {
-      b.onclick = () => { const it = inv.items.find((x) => x && x.id === b.dataset.qtyInc); if (it) { it.qty = (Number(it.qty) || 1) + 1; st.save("inventory:qty"); render(prof, rootContainer); } };
+    const favFilterBtn = body.querySelector("#btn-inv-fav-filter");
+    if (favFilterBtn) {
+      favFilterBtn.onclick = () => {
+        ui.favoritesOnly = !ui.favoritesOnly;
+        playSfx("click");
+        renderItemsSub(prof, inv, body, rootContainer);
+      };
+    }
+
+    body.querySelectorAll("[data-fav-item]").forEach((b) => {
+      b.onclick = () => {
+        const it = inv.items.find((x) => x && x.id === b.dataset.favItem);
+        if (!it) return;
+        it.favorite = !it.favorite;
+        st.save("inventory:favorite");
+        playSfx("click");
+        renderItemsSub(prof, inv, body, rootContainer);
+      };
     });
+
+    body.querySelectorAll("[data-attune-item]").forEach((b) => {
+      b.onclick = () => {
+        toggleItemAttunement(prof, b.dataset.attuneItem);
+        render(prof, rootContainer);
+      };
+    });
+
+    body.querySelectorAll("[data-equip-id]").forEach((b) => {
+      b.onclick = () => { equipInventoryItem(prof, b.dataset.equipId); render(prof, rootContainer); };
+    });
+
+    body.querySelectorAll("[data-qty-inc]").forEach((b) => {
+      b.onclick = () => {
+        const it = inv.items.find((x) => x && x.id === b.dataset.qtyInc);
+        if (!it) return;
+        const nextQ = (Number(it.qty) || 1) + 1;
+        if (enc && typeof enc.canChangeItemQty === "function") {
+          const chk = enc.canChangeItemQty(prof, it.id, nextQ);
+          if (chk && !chk.ok) { playSfx("jam"); toast(`⚠️ ${esc(chk.reason)}`); return; }
+        }
+        it.qty = nextQ;
+        st.save("inventory:qty");
+        st.notifyVitalsRecalc(prof, "inventory:qty");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
+      };
+    });
+
     body.querySelectorAll("[data-qty-dec]").forEach((b) => {
       b.onclick = () => {
         const it = inv.items.find((x) => x && x.id === b.dataset.qtyDec);
+        if (!it) return;
+        it.qty = (Number(it.qty) || 1) - 1;
+        if (it.qty <= 0) {
+          inv.items = inv.items.filter((x) => x && x.id !== it.id);
+          inv.attunedIds = inv.attunedIds.filter((id) => id !== it.id);
+        }
+        syncLoadoutFromEquipped(prof);
+        st.save("inventory:qty");
+        st.notifyVitalsRecalc(prof, "inventory:qty");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
+      };
+    });
+
+    body.querySelectorAll("[data-del-item]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.delItem;
+        inv.items = inv.items.filter((x) => x && x.id !== id);
+        inv.attunedIds = inv.attunedIds.filter((x) => x !== id);
+        syncLoadoutFromEquipped(prof);
+        st.save("inventory:del");
+        st.notifyVitalsRecalc(prof, "inventory:del");
+        playSfx("click");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
+      };
+    });
+
+    body.querySelectorAll("[data-move-item]").forEach((sel) => {
+      sel.onchange = () => {
+        const id = sel.dataset.moveItem;
+        const targetContId = sel.value;
+        if (enc && typeof enc.moveItemToContainer === "function") {
+          const res = enc.moveItemToContainer(id, targetContId, prof);
+          if (res && !res.ok) {
+            playSfx("jam");
+            toast(`⚠️ ${esc(res.reason)}`);
+            render(prof, rootContainer);
+            return;
+          }
+          playSfx("click");
+          if (sh) sh.renderHeaderAndChrome();
+          render(prof, rootContainer);
+          return;
+        }
+        const it = inv.items.find((x) => x && x.id === id);
         if (it) {
-          it.qty = (Number(it.qty) || 1) - 1;
-          if (it.qty <= 0) inv.items = inv.items.filter((x) => x && x.id !== it.id);
-          syncLoadoutFromEquipped(prof); st.save("inventory:qty"); st.notifyVitalsRecalc(prof, "inventory:qty");
-          if (sh) sh.renderHeaderAndChrome(); render(prof, rootContainer);
+          it.containerId = targetContId;
+          st.save("inventory:move");
+          st.notifyVitalsRecalc(prof, "inventory:move");
+          if (sh) sh.renderHeaderAndChrome();
+          render(prof, rootContainer);
         }
       };
     });
-    body.querySelectorAll("[data-del-item]").forEach((b) => {
-      b.onclick = () => {
-        inv.items = inv.items.filter((x) => x && x.id !== b.dataset.delItem);
-        syncLoadoutFromEquipped(prof); st.save("inventory:del"); st.notifyVitalsRecalc(prof, "inventory:del");
-        playSfx("click"); if (sh) sh.renderHeaderAndChrome(); render(prof, rootContainer);
-      };
-    });
-    body.querySelectorAll("[data-move-item]").forEach((sel) => {
-      sel.onchange = () => { const it = inv.items.find((x) => x && x.id === sel.dataset.moveItem); if (it) { it.containerId = sel.value; st.save("inventory:move"); render(prof, rootContainer); } };
-    });
   }
 
+  /* --------------------------------------------------------------------------
+     10. SUB-ABAS: RAMOS, ORBES & MATÉRIAS, RECIPIENTES & PACOTES
+     -------------------------------------------------------------------------- */
   function renderRamosSub(prof, inv, body, rootContainer, hubBan) {
     const st = getStore();
     const visibleBranches = (hubBan && typeof hubBan.getVisibleHerbBranches === "function")
@@ -1132,9 +1454,6 @@
     });
   }
 
-  /* --------------------------------------------------------------------------
-     8. SUB-ABA: ORBES DE ESSÊNCIA TIPADOS (5×13) & MATÉRIAS-PRIMAS
-     -------------------------------------------------------------------------- */
   function renderEstoqueSub(prof, inv, body, rootContainer, matApi) {
     const st = getStore();
     const econ = getEconomy();
@@ -1153,7 +1472,6 @@
 
     body.innerHTML = `
       <div class="two-col-layout">
-        <!-- ORBES TIPADOS (5 RARIDADES × 13 SUBTIPOS) -->
         <div class="parchment-box">
           <div class="box-header">
             <h3>🔮 Orbes de Essência Tipados (5 × 13)</h3>
@@ -1193,7 +1511,6 @@
             </div>` : `<div class="muted-note">Nenhum Orbe de Essência na bolsa. Use os seletores acima para adicionar (ou receba via Loot/QR do Mestre).</div>`}
         </div>
 
-        <!-- MATÉRIAS-PRIMAS BRUTAS -->
         <div class="parchment-box">
           <div class="box-header">
             <h3>💎 Matérias-Primas Brutas (−50% na Oficina NPC)</h3>
@@ -1263,15 +1580,14 @@
     });
   }
 
-  /* --------------------------------------------------------------------------
-     9. SUB-ABA: RECIPIENTES & PACOTES DE EQUIPAMENTO (DIVIDEM CARGA COM A MOCHILA)
-     -------------------------------------------------------------------------- */
   function renderRecipientesSub(prof, inv, body, rootContainer) {
     const st = getStore();
     const sh = getShell();
-    const hasBagHolding = inv.containers.some((c) => c && c.extradimensional);
+    const enc = getEncumb();
+    const hasBagHolding = inv.containers.some((c) => c && (c.extradimensional || c.weightless));
     const packsAll = Array.isArray(st.EQUIPMENT_PACKS_DB) ? st.EQUIPMENT_PACKS_DB : [];
     const baseIds = new Set(["cont_mochila", "cont_cinto", "cont_corpo"]);
+    const droppedSet = new Set(inv.droppedPackIds || []);
 
     body.innerHTML = `
       <div class="parchment-box">
@@ -1294,17 +1610,27 @@
           const itemsInside = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && (it.containerId || "cont_mochila") === c.id);
           const usedKg = Math.round(itemsInside.reduce((acc, it) => acc + (Number(it.weightKg) || 0) * Math.max(1, Number(it.qty) || 1), 0) * 100) / 100;
           const isRemovable = !baseIds.has(c.id);
+          const isExtraDim = Boolean(c.extradimensional || c.weightless);
+          const isDropped = droppedSet.has(c.id);
+          const isCarried = c.carried !== false;
+          const ownKg = c.ownWeightKg != null ? c.ownWeightKg : (c.weightKg || 0);
+
           return `
-            <div class="vault-item">
+            <div class="vault-item" style="${isDropped ? "border-color:var(--gold); background:rgba(184,138,53,0.1);" : ""}">
               <div style="min-width:0; flex:1;">
-                <strong>${esc(c.icon || (c.extradimensional ? "✨" : "🎒"))} ${esc(c.name)}</strong>
+                <strong>${esc(c.icon || (isExtraDim ? "✨" : "🎒"))} ${esc(c.name)}</strong>
                 ${c.isPackContainer ? `<span class="badge badge-gold">Pacote PHB</span>` : ""}
-                ${c.extradimensional ? `<span class="badge badge-arcane">Extradimensional (não pesa!)</span>` : ""}
+                ${isExtraDim ? `<span class="badge badge-arcane">Extradimensional</span>` : ""}
+                ${isDropped ? `<span class="badge badge-gold">🏃 No Chão (Combate)</span>` : (!isCarried ? `<span class="badge badge-steel">🏕️ Fora do Corpo</span>` : "")}
                 <div class="muted-note">
-                  Itens: <strong>${itemsInside.length}</strong> • Conteúdo: <strong>${usedKg} / ${c.capacityKg} kg</strong> • Recipiente: ${c.weightKg || 0} kg
+                  Itens: <strong>${itemsInside.length}</strong> • Conteúdo: <strong>${usedKg} / ${c.capacityKg} kg</strong> • Recipiente: ${ownKg} kg
                 </div>
               </div>
-              <div class="inline-controls">
+              <div class="inline-controls wrap">
+                ${c.id !== "cont_corpo" ? `
+                  <button type="button" class="btn btn-sm ${isCarried ? "btn-ink" : "btn-emerald"}" data-toggle-carried="${esc(c.id)}" title="Alternar entre carregado no corpo ou deixado em montaria/acampamento">
+                    ${isCarried ? "🏕️ Deixar" : "🎒 Carregar"}
+                  </button>` : ""}
                 <button type="button" class="btn btn-ink btn-sm" data-open-cont="${esc(c.id)}">📦 Ver Itens</button>
                 ${isRemovable ? `<button type="button" class="btn btn-wax btn-sm" data-del-cont="${idx}" title="Remover recipiente (itens vão para a Mochila)">✕</button>` : ""}
               </div>
@@ -1330,11 +1656,32 @@
     const btnBoh = body.querySelector("#btn-inv-add-boh");
     if (btnBoh) {
       btnBoh.onclick = () => {
-        inv.containers.push({ id: "cont_mochila_carga", name: "Mochila de Carga (450 kg)", icon: "✨", capacityKg: 450, weightKg: 7.5, extradimensional: true });
-        st.save("inventory:add-boh"); playSfx("unlock"); render(prof, rootContainer);
+        inv.containers.push({ id: "cont_mochila_carga", name: "Mochila de Carga (450 kg)", icon: "✨", capacityKg: 450, weightKg: 7.5, ownWeightKg: 7.5, extradimensional: true, weightless: true, carried: true });
+        st.save("inventory:add-boh");
+        st.notifyVitalsRecalc(prof, "inventory:add-boh");
+        playSfx("unlock");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
         toast("✨ <strong>Mochila de Carga (450 kg)</strong> adicionada!");
       };
     }
+
+    body.querySelectorAll("[data-toggle-carried]").forEach((b) => {
+      b.onclick = () => {
+        const cid = b.dataset.toggleCarried;
+        if (enc && typeof enc.toggleContainerCarried === "function") {
+          enc.toggleContainerCarried(cid, prof);
+        } else {
+          const cont = inv.containers.find((c) => c && c.id === cid);
+          if (cont) cont.carried = !(cont.carried !== false);
+          st.save("inventory:toggle-carried");
+          st.notifyVitalsRecalc(prof, "inventory:toggle-carried");
+        }
+        playSfx("click");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
+      };
+    });
 
     body.querySelectorAll("[data-open-cont]").forEach((b) => {
       b.onclick = () => {
@@ -1351,8 +1698,10 @@
         const removed = inv.containers.splice(idx, 1)[0];
         if (removed) {
           inv.items.forEach((it) => { if (it && it.containerId === removed.id) it.containerId = "cont_mochila"; });
+          inv.droppedPackIds = (inv.droppedPackIds || []).filter((id) => id !== removed.id);
         }
         st.save("inventory:del-cont");
+        st.notifyVitalsRecalc(prof, "inventory:del-cont");
         if (sh) sh.renderHeaderAndChrome();
         render(prof, rootContainer);
       };
@@ -1360,13 +1709,16 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v5.0)
+     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v6.0)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_INVENTARIO = {
     render,
     ensureInventory,
     syncLoadoutFromEquipped,
     computeWeightSummary,
+    getMaxAttunementSlots,
+    toggleItemAttunement,
+    toggleDropPacksAction,
     getTotalGoldPo,
     canAffordPo,
     spendPo,

@@ -1,26 +1,35 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — STORE CENTRAL: PACOTES-RECIPIENTE, ORBES TIPADOS & EVOLUÇÃO
+   LIVRO DA ALMA v6.0 — STORE CENTRAL: MIGRAÇÃO SEGURA, AUTO-BACKUPS & NÚCLEO
    Arquivo: js/core/store.js
-   Novidades v5.0:
-     - Motor de Pacotes de Equipamento (7 Pacotes PHB 2024): qualquer pacote
-       adicionado na Criação de Personagem, Inventário, Mercado, QR ou Hub do
-       Mestre cria automaticamente um Recipiente próprio (ex.: "Pacote de
-       Explorador") que divide a carga total com a Mochila, com todos os seus
-       itens individualizados dentro dele (inclusive convertendo pacotes já
-       salvos em fichas antigas)
-     - Estrutura de Orbes Tipados (5 Raridades × 13 Subtipos: Universal,
-       6 Armas, 3 Armaduras por peso, Escudos, Focos e Roupas & Vestes) com
-       migração automática dos orbes v4.x para `universal`
-     - Persistência nativa de `customCreatures`, `savedStores` e `savedDungeons`
-       na campanha (salvos no IndexedDB e incluídos no Backup .json)
-     - Preserva integralmente o Ritual de Ascensão atômico, Orçamento Unificado
-       (ASI / Talento / Relíquia) e compatibilidade com `LivroDaAlmaV43DB`
+   Ajustes da Entrega Extra (Lote 6):
+     - Garantia de ativação padrão de Críticos Brutais (`optCriticosBrutais`) e
+       11 Condições Humanoides (`optCondicoesHumanoides`) tanto em campanhas
+       novas quanto em saves migrados, respeitando desativação manual do Mestre
+     - Fallback defensivo em `isRuleEnabled()` para valores undefined/null
+     - Build sincronizado (`6.0.0-b5`) mantendo 100% de retrocompatibilidade
+       com `localStorage` (`livro_da_alma_v43_state`) e `IndexedDB`
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "5.0.0";
+  const APP_VERSION = "6.0.0";
+  const APP_DISPLAY_VERSION = "v6.0";
+  const APP_BUILD_TAG = "6.0.0";
+  const SCHEMA_VERSION = 6;
+
+  const VERSION_INFO = Object.freeze({
+    version: APP_VERSION,
+    short: APP_DISPLAY_VERSION,
+    build: APP_BUILD_TAG,
+    schemaVersion: SCHEMA_VERSION,
+    label: `Livro da Alma ${APP_DISPLAY_VERSION}`,
+    fullLabel: `Livro da Alma ${APP_DISPLAY_VERSION} (${APP_BUILD_TAG})`
+  });
+
+  // Fonte única global de versão acessível por qualquer módulo carregado depois
+  global.LIVRO_ALMA_VERSION = VERSION_INFO;
+
   const DB_NAME = "LivroDaAlmaV43DB";
   const LEGACY_DB_NAME = "LivroDaAlmaV42DB";
   const DB_VERSION = 1;
@@ -29,7 +38,10 @@
   const LEGACY_IDB_KEY = "root_v42";
   const LS_KEY = "livro_da_alma_v43_state";
   const LEGACY_LS_KEY = "livro_da_alma_v42_state";
+  const AUTO_BACKUPS_LS_KEY = "livro_da_alma_v6_autobackups";
+  const MAX_AUTO_BACKUPS = 3;
   const MAX_SNAPSHOTS = 25;
+  const LS_QUOTA_ESTIMATE_BYTES = 5 * 1024 * 1024; // Estimativa conservadora de 5 MB
 
   const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
 
@@ -260,7 +272,10 @@
     treeLayout: "arvore",
     skillTreeLayout: "tabs",
     skillTreeView: "auto",
-    gmSplitScreen: true
+    gmSplitScreen: true,
+    layoutMode: "auto",
+    mobileDensity: "normal",
+    combatCompactMode: false
   };
 
   const DEFAULT_CODEX_CHAPTERS = ["base", "combate", "glossario"];
@@ -272,6 +287,7 @@
   let isReady = false;
   let initPromise = null;
   let saveTimer = null;
+  let lastMigrationInfo = { migrated: false, fromVersion: APP_VERSION, fromSchema: SCHEMA_VERSION, at: null };
   const listeners = {};
 
   /* --------------------------------------------------------------------------
@@ -292,6 +308,11 @@
       .replace(/[\u0300-\u036f]/g, "")
       .trim()
       .toLowerCase();
+  }
+
+  function estimateStringBytes(str) {
+    if (!str) return 0;
+    return String(str).length * 2; // UTF-16 (padrão de cota do localStorage nos navegadores)
   }
 
   function rollDie(sides) {
@@ -461,10 +482,6 @@
     }) || null;
   }
 
-  /**
-   * Converte um Pacote de Equipamento em um Recipiente separado (que divide a
-   * carga normalmente com a Mochila) e adiciona todos os seus itens dentro dele.
-   */
   function unpackEquipmentPack(packRef, profile, opts) {
     const p = profile || getActiveProfile();
     const packDef = resolveEquipmentPack(packRef);
@@ -521,11 +538,6 @@
     return { ok: true, unpackedPack: true, packDef, container: newContainer, items: createdItems };
   }
 
-  /**
-   * Varre `prof.inventory.items` procurando pacotes salvos como item único
-   * (ex.: vindos do `wizard.js` ou de fichas antigas) e converte automaticamente
-   * cada unidade em um Recipiente separado com seus itens individuais.
-   */
   function unpackPendingPackItems(profile) {
     const p = profile || getActiveProfile();
     if (!p || !p.inventory || !Array.isArray(p.inventory.items) || !p.inventory.items.length) return 0;
@@ -554,7 +566,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. FÁBRICAS DE ESTADO
+     4. FÁBRICAS DE ESTADO (v6.0 RETROCOMPATÍVEL)
      -------------------------------------------------------------------------- */
   function createDefaultContainers() {
     return [
@@ -622,6 +634,25 @@
     };
   }
 
+  function createDefaultFavorites() {
+    return {
+      monsters: [],
+      spells: [],
+      items: [],
+      rules: []
+    };
+  }
+
+  function createDefaultHomebrew() {
+    return {
+      items: [],
+      relics: [],
+      spells: [],
+      recipes: [],
+      titles: []
+    };
+  }
+
   function createDefaultArtisans() {
     if (global.GRIMORIO_NPCS_MONSTROS && typeof global.GRIMORIO_NPCS_MONSTROS.getDefaultArtisansCopy === "function") {
       return global.GRIMORIO_NPCS_MONSTROS.getDefaultArtisansCopy();
@@ -632,12 +663,18 @@
   function createDefaultCampaign() {
     return {
       name: "Crônica do Livro da Alma",
+      v6DefaultCombatRulesApplied: true,
       time: { day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" },
       rules: Object.assign({}, DEFAULT_CAMPAIGN_RULES),
       customTitles: [],
       customCreatures: [],
       savedStores: [],
       savedDungeons: [],
+      savedEncounters: [],
+      sessionNotes: [],
+      homebrew: createDefaultHomebrew(),
+      audioPresets: [],
+      travelState: { terrain: "estrada", pace: "normal", weather: "Limpo" },
       partyRoster: [],
       artisans: createDefaultArtisans(),
       workshopOrders: [],
@@ -650,6 +687,7 @@
   function createDefaultRootState() {
     return {
       version: APP_VERSION,
+      schemaVersion: SCHEMA_VERSION,
       gmPin: "1234",
       gmUnlocked: false,
       activeProfileId: null,
@@ -714,6 +752,8 @@
         exhaustion: 0,
         conditions: [],
         humanoidConditions: [],
+        damageProfile: { resistances: [], immunities: [], vulnerabilities: [] },
+        activeWildShape: null,
         skills: {},
         skillProfs: [],
         expertiseSkills: [],
@@ -738,11 +778,13 @@
         speedBreakdown: "Base 9 m",
         turnEconomy: { action: false, bonus: false, reaction: false, moveUsed: 0 },
         macros: [],
-        rollLog: []
+        rollLog: [],
+        diceHistory: []
       },
 
       progression: createDefaultProgression(),
       bloom: createDefaultBloom(),
+      favorites: createDefaultFavorites(),
 
       spells: {
         manualCaster: false,
@@ -769,6 +811,7 @@
         orbs: createDefaultOrbs(),
         containers: createDefaultContainers(),
         activeContainerId: "cont_mochila",
+        droppedPackIds: [],
         items: [],
         loadout: {
           mainHandId: null,
@@ -877,11 +920,15 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. NORMALIZAÇÃO & MIGRAÇÃO SEGURA (INCLUI ORBES v5.0 & PACOTES)
+     5. NORMALIZAÇÃO & MIGRAÇÃO NÃO DESTRUTIVA DE SCHEMA (v4.x / v5.0 → v6.0)
      -------------------------------------------------------------------------- */
   function normalizeProfile(raw) {
     const base = createProfileObject({ id: raw && raw.id, name: raw && raw.character && raw.character.name });
     if (!raw || typeof raw !== "object") return base;
+
+    Object.keys(raw).forEach((k) => {
+      if (!(k in base)) base[k] = deepClone(raw[k]);
+    });
 
     base.createdAt = raw.createdAt || base.createdAt;
     base.updatedAt = raw.updatedAt || base.updatedAt;
@@ -890,7 +937,7 @@
     if (raw.appearance) Object.assign(base.appearance, raw.appearance);
     if (raw.character) {
       Object.assign(base.character, raw.character);
-      ["classes", "toolProfs", "proficientTools", "instrumentProfs", "conditions", "humanoidConditions", "feats", "customFeatures", "unlockedMaterialIds", "macros", "rollLog"].forEach((k) => {
+      ["classes", "toolProfs", "proficientTools", "instrumentProfs", "conditions", "humanoidConditions", "feats", "customFeatures", "unlockedMaterialIds", "macros", "rollLog", "diceHistory"].forEach((k) => {
         if (!Array.isArray(base.character[k])) base.character[k] = [];
       });
       ["sealedDecisions", "gmOverrides", "classResources", "classState"].forEach((k) => {
@@ -898,6 +945,14 @@
       });
       if (!base.character.deathSaves) base.character.deathSaves = { succ: 0, fail: 0 };
       if (!base.character.turnEconomy) base.character.turnEconomy = { action: false, bonus: false, reaction: false, moveUsed: 0 };
+      if (!base.character.damageProfile || typeof base.character.damageProfile !== "object") {
+        base.character.damageProfile = { resistances: [], immunities: [], vulnerabilities: [] };
+      } else {
+        ["resistances", "immunities", "vulnerabilities"].forEach((k) => {
+          if (!Array.isArray(base.character.damageProfile[k])) base.character.damageProfile[k] = [];
+        });
+      }
+      if (!("activeWildShape" in base.character)) base.character.activeWildShape = null;
     }
 
     if (raw.progression && typeof raw.progression === "object") {
@@ -921,6 +976,13 @@
       if (!Array.isArray(base.bloom.pendingUnlockModals)) base.bloom.pendingUnlockModals = [];
     }
 
+    if (raw.favorites && typeof raw.favorites === "object") {
+      base.favorites = Object.assign(createDefaultFavorites(), raw.favorites);
+      ["monsters", "spells", "items", "rules"].forEach((k) => {
+        if (!Array.isArray(base.favorites[k])) base.favorites[k] = [];
+      });
+    }
+
     if (raw.spells) {
       Object.assign(base.spells, raw.spells);
       if (!base.spells.byClass || typeof base.spells.byClass !== "object") base.spells.byClass = {};
@@ -939,6 +1001,7 @@
       if (!Array.isArray(base.inventory.containers) || !base.inventory.containers.length) base.inventory.containers = createDefaultContainers();
       if (!Array.isArray(base.inventory.items)) base.inventory.items = [];
       if (!Array.isArray(base.inventory.attunedIds)) base.inventory.attunedIds = [];
+      if (!Array.isArray(base.inventory.droppedPackIds)) base.inventory.droppedPackIds = [];
     }
 
     if (raw.relics) {
@@ -977,7 +1040,21 @@
     const root = createDefaultRootState();
     if (!raw || typeof raw !== "object") return root;
 
+    const prevVersion = String(raw.version || "4.x");
+    const prevSchema = Number(raw.schemaVersion) || 5;
+    if (prevVersion !== APP_VERSION || prevSchema < SCHEMA_VERSION) {
+      lastMigrationInfo = {
+        migrated: true,
+        fromVersion: prevVersion,
+        fromSchema: prevSchema,
+        toVersion: APP_VERSION,
+        toSchema: SCHEMA_VERSION,
+        at: nowShortBr()
+      };
+    }
+
     root.version = APP_VERSION;
+    root.schemaVersion = SCHEMA_VERSION;
     root.gmPin = String(raw.gmPin || "1234");
     root.gmUnlocked = Boolean(raw.gmUnlocked);
     root.uiPrefs = Object.assign({}, DEFAULT_UI_PREFS, raw.uiPrefs || {});
@@ -986,6 +1063,15 @@
       root.campaign = Object.assign(createDefaultCampaign(), raw.campaign);
       root.campaign.time = Object.assign({ day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" }, raw.campaign.time || {});
       root.campaign.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES, raw.campaign.rules || {});
+
+      // Ativação única de padrão v6.0: garante Críticos Brutais e 11 Condições ATIVOS em saves migrados;
+      // após marcado, respeita integralmente caso o Mestre opte por desativar na aba ⚙️ Mesa.
+      if (!raw.campaign.v6DefaultCombatRulesApplied) {
+        root.campaign.rules.optCriticosBrutais = true;
+        root.campaign.rules.optCondicoesHumanoides = true;
+        root.campaign.v6DefaultCombatRulesApplied = true;
+      }
+
       if (!Array.isArray(root.campaign.artisans) || !root.campaign.artisans.length) root.campaign.artisans = createDefaultArtisans();
       if (!Array.isArray(root.campaign.workshopOrders)) root.campaign.workshopOrders = [];
       if (!Array.isArray(root.campaign.craftingOrders)) root.campaign.craftingOrders = [];
@@ -995,6 +1081,14 @@
       if (!Array.isArray(root.campaign.customCreatures)) root.campaign.customCreatures = [];
       if (!Array.isArray(root.campaign.savedStores)) root.campaign.savedStores = [];
       if (!Array.isArray(root.campaign.savedDungeons)) root.campaign.savedDungeons = [];
+      if (!Array.isArray(root.campaign.savedEncounters)) root.campaign.savedEncounters = [];
+      if (!Array.isArray(root.campaign.sessionNotes)) root.campaign.sessionNotes = [];
+      if (!Array.isArray(root.campaign.audioPresets)) root.campaign.audioPresets = [];
+      root.campaign.homebrew = Object.assign(createDefaultHomebrew(), root.campaign.homebrew || {});
+      ["items", "relics", "spells", "recipes", "titles"].forEach((k) => {
+        if (!Array.isArray(root.campaign.homebrew[k])) root.campaign.homebrew[k] = [];
+      });
+      root.campaign.travelState = Object.assign({ terrain: "estrada", pace: "normal", weather: "Limpo" }, root.campaign.travelState || {});
       if (!root.campaign.combatTracker || typeof root.campaign.combatTracker !== "object") {
         root.campaign.combatTracker = { round: 1, turnIdx: 0, active: false, combatants: [] };
       }
@@ -1010,7 +1104,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. CAMADA DE PERSISTÊNCIA (INDEXEDDB + LOCALSTORAGE)
+     6. PERSISTÊNCIA (INDEXEDDB + LOCALSTORAGE), AUTO-BACKUPS (3) & DIAGNÓSTICO
      -------------------------------------------------------------------------- */
   function openIdb(name) {
     return new Promise((resolve) => {
@@ -1065,6 +1159,141 @@
     } catch (_) { return false; }
   }
 
+  function readAutoBackupsRaw() {
+    try {
+      const txt = global.localStorage.getItem(AUTO_BACKUPS_LS_KEY);
+      const parsed = txt ? JSON.parse(txt) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_AUTO_BACKUPS) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeAutoBackupsRaw(list) {
+    const trimmed = Array.isArray(list) ? list.slice(0, MAX_AUTO_BACKUPS) : [];
+    while (trimmed.length >= 0) {
+      try {
+        global.localStorage.setItem(AUTO_BACKUPS_LS_KEY, JSON.stringify(trimmed));
+        return true;
+      } catch (_) {
+        if (trimmed.length <= 1) return false;
+        trimmed.pop();
+      }
+    }
+    return false;
+  }
+
+  function getAutoBackups() {
+    return readAutoBackupsRaw().map((entry) => ({
+      id: entry.id,
+      reason: entry.reason || "Auto-backup pré-importação",
+      createdAt: entry.createdAt || "",
+      version: entry.version || APP_VERSION,
+      profileCount: Number(entry.profileCount) || 0,
+      sizeBytes: Number(entry.sizeBytes) || 0
+    }));
+  }
+
+  function createAutoBackup(reason) {
+    const st = ensureState();
+    if (!st) return null;
+    const compactPayload = deepClone(st);
+    compactPayload.snapshots = [];
+    const serialized = JSON.stringify(compactPayload);
+
+    const record = {
+      id: genId("autobkp"),
+      reason: String(reason || "Antes de importar backup (.json)"),
+      createdAt: nowShortBr(),
+      version: st.version || APP_VERSION,
+      profileCount: Array.isArray(st.profiles) ? st.profiles.length : 0,
+      sizeBytes: estimateStringBytes(serialized),
+      data: compactPayload
+    };
+
+    const list = readAutoBackupsRaw();
+    list.unshift(record);
+    const savedOk = writeAutoBackupsRaw(list.slice(0, MAX_AUTO_BACKUPS));
+    if (savedOk) emit("autobackups:changed", { count: Math.min(list.length, MAX_AUTO_BACKUPS) });
+    return savedOk ? record : null;
+  }
+
+  function restoreAutoBackup(autoId) {
+    const list = readAutoBackupsRaw();
+    const target = list.find((b) => b && b.id === autoId);
+    if (!target || !target.data) return { ok: false, reason: "Auto-backup não encontrado." };
+
+    const currentSnapshots = (state && Array.isArray(state.snapshots)) ? deepClone(state.snapshots) : [];
+    state = normalizeRootState(target.data);
+    if (!state.snapshots.length && currentSnapshots.length) {
+      state.snapshots = currentSnapshots.slice(0, MAX_SNAPSHOTS);
+    }
+    persistNow();
+    emit("store:restored", { autoBackupId: autoId });
+    emit("profile:switched", { profile: getActiveProfile() });
+    notifyVitalsRecalc(getActiveProfile(), "autobackup:restored");
+    return { ok: true, profileCount: state.profiles.length };
+  }
+
+  function deleteAutoBackup(autoId) {
+    const list = readAutoBackupsRaw().filter((b) => b && b.id !== autoId);
+    writeAutoBackupsRaw(list);
+    emit("autobackups:changed", { count: list.length });
+    return true;
+  }
+
+  function clearAutoBackups() {
+    try { global.localStorage.removeItem(AUTO_BACKUPS_LS_KEY); } catch (_) {}
+    emit("autobackups:changed", { count: 0 });
+    return true;
+  }
+
+  function getStorageDiagnostics() {
+    const st = ensureState();
+    let totalLsBytes = 0;
+    let mainStateBytes = 0;
+    let autoBackupsBytes = 0;
+    let totalKeys = 0;
+
+    try {
+      const ls = global.localStorage;
+      totalKeys = ls.length;
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        const v = ls.getItem(k) || "";
+        const bytes = estimateStringBytes(k) + estimateStringBytes(v);
+        totalLsBytes += bytes;
+        if (k === LS_KEY) mainStateBytes = bytes;
+        if (k === AUTO_BACKUPS_LS_KEY) autoBackupsBytes = bytes;
+      }
+    } catch (_) {}
+
+    const usedPct = clamp(Math.round((totalLsBytes / LS_QUOTA_ESTIMATE_BYTES) * 100), 0, 100);
+    const autoList = readAutoBackupsRaw();
+
+    return {
+      appVersion: APP_VERSION,
+      displayVersion: APP_DISPLAY_VERSION,
+      buildTag: APP_BUILD_TAG,
+      schemaVersion: SCHEMA_VERSION,
+      storageBackend,
+      indexedDbAvailable: Boolean(global.indexedDB),
+      serviceWorkerSupported: Boolean(global.navigator && "serviceWorker" in global.navigator),
+      online: Boolean(global.navigator ? global.navigator.onLine : true),
+      profileCount: Array.isArray(st.profiles) ? st.profiles.length : 0,
+      snapshotCount: Array.isArray(st.snapshots) ? st.snapshots.length : 0,
+      autoBackupCount: autoList.length,
+      maxAutoBackups: MAX_AUTO_BACKUPS,
+      totalLsKeys: totalKeys,
+      mainStateBytes,
+      autoBackupsBytes,
+      totalLocalStorageBytes: totalLsBytes,
+      quotaEstimateBytes: LS_QUOTA_ESTIMATE_BYTES,
+      usedPct,
+      lastMigration: deepClone(lastMigrationInfo)
+    };
+  }
+
   function init() {
     if (isReady && state) return Promise.resolve(state);
     if (initPromise) return initPromise;
@@ -1093,7 +1322,13 @@
       if (!state.campaign.artisans.length) state.campaign.artisans = createDefaultArtisans();
 
       persistNow();
-      emit("store:ready", { backend: storageBackend, profileCount: state.profiles.length, version: APP_VERSION });
+      emit("store:ready", {
+        backend: storageBackend,
+        profileCount: state.profiles.length,
+        version: APP_VERSION,
+        schemaVersion: SCHEMA_VERSION,
+        migrated: Boolean(lastMigrationInfo && lastMigrationInfo.migrated)
+      });
       return state;
     })();
 
@@ -1122,6 +1357,7 @@
     return true;
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
      7. ACESSORES PRINCIPAIS: CAMPANHA, UI PREFS, PERFIS & MODO MESTRE
      -------------------------------------------------------------------------- */
@@ -1270,19 +1506,24 @@
 
   function isRuleEnabled(ruleKey) {
     const rules = getCampaign().rules || DEFAULT_CAMPAIGN_RULES;
-    if (ruleKey in rules) return Boolean(rules[ruleKey]);
+    if (ruleKey in rules && rules[ruleKey] !== undefined && rules[ruleKey] !== null) {
+      return Boolean(rules[ruleKey]);
+    }
     return Boolean(DEFAULT_CAMPAIGN_RULES[ruleKey]);
   }
 
   function getCampaignRule(ruleKey) {
     const rules = getCampaign().rules || DEFAULT_CAMPAIGN_RULES;
-    return ruleKey in rules ? rules[ruleKey] : DEFAULT_CAMPAIGN_RULES[ruleKey];
+    return (ruleKey in rules && rules[ruleKey] !== undefined && rules[ruleKey] !== null)
+      ? rules[ruleKey]
+      : DEFAULT_CAMPAIGN_RULES[ruleKey];
   }
 
   function setCampaignRule(ruleKey, val) {
     const camp = getCampaign();
     if (!camp.rules) camp.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES);
     camp.rules[ruleKey] = typeof DEFAULT_CAMPAIGN_RULES[ruleKey] === "boolean" ? Boolean(val) : val;
+    camp.v6DefaultCombatRulesApplied = true;
     save(`rule:${ruleKey}`);
     emit("campaign:rule-changed", { key: ruleKey, value: camp.rules[ruleKey] });
     notifyVitalsRecalc(getActiveProfile(), `rule:${ruleKey}`);
@@ -1764,8 +2005,8 @@
     if (!prof.bloom || typeof prof.bloom !== "object") prof.bloom = createDefaultBloom();
     if (!prof.bloom.seenBadges) prof.bloom.seenBadges = {};
     if (!Array.isArray(prof.bloom.unlockedFeatures)) prof.bloom.unlockedFeatures = [];
-    if (!Array.isArray(prof.bloom.unlockedCodexChapters)) prof.bloom.unlockedCodexChapters = DEFAULT_CODEX_CHAPTERS.slice();
-    if (!Array.isArray(prof.bloom.discoveredArtisanIds)) prof.bloom.discoveredArtisanIds = DEFAULT_DISCOVERED_ARTISANS.slice();
+    if (!Array.isArray(prof.bloom.unlockedCodexChapters) || !prof.bloom.unlockedCodexChapters.length) prof.bloom.unlockedCodexChapters = DEFAULT_CODEX_CHAPTERS.slice();
+    if (!Array.isArray(prof.bloom.discoveredArtisanIds) || !prof.bloom.discoveredArtisanIds.length) prof.bloom.discoveredArtisanIds = DEFAULT_DISCOVERED_ARTISANS.slice();
     if (!Array.isArray(prof.bloom.awakeningHistory)) prof.bloom.awakeningHistory = [];
     if (!Array.isArray(prof.bloom.pendingUnlockModals)) prof.bloom.pendingUnlockModals = [];
     return prof.bloom;
@@ -2254,7 +2495,6 @@
     const p = profile || getActiveProfile();
     if (!p || !p.inventory || !itemSpec) return { ok: false, reason: "Perfil ou item inválido." };
 
-    // Intercepta qualquer Pacote de Equipamento e converte em Recipiente próprio + itens individuais
     const matchedPack = resolveEquipmentPack(itemSpec);
     if (matchedPack) {
       const packQty = Math.max(1, Math.min(5, parseInt(itemSpec.qty, 10) || 1));
@@ -2438,7 +2678,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     12. SNAPSHOTS & BACKUP / RESTORE JSON
+     12. SNAPSHOTS & BACKUP / RESTORE JSON (COM AUTO-BACKUP PRÉ-IMPORTAÇÃO)
      -------------------------------------------------------------------------- */
   function createSnapshot(label, isAuto) {
     const st = ensureState();
@@ -2482,34 +2722,59 @@
 
   function exportFullBackup() {
     const st = ensureState();
-    return { format: "LIVRO_DA_ALMA_BACKUP", version: APP_VERSION, exportedAt: new Date().toISOString(), data: deepClone(st) };
+    return {
+      format: "LIVRO_DA_ALMA_BACKUP",
+      version: APP_VERSION,
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      data: deepClone(st)
+    };
   }
 
-  function importFullBackup(parsed) {
+  function importFullBackup(parsed, opts) {
     if (!parsed || typeof parsed !== "object") return { ok: false, reason: "Arquivo JSON inválido." };
     const payload = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
     if (!Array.isArray(payload.profiles)) {
-      if (parsed.profile || payload.character) return importProfile(parsed);
+      if (parsed.profile || payload.character) return importProfile(parsed, opts);
       return { ok: false, reason: "Estrutura de backup não reconhecida." };
     }
+
+    let autoBackup = null;
+    if (!(opts && opts.skipAutoBackup)) {
+      autoBackup = createAutoBackup("Pré-importação de Backup Completo (.json)");
+    }
+
     state = normalizeRootState(payload);
     persistNow();
-    emit("store:restored", { fullBackup: true });
+    emit("store:restored", { fullBackup: true, autoBackupId: autoBackup ? autoBackup.id : null });
     emit("profile:switched", { profile: getActiveProfile() });
     notifyVitalsRecalc(getActiveProfile(), "backup:imported");
-    return { ok: true, profileCount: state.profiles.length };
+    return { ok: true, profileCount: state.profiles.length, autoBackupId: autoBackup ? autoBackup.id : null };
   }
 
   function exportProfile(profileId) {
     const prof = getProfileById(profileId) || getActiveProfile();
     if (!prof) return null;
-    return { format: "LIVRO_DA_ALMA_PROFILE", version: APP_VERSION, exportedAt: new Date().toISOString(), profile: deepClone(prof) };
+    return {
+      format: "LIVRO_DA_ALMA_PROFILE",
+      version: APP_VERSION,
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      profile: deepClone(prof)
+    };
   }
 
-  function importProfile(parsed) {
+  function importProfile(parsed, opts) {
     if (!parsed || typeof parsed !== "object") return { ok: false, reason: "Arquivo inválido." };
     const raw = parsed.profile || (parsed.character ? parsed : null);
     if (!raw || !raw.character) return { ok: false, reason: "Nenhum personagem válido encontrado neste arquivo." };
+
+    let autoBackup = null;
+    if (!(opts && opts.skipAutoBackup)) {
+      const charLabel = String((raw.character && raw.character.name) || "Personagem");
+      autoBackup = createAutoBackup(`Pré-importação de Ficha (${charLabel})`);
+    }
+
     const prof = normalizeProfile(raw);
     prof.id = genId("prof");
     prof.wizardCompleted = true;
@@ -2519,14 +2784,18 @@
     emit("profile:created", { profile: prof });
     emit("profile:switched", { profile: prof });
     notifyVitalsRecalc(prof, "profile:imported");
-    return { ok: true, profile: prof };
+    return { ok: true, profile: prof, autoBackupId: autoBackup ? autoBackup.id : null };
   }
 
   /* --------------------------------------------------------------------------
-     13. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v5.0)
+     13. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v6.0)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_STORE = {
+    VERSION_INFO,
     APP_VERSION,
+    APP_DISPLAY_VERSION,
+    APP_BUILD_TAG,
+    SCHEMA_VERSION,
     XP_THRESHOLDS,
     BOOK_TIERS,
     CLASS_ASCENSION_QUOTES,
@@ -2545,6 +2814,7 @@
     getUiPrefs,
     setUiPref,
     getStorageBackend,
+    getStorageDiagnostics,
 
     on,
     off,
@@ -2640,6 +2910,13 @@
     spendMoney,
     adjustOrbs,
     getEncumbranceState,
+
+    // Auto-backups pré-importação (anel de 3)
+    getAutoBackups,
+    createAutoBackup,
+    restoreAutoBackup,
+    deleteAutoBackup,
+    clearAutoBackups,
 
     createSnapshot,
     restoreSnapshot,

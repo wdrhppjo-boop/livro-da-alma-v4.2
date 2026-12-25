@@ -1,14 +1,22 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.4 — PARTE 2: DESPERTAR & RELÍQUIAS (GRAUS I–V)
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.5: DESPERTAR & RELÍQUIAS (GRAUS I–V)
    Arquivo: js/ui/reliquias-ui.js
+   Exportação Global: window.LIVRO_ALMA_RELIQUIAS_UI
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
      - data/oficina/modificacoes.js (GRIMORIO_MODS / GRIMORIO_MODIFICACOES)
+   Novidades v6.0:
+     - Atalho direto "🔨 Levar à Oficina NPC" (com alerta quando há desgaste)
+     - Registro de uso/recarga de Cargas da Trilha na Central de Rolagens 5.5e
+     - Glossário Vivo clicável nos painéis de Grau, Trilha e Propriedades
+     - Cartão PNG atualizado para Livro da Alma v6.0
    ============================================================================ */
 
 (function (global) {
@@ -79,21 +87,23 @@
     search: "",
     groupFilter: "all",
     activeGrauTab: 1,
-    attrDraftByKey: {},    // { [itemId_grau]: "FOR" }
-    trilhaDraftByItem: {}, // { [itemId]: trilhaId }
-    elemDraftByItem: {}    // { [itemId]: "Fogo" }
+    attrDraftByKey: {},
+    trilhaDraftByItem: {},
+    elemDraftByItem: {}
   };
 
   /* --------------------------------------------------------------------------
      1. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getStore()  { return global.LIVRO_ALMA_STORE || null; }
-  function getPrereq() { return global.LIVRO_ALMA_PREREQ || null; }
-  function getShell()  { return shellRef || global.LIVRO_ALMA_SHELL || null; }
-  function getInv()    { return global.LIVRO_ALMA_INVENTARIO || null; }
-  function getArmas()  { return global.GRIMORIO_ARMAS || null; }
-  function getMats()   { return global.GRIMORIO_MATERIAIS || null; }
-  function getMods()   { return global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getInv()      { return global.LIVRO_ALMA_INVENTARIO || null; }
+  function getArmas()    { return global.GRIMORIO_ARMAS || null; }
+  function getMats()     { return global.GRIMORIO_MATERIAIS || null; }
+  function getMods()     { return global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -124,6 +134,20 @@
   function toast(html) {
     const sh = getShell();
     if (sh && typeof sh.toast === "function") sh.toast(html);
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
   }
 
   function isGm() {
@@ -208,7 +232,6 @@
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    // Fundo com aura proporcional ao Grau
     const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, W * 0.52);
     if (grau >= 2 && elemColor) {
       bgGrad.addColorStop(0, elemColor);
@@ -279,7 +302,6 @@
       ctx.strokeStyle = "#fef08a";
       ctx.stroke();
     } else {
-      // Espada / Arma diagonal
       ctx.rotate(-Math.PI / 4);
       ctx.fillStyle = primary;
       ctx.fillRect(-4, -24, 8, 32);
@@ -301,7 +323,6 @@
 
     ctx.restore();
 
-    // Estrelas de Grau na base
     if (grau > 0) {
       ctx.fillStyle = "#facc15";
       ctx.font = "bold 9px sans-serif";
@@ -329,7 +350,6 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(18, 18, 524, 324);
 
-    // Miniatura
     const iconCv = global.document.createElement("canvas");
     iconCv.width = 84;
     iconCv.height = 84;
@@ -369,9 +389,11 @@
       y += 24;
     });
 
+    const sh = getShell();
+    const verShort = (sh && typeof sh.getVersionShort === "function") ? sh.getVersionShort() : "v6.0";
     ctx.fillStyle = "#6e543b";
     ctx.font = "italic 12px Georgia, serif";
-    ctx.fillText("Livro da Alma v4.4 • D&D 5.5e", 36, 326);
+    ctx.fillText(`Livro da Alma ${verShort} • D&D 5.5e`, 36, 326);
 
     const a = global.document.createElement("a");
     a.href = cv.toDataURL("image/png");
@@ -416,6 +438,8 @@
         })
       : null;
 
+    const modLabels = mods.map((m) => (typeof m === "object" ? (m.name || m.id) : m)).filter(Boolean);
+
     if (kind === "weapon") {
       const pNorm = props.map(norm);
       const isFinesse = pNorm.some((p) => p.includes("acuidade"));
@@ -435,7 +459,7 @@
         kind,
         primaryMat,
         matIds,
-        mods,
+        mods: modLabels,
         props,
         durPen,
         mastery: (def && def.baseMastery) || "",
@@ -449,7 +473,7 @@
           `Ataque: ${fmtMod(atkTotal)} (${attrKey} + BP +${bp}${meta.magic ? ` + Mágico +${meta.magic}` : ""})`,
           `Dano: ${dmgDie}${fmtMod(dmgTotal)} ${dmgType}${meta.elemDie && rec.element ? ` + ${meta.elemDie} ${rec.element}` : ""}`,
           `Maestria: ${(def && def.baseMastery) || "—"} • Propriedades: ${props.join(", ") || "Padrão"}`,
-          `Modificações: ${mods.length ? mods.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
+          `Modificações: ${modLabels.length ? modLabels.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
         ]
       };
     }
@@ -461,7 +485,7 @@
         kind,
         primaryMat,
         matIds,
-        mods,
+        mods: modLabels,
         props,
         durPen,
         mastery: "",
@@ -473,17 +497,16 @@
         summaryLines: [
           `Defesa: ${acLabel}${meta.magic ? ` (inclui +${meta.magic} mágico)` : ""}`,
           `Propriedades: ${props.join(", ") || "Padrão"}`,
-          `Modificações: ${mods.length ? mods.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
+          `Modificações: ${modLabels.length ? modLabels.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
         ]
       };
     }
 
-    // Foco de Conjuração
     return {
       kind: "focus",
       primaryMat,
       matIds,
-      mods,
+      mods: modLabels,
       props,
       durPen,
       mastery: "",
@@ -494,7 +517,7 @@
       summaryLines: [
         `Bônus de Foco Arcano/Divino: ${fmtMod(meta.magic)} em ataques e CD de magia`,
         `Elemento Sintonizado: ${rec.element || "Nenhum"}`,
-        `Modificações: ${mods.length ? mods.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
+        `Modificações: ${modLabels.length ? modLabels.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
       ]
     };
   }
@@ -505,6 +528,7 @@
   function render(profOverride) {
     const st = getStore();
     const sh = getShell();
+    const invApi = getInv();
     const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
 
     const shelfEl    = global.document.getElementById("weapon-shelf");
@@ -558,7 +582,6 @@
       prof.relics.activeItemId = (filtered[0] && filtered[0].id) || (allEquip[0] && allEquip[0].id) || null;
     }
 
-    // 1. Prateleira de Equipamentos
     if (!allEquip.length) {
       shelfEl.innerHTML = `
         <div class="feature-card" style="grid-column:1/-1; border-left-color:var(--gold);">
@@ -601,7 +624,6 @@
       });
     }
 
-    // 2. Cofre de Relíquias
     renderVaultList(prof, vaultEl, st);
 
     const activeItem = allEquip.find((it) => it.id === prof.relics.activeItemId) || null;
@@ -628,9 +650,10 @@
     const stats = computeItemStats(prof, activeItem, rec, def);
     const equippedNow = isItemEquipped(prof, activeItem);
     const isAttuned = Array.isArray(prof.inventory.attunedIds) && prof.inventory.attunedIds.includes(activeItem.id);
-    const maxAttune = st && typeof st.getMaxAttunementSlots === "function" ? st.getMaxAttunementSlots(prof) : 3;
+    const maxAttune = (st && typeof st.getMaxAttunementSlots === "function")
+      ? st.getMaxAttunementSlots(prof)
+      : (invApi && typeof invApi.getMaxAttunementSlots === "function" ? invApi.getMaxAttunementSlots(prof) : 3);
 
-    // Banner de Créditos de Despertar & Regra Anti-Combo
     if (antiEl) {
       const otherG2Id = summary.grau2PlusIds.find((id) => id !== activeItem.id);
       const otherG2Item = otherG2Id ? allEquip.find((i) => i.id === otherG2Id) : null;
@@ -650,7 +673,6 @@
         </div>`;
     }
 
-    // 3. Vitrine da Relíquia (Canvas + Nome Customizável + Sintonização)
     const elemMeta = ELEMENTS.find((e) => e.id === rec.element);
     showEl.innerHTML = `
       <div class="canvas-frame">
@@ -696,15 +718,19 @@
     const btnAtt = showEl.querySelector("#btn-rel-attune");
     if (btnAtt) {
       btnAtt.onclick = () => {
-        const res = st.toggleAttunement(activeItem.id, prof);
-        if (!res.ok) { playSfx("jam"); toast(`⚠️ ${esc(res.reason)}`); return; }
-        playSfx(res.attuned ? "unlock" : "click");
-        if (sh) sh.renderHeaderAndChrome();
-        render(prof);
+        if (typeof st.toggleAttunement === "function") {
+          const res = st.toggleAttunement(activeItem.id, prof);
+          if (!res.ok) { playSfx("jam"); toast(`⚠️ ${esc(res.reason)}`); return; }
+          playSfx(res.attuned ? "unlock" : "click");
+          if (sh) sh.renderHeaderAndChrome();
+          render(prof);
+        } else if (invApi && typeof invApi.toggleItemAttunement === "function") {
+          invApi.toggleItemAttunement(prof, activeItem.id);
+          render(prof);
+        }
       };
     }
 
-    // 4. Painel de Combate & Físico
     combatEl.innerHTML = `
       <div class="tag-list" style="margin-bottom:0.45rem;">
         ${stats.badges.map((b) => `<span class="badge ${b.cls}">${esc(b.text)}</span>`).join("")}
@@ -712,18 +738,30 @@
       </div>`;
 
     physEl.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.79rem;">
-        <div class="tag-list">
-          <span class="tag-chip">Dureza: ${esc(stats.primaryMat.hardness || "d6")}</span>
-          <span class="tag-chip">Desgaste: <strong style="color:${stats.durPen < 0 ? "var(--wax)" : "var(--emerald)"};">${stats.durPen}</strong></span>
-          ${rec.isMasterwork || activeItem.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
-          ${rec.oilProtected ? `<span class="badge badge-emerald">🧴 Óleo de Linhaça</span>` : ""}
+      <div class="feature-card" style="border-left-color:${stats.durPen < 0 ? "var(--wax)" : "var(--steel)"}; margin-bottom:0.55rem; font-size:0.79rem;">
+        <div class="inline-controls wrap" style="justify-content:space-between; gap:0.35rem;">
+          <div class="tag-list">
+            <span class="tag-chip">Dureza: ${esc(stats.primaryMat.hardness || "d6")}</span>
+            <span class="tag-chip">Desgaste: <strong style="color:${stats.durPen < 0 ? "var(--wax)" : "var(--emerald)"};">${stats.durPen}</strong></span>
+            ${rec.isMasterwork || activeItem.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
+            ${rec.oilProtected || (Number(rec.oilActiveUntilDay) > 0) ? `<span class="badge badge-emerald">🧴 Óleo de Linhaça</span>` : ""}
+          </div>
+          <button type="button" id="btn-rel-goto-oficina" class="btn btn-sm ${stats.durPen < 0 ? "btn-wax" : "btn-ink"}" title="Abrir Oficina NPC para reforjar, modificar, encantar ou reparar">
+            🔨 ${stats.durPen < 0 ? "Reparar na Oficina" : "Oficina NPC"}
+          </button>
         </div>
         ${stats.props.length ? `<div class="muted-note" style="margin-top:0.2rem;">Propriedades: ${esc(stats.props.join(", "))}</div>` : ""}
         ${stats.mods.length ? `<div class="muted-note" style="margin-top:0.15rem;">Modificações NPC: <strong>${esc(stats.mods.join(", "))}</strong></div>` : ""}
       </div>`;
 
-    // 5. Abas de Grau I–V
+    const btnOfic = physEl.querySelector("#btn-rel-goto-oficina");
+    if (btnOfic && sh) {
+      btnOfic.onclick = () => {
+        playSfx("click");
+        sh.switchView("view-oficina");
+      };
+    }
+
     global.document.querySelectorAll("#grau-tabs .grau-seal").forEach((seal) => {
       const g = parseInt(seal.dataset.grau, 10) || 1;
       seal.classList.toggle("forged", curGrau >= g);
@@ -733,16 +771,19 @@
     renderGrauDetailPanel(prof, activeItem, rec, def, stats, grauPanel, totalLvl, relBud, summary, gmMode);
     renderChargesPanel(prof, activeItem, rec, curGrau, chargesEl, st);
 
-    // 6. Botões do cabeçalho da Inspeção (Equipar, PNG, Arquivar Cofre)
+    enhanceScope(physEl);
+    enhanceScope(grauPanel);
+
     if (btnEquip) {
       btnEquip.textContent = equippedNow ? "✓ Equipado" : "⚔️ Equipar";
       btnEquip.className = `btn btn-sm ${equippedNow ? "btn-ink" : "btn-emerald"}`;
       btnEquip.onclick = () => {
         activeItem.equipped = !equippedNow;
         const slot = stats.kind === "armor" ? "armorId" : (stats.kind === "shield" ? "shieldId" : (stats.kind === "focus" ? "focusId" : "mainHandId"));
-        st.equipItemToSlot(slot, activeItem.equipped ? activeItem.id : null, prof);
-        const invApi = getInv();
+        if (typeof st.equipItemToSlot === "function") st.equipItemToSlot(slot, activeItem.equipped ? activeItem.id : null, prof);
         if (invApi && typeof invApi.syncLoadoutFromEquipped === "function") invApi.syncLoadoutFromEquipped(prof);
+        st.save("relic:equip");
+        st.notifyVitalsRecalc(prof, "relic:equip");
         playSfx("click");
         if (sh) sh.renderHeaderAndChrome();
         render(prof);
@@ -809,7 +850,6 @@
           ? "Consome 1 Crédito de Despertar reservado"
           : "Consome 1 Ponto de Evolução (ASI/Talento/Relíquia)");
 
-    // Trilha Evolutiva (Grau II+)
     const trilhas = getTrilhasForDef(def);
     const trilhaSealed = Boolean(rec.sealedTrilhaId || rec.trilhaSealed);
     const draftTrilhaId = trilhaSealed ? (rec.sealedTrilhaId || rec.trilhaId) : (ui.trilhaDraftByItem[activeItem.id] || rec.trilhaId || trilhas[0].id);
@@ -953,6 +993,7 @@
     }
     const spent = Math.max(0, Math.min(maxCh, Number(rec.chargesSpent) || 0));
     const rem = maxCh - spent;
+    const relicLabel = rec.customName || activeItem.name;
 
     chargesEl.innerHTML = `
       <div class="feature-card" style="border-left-color:var(--gold);">
@@ -974,6 +1015,13 @@
     chargesEl.querySelector("#btn-rel-use-chg").onclick = () => {
       rec.chargesSpent = Math.min(maxCh, spent + 1);
       st.save("relic:charge-use");
+      recordInDice({
+        label: `Carga de Relíquia: ${relicLabel}`,
+        source: "Despertar & Relíquias",
+        expression: rec.trilhaName || `Grau ${GRAU_ROMAN[curGrau]}`,
+        total: `${maxCh - rec.chargesSpent}/${maxCh}`,
+        breakdown: `Gastou 1 Carga (${rec.element || "Elemental"})`
+      });
       playSfx("focus");
       render(prof);
     };

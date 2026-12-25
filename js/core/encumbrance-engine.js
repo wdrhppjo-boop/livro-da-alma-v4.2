@@ -1,6 +1,7 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 1, ENTREGA 03: MOTOR DE CARGA & CONTÊINERES RÍGIDOS
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.1: MOTOR DE CARGA & LARGAR MOCHILA
    Arquivo: js/core/encumbrance-engine.js
+   Exportação Global: window.LIVRO_ALMA_ENCUMBRANCE
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
@@ -8,17 +9,13 @@
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/codex/phb-regras-economia.js (LIVRO_ALMA_CODEX_PHB)
-   Responsabilidades:
-     - Fórmula oficial da campanha: Capacidade Confortável = 10 × (FOR + CON) kg
-       × multiplicador de porte/traço (ex.: Porte Poderoso ×2, Grande ×2)
-     - Validação rígida de limite de peso por contêiner (ao adicionar, aumentar
-       quantidade `+` ou mover item entre contêineres) — B6.3
-     - Separação limpa entre itens equipados no Loadout (sempre na carga pessoal),
-       contêineres carregados, contêineres fora do corpo (`carried: false`) e
-       contêineres extradimensionais (`weightless: true`, como Mochila de Carga)
-     - Integração com peso opcional de moedas (50 moedas = 0,5 kg)
-     - Níveis graduais de Sobrecarga (0 a 3) com penalidade exata de deslocamento
-       (−3 m / −6 m / imóvel) e Desvantagem em testes físicos — alimenta B3.2 e Tempo
+   Novidades v6.0 (Item 37):
+     - Interruptor tático "Largar Mochila em Combate" (`toggleDropPacksInCombat`):
+       desconta na hora o peso das mochilas/pacotes ao iniciar o combate para
+       liberar deslocamento em metros, mantendo itens equipados e cinto no corpo
+     - Compatibilidade total entre `ownWeightKg`/`weightKg`, `weightless`/
+       `extradimensional`, itens `equipped: true` e a regra `optPesoMoedas`
+     - Adaptador `computeProfileEncumbrance()` consumido pelo `inventario.js`
    ============================================================================ */
 
 (function (global) {
@@ -28,16 +25,20 @@
      1. CONSTANTES DE SOBRECARGA, PORTE & PRESETS DE CONTÊINERES
      -------------------------------------------------------------------------- */
   const SIZE_MULTIPLIERS = {
-    "miudo":  0.5,
+    "miudo":   0.5,
     "pequeno": 1,
-    "medio":  1,
-    "grande": 2,
-    "enorme": 4,
-    "imenso": 8
+    "medio":   1,
+    "grande":  2,
+    "enorme":  4,
+    "imenso":  8
   };
 
-  // Espécies da 5.5e que possuem Porte Poderoso (Powerful Build / Little Giant)
-  const POWERFUL_BUILD_SPECIES = ["golias", "orc", "firbolg", "bugbear", "centauro", "loxodon", "minotauro"];
+  const POWERFUL_BUILD_SPECIES = [
+    "golias", "orc", "firbolg", "bugbear", "bugurso", "centauro", "loxodon", "minotauro"
+  ];
+
+  // Recipientes que permanecem no corpo mesmo ao largar a mochila em combate
+  const NON_DROPPABLE_CONTAINER_IDS = new Set(["cont_corpo", "cont_cinto"]);
 
   const OVERLOAD_LEVELS = [
     {
@@ -135,20 +136,47 @@
     if (!prof || !prof.inventory) return [];
     if (!Array.isArray(prof.inventory.containers) || !prof.inventory.containers.length) {
       prof.inventory.containers = [
-        { id: "cont_mochila",  name: "Mochila",            icon: "🎒", capacityKg: 35,  ownWeightKg: 0, weightless: false, carried: true },
-        { id: "cont_cinto",    name: "Cinto & Bolsos",     icon: "💼", capacityKg: 10,  ownWeightKg: 0, weightless: false, carried: true },
-        { id: "cont_montaria", name: "Alforje / Montaria", icon: "🐎", capacityKg: 120, ownWeightKg: 0, weightless: false, carried: false }
+        { id: "cont_mochila",  name: "Mochila",        icon: "🎒", capacityKg: 35,  weightKg: 2.5, ownWeightKg: 2.5, weightless: false, extradimensional: false, carried: true },
+        { id: "cont_cinto",    name: "Cinto & Bolsos", icon: "💼", capacityKg: 10,  weightKg: 0.5, ownWeightKg: 0.5, weightless: false, extradimensional: false, carried: true },
+        { id: "cont_corpo",    name: "No Corpo",       icon: "🛡️", capacityKg: 999, weightKg: 0,   ownWeightKg: 0,   weightless: false, extradimensional: false, carried: true }
       ];
     }
+    if (!Array.isArray(prof.inventory.droppedPackIds)) {
+      prof.inventory.droppedPackIds = [];
+    }
     return prof.inventory.containers;
+  }
+
+  function getContainerOwnWeightKg(c) {
+    if (!c) return 0;
+    const raw = c.ownWeightKg != null ? c.ownWeightKg : (c.weightKg != null ? c.weightKg : 0);
+    return Math.max(0, roundKg(raw));
+  }
+
+  function isContainerWeightless(c) {
+    return Boolean(c && (c.weightless || c.extradimensional));
+  }
+
+  function getDroppedSet(prof) {
+    const containers = ensureContainers(prof);
+    const validIds = new Set(containers.map((c) => c && c.id));
+    const list = (prof && prof.inventory && Array.isArray(prof.inventory.droppedPackIds))
+      ? prof.inventory.droppedPackIds.filter((id) => validIds.has(id))
+      : [];
+    return new Set(list);
   }
 
   function getEquippedItemIdsSet(prof) {
     const set = new Set();
     const lo = prof && prof.inventory && prof.inventory.loadout;
-    if (!lo || typeof lo !== "object") return set;
-    Object.keys(lo).forEach((slot) => {
-      if (lo[slot]) set.add(lo[slot]);
+    if (lo && typeof lo === "object") {
+      Object.keys(lo).forEach((slot) => {
+        if (lo[slot]) set.add(lo[slot]);
+      });
+    }
+    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    items.forEach((it) => {
+      if (it && it.equipped) set.add(it.id);
     });
     return set;
   }
@@ -185,7 +213,6 @@
     let forVal = (Number(base.FOR) || 10) + (Number(orig.FOR) || 0) + (Number(asi.FOR) || 0);
     let conVal = (Number(base.CON) || 10) + (Number(orig.CON) || 0) + (Number(asi.CON) || 0);
 
-    // Soma eventuais bônus de atributo das Relíquias despertadas ativas
     const relicsMap = (prof.relics && prof.relics.byItemId) || {};
     const store = getStore();
     const highLoot = store ? store.isRuleEnabled("highLoot") : true;
@@ -217,7 +244,6 @@
     const ch = prof.character;
     const spId = norm(ch.speciesId || "");
 
-    // 1. Consulta arquivo modular de Espécies (Onda 2) ou fallback legado
     let spObj = null;
     if (global.LIVRO_ALMA_ESPECIES && typeof global.LIVRO_ALMA_ESPECIES.getById === "function") {
       spObj = global.LIVRO_ALMA_ESPECIES.getById(ch.speciesId);
@@ -226,15 +252,15 @@
     }
 
     if (spObj) {
-      const sizeKey = norm(spObj.size || "medio");
+      const sizeKey = norm(ch.size || spObj.size || "medio");
       if (SIZE_MULTIPLIERS[sizeKey] && SIZE_MULTIPLIERS[sizeKey] !== 1) {
         mult *= SIZE_MULTIPLIERS[sizeKey];
-        reasons.push(`Porte ${spObj.size} (×${SIZE_MULTIPLIERS[sizeKey]})`);
+        reasons.push(`Porte ${ch.size || spObj.size} (×${SIZE_MULTIPLIERS[sizeKey]})`);
       }
       if (Number(spObj.carryMultiplier) > 1) {
         mult *= Number(spObj.carryMultiplier);
         reasons.push(`${spObj.name} (×${spObj.carryMultiplier})`);
-      } else if (spObj.powerfulBuild || POWERFUL_BUILD_SPECIES.includes(spId)) {
+      } else if (spObj.powerfulBuild || (spObj.mechanics && spObj.mechanics.powerfulBuild) || POWERFUL_BUILD_SPECIES.includes(spId)) {
         mult *= 2;
         reasons.push("Porte Poderoso (×2)");
       }
@@ -243,8 +269,7 @@
       reasons.push("Porte Poderoso (×2)");
     }
 
-    // 2. Relíquias com efeito de dobrar carga (ex.: Cota de Malha Colosso Nv.3, Gibão Urso Nv.3)
-    const armorId = prof.inventory && prof.inventory.loadout && prof.inventory.loadout.armorId;
+    const armorId = prof.inventory && prof.inventory.loadout && (prof.inventory.loadout.armorId || prof.inventory.loadout.armorItemId);
     if (armorId && prof.relics && prof.relics.byItemId && prof.relics.byItemId[armorId]) {
       const rec = prof.relics.byItemId[armorId];
       if (Number(rec.grau) >= 3 && (rec.trilhaId === "malha_colosso" || rec.trilhaId === "gibao_urso")) {
@@ -253,7 +278,6 @@
       }
     }
 
-    // 3. Estado manual / magia (ex.: Aumentar/Reduzir ou Aspecto do Urso)
     if (ch.classState && Number(ch.classState.carryMultiplierOverride) > 0) {
       const ov = Number(ch.classState.carryMultiplierOverride);
       if (ov !== 1) {
@@ -285,7 +309,81 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. ESTATÍSTICAS DE CONTÊINERES & VALIDAÇÃO RÍGIDA DE CAPACIDADE (B6.3)
+     4. CONTROLE TÁTICO: "LARGAR MOCHILA EM COMBATE" (ITEM 37)
+     -------------------------------------------------------------------------- */
+  function getDroppablePackContainers(profile) {
+    const prof = resolveProfile(profile);
+    if (!prof || !prof.inventory) return [];
+    return ensureContainers(prof).filter((c) => {
+      if (!c) return false;
+      if (c.carried === false) return false;
+      if (NON_DROPPABLE_CONTAINER_IDS.has(c.id)) return false;
+      return true;
+    });
+  }
+
+  function arePacksDroppedInCombat(profile) {
+    const prof = resolveProfile(profile);
+    if (!prof || !prof.inventory) return false;
+    return getDroppedSet(prof).size > 0;
+  }
+
+  function setPacksDroppedInCombat(shouldDrop, profile) {
+    const prof = resolveProfile(profile);
+    const store = getStore();
+    if (!prof || !prof.inventory || !store) return { ok: false, reason: "Nenhum perfil ativo." };
+
+    ensureContainers(prof);
+
+    if (!shouldDrop) {
+      const prevIds = Array.from(getDroppedSet(prof));
+      prof.inventory.droppedPackIds = [];
+      store.save("encumbrance:packs-retrieved");
+      store.emit("inventory:changed", { profileId: prof.id, packsDropped: false, count: prevIds.length });
+      store.notifyVitalsRecalc(prof, "encumbrance:packs-retrieved");
+      return { ok: true, dropped: false, count: prevIds.length, freedKg: 0, containerNames: [] };
+    }
+
+    const droppable = getDroppablePackContainers(prof);
+    if (!droppable.length) {
+      return { ok: false, reason: "Nenhuma mochila ou pacote carregado disponível para largar." };
+    }
+
+    const beforeStats = getAllContainersStats(prof);
+    const dropIds = droppable.map((c) => c.id);
+    const dropSet = new Set(dropIds);
+    let freedKg = 0;
+    const containerNames = [];
+
+    beforeStats.forEach((s) => {
+      if (dropSet.has(s.id)) {
+        freedKg = roundKg(freedKg + s.personalWeightContributionKg);
+        containerNames.push(s.name);
+      }
+    });
+
+    prof.inventory.droppedPackIds = dropIds;
+    store.save("encumbrance:packs-dropped");
+    store.emit("inventory:changed", { profileId: prof.id, packsDropped: true, droppedPackIds: dropIds, freedKg });
+    store.notifyVitalsRecalc(prof, "encumbrance:packs-dropped");
+
+    return {
+      ok: true,
+      dropped: true,
+      count: dropIds.length,
+      freedKg,
+      containerNames
+    };
+  }
+
+  function toggleDropPacksInCombat(profile) {
+    const prof = resolveProfile(profile);
+    const currentlyDropped = arePacksDroppedInCombat(prof);
+    return setPacksDroppedInCombat(!currentlyDropped, prof);
+  }
+
+  /* --------------------------------------------------------------------------
+     5. ESTATÍSTICAS DE CONTÊINERES & VALIDAÇÃO RÍGIDA DE CAPACIDADE
      -------------------------------------------------------------------------- */
   function resolveItemContainerId(item, containers) {
     const fallbackId = containers.length ? containers[0].id : "cont_mochila";
@@ -300,17 +398,28 @@
     const containers = ensureContainers(prof);
     const items = Array.isArray(prof.inventory.items) ? prof.inventory.items : [];
     const equippedSet = getEquippedItemIdsSet(prof);
+    const droppedSet = getDroppedSet(prof);
 
     const map = {};
     containers.forEach((c) => {
+      const ownW = getContainerOwnWeightKg(c);
+      const wl = isContainerWeightless(c);
+      const carriedFlag = c.carried !== false;
+      const droppedInCombat = droppedSet.has(c.id);
+
       map[c.id] = {
         id: c.id,
         name: c.name || "Contêiner",
         icon: c.icon || "🎒",
         capacityKg: c.capacityKg != null && Number(c.capacityKg) > 0 ? roundKg(c.capacityKg) : null,
-        ownWeightKg: Math.max(0, roundKg(c.ownWeightKg || 0)),
-        weightless: Boolean(c.weightless),
-        carried: c.carried !== false,
+        ownWeightKg: ownW,
+        weightKg: ownW,
+        weightless: wl,
+        extradimensional: wl,
+        isPackContainer: Boolean(c.isPackContainer),
+        carried: carriedFlag,
+        droppedInCombat,
+        effectiveCarried: carriedFlag && !droppedInCombat,
         usedKg: 0,
         equippedInsideKg: 0,
         itemCount: 0
@@ -318,7 +427,7 @@
     });
 
     items.forEach((it) => {
-      if (!it) return;
+      if (!it || (Number(it.qty) || 0) <= 0) return;
       const cid = resolveItemContainerId(it, containers);
       const bucket = map[cid];
       if (!bucket) return;
@@ -326,7 +435,6 @@
       const w = getItemTotalWeightKg(it);
       bucket.itemCount += 1;
 
-      // Itens vestidos/empunhados no Loadout não ocupam o limite interno da mochila
       if (equippedSet.has(it.id)) {
         bucket.equippedInsideKg = roundKg(bucket.equippedInsideKg + w);
       } else {
@@ -339,15 +447,15 @@
       const cap = s.capacityKg;
       const pct = cap ? Math.min(999, Math.round((s.usedKg / cap) * 100)) : 0;
       const remainingKg = cap != null ? roundKg(cap - s.usedKg) : Infinity;
+      const rawContribution = roundKg(s.ownWeightKg + (s.weightless ? 0 : s.usedKg));
 
       return Object.assign(s, {
         pct,
         remainingKg,
         isFull: cap != null && s.usedKg >= cap,
         isOver: cap != null && s.usedKg > cap,
-        personalWeightContributionKg: !s.carried
-          ? 0
-          : roundKg(s.ownWeightKg + (s.weightless ? 0 : s.usedKg))
+        rawWeightContributionKg: rawContribution,
+        personalWeightContributionKg: s.effectiveCarried ? rawContribution : 0
       });
     });
   }
@@ -357,10 +465,6 @@
     return all.find((c) => c.id === containerId) || all[0] || null;
   }
 
-  /**
-   * Validação rígida de contêiner chamada por store.addItemToInventory,
-   * aumento de quantidade (+) e movimentação entre contêineres (B6.3).
-   */
   function canFitInContainer(profile, containerId, extraWeightKg, opts) {
     const prof = resolveProfile(profile);
     const o = opts || {};
@@ -410,8 +514,6 @@
     const nextQ = Math.max(0, Number(newQty) || 0);
     const curQ = Math.max(1, Number(item.qty) || 1);
     if (nextQ <= curQ) return { ok: true };
-
-    // Se o item está equipado no corpo, não bloqueia pelo contêiner
     if (getEquippedItemIdsSet(prof).has(item.id)) return { ok: true };
 
     const deltaWeight = roundKg((nextQ - curQ) * (Math.max(0, Number(item.weightKg) || 0)));
@@ -419,7 +521,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. OPERAÇÕES DE CONTÊINERES (CRIAR, EDITAR, MOVER ITEM, ALTERNAR CORPO)
+     6. OPERAÇÕES DE CONTÊINERES (CRIAR, EDITAR, MOVER ITEM, ALTERNAR CORPO)
      -------------------------------------------------------------------------- */
   function createContainer(spec, profile) {
     const prof = resolveProfile(profile);
@@ -431,13 +533,17 @@
     const name = String(s.name || "").trim();
     if (!name) return { ok: false, reason: "Informe o nome do contêiner." };
 
+    const ownW = Math.max(0, roundKg(s.ownWeightKg != null ? s.ownWeightKg : (s.weightKg || 0)));
+    const wl = Boolean(s.weightless || s.extradimensional);
     const cont = {
       id: store.genId("cont"),
       name,
       icon: s.icon || "🎒",
       capacityKg: Math.max(1, roundKg(s.capacityKg || 20)),
-      ownWeightKg: Math.max(0, roundKg(s.ownWeightKg || 0)),
-      weightless: Boolean(s.weightless),
+      ownWeightKg: ownW,
+      weightKg: ownW,
+      weightless: wl,
+      extradimensional: wl,
       carried: s.carried !== false
     };
 
@@ -457,6 +563,9 @@
     if (!cont) return { ok: false, reason: "Contêiner não encontrado." };
 
     cont.carried = !(cont.carried !== false);
+    if (!cont.carried && Array.isArray(prof.inventory.droppedPackIds)) {
+      prof.inventory.droppedPackIds = prof.inventory.droppedPackIds.filter((id) => id !== containerId);
+    }
     store.save("encumbrance:container-carried");
     store.emit("inventory:changed", { profileId: prof.id, containerId, carried: cont.carried });
     store.notifyVitalsRecalc(prof, "encumbrance:container-carried");
@@ -484,6 +593,9 @@
     }
 
     prof.inventory.containers = list.filter((c) => c && c.id !== containerId);
+    if (Array.isArray(prof.inventory.droppedPackIds)) {
+      prof.inventory.droppedPackIds = prof.inventory.droppedPackIds.filter((id) => id !== containerId);
+    }
     if (prof.inventory.activeContainerId === containerId) {
       prof.inventory.activeContainerId = prof.inventory.containers[0].id;
     }
@@ -517,8 +629,27 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. ESTADO COMPLETO DE CARGA & SOBRECARGA (ALIMENTA FICHA, TEMPO & MESTRE)
+     7. ESTADO COMPLETO DE CARGA & SOBRECARGA (ALIMENTA FICHA, TEMPO & MESTRE)
      -------------------------------------------------------------------------- */
+  function computeCoinsWeightSafe(prof) {
+    const store = getStore();
+    const eco = getEconomy();
+    const ruleOn = !store || typeof store.isRuleEnabled !== "function"
+      ? true
+      : (store.isRuleEnabled("optPesoMoedas") || store.isRuleEnabled("countCoinWeight"));
+
+    if (!ruleOn) return 0;
+
+    if (eco && typeof eco.getCoinsWeightKg === "function") {
+      const w = roundKg(eco.getCoinsWeightKg(prof));
+      if (w > 0) return w;
+    }
+
+    const cur = (prof && prof.inventory && prof.inventory.currencies) || {};
+    const totalCoins = (Number(cur.pc) || 0) + (Number(cur.pp) || 0) + (Number(cur.pe) || 0) + (Number(cur.po) || 0) + (Number(cur.pl) || 0);
+    return roundKg(totalCoins / 100);
+  }
+
   function getEncumbranceState(profile) {
     const prof = resolveProfile(profile);
     const capInfo = getMaxCarryKg(prof);
@@ -531,6 +662,9 @@
         storedCarriedKg: 0,
         containersOwnKg: 0,
         coinsKg: 0,
+        droppedInCombat: false,
+        droppedKg: 0,
+        droppedNames: [],
         maxCarryKg: capInfo.maxCarryKg,
         baseCarryKg: capInfo.baseCarryKg,
         sizeMultiplier: capInfo.sizeMultiplier,
@@ -549,31 +683,32 @@
     const equippedSet = getEquippedItemIdsSet(prof);
     const items = Array.isArray(prof.inventory.items) ? prof.inventory.items : [];
 
-    // 1. Itens equipados no corpo (Loadout) sempre entram na carga pessoal
     let equippedKg = 0;
     items.forEach((it) => {
-      if (it && equippedSet.has(it.id)) {
+      if (it && (Number(it.qty) || 0) > 0 && equippedSet.has(it.id)) {
         equippedKg = roundKg(equippedKg + getItemTotalWeightKg(it));
       }
     });
 
-    // 2. Contêineres carregados no corpo (conteúdo não-weightless + peso próprio do contêiner)
     let storedCarriedKg = 0;
     let containersOwnKg = 0;
+    let droppedKg = 0;
+    const droppedNames = [];
+
     containerStats.forEach((c) => {
-      if (!c.carried) return;
+      if (c.droppedInCombat) {
+        droppedKg = roundKg(droppedKg + c.rawWeightContributionKg);
+        droppedNames.push(c.name);
+        return;
+      }
+      if (!c.effectiveCarried) return;
       containersOwnKg = roundKg(containersOwnKg + c.ownWeightKg);
       if (!c.weightless) {
         storedCarriedKg = roundKg(storedCarriedKg + c.usedKg);
       }
     });
 
-    // 3. Moedas (somente quando a chave opcional `countCoinWeight` estiver ativa)
-    const eco = getEconomy();
-    const coinsKg = eco && typeof eco.getCoinsWeightKg === "function"
-      ? roundKg(eco.getCoinsWeightKg(prof))
-      : 0;
-
+    const coinsKg = computeCoinsWeightSafe(prof);
     const carriedKg = roundKg(equippedKg + storedCarriedKg + containersOwnKg + coinsKg);
     const maxCarryKg = Math.max(1, capInfo.maxCarryKg);
     const ratio = carriedKg / maxCarryKg;
@@ -593,6 +728,9 @@
       storedCarriedKg,
       containersOwnKg,
       coinsKg,
+      droppedInCombat: droppedNames.length > 0,
+      droppedKg,
+      droppedNames,
       maxCarryKg,
       baseCarryKg: capInfo.baseCarryKg,
       sizeMultiplier: capInfo.sizeMultiplier,
@@ -616,6 +754,29 @@
     };
   }
 
+  /**
+   * Adaptador unificado consumido pelo `inventario.js`.
+   */
+  function computeProfileEncumbrance(profile) {
+    const s = getEncumbranceState(profile);
+    return {
+      currentKg: s.carriedKg,
+      itemsKg: roundKg(s.equippedKg + s.storedCarriedKg + s.containersOwnKg),
+      coinsKg: s.coinsKg,
+      maxKg: s.maxCarryKg,
+      pct: s.pct,
+      powerfulBuild: s.sizeMultiplier > 1,
+      overloaded: s.isOverloaded,
+      level: s.level,
+      label: s.label,
+      speedPenaltyMeters: s.speedPenaltyMeters,
+      summary: s.summary,
+      droppedInCombat: s.droppedInCombat,
+      droppedKg: s.droppedKg,
+      droppedNames: s.droppedNames
+    };
+  }
+
   function getContainerPresets() {
     const phb = global.LIVRO_ALMA_CODEX_PHB;
     if (phb && Array.isArray(phb.CONTAINERS_CATALOG) && phb.CONTAINERS_CATALOG.length) {
@@ -635,7 +796,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_ENCUMBRANCE v4.2)
+     8. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_ENCUMBRANCE` v6.0)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_ENCUMBRANCE = {
     SIZE_MULTIPLIERS,
@@ -644,8 +805,15 @@
     // Cálculos de capacidade & carga pessoal
     getMaxCarryKg,
     getEncumbranceState,
+    computeProfileEncumbrance,
     getItemTotalWeightKg,
     fmtKg,
+
+    // Controle tático: Largar Mochila em Combate (Item 37)
+    getDroppablePackContainers,
+    arePacksDroppedInCombat,
+    setPacksDroppedInCombat,
+    toggleDropPacksInCombat,
 
     // Contêineres rígidos
     getAllContainersStats,

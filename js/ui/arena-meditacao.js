@@ -1,9 +1,13 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 4, ENTREGA 4.2: ARENA TÁTICA 2D & MEDITAÇÃO
+   LIVRO DA ALMA v6.0 — LOTE 5, ENTREGA 5.1: ARENA TÁTICA 2D & MEDITAÇÃO
    Arquivo: js/ui/arena-meditacao.js
+   Exportação Global: window.LIVRO_ALMA_ARENA
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/damage-engine.js (LIVRO_ALMA_DAMAGE — Resist./Imun./Vuln.)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico CSPRNG & Críticos)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
@@ -14,26 +18,16 @@
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
      - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
      - data/codex/regras-adicionais.js (LIVRO_ALMA_REGRAS_ADICIONAIS)
-   Evoluções & Correções v4.3:
-     - Compatibilidade total com `prereq.computeAC()` / `prereq.computeSpeed()`
-       e fallback para os aliases `computeArmorClass` / `computeSpeedMeters`
-     - Modos de deslocamento completos (Caminhada, Voo com trava de armadura
-       média/pesada, Natação e Escalada) exibidos no cabeçalho e no canvas
-     - Armas Naturais das 40 Espécies (Garras, Cascos, Chifres, Mordida,
-       Aríete, Presas), bônus de talentos (`rangedAttackBonus`, `unarmedMinDie`,
-       `heavyWeaponDamageAddBP`, `duelingDamageBonus`) e alcance +1,5 m do
-       Bugurso (Membros Longos) no próprio turno
-     - Regras Adicionais integradas na Arena (toggles pré-carregados da
-       campanha e ajustáveis para treino):
-         * Ataque de Raspão (igualar exatamente a CA causa metade do dano)
-         * Regra dos 50% (Ensanguentado → Vulnerável na rodada seguinte)
-         * Críticos Brutais (5 Efeitos Neutros + 13 Tabelas d100) com opção
-           de aplicar a condição rolada direto no alvo (Hemorragia e Queimando
-           causam 3 de dano contínuo por turno no alvo)
-     - Sincronização de PV real corrigida: atualiza `ch.hpTemp`, `ch.hpCurrent`
-       e `ch.vitals.hpCurrent` em conjunto e notifica o cabeçalho
-     - Sala de Meditação preservada (Sintonização +1h, Deep Crystal +10 min,
-       Teste de Dureza CSPRNG, status de Óleo de Linhaça e atalho p/ Relíquias)
+   Novidades v6.0 (Lote 5):
+     - Aplicação automática de Resistências, Imunidades e Vulnerabilidades
+       tanto no alvo da Arena quanto no Herói via `damage-engine.js`
+     - Alerta automático de Concentração (CD exata 5.5e) quando o Herói sofre
+       dano com magia de concentração ativa
+     - Rolador de ⚡ Iniciativa do Duelo (Herói vs. Alvo) + registro de todas as
+       rolagens da Arena e Dureza na Central de Rolagens 5.5e
+     - Método público `openWithMonster(monsterId)` para receber criaturas
+       direto do Bestiário do Mestre
+     - Glossário Vivo clicável e atalho para a Calculadora Inteligente de Dano
    ============================================================================ */
 
 (function (global) {
@@ -56,6 +50,10 @@
     ac: 14,
     hp: 120,
     speed: "0 m",
+    initBonus: 0,
+    resistances: [],
+    immunities: ["Veneno", "Psíquico"],
+    vulnerabilities: [],
     actions: [
       { name: "Contra-Golpe Mecânico", atkBonus: 4, dmg: "1d6+2", dmgType: "Concussão", desc: "Braço de mola articulado para treinar esquiva e bloqueio." }
     ]
@@ -76,6 +74,7 @@
     useBrutalCrits: true,
 
     round: 1,
+    initiativeSummary: "",
     heroPos: { x: 2, y: 3 },
     enemyPos: { x: 8, y: 3 },
     heroSimHp: 20,
@@ -102,6 +101,9 @@
      -------------------------------------------------------------------------- */
   function getStore()      { return global.LIVRO_ALMA_STORE || null; }
   function getPrereq()     { return global.LIVRO_ALMA_PREREQ || null; }
+  function getDamage()     { return global.LIVRO_ALMA_DAMAGE || null; }
+  function getDice()       { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary()   { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getTime()       { return global.LIVRO_ALMA_TIME || null; }
   function getShell()      { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getSpecies()    { return global.LIVRO_ALMA_ESPECIES || null; }
@@ -139,9 +141,23 @@
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
   }
 
-  function toast(html) {
+  function toast(html, ms) {
     const sh = getShell();
-    if (sh && typeof sh.toast === "function") sh.toast(html);
+    if (sh && typeof sh.toast === "function") sh.toast(html, ms);
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
   }
 
   function isGm() {
@@ -151,6 +167,8 @@
 
   function rollDie(sides) {
     const s = Math.max(2, parseInt(sides, 10) || 20);
+    const dice = getDice();
+    if (dice && typeof dice.rollDie === "function") return dice.rollDie(s);
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(s);
     if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(s);
@@ -240,7 +258,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. MODAL DE CRÍTICO BRUTAL INTEGRADO AO ALVO DA ARENA
+     2. MODAL DE CRÍTICO BRUTAL INTEGRADO AO ALVO DA ARENA & CENTRAL 5.5e
      -------------------------------------------------------------------------- */
   function openArenaBrutalCritModal(defaultDmgType, weaponName, prof, target) {
     const sh = getShell();
@@ -316,6 +334,15 @@
           `💥 <strong>Crítico Brutal (${esc(lastResult.damageTypeName)} • d100=${lastResult.roll}):</strong> <strong>${esc(lastResult.title)}</strong> — ${esc(lastResult.effect)}`,
           "log-warn"
         );
+        recordInDice({
+          label: `Crítico Brutal (${lastResult.damageTypeName})`,
+          source: "Arena 2D",
+          expression: "1d100",
+          total: lastResult.roll,
+          breakdown: `${lastResult.title} (${lastResult.range}) — ${lastResult.effect}`,
+          isCrit: true,
+          damageType: lastResult.damageTypeId
+        });
         renderModal();
         render(prof);
       };
@@ -338,6 +365,14 @@
           if (!picked) return;
           playSfx("crit");
           pushLog(`💥 <strong>Crítico Neutro (${esc(picked.name)}):</strong> ${esc(picked.summary)}`, "log-hit");
+          recordInDice({
+            label: `Crítico Neutro: ${picked.name}`,
+            source: "Arena 2D",
+            expression: "Crítico",
+            total: picked.name,
+            breakdown: picked.summary,
+            isCrit: true
+          });
           toast(`💥 Crítico Neutro: <strong>${esc(picked.name)}</strong>!`);
           sh.closeDialog();
           render(prof);
@@ -391,6 +426,10 @@
       const r = prereq.computeArmorClass(prof);
       if (r && Number.isFinite(Number(r.total))) ac = Number(r.total);
     }
+
+    const initInfo = (prereq && typeof prereq.computeInitiative === "function")
+      ? prereq.computeInitiative(prof)
+      : { total: getMod(finals.DES), breakdown: `DES ${fmtMod(getMod(finals.DES))}` };
 
     let speedM = 9;
     let flySpeed = 0;
@@ -572,7 +611,7 @@
     });
 
     return {
-      totalLvl, bp, finals, ac,
+      totalLvl, bp, finals, ac, initInfo,
       speedM, flySpeed, swimSpeed, climbSpeed, flyBlocked,
       hpMax, hpReal, hpTemp, weapons,
       isBugbear
@@ -600,6 +639,49 @@
     const dx = Math.abs(state.heroPos.x - state.enemyPos.x);
     const dy = Math.abs(state.heroPos.y - state.enemyPos.y);
     return Math.max(dx, dy) * CELL_METERS;
+  }
+
+  function getMonsterEffectiveDefense(target, enemyIsVuln) {
+    const dmgApi = getDamage();
+    const base = (dmgApi && typeof dmgApi.getMonsterDefenseSummary === "function")
+      ? dmgApi.getMonsterDefenseSummary(target)
+      : { resistances: [], immunities: [], vulnerabilities: [], flags: {} };
+
+    const res = new Set(base.resistances || []);
+    const imm = new Set(base.immunities || []);
+    const vul = new Set(base.vulnerabilities || []);
+
+    if (enemyIsVuln && dmgApi && Array.isArray(dmgApi.DAMAGE_TYPES)) {
+      dmgApi.DAMAGE_TYPES.forEach((t) => vul.add(t.id));
+    }
+    if (enemyHasCondition("ensopado")) {
+      vul.add("frio");
+      vul.add("eletrico");
+      res.add("fogo");
+    }
+
+    return {
+      resistances: Array.from(res),
+      immunities: Array.from(imm),
+      vulnerabilities: Array.from(vul),
+      flags: Object.assign({}, base.flags || {}, {
+        soaked: enemyHasCondition("ensopado"),
+        flammable: enemyHasCondition("inflamavel")
+      })
+    };
+  }
+
+  function applyTypedDamageThroughEngine(rawAmount, damageType, defSummary) {
+    const dmgApi = getDamage();
+    if (dmgApi && typeof dmgApi.calculateDamage === "function") {
+      const calc = dmgApi.calculateDamage(rawAmount, damageType, defSummary, { hpCurrent: 9999, hpMax: 9999, hpTemp: 0 });
+      return {
+        finalDamage: calc.finalDamage,
+        relation: calc.relation,
+        typeName: calc.damageTypeName
+      };
+    }
+    return { finalDamage: Math.max(0, Math.floor(Number(rawAmount) || 0)), relation: "normal", typeName: damageType || "Físico" };
   }
 
   /* --------------------------------------------------------------------------
@@ -729,8 +811,48 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. AÇÕES DE COMBATE (RASPÃO, REGRA 50%, CRÍTICOS BRUTAIS & TURNO DO ALVO)
+     5. INICIATIVA DO DUELO & COMBATE INTEGRADO AO DAMAGE-ENGINE + DICE-ENGINE
      -------------------------------------------------------------------------- */
+  function rollDuelInitiative(prof, heroCtx, target) {
+    const heroD20 = rollDie(20);
+    const heroInit = heroD20 + (Number(heroCtx.initInfo && heroCtx.initInfo.total) || 0);
+
+    const targetBonus = target && target.initBonus != null
+      ? Number(target.initBonus)
+      : (target && target.attrs && target.attrs.DES != null ? getMod(target.attrs.DES) : 0);
+    const enemyD20 = rollDie(20);
+    const enemyInit = enemyD20 + targetBonus;
+
+    const heroFirst = heroInit >= enemyInit;
+    state.initiativeSummary = heroFirst
+      ? `⚡ Herói age primeiro (${heroInit} vs ${enemyInit})`
+      : `🎯 ${target.name.slice(0, 18)} age primeiro (${enemyInit} vs ${heroInit})`;
+
+    playSfx("dice");
+    pushLog(
+      `⚡ <strong>Iniciativa do Duelo:</strong> ${esc(prof.character.name)} <strong>${heroInit}</strong> (d20=${heroD20}${fmtMod(heroCtx.initInfo.total)}) vs ${esc(target.name)} <strong>${enemyInit}</strong> (d20=${enemyD20}${fmtMod(targetBonus)}) → <strong>${heroFirst ? "Herói começa!" : `${esc(target.name)} começa!`}</strong>`,
+      heroFirst ? "log-hit" : "log-warn"
+    );
+
+    recordInDice({
+      label: `Iniciativa Arena (${prof.character.name} vs ${target.name})`,
+      source: "Arena 2D",
+      expression: `1d20${fmtMod(heroCtx.initInfo.total)}`,
+      total: heroInit,
+      breakdown: `Herói ${heroInit} vs Alvo ${enemyInit} (${heroFirst ? "Herói primeiro" : "Alvo primeiro"})`
+    });
+
+    toast(state.initiativeSummary);
+  }
+
+  function relationTag(rel) {
+    if (rel === "immune") return " ⛔IMUNE";
+    if (rel === "resistant") return " 🛡️½";
+    if (rel === "vulnerable") return " ⚠️×2";
+    if (rel === "canceled") return " ⚖️Normal";
+    return "";
+  }
+
   function performHeroAttack(prof, heroCtx, weapon, target) {
     if (!weapon || !target) return null;
     const distM = getDistanceMeters();
@@ -760,6 +882,15 @@
         `💨 <strong>${esc(weapon.name)}</strong> errou ${esc(target.name)} (Acerto ${atkTotal} vs CA ${targetAc} • d20=${r.rolls.join("/")}).`,
         "log-warn"
       );
+      recordInDice({
+        label: `Arena: ${weapon.name} → ${target.name}`,
+        source: "Arena 2D",
+        expression: `1d20${fmtMod(weapon.atkBonus + paAtk)}`,
+        total: atkTotal,
+        breakdown: `Errou (CA ${targetAc}) • d20[${r.rolls.join("/")}]`,
+        mode: state.rollMode,
+        isFumble
+      });
       return null;
     }
 
@@ -767,45 +898,68 @@
     if (isCrit) state.stats.crits += 1;
     if (isGlancing) state.stats.glancing += 1;
 
-    const baseRoll = rollExpr(weapon.dmgDie, isCrit);
-    let dmgTotal = Math.max(1, baseRoll.total + weapon.dmgBonus + paDmg);
-    const extras = [];
+    const enemyIsVuln = enemyHasCondition("vulneravel") || (state.useRule50 && state.enemyBloodiedRound != null && state.round > state.enemyBloodiedRound);
+    const targetDef = getMonsterEffectiveDefense(target, enemyIsVuln);
 
+    // 1. Dano base da arma (já passando por Resistência/Imunidade/Vulnerabilidade)
+    const baseRoll = rollExpr(weapon.dmgDie, isCrit);
+    const rawBase = Math.max(1, baseRoll.total + weapon.dmgBonus + paDmg);
+    const baseApplied = applyTypedDamageThroughEngine(rawBase, weapon.dmgType, targetDef);
+
+    let dmgTotal = baseApplied.finalDamage;
+    const breakdownParts = [
+      `${baseRoll.text}${fmtMod(weapon.dmgBonus + paDmg)} ${weapon.dmgType}${relationTag(baseApplied.relation)}`
+    ];
+
+    // 2. Dados elementais extras (Relíquia / Material)
     (weapon.extraDice || []).forEach((ed) => {
       const er = rollExpr(ed.dice, isCrit);
-      dmgTotal += er.total;
-      extras.push(`+${er.total} ${ed.type}`);
+      const resE = applyTypedDamageThroughEngine(er.total, ed.type, targetDef);
+      dmgTotal += resE.finalDamage;
+      breakdownParts.push(`+${resE.finalDamage} ${ed.type}${relationTag(resE.relation)}`);
     });
+
+    // 3. Dano elemental fixo (Títulos / Materiais)
     (weapon.flatElem || []).forEach((fl) => {
-      dmgTotal += Number(fl.amount) || 0;
-      extras.push(`+${fl.amount} ${fl.type}`);
+      const resF = applyTypedDamageThroughEngine(Number(fl.amount) || 0, fl.type, targetDef);
+      dmgTotal += resF.finalDamage;
+      breakdownParts.push(`+${resF.finalDamage} ${fl.type}${relationTag(resF.relation)}`);
     });
 
     const tags = [];
     if (isCrit) tags.push("🌟 <strong>CRÍTICO!</strong>");
-    if (isGlancing) {
+    if (isGlancing && dmgTotal > 0) {
       dmgTotal = Math.max(1, Math.floor(dmgTotal / 2));
       tags.push("⚡ <strong>RASPÃO (½)</strong>");
     }
-
-    const enemyIsVuln = enemyHasCondition("vulneravel") || (state.useRule50 && state.enemyBloodiedRound != null && state.round > state.enemyBloodiedRound);
-    if (enemyIsVuln) {
-      dmgTotal *= 2;
-      tags.push("🎯 <strong>VULNERÁVEL (×2)</strong>");
-    }
+    if (enemyIsVuln) tags.push("🎯 <strong>ALVO VULNERÁVEL</strong>");
 
     state.stats.totalDmg += dmgTotal;
     if (dmgTotal > state.stats.maxHit) state.stats.maxHit = dmgTotal;
     state.enemyHp = Math.max(0, state.enemyHp - dmgTotal);
 
-    const floaterLabel = isCrit ? `CRÍTICO −${dmgTotal}!` : (isGlancing ? `RASPÃO −${dmgTotal}` : `−${dmgTotal}`);
-    const floaterCol = isCrit ? "#ffd700" : (isGlancing ? "#f5c26b" : "#ff6b6b");
-    playSfx(isCrit ? "crit" : "hit");
+    const floaterLabel = dmgTotal === 0
+      ? "IMUNE (0)!"
+      : (isCrit ? `CRÍTICO −${dmgTotal}!` : (isGlancing ? `RASPÃO −${dmgTotal}` : `−${dmgTotal}`));
+    const floaterCol = dmgTotal === 0 ? "#94a3b8" : (isCrit ? "#ffd700" : (isGlancing ? "#f5c26b" : "#ff6b6b"));
+
+    playSfx(dmgTotal === 0 ? "click" : (isCrit ? "crit" : "hit"));
     addFloater(state.enemyPos.x, state.enemyPos.y, floaterLabel, floaterCol);
     pushLog(
-      `⚔️ ${tags.join(" ")}${tags.length ? " " : ""}<strong>${esc(weapon.name)}</strong> acertou ${esc(target.name)} (${atkTotal} vs CA ${targetAc}) → <strong>${dmgTotal} de dano</strong> [${baseRoll.text}${fmtMod(weapon.dmgBonus + paDmg)} ${esc(weapon.dmgType)} ${esc(extras.join(" "))}]!`,
+      `⚔️ ${tags.join(" ")}${tags.length ? " " : ""}<strong>${esc(weapon.name)}</strong> acertou ${esc(target.name)} (${atkTotal} vs CA ${targetAc}) → <strong>${dmgTotal} de dano</strong> [${esc(breakdownParts.join(" "))}]!`,
       "log-hit"
     );
+
+    recordInDice({
+      label: `Arena: ${weapon.name} → ${target.name}`,
+      source: "Arena 2D",
+      expression: `1d20${fmtMod(weapon.atkBonus + paAtk)}`,
+      total: atkTotal,
+      breakdown: `CA ${targetAc} • Dano ${dmgTotal} [${breakdownParts.join(" ")}]`,
+      mode: state.rollMode,
+      isCrit,
+      damageType: weapon.dmgType
+    });
 
     if (state.enemyHp > 0 && state.enemyHp <= Math.floor(state.enemyHpMax / 2) && state.enemyBloodiedRound == null) {
       state.enemyBloodiedRound = state.round;
@@ -825,7 +979,6 @@
       return;
     }
 
-    // Dano contínuo no início do turno do alvo (Hemorragia / Queimando)
     let dotTotal = 0;
     if (enemyHasCondition("hemorragia")) { dotTotal += 3; pushLog(`🩸 <strong>Hemorragia:</strong> ${esc(target.name)} perde 3 PV.`, "log-hit"); }
     if (enemyHasCondition("queimando"))  { dotTotal += 3; pushLog(`🔥 <strong>Queimando:</strong> ${esc(target.name)} sofre 3 de dano de Fogo.`, "log-hit"); }
@@ -837,7 +990,6 @@
       }
     }
 
-    // Aproxima-se automaticamente se fora de 1,5 m
     const distCells = Math.max(Math.abs(state.heroPos.x - state.enemyPos.x), Math.abs(state.heroPos.y - state.enemyPos.y));
     if (distCells > 1) {
       const moveSteps = Math.min(distCells - 1, 4);
@@ -854,21 +1006,32 @@
     const act = (Array.isArray(target.actions) && target.actions.find((a) => a && (a.atkBonus != null || a.dmg))) || TRAINING_DUMMY.actions[0];
     const d20 = rollDie(20);
     const isCrit = d20 === 20;
-    const isGlancing = !isCrit && d20 !== 1 && state.useGlancingBlow && (d20 + (Number(act.atkBonus) || 4)) === heroCtx.ac;
     const atkBonus = Number(act.atkBonus) || 4;
     const atkTotal = d20 + atkBonus;
+    const isGlancing = !isCrit && d20 !== 1 && state.useGlancingBlow && atkTotal === heroCtx.ac;
     state.floaters = [];
 
     if (isCrit || (d20 !== 1 && atkTotal >= heroCtx.ac)) {
       const dr = rollExpr(act.dmg || "1d6+2", isCrit);
-      let dmg = dr.total;
+      const dmgType = act.dmgType || "Concussão";
+      const dmgApi = getDamage();
+      const heroDef = (dmgApi && typeof dmgApi.getProfileDefenseSummary === "function")
+        ? dmgApi.getProfileDefenseSummary(prof)
+        : { resistances: [], immunities: [], vulnerabilities: [], flags: {} };
+
+      const heroVuln50 = state.useRule50 && state.heroBloodiedRound != null && state.round > state.heroBloodiedRound;
+      if (heroVuln50 && dmgApi && Array.isArray(dmgApi.DAMAGE_TYPES)) {
+        const vulSet = new Set(heroDef.vulnerabilities || []);
+        dmgApi.DAMAGE_TYPES.forEach((t) => vulSet.add(t.id));
+        heroDef.vulnerabilities = Array.from(vulSet);
+      }
+
+      const applied = applyTypedDamageThroughEngine(dr.total, dmgType, heroDef);
+      let dmg = applied.finalDamage;
       const tags = [];
       if (isCrit) tags.push("🌟 CRÍTICO!");
-      if (isGlancing) { dmg = Math.max(1, Math.floor(dmg / 2)); tags.push("Raspão ½"); }
-      if (state.useRule50 && state.heroBloodiedRound != null && state.round > state.heroBloodiedRound) {
-        dmg *= 2;
-        tags.push("Vulnerável ×2");
-      }
+      if (isGlancing && dmg > 0) { dmg = Math.max(1, Math.floor(dmg / 2)); tags.push("Raspão ½"); }
+      if (applied.relation !== "normal") tags.push(relationTag(applied.relation).trim());
 
       const tempAbsorb = Math.min(state.heroSimTemp, dmg);
       state.heroSimTemp = Math.max(0, state.heroSimTemp - tempAbsorb);
@@ -896,12 +1059,30 @@
         if (getShell()) getShell().renderHeaderAndChrome();
       }
 
-      playSfx("hit");
-      addFloater(state.heroPos.x, state.heroPos.y, `−${dmg}`, "#ff6b6b");
+      const activeConc = (prof && prof.spells && prof.spells.concentration) || null;
+      const concDC = dmg > 0 ? Math.min(30, Math.max(10, Math.floor(dmg / 2))) : 0;
+
+      playSfx(dmg === 0 ? "click" : "hit");
+      addFloater(state.heroPos.x, state.heroPos.y, dmg === 0 ? "IMUNE (0)" : `−${dmg}`, dmg === 0 ? "#94a3b8" : "#ff6b6b");
       pushLog(
-        `🎯 <strong>${esc(target.name)}</strong> usou ${esc(act.name)} (${atkTotal} vs CA ${heroCtx.ac})${tags.length ? ` [${tags.join(", ")}]` : ""} → <strong>${dmg} ${esc(act.dmgType || "")}</strong>!`,
+        `🎯 <strong>${esc(target.name)}</strong> usou ${esc(act.name)} (${atkTotal} vs CA ${heroCtx.ac})${tags.length ? ` [${esc(tags.join(", "))}]` : ""} → <strong>${dmg} ${esc(dmgType)}</strong>!` +
+        (activeConc && dmg > 0 ? ` • 🧠 <strong>Concentração (${esc(activeConc)}) CD ${concDC}</strong>` : ""),
         "log-warn"
       );
+
+      recordInDice({
+        label: `Arena: ${target.name} (${act.name}) → ${prof.character.name}`,
+        source: "Arena 2D",
+        expression: `1d20${fmtMod(atkBonus)}`,
+        total: atkTotal,
+        breakdown: `CA ${heroCtx.ac} • Dano ${dmg} ${dmgType}${applied.relation !== "normal" ? ` (${applied.relation})` : ""}`,
+        isCrit,
+        damageType: dmgType
+      });
+
+      if (activeConc && dmg > 0) {
+        toast(`🧠 <strong>Concentração (${esc(activeConc)}):</strong> faça TR CON <strong>CD ${concDC}</strong>!`, 4500);
+      }
     } else {
       playSfx("click");
       addFloater(state.heroPos.x, state.heroPos.y, "BLOQUEADO!", "#66d9ef");
@@ -914,6 +1095,7 @@
 
   function resetArenaCombat(heroCtx, target) {
     state.round = 1;
+    state.initiativeSummary = "";
     state.heroPos = { x: 2, y: 3 };
     state.enemyPos = { x: 8, y: 3 };
     state.heroMovedM = 0;
@@ -941,7 +1123,7 @@
           <h3>🧘 Círculo de Meditação &amp; Vínculo</h3>
           <p class="muted-note">Concentre sua energia para concluir Sintonização (1h), meditar em cristais psiônicos (10 min) ou inspecionar a integridade de uma Relíquia.</p>
           <canvas id="meditation-canvas" width="320" height="240" style="margin:0.65rem auto; display:block; border-radius:10px; border:2px solid var(--gold); background:#18101c; max-width:100%;"></canvas>
-          <div class="inline-controls wrap" style="justify-content:center;">
+          <div class="inline-controls wrap no-glossary" style="justify-content:center;">
             <button type="button" id="btn-med-toggle" class="btn ${state.meditationRunning ? "btn-wax" : "btn-arcane"} btn-sm">
               ${state.meditationRunning ? "⏸️ Pausar Respiração" : "✨ Iniciar Meditação Guiada"}
             </button>
@@ -955,7 +1137,7 @@
             <h3>⚒️ Inspeção &amp; Teste de Dureza</h3>
             <span class="badge badge-steel">CSPRNG</span>
           </div>
-          <label for="med-weapon-sel" class="mini-label" style="display:block; margin-bottom:0.5rem;">Equipamento em Foco:
+          <label for="med-weapon-sel" class="mini-label no-glossary" style="display:block; margin-bottom:0.5rem;">Equipamento em Foco:
             <select id="med-weapon-sel" name="meditationWeaponSelect" style="width:100%; margin-top:0.2rem;">
               ${heroCtx.weapons.map((w) => `<option value="${esc(w.id)}" ${activeWeapon && w.id === activeWeapon.id ? "selected" : ""}>${esc(w.name)} (Dureza ${esc(w.hardness)})</option>`).join("")}
             </select>
@@ -970,7 +1152,7 @@
                 <span class="badge badge-ink">Materiais: ${esc((activeWeapon.materials || []).join(", ") || "Padrão")}</span>
               </div>
             </div>
-            <div class="inline-controls wrap">
+            <div class="inline-controls wrap no-glossary">
               <button type="button" id="btn-med-hardness" class="btn btn-wax" style="flex:1;">🎲 Rolar Teste de Dureza (${esc(activeWeapon.hardness)})</button>
               <button type="button" id="btn-med-goto-relics" class="btn btn-gold btn-sm">✨ Abrir Relíquias</button>
             </div>` : ""}
@@ -1019,12 +1201,40 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. RENDER PRINCIPAL DA VISÃO ARENA 2D & MEDITAÇÃO (v4.3)
+     7. PONTE DIRETA DO BESTIÁRIO -> ARENA 2D (`openWithMonster`)
+     -------------------------------------------------------------------------- */
+  function openWithMonster(monsterId) {
+    const st = getStore();
+    const sh = getShell();
+    const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+    if (!prof || !prof.character) {
+      toast("⚠️ Selecione ou crie um personagem no Capítulo 0 antes de abrir a Arena 2D.");
+      return false;
+    }
+    state.mode = "arena";
+    state.selectedTargetId = monsterId || "dummy_treino";
+    const heroCtx = getHeroCombatContext(prof);
+    const targets = getAvailableTargets(prof);
+    const target = targets.find((t) => t.id === state.selectedTargetId) || targets[0];
+    resetArenaCombat(heroCtx, target);
+
+    if (sh && typeof sh.switchView === "function") {
+      sh.switchView("view-arena");
+    } else {
+      render(prof);
+    }
+    toast(`⚔️ <strong>${esc(target.name)}</strong> posicionado na Arena 2D!`);
+    return true;
+  }
+
+  /* --------------------------------------------------------------------------
+     8. RENDER PRINCIPAL DA VISÃO ARENA 2D & MEDITAÇÃO (v6.0)
      -------------------------------------------------------------------------- */
   function render(profOverride) {
     const root = global.document.getElementById("arena-root");
     const st = getStore();
     const sh = getShell();
+    const dmgApi = getDamage();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
     if (!root) return;
 
@@ -1054,9 +1264,12 @@
     const distM = getDistanceMeters();
     const avgDps = state.stats.attacks > 0 ? (state.stats.totalDmg / Math.max(1, state.round)).toFixed(1) : "0.0";
     const enemyBloodied = state.enemyHp > 0 && state.enemyHp <= Math.floor(state.enemyHpMax / 2);
+    const targetDef = dmgApi && typeof dmgApi.getMonsterDefenseSummary === "function"
+      ? dmgApi.getMonsterDefenseSummary(activeTarget)
+      : { resistances: [], immunities: [], vulnerabilities: [] };
 
     root.innerHTML = `
-      <div class="box-header">
+      <div class="box-header no-glossary">
         <div>
           <h2>🎯 Arena Tática 2D &amp; Meditação</h2>
           <div class="tag-list" style="margin-top:0.2rem;">
@@ -1067,9 +1280,12 @@
             ${heroCtx.climbSpeed > 0 ? `<span class="badge badge-ink">🧗 Escalada ${heroCtx.climbSpeed} m</span>` : ""}
             ${heroCtx.isBugbear ? `<span class="badge badge-gold">Membros Longos (+1,5 m)</span>` : ""}
             <span class="badge badge-ink">Rodada ${state.round} • Distância: ${distM.toFixed(1)} m</span>
+            ${state.initiativeSummary ? `<span class="badge badge-gold">${esc(state.initiativeSummary)}</span>` : ""}
           </div>
         </div>
         <div class="inline-controls wrap">
+          <button type="button" id="btn-ar-init" class="btn btn-emerald btn-sm" title="Rolar Iniciativa do Duelo (Herói vs Alvo)">⚡ Iniciativa</button>
+          <button type="button" id="btn-ar-dmgcalc" class="btn btn-wax btn-sm" title="Abrir Calculadora Inteligente de Dano para o Herói">🩸 Calc. Dano</button>
           <button type="button" id="btn-ar-brutal-manual" class="btn btn-gold btn-sm">💥 Crítico Brutal</button>
           <div class="segmented">
             <button type="button" class="seg-btn ${state.mode === "arena" ? "active" : ""}" id="btn-ar-mode-arena">⚔️ Arena 2D</button>
@@ -1085,7 +1301,7 @@
             <div style="overflow-x:auto; border:2px solid var(--gold); border-radius:8px; background:#1c1410;">
               <canvas id="arena-grid-canvas" style="display:block; cursor:crosshair;"></canvas>
             </div>
-            <div class="inline-controls wrap" style="margin-top:0.45rem; justify-content:space-between;">
+            <div class="inline-controls wrap no-glossary" style="margin-top:0.45rem; justify-content:space-between;">
               <span class="muted-note" style="font-size:0.78rem;">Clique em qualquer casa destacada para mover (movido: ${state.heroMovedM.toFixed(1)}/${heroCtx.speedM} m).</span>
               <div class="inline-controls">
                 <button type="button" id="btn-ar-next-turn" class="btn btn-gold btn-sm">⏭️ Turno do Alvo</button>
@@ -1093,15 +1309,18 @@
               </div>
             </div>
 
-            <div class="tag-list" style="margin-top:0.5rem;">
+            <div class="tag-list no-glossary" style="margin-top:0.5rem;">
               <span class="badge badge-ink">Ataques: ${state.stats.attacks} (${state.stats.hits} acertos • ${state.stats.glancing} raspões • ${state.stats.crits} críticos)</span>
               <span class="badge badge-wax">Dano Total: ${state.stats.totalDmg}</span>
               <span class="badge badge-gold">Maior Golpe: ${state.stats.maxHit} • Média/Rod.: ${avgDps}</span>
             </div>
 
-            ${(enemyBloodied || state.enemyConditions.length) ? `
+            ${(enemyBloodied || state.enemyConditions.length || targetDef.resistances.length || targetDef.immunities.length || targetDef.vulnerabilities.length) ? `
               <div class="tag-list" style="margin-top:0.4rem;">
                 ${enemyBloodied ? `<span class="badge badge-wax">🩸 Alvo Ensanguentado (${state.enemyHp}/${state.enemyHpMax})</span>` : ""}
+                ${targetDef.resistances.length ? `<span class="badge badge-emerald">🛡️ Alvo Resist.: ${esc(targetDef.resistances.join(", "))}</span>` : ""}
+                ${targetDef.immunities.length ? `<span class="badge badge-steel">⛔ Alvo Imune: ${esc(targetDef.immunities.join(", "))}</span>` : ""}
+                ${targetDef.vulnerabilities.length ? `<span class="badge badge-wax">⚠️ Alvo Vuln.: ${esc(targetDef.vulnerabilities.join(", "))}</span>` : ""}
                 ${state.enemyConditions.map((c) => `
                   <button type="button" class="badge badge-gold" style="cursor:pointer; border:none;" data-ar-rm-econd="${esc(c.id)}" title="Clique para remover condição do alvo">
                     ${esc(c.icon)} ${esc(c.name)} ✕
@@ -1111,7 +1330,7 @@
 
           <!-- DIREITA: CONTROLES TÁTICOS, REGRAS ADICIONAIS, ARMA, ALVO & LOG -->
           <div style="display:flex; flex-direction:column; gap:0.55rem;">
-            <div class="field-pair">
+            <div class="field-pair no-glossary">
               <label for="ar-weapon-sel">Arma / Ataque Real
                 <select id="ar-weapon-sel" name="arenaWeaponSelect">
                   ${heroCtx.weapons.map((w) => `<option value="${esc(w.id)}" ${activeWeapon && w.id === activeWeapon.id ? "selected" : ""}>${w.equipped ? "⚔️ " : ""}${esc(w.name)} (${fmtMod(w.atkBonus)} • ${w.rangeM} m)</option>`).join("")}
@@ -1125,11 +1344,11 @@
             </div>
 
             ${activeTarget.id === "dummy_treino" ? `
-              <label for="ar-dummy-ac" class="inline-field">CA do Boneco de Treino:
+              <label for="ar-dummy-ac" class="inline-field no-glossary">CA do Boneco de Treino:
                 <input type="number" id="ar-dummy-ac" name="arenaDummyAc" min="8" max="26" value="${state.dummyAc}" style="width:72px;">
               </label>` : ""}
 
-            <div class="tactical-checks">
+            <div class="tactical-checks no-glossary">
               <div class="segmented">
                 <button type="button" class="seg-btn ${state.rollMode === "normal" ? "active" : ""}" data-ar-rm="normal">Normal</button>
                 <button type="button" class="seg-btn ${state.rollMode === "adv" ? "active" : ""}" data-ar-rm="adv">Vant.</button>
@@ -1162,14 +1381,27 @@
               ⚔️ Atacar ${esc(activeTarget.name)} com ${esc(activeWeapon ? activeWeapon.name : "Arma")} (${fmtMod(activeWeapon ? activeWeapon.atkBonus : 0)})
             </button>
 
-            <div class="combat-log" style="max-height:195px;">
+            <div class="combat-log no-glossary" style="max-height:195px;">
               ${state.logs.length
                 ? state.logs.map((l) => `<div class="log-entry ${l.cls}"><small class="muted-note">[R${l.r}]</small> ${l.html}</div>`).join("")
-                : `<div class="muted-note">Clique no grid para posicionar seu herói e pressione <strong>⚔️ Atacar</strong> para testar suas armas reais!</div>`}
+                : `<div class="muted-note">Clique no grid para posicionar seu herói e pressione <strong>⚔️ Atacar</strong> para testar suas armas reais (com Resistências/Imunidades aplicadas automaticamente)!</div>`}
             </div>
           </div>
         </div>`}
     `;
+
+    root.querySelector("#btn-ar-init").onclick = () => {
+      rollDuelInitiative(prof, heroCtx, activeTarget);
+      render(prof);
+    };
+
+    root.querySelector("#btn-ar-dmgcalc").onclick = () => {
+      if (dmgApi && typeof dmgApi.openDamageCalculatorModal === "function") {
+        dmgApi.openDamageCalculatorModal(prof, { onApplied: () => render(prof) });
+      } else {
+        toast("⚠️ Calculadora de Dano não carregada.");
+      }
+    };
 
     root.querySelector("#btn-ar-brutal-manual").onclick = () => {
       openArenaBrutalCritModal(activeWeapon ? activeWeapon.dmgType : "cortante", activeWeapon ? activeWeapon.name : "", prof, activeTarget);
@@ -1227,12 +1459,20 @@
           const res = (matApi && typeof matApi.rollHardnessDie === "function")
             ? matApi.rollHardnessDie(activeWeapon.hardness)
             : { immune: false, die: activeWeapon.hardness, roll: rollDie(6), failedLow: false };
+          recordInDice({
+            label: `Teste de Dureza: ${activeWeapon.name}`,
+            source: "Meditação",
+            expression: res.immune ? "∞" : `1${res.die}`,
+            total: res.immune ? "Indestrutível" : res.roll,
+            breakdown: res.immune ? "Imune a desgaste" : (res.failedLow ? "Sofreu −1 de Desgaste!" : "Equipamento intacto")
+          });
           playSfx(res.failedLow ? "jam" : "anvil");
           toast(res.immune
             ? `✨ <strong>${esc(activeWeapon.name)}</strong> é INDESTRUTÍVEL (∞)!`
             : `🎲 Dureza (${res.die}): tirou <strong>${res.roll}</strong>${res.failedLow ? " — ⚠️ Sofreu −1 de Desgaste!" : " — ✅ Intacto!"}`);
         };
       }
+      enhanceScope(root);
       return;
     }
 
@@ -1271,6 +1511,7 @@
       state.enemyBloodiedRound = null;
       state.enemyConditions = [];
       state.floaters = [];
+      state.initiativeSummary = "";
       playSfx("click");
       render(prof);
     };
@@ -1316,6 +1557,8 @@
       playSfx("click");
       render(prof);
     };
+
+    enhanceScope(root);
   }
 
   function init(shell) {
@@ -1326,6 +1569,7 @@
 
   global.LIVRO_ALMA_ARENA = {
     init,
-    render
+    render,
+    openWithMonster
   };
 })(window);

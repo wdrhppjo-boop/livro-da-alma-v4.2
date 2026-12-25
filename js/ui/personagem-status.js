@@ -1,9 +1,12 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 3, ENTREGA 3.1: FICHA — STATUS & COMBATE
+   LIVRO DA ALMA v6.0 — LOTE 2, ENTREGA 2.3: STATUS, MODO COMBATE & CALC. DANO
    Arquivo: js/ui/personagem-status.js
+   Exportação Global: window.LIVRO_ALMA_STATUS
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/damage-engine.js (LIVRO_ALMA_DAMAGE)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
@@ -14,25 +17,13 @@
      - data/oficina/modificacoes.js (GRIMORIO_MODS)
      - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
      - data/codex/regras-adicionais.js (LIVRO_ALMA_REGRAS_ADICIONAIS)
-   Novidades & Correções v4.3:
-     - Sincronização total dos vitais entre campos raiz e `ch.vitals`
-     - Padronização da perícia `adestrar_animais` (compatível com origens/espécies)
-     - Automação visual e mecânica das 40 Espécies:
-         * Modos de deslocamento: Caminhada, Voo (com alerta de bloqueio por
-           Armadura Média/Pesada), Natação e Escalada
-         * Toggles interativos contextuais: Casco Defensivo (Tortuga +4 CA / 0 m),
-           Morfismo (Morfos +1 CA ou +3 m), Agilidade Felina (Tabaxi ×2 desl.)
-           e Posturas do Lutador
-         * Armas naturais raciais (Garras, Cascos, Chifres, Mordida, Aríete,
-           Presas) integradas ao Ataque Desarmado + Monge/Lutador/Talentos
-         * Iniciativa unificada via `prereq.computeInitiative()` (incl. Laparlonj)
-         * Pools de recursos unificados: Classe + Espécie + Talentos + Títulos
-     - Regras Adicionais da Campanha:
-         * Alerta de 50% PV (Ensanguentado / Vulnerável)
-         * 11 Condições Humanoides Opcionais (quando ativas na campanha),
-           com recálculo imediato de deslocamento (Manco / Perna Inutilizada)
-         * Modal & Rolador rápido de Críticos Brutais (5 Neutros + 13 Tabelas d100)
-           quando habilitado pelo Mestre (ou automático ao tirar Crítico!)
+   Novidades v6.0 (Lote 2):
+     - Modo Combate Compacto (Tela de Turno vertical alternável na ficha e pela
+       barra inferior mobile) com Economia de Turno e Espaços de Magia rápidos
+     - Botões táteis −5 / −1 / +1 / +5 para PV sem abrir teclado no celular
+     - Integração nativa com a Calculadora Inteligente de Dano (damage-engine.js)
+       e histórico auditável da Central de Rolagens 5.5e (dice-engine.js)
+     - Preserva 100% da automação das 40 Espécies, Maestrias e Condições v4.3+
    ============================================================================ */
 
 (function (global) {
@@ -45,24 +36,24 @@
   };
 
   const DEFAULT_SKILLS = [
-    { id: "acrobacia",       name: "Acrobacia",        attr: "DES" },
-    { id: "adestrar_animais",name: "Adestrar Animais", attr: "SAB" },
-    { id: "arcanismo",       name: "Arcanismo",        attr: "INT" },
-    { id: "atletismo",       name: "Atletismo",        attr: "FOR" },
-    { id: "atuacao",         name: "Atuação",          attr: "CAR" },
-    { id: "enganacao",       name: "Enganação",        attr: "CAR" },
-    { id: "furtividade",     name: "Furtividade",      attr: "DES" },
-    { id: "historia",        name: "História",         attr: "INT" },
-    { id: "intimidacao",     name: "Intimidação",      attr: "CAR" },
-    { id: "intuicao",        name: "Intuição",         attr: "SAB" },
-    { id: "investigacao",    name: "Investigação",     attr: "INT" },
-    { id: "medicina",        name: "Medicina",         attr: "SAB" },
-    { id: "natureza",        name: "Natureza",         attr: "INT" },
-    { id: "percepcao",       name: "Percepção",        attr: "SAB" },
-    { id: "persuasao",       name: "Persuasão",        attr: "CAR" },
-    { id: "prestidigitacao", name: "Prestidigitação",  attr: "DES" },
-    { id: "religiao",        name: "Religião",         attr: "INT" },
-    { id: "sobrevivencia",   name: "Sobrevivência",    attr: "SAB" }
+    { id: "acrobacia",        name: "Acrobacia",        attr: "DES" },
+    { id: "adestrar_animais", name: "Adestrar Animais", attr: "SAB" },
+    { id: "arcanismo",        name: "Arcanismo",        attr: "INT" },
+    { id: "atletismo",        name: "Atletismo",        attr: "FOR" },
+    { id: "atuacao",          name: "Atuação",          attr: "CAR" },
+    { id: "enganacao",        name: "Enganação",        attr: "CAR" },
+    { id: "furtividade",      name: "Furtividade",      attr: "DES" },
+    { id: "historia",         name: "História",         attr: "INT" },
+    { id: "intimidacao",      name: "Intimidação",      attr: "CAR" },
+    { id: "intuicao",         name: "Intuição",         attr: "SAB" },
+    { id: "investigacao",     name: "Investigação",     attr: "INT" },
+    { id: "medicina",         name: "Medicina",         attr: "SAB" },
+    { id: "natureza",         name: "Natureza",         attr: "INT" },
+    { id: "percepcao",        name: "Percepção",        attr: "SAB" },
+    { id: "persuasao",        name: "Persuasão",        attr: "CAR" },
+    { id: "prestidigitacao",  name: "Prestidigitação",  attr: "DES" },
+    { id: "religiao",         name: "Religião",         attr: "INT" },
+    { id: "sobrevivencia",    name: "Sobrevivência",    attr: "SAB" }
   ];
 
   const CONDITIONS_55E = [
@@ -82,14 +73,35 @@
     { id: "surdo",        name: "Surdo",        hint: "Falha automaticamente em testes que dependam de audição." }
   ];
 
+  const FULL_SLOTS_TABLE = [
+    [],
+    [2,0,0,0,0,0,0,0,0], [3,0,0,0,0,0,0,0,0], [4,2,0,0,0,0,0,0,0], [4,3,0,0,0,0,0,0,0],
+    [4,3,2,0,0,0,0,0,0], [4,3,3,0,0,0,0,0,0], [4,3,3,1,0,0,0,0,0], [4,3,3,2,0,0,0,0,0],
+    [4,3,3,3,1,0,0,0,0], [4,3,3,3,2,0,0,0,0], [4,3,3,3,2,1,0,0,0], [4,3,3,3,2,1,0,0,0],
+    [4,3,3,3,2,1,1,0,0], [4,3,3,3,2,1,1,0,0], [4,3,3,3,2,1,1,1,0], [4,3,3,3,2,1,1,1,0],
+    [4,3,3,3,2,1,1,1,1], [4,3,3,3,3,1,1,1,1], [4,3,3,3,3,2,1,1,1], [4,3,3,3,3,2,2,1,1]
+  ];
+
+  const PACT_SLOTS_TABLE = [
+    { slots: 0, circle: 1 },
+    { slots: 1, circle: 1 }, { slots: 2, circle: 1 }, { slots: 2, circle: 2 }, { slots: 2, circle: 2 },
+    { slots: 2, circle: 3 }, { slots: 2, circle: 3 }, { slots: 2, circle: 4 }, { slots: 2, circle: 4 },
+    { slots: 2, circle: 5 }, { slots: 2, circle: 5 }, { slots: 3, circle: 5 }, { slots: 3, circle: 5 },
+    { slots: 3, circle: 5 }, { slots: 3, circle: 5 }, { slots: 3, circle: 5 }, { slots: 3, circle: 5 },
+    { slots: 4, circle: 5 }, { slots: 4, circle: 5 }, { slots: 4, circle: 5 }, { slots: 4, circle: 5 }
+  ];
+
   let rollMode = "normal"; // normal | adv | dis
   const rollLogs = [];
+  let compactModeFallback = false;
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS & UTILITÁRIOS CSPRNG
+     1. ACESSORES SEGUROS, MODO COMBATE & UTILITÁRIOS CSPRNG
      -------------------------------------------------------------------------- */
   function getStore()      { return global.LIVRO_ALMA_STORE || null; }
   function getPrereq()     { return global.LIVRO_ALMA_PREREQ || null; }
+  function getDice()       { return global.LIVRO_ALMA_DICE || null; }
+  function getDamage()     { return global.LIVRO_ALMA_DAMAGE || null; }
   function getShell()      { return global.LIVRO_ALMA_SHELL || null; }
   function getClasses()    { return global.LIVRO_ALMA_CLASSES || null; }
   function getSpecies()    { return global.LIVRO_ALMA_ESPECIES || null; }
@@ -99,6 +111,25 @@
   function getMods()       { return global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null; }
   function getTitles()     { return global.LIVRO_ALMA_TITULOS || null; }
   function getExtraRules() { return global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.LIVRO_ALMA_REGRAS_CAMPANHA || null; }
+
+  function isCombatCompactMode() {
+    const st = getStore();
+    if (st && typeof st.getUiPrefs === "function") {
+      return Boolean(st.getUiPrefs().combatCompactMode);
+    }
+    return compactModeFallback;
+  }
+
+  function setCombatCompactMode(enabled, opts) {
+    const next = Boolean(enabled);
+    compactModeFallback = next;
+    const st = getStore();
+    if (st && typeof st.setUiPref === "function") {
+      st.setUiPref("combatCompactMode", next);
+    }
+    if (!(opts && opts.silent)) playSfx("click");
+    return next;
+  }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -180,6 +211,13 @@
     if (rollLogs.length > 35) rollLogs.length = 35;
   }
 
+  function recordInCentralDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
   function normalizeSkillId(sid) {
     const k = norm(sid);
     if (k === "adestrar" || k === "lidar_com_animais") return "adestrar_animais";
@@ -187,9 +225,15 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. MODAL DE CRÍTICOS BRUTAIS (5 NEUTROS + 13 TABELAS d100)
+     2. MODAL DE CRÍTICOS BRUTAIS (DELEGA À CENTRAL 5.5e COM FALLBACK NATIVO)
      -------------------------------------------------------------------------- */
   function openBrutalCritModal(defaultDmgType, attackLabel) {
+    const dice = getDice();
+    if (dice && typeof dice.openBrutalCritModal === "function") {
+      dice.openBrutalCritModal(defaultDmgType || "cortante", attackLabel || "");
+      return;
+    }
+
     const sh = getShell();
     const extra = getExtraRules();
     if (!sh || !extra || typeof extra.rollBrutalCrit !== "function") {
@@ -276,7 +320,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. CÁLCULOS REATIVOS (ATRIBUTOS, CA, DESLOCAMENTO, ARMAS & RECURSOS)
+     3. CÁLCULOS REATIVOS (ATRIBUTOS, CA, DESLOCAMENTO, SLOTS, ARMAS & RECURSOS)
      -------------------------------------------------------------------------- */
   function getClassLevel(prof, classId) {
     const list = (prof && prof.character && Array.isArray(prof.character.classes)) ? prof.character.classes : [];
@@ -312,7 +356,7 @@
       meleeAtkBonus: 0, unarmedDmgBonus: 0, slashingAtkBonus: 0, slashingThunderBonus: 0,
       weaponCritRange: 20, passivePercepBonus: 0, doubleBaseSpeciesSpeed: false,
       climbSpeedEqualWalk: false, flySpeedAddWalk: false, skillBonus: {}, expertiseSkills: [],
-      resourcePools: []
+      resourcePools: [], extraSlotPerUnlockedCircle: 0
     };
   }
 
@@ -353,6 +397,63 @@
       }
     }
     return { total: 9, climb: 0, fly: 0, swim: 0, flyBlocked: false, breakdown: "Base 9 m" };
+  }
+
+  function ensureSpellsSync(prof) {
+    if (!prof.spells || typeof prof.spells !== "object") prof.spells = {};
+    const sp = prof.spells;
+    if (!sp.slotsSpent || typeof sp.slotsSpent !== "object") sp.slotsSpent = {};
+    if (!Array.isArray(sp.slotsUsed) || sp.slotsUsed.length !== 9) sp.slotsUsed = [0,0,0,0,0,0,0,0,0];
+    for (let c = 1; c <= 9; c++) {
+      if (sp.slotsSpent[c] == null && Number(sp.slotsUsed[c - 1]) > 0) {
+        sp.slotsSpent[c] = Number(sp.slotsUsed[c - 1]) || 0;
+      }
+    }
+    if (sp.pactSpent == null && Number(sp.pactSlotsUsed) > 0) sp.pactSpent = Number(sp.pactSlotsUsed) || 0;
+    return sp;
+  }
+
+  function syncSpellSlotsBack(prof) {
+    const sp = ensureSpellsSync(prof);
+    for (let c = 1; c <= 9; c++) {
+      sp.slotsUsed[c - 1] = Math.max(0, Number(sp.slotsSpent[c]) || 0);
+    }
+    sp.pactSlotsUsed = Math.max(0, Number(sp.pactSpent) || 0);
+  }
+
+  function computeQuickSpellSlots(prof, titleBon) {
+    const clsApi = getClasses();
+    const list = (prof && prof.character && Array.isArray(prof.character.classes)) ? prof.character.classes : [];
+    let effFullLvl = 0;
+    let pactLvl = 0;
+
+    list.forEach((entry) => {
+      if (!entry || (Number(entry.level) || 0) <= 0) return;
+      const def = clsApi && clsApi.getClassById ? clsApi.getClassById(entry.classId) : null;
+      if (!def) return;
+      const cType = def.casterType || "none";
+      const subNorm = norm(entry.subclass);
+      const isThirdSub = cType === "none" && Number(entry.level) >= 3 && (
+        subNorm.includes("cavaleiro arcano") || subNorm.includes("cavaleiro mistico") || subNorm.includes("trapaceiro arcano")
+      );
+      const resolved = isThirdSub ? "third" : cType;
+      if (resolved === "full") effFullLvl += Number(entry.level) || 0;
+      else if (resolved === "half") effFullLvl += Math.ceil((Number(entry.level) || 0) / 2);
+      else if (resolved === "third") effFullLvl += Math.floor((Number(entry.level) || 0) / 3);
+      else if (resolved === "pact") pactLvl += Number(entry.level) || 0;
+    });
+
+    const cappedFull = Math.min(20, effFullLvl);
+    const standard = cappedFull > 0 ? FULL_SLOTS_TABLE[cappedFull].slice() : [0,0,0,0,0,0,0,0,0];
+    const extraPerCircle = (titleBon && titleBon.extraSlotPerUnlockedCircle) || 0;
+    if (extraPerCircle > 0) {
+      for (let i = 0; i < standard.length; i++) {
+        if (standard[i] > 0) standard[i] += extraPerCircle;
+      }
+    }
+    const pact = pactLvl > 0 ? PACT_SLOTS_TABLE[Math.min(20, pactLvl)] : { slots: 0, circle: 1 };
+    const hasAny = standard.some((n) => n > 0) || pact.slots > 0;
+    return { standard, pact, hasAny };
   }
 
   function buildAttackEntries(prof, finals, bp, titleBon) {
@@ -466,7 +567,6 @@
       });
     });
 
-    // Ataque Desarmado + Arma Natural Racial (40 Espécies!) + Monge / Lutador / Talentos
     const monkLvl = getClassLevel(prof, "monge");
     const lutLvl  = getClassLevel(prof, "lutador");
     const martialLvl = Math.max(monkLvl, lutLvl);
@@ -530,7 +630,6 @@
       pools.push({ id, name, max: m, rest: rest || "Longo", desc: desc || "" });
     };
 
-    // 1. Recursos de Classe
     classes.forEach((c) => {
       if (!c) return;
       const lvl = Math.max(1, Number(c.level) || 1);
@@ -552,14 +651,12 @@
       if (id === "martir")     addPool("res_sangue_martir", "🩸 Dados de Sacrifício", Math.max(2, lvl), "Longo");
     });
 
-    // 2. Recursos das 40 Espécies (Passo Feérico, Passo Oculto, Morfismo, Salto de Coelho, etc.)
     if (spApi && typeof spApi.getResourcePools === "function") {
       spApi.getResourcePools(ch.speciesId, ch.subraceId, totalLvl, bp).forEach((rp) => {
         addPool(`sp_${rp.id}`, `🧬 ${rp.name}`, rp.max, rp.rest === "short" ? "Curto" : "Longo", rp.desc);
       });
     }
 
-    // 3. Recursos de Talentos (Sortudo, Sangue de Arena, Desafio Heroico, etc.)
     if (featApi && typeof featApi.getFeatMechanicalBonuses === "function") {
       const fm = featApi.getFeatMechanicalBonuses(prof);
       (fm.extraPools || []).forEach((rp) => {
@@ -568,7 +665,6 @@
       });
     }
 
-    // 4. Recursos de Títulos
     (titleBon.resourcePools || []).forEach((rp) => {
       const m = rp.max === "BP" ? bp : (rp.max === "HALF_BP" ? Math.max(1, Math.floor(bp / 2)) : Number(rp.max) || 1);
       addPool(rp.id, `👑 ${rp.name}`, m, rp.rest === "short" ? "Curto" : "Longo");
@@ -578,85 +674,708 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DA SUB-ABA STATUS & COMBATE (v4.3)
+     4. AÇÕES COMPARTILHADAS (MODO COMBATE COMPACTO & FICHA COMPLETA)
      -------------------------------------------------------------------------- */
-  function render(prof, container) {
-    const st = getStore();
-    const sh = getShell();
-    const prereq = getPrereq();
-    const clsApi = getClasses();
-    const spApi = getSpecies();
-    const extraRules = getExtraRules();
-    if (!prof || !prof.character || !container || !st) return;
-
-    st.syncCharacterCompatibility(prof);
+  function applyQuickHpChange(prof, delta, refresh) {
     const ch = prof.character;
-    if (!ch.vitals.deathSaves) ch.vitals.deathSaves = { ok: 0, fail: 0 };
-    if (!Array.isArray(ch.conditions)) ch.conditions = [];
-    if (!Array.isArray(ch.humanoidConditions)) ch.humanoidConditions = [];
-    if (!ch.resourceSpent || typeof ch.resourceSpent !== "object") ch.resourceSpent = {};
-    if (!ch.classState || typeof ch.classState !== "object") ch.classState = {};
-
     const vit = ch.vitals;
-    const totalLvl = getTotalLevel(prof);
-    const bp = st.getBP(totalLvl);
-    const finals = getEffectiveAttrs(prof);
-    const titleBon = getTitleBonuses(prof);
-    const acInfo = computeReactiveAC(prof, finals, titleBon);
-    const spdInfo = computeReactiveSpeed(prof, titleBon);
-    const initInfo = prereq && typeof prereq.computeInitiative === "function"
-      ? prereq.computeInitiative(prof)
-      : { total: getMod(finals.DES), breakdown: `DES ${fmtMod(getMod(finals.DES))}` };
-
-    const exh = Math.max(0, Math.min(6, Number(ch.exhaustion) || 0));
-    const exhPen = exh * -2;
-
     const hpMax = Math.max(1, Number(ch.hpMax) || 10);
     const hpCur = Math.max(0, Math.min(hpMax, Number(ch.hpCurrent) || 0));
     const hpTemp = Math.max(0, Number(ch.hpTemp) || 0);
-    const isBloodied = hpCur > 0 && hpCur <= Math.floor(hpMax / 2);
 
-    const optHumConds = st.isRuleEnabled("optCondicoesHumanoides");
-    const optBrutalCrits = st.isRuleEnabled("optCriticosBrutais");
-    const humCondsDb = (extraRules && Array.isArray(extraRules.HUMANOID_CONDITIONS)) ? extraRules.HUMANOID_CONDITIONS : [];
+    if (delta < 0) {
+      const rawDmg = Math.abs(delta);
+      let dmg = rawDmg;
+      const absorb = Math.min(hpTemp, dmg);
+      ch.hpTemp = Math.max(0, hpTemp - absorb);
+      dmg -= absorb;
+      ch.hpCurrent = Math.max(0, hpCur - dmg);
+      vit.hpTemp = ch.hpTemp;
+      vit.hpCurrent = ch.hpCurrent;
+      playSfx("hit");
+      const concSpell = prof.spells && prof.spells.concentration;
+      const concDc = rawDmg > 0 ? Math.min(30, Math.max(10, Math.floor(rawDmg / 2))) : 0;
+      pushLog(
+        `🩸 Sofreu <strong>${rawDmg} de dano</strong>${absorb ? ` (${absorb} absorvido por PV Temp)` : ""} → PV: ${ch.hpCurrent}/${hpMax}` +
+        (concSpell && ch.hpCurrent > 0 ? ` • 🧠 Concentração (${esc(concSpell)}) CD ${concDc}` : ""),
+        "log-warn"
+      );
+      if (concSpell && ch.hpCurrent > 0) {
+        toast(`🧠 <strong>Concentração (${esc(concSpell)}):</strong> faça TR CON <strong>CD ${concDc}</strong>!`, 4500);
+      }
+    } else if (delta > 0) {
+      ch.hpCurrent = Math.min(hpMax, hpCur + delta);
+      vit.hpCurrent = ch.hpCurrent;
+      if (ch.hpCurrent > 0) vit.deathSaves = { ok: 0, fail: 0 };
+      playSfx("heal");
+      pushLog(`💚 Recuperou <strong>+${delta} PV</strong> → PV: ${ch.hpCurrent}/${hpMax}`, "log-hit");
+    }
+    refresh();
+  }
 
-    const spObj = spApi && spApi.getById ? spApi.getById(ch.speciesId) : null;
-    const spId = norm(ch.speciesId);
-    const creatureType = titleBon.creatureTypeOverride || (spObj && spObj.creatureType) || "Humanoide";
-    const darkvision = spApi && typeof spApi.getEffectiveDarkvision === "function"
-      ? spApi.getEffectiveDarkvision(ch.speciesId, ch.subraceId)
-      : 0;
-    const resistances = spApi && typeof spApi.getResistances === "function"
-      ? spApi.getResistances(ch.speciesId, ch.subraceId)
-      : [];
+  function executeAttackRoll(prof, atk, exhPen, optBrutalCrits, redraw) {
+    if (!atk) return;
+    const r = rollD20WithMode(rollMode);
+    const isCrit = r.chosen >= atk.critMin;
+    const isFumble = r.chosen === 1;
+    const atkTotal = r.chosen + atk.atkBonus + exhPen;
 
-    // Salvaguardas proficientes
-    const firstClassDef = (clsApi && ch.classes && ch.classes[0]) ? clsApi.getClassById(ch.classes[0].classId) : null;
-    const saveProfs = (Array.isArray(ch.saveProfs) && ch.saveProfs.length)
-      ? ch.saveProfs
-      : ((firstClassDef && Array.isArray(firstClassDef.saves)) ? firstClassDef.saves : []);
+    const baseRoll = rollDiceExpression(atk.dmgDie, isCrit);
+    let dmgTotal = Math.max(1, baseRoll.total + atk.dmgBonus);
+    const extraBreakdown = [];
 
-    // Perícias normalizadas (fix `adestrar` -> `adestrar_animais`)
-    const skillsDb = DEFAULT_SKILLS;
-    const skillProfs = new Set((ch.skillProfs || []).map(normalizeSkillId));
-    const expSet = new Set([].concat(ch.expertiseSkills || [], titleBon.expertiseSkills || []).map(normalizeSkillId));
-    const hasJackOfAllTrades = getClassLevel(prof, "bardo") >= 2;
+    atk.extraDice.forEach((ed) => {
+      const er = rollDiceExpression(ed.dice, isCrit);
+      dmgTotal += er.total;
+      extraBreakdown.push(`+${er.total} ${ed.type}`);
+    });
+    atk.flatElemental.forEach((fl) => {
+      dmgTotal += Number(fl.amount) || 0;
+      extraBreakdown.push(`+${fl.amount} ${fl.type}`);
+    });
 
-    const percepAttr = getMod(finals.SAB);
-    const percepBonus = percepAttr + (expSet.has("percepcao") ? bp * 2 : (skillProfs.has("percepcao") ? bp : (hasJackOfAllTrades ? Math.floor(bp / 2) : 0))) + ((titleBon.skillBonus && titleBon.skillBonus.percepcao) || 0);
-    const passivePercep = 10 + percepBonus + (titleBon.passivePercepBonus || 0);
+    playSfx(isCrit ? "crit" : (isFumble ? "jam" : "hit"));
+    const tag = isCrit ? "🌟 CRÍTICO! " : (isFumble ? "💥 1 NATURAL! " : "");
+    const dmgSummary = `${baseRoll.diceText}=${baseRoll.total}${fmtMod(atk.dmgBonus)} ${atk.dmgType} ${extraBreakdown.join(" ")}`.trim();
 
-    const attacks = buildAttackEntries(prof, finals, bp, titleBon);
-    const resourcePools = collectResourcePools(prof, bp, finals, titleBon);
+    pushLog(
+      `⚔️ ${tag}<strong>${esc(atk.name)}:</strong> Acerto <strong>${atkTotal}</strong> (d20=${r.rolls.join("/")}) • Dano <strong>${dmgTotal}</strong> [${esc(dmgSummary)}]`,
+      isCrit ? "log-hit" : (isFumble ? "log-warn" : "")
+    );
 
-    // Controles táticos rápidos por espécie / classe
-    const hasTortuga = spId === "tortuga";
-    const hasMorfos = spId === "morfos";
-    const hasTabaxi = spId === "tabaxi";
-    const hasLutador = getClassLevel(prof, "lutador") >= 1;
-    const showQuickToggles = hasTortuga || hasMorfos || hasTabaxi || hasLutador;
+    recordInCentralDice({
+      label: `Ataque: ${atk.name}`,
+      source: prof.character.name || "Ficha",
+      expression: `1d20${fmtMod(atk.atkBonus + exhPen)}`,
+      total: atkTotal,
+      breakdown: `d20[${r.rolls.join("/")}] • Dano ${dmgTotal} (${dmgSummary})`,
+      mode: rollMode,
+      isCrit,
+      isFumble,
+      damageType: atk.dmgType
+    });
+
+    toast(`⚔️ ${esc(atk.name)}: Acerto <strong>${atkTotal}</strong> • Dano <strong>${dmgTotal}</strong>`);
+    redraw();
+
+    if (isCrit && optBrutalCrits) {
+      openBrutalCritModal(atk.dmgType, atk.name);
+    }
+  }
+
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
+  /* --------------------------------------------------------------------------
+     5. MODO COMBATE COMPACTO (TELA DE TURNO VERTICAL — ITEM 12 + ITEM 21)
+     -------------------------------------------------------------------------- */
+  function renderModeToggleBarHtml(optBrutalCrits, isCompact) {
+    return `
+      <div class="combat-mode-bar no-glossary">
+        <div class="segmented">
+          <button type="button" class="seg-btn ${!isCompact ? "active" : ""}" data-st-compact="0">🛡️ Ficha Completa</button>
+          <button type="button" class="seg-btn ${isCompact ? "active" : ""}" data-st-compact="1">⚔️ Modo Combate</button>
+        </div>
+        <div class="inline-controls wrap">
+          <button type="button" id="btn-st-open-dmgcalc" class="btn btn-wax btn-sm">🩸 Calc. Dano</button>
+          ${optBrutalCrits ? `<button type="button" id="btn-st-brutal-crit-top" class="btn btn-gold btn-sm">💥 Crítico</button>` : ""}
+          <button type="button" id="btn-st-open-dice" class="btn btn-emerald btn-sm">🎲 Dados</button>
+        </div>
+      </div>`;
+  }
+
+  function renderCombatCompactView(prof, container, ctx) {
+    const {
+      st, sh, ch, vit, bp, finals, acInfo, spdInfo, initInfo, exh, exhPen,
+      hpMax, hpCur, hpTemp, isBloodied, optHumConds, optBrutalCrits, humCondsDb,
+      defSummary, attacks, resourcePools, slotsInfo, spState,
+      hasTortuga, hasMorfos, hasTabaxi, hasLutador, showQuickToggles,
+      refresh, redraw
+    } = ctx;
+
+    const hpPct = Math.max(0, Math.min(100, Math.round((hpCur / hpMax) * 100)));
+    const hpBarCls = hpCur === 0 ? "zero" : (isBloodied ? "bloodied" : "");
+    const te = ch.turnEconomy || (ch.turnEconomy = { action: false, bonus: false, reaction: false, moveUsed: 0 });
+    const activeConc = (spState && spState.concentration) || null;
+    const totalActiveConds = ch.conditions.length + (optHumConds ? ch.humanoidConditions.length : 0);
 
     container.innerHTML = `
+      ${renderModeToggleBarHtml(optBrutalCrits, true)}
+
+      <div class="combat-compact-stack">
+        <!-- 1. VITAIS RÁPIDOS + BARRA DE PV + PASSO TÁTIL ±1 / ±5 -->
+        <div class="parchment-box">
+          <div class="combat-vitals-strip">
+            <div class="combat-vital-tile ${hpCur === 0 || isBloodied ? "danger" : ""}">
+              <span class="cv-label">❤️ PV</span>
+              <span class="cv-val">${hpCur}/${hpMax}${hpTemp > 0 ? `<small style="font-size:0.72rem; color:var(--gold-dark);"> +${hpTemp}</small>` : ""}</span>
+            </div>
+            <div class="combat-vital-tile" title="${esc(acInfo.breakdown)}">
+              <span class="cv-label">🛡️ CA</span>
+              <span class="cv-val">${acInfo.total}</span>
+            </div>
+            <div class="combat-vital-tile" title="${esc(spdInfo.breakdown)}">
+              <span class="cv-label">🧭 Desl.</span>
+              <span class="cv-val">${spdInfo.total} m</span>
+            </div>
+            <button type="button" id="btn-cc-init" class="combat-vital-tile clickable" title="${esc(initInfo.breakdown)}">
+              <span class="cv-label">🎲 Iniciativa</span>
+              <span class="cv-val">${fmtMod(initInfo.total + exhPen)}</span>
+            </button>
+          </div>
+
+          <div class="combat-hp-bar-track">
+            <div class="combat-hp-bar-fill ${hpBarCls}" style="width:${hpPct}%;"></div>
+          </div>
+
+          <div class="combat-quick-stepper">
+            <button type="button" class="btn btn-wax" data-hp-step="-5">−5</button>
+            <button type="button" class="btn btn-wax" data-hp-step="-1">−1</button>
+            <button type="button" class="btn btn-emerald" data-hp-step="1">+1</button>
+            <button type="button" class="btn btn-emerald" data-hp-step="5">+5</button>
+          </div>
+
+          <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.45rem;">
+            <div class="inline-controls wrap">
+              <button type="button" id="btn-cc-dmgcalc" class="btn btn-wax btn-sm">🩸 Calc. Dano (Resist.)</button>
+              <button type="button" id="btn-cc-temp-add" class="btn btn-gold btn-sm">+5 Temp</button>
+              <button type="button" id="btn-cc-insp" class="btn btn-sm ${ch.inspiration ? "btn-gold" : "btn-ink"}">${ch.inspiration ? "⭐ Insp. ON" : "☆ Insp."}</button>
+            </div>
+            <div class="tag-list">
+              ${spdInfo.fly > 0 ? `<span class="badge badge-arcane">🦅 ${spdInfo.fly} m</span>` : ""}
+              ${spdInfo.swim > 0 ? `<span class="badge badge-steel">🌊 ${spdInfo.swim} m</span>` : ""}
+              ${exh > 0 ? `<span class="badge badge-wax">🥵 Exaustão ${exh} (${exhPen})</span>` : ""}
+              ${isBloodied ? `<span class="badge badge-wax">🩸 ≤50%</span>` : ""}
+            </div>
+          </div>
+
+          ${(defSummary.resistances.length || defSummary.immunities.length || defSummary.vulnerabilities.length) ? `
+            <div class="tag-list" style="margin-top:0.4rem; padding-top:0.35rem; border-top:1px dashed var(--border);">
+              ${defSummary.resistances.length ? `<span class="badge badge-emerald">🛡️ Resist.: ${esc(defSummary.resistances.join(", "))}</span>` : ""}
+              ${defSummary.immunities.length ? `<span class="badge badge-steel">⛔ Imune: ${esc(defSummary.immunities.join(", "))}</span>` : ""}
+              ${defSummary.vulnerabilities.length ? `<span class="badge badge-wax">⚠️ Vuln.: ${esc(defSummary.vulnerabilities.join(", "))}</span>` : ""}
+            </div>` : ""}
+
+          ${hpCur === 0 ? `
+            <div class="feature-card" style="margin-top:0.5rem; border-left-color:var(--wax); background:rgba(143,29,36,0.12);">
+              <div class="inline-controls wrap" style="justify-content:space-between;">
+                <strong>💀 Testes contra a Morte: ✅ ${vit.deathSaves.ok}/3 • ❌ ${vit.deathSaves.fail}/3</strong>
+                <div class="inline-controls">
+                  <button type="button" id="btn-death-roll" class="btn btn-wax btn-sm">🎲 Rolar Morte</button>
+                  <button type="button" id="btn-death-reset" class="btn btn-ink btn-sm">↺</button>
+                </div>
+              </div>
+            </div>` : ""}
+        </div>
+
+        <!-- 2. ECONOMIA DE TURNO & CONCENTRAÇÃO -->
+        <div class="parchment-box">
+          <div class="box-header" style="margin-bottom:0.35rem;">
+            <strong>⏱️ Turno Atual</strong>
+            <div class="inline-controls">
+              <div class="segmented" id="st-roll-mode">
+                <button type="button" class="seg-btn ${rollMode === "normal" ? "active" : ""}" data-rm="normal">1d20</button>
+                <button type="button" class="seg-btn ${rollMode === "adv" ? "active" : ""}" data-rm="adv">▲ Vant</button>
+                <button type="button" class="seg-btn ${rollMode === "dis" ? "active" : ""}" data-rm="dis">▼ Desv</button>
+              </div>
+              <button type="button" id="btn-cc-reset-turn" class="btn btn-gold btn-sm">↺ Novo Turno</button>
+            </div>
+          </div>
+
+          <div class="combat-turn-pills">
+            <button type="button" class="combat-turn-btn ${te.action ? "spent" : ""}" data-turn-key="action">
+              <span>⚔️ Ação</span>
+              <small>${te.action ? "Gasta" : "Livre"}</small>
+            </button>
+            <button type="button" class="combat-turn-btn ${te.bonus ? "spent" : ""}" data-turn-key="bonus">
+              <span>⚡ Ação Bônus</span>
+              <small>${te.bonus ? "Gasta" : "Livre"}</small>
+            </button>
+            <button type="button" class="combat-turn-btn ${te.reaction ? "spent" : ""}" data-turn-key="reaction">
+              <span>🛡️ Reação</span>
+              <small>${te.reaction ? "Gasta" : "Livre"}</small>
+            </button>
+          </div>
+
+          ${activeConc ? `
+            <div class="vault-item" style="margin:0.45rem 0 0; border-color:var(--arcane); background:rgba(90,36,122,0.09);">
+              <span>🧠 <strong>Concentração:</strong> ${esc(activeConc)}</span>
+              <div class="inline-controls">
+                <button type="button" id="btn-cc-roll-conc" class="btn btn-arcane btn-sm">🎲 TR CON</button>
+                <button type="button" id="btn-cc-drop-conc" class="btn btn-ink btn-sm">✕</button>
+              </div>
+            </div>` : ""}
+
+          ${showQuickToggles ? `
+            <div class="tactical-checks" style="margin-top:0.45rem;">
+              ${hasTortuga ? `<label class="check-pill" for="st-tog-tortuga"><input type="checkbox" id="st-tog-tortuga" ${ch.classState.tortugaShellActive ? "checked" : ""}><span>🐢 Casco (+4 CA)</span></label>` : ""}
+              ${hasMorfos ? `<label class="check-pill" for="st-tog-morfos"><input type="checkbox" id="st-tog-morfos" ${ch.classState.morfismoActive ? "checked" : ""}><span>🐺 Morfismo</span></label>` : ""}
+              ${hasTabaxi ? `<label class="check-pill" for="st-tog-tabaxi"><input type="checkbox" id="st-tog-tabaxi" ${ch.classState.felineAgilityActive ? "checked" : ""}><span>🐆 Agilidade ×2</span></label>` : ""}
+              ${hasLutador ? `
+                <select id="st-lut-stance" aria-label="Postura do Lutador">
+                  <option value="padrao" ${(!ch.classState.lutadorStance || ch.classState.lutadorStance === "padrao") ? "selected" : ""}>Postura: Padrão</option>
+                  <option value="defensiva" ${ch.classState.lutadorStance === "defensiva" ? "selected" : ""}>Postura: Defensiva (+2 CA)</option>
+                  <option value="agil" ${ch.classState.lutadorStance === "agil" ? "selected" : ""}>Postura: Ágil (+3 m)</option>
+                </select>` : ""}
+            </div>` : ""}
+        </div>
+
+        <!-- 3. ATAQUES & MAESTRIAS -->
+        <div class="parchment-box">
+          <div class="box-header" style="margin-bottom:0.4rem;">
+            <strong>⚔️ Ataques &amp; Maestrias</strong>
+            <button type="button" id="btn-cc-actions24" class="btn btn-ink btn-sm">📖 Ações 2024</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.42rem;">
+            ${attacks.map((atk) => {
+              const extraTxt = atk.extraDice.map((e) => `+ ${e.dice} ${e.type}`).join(" ");
+              const flatTxt = atk.flatElemental.map((e) => `+ ${e.amount} ${e.type}`).join(" ");
+              return `
+                <div class="combat-atk-card">
+                  <div class="combat-atk-head">
+                    <div>
+                      <strong>${atk.equipped ? "⚔️" : "🎒"} ${esc(atk.name)}</strong>
+                      <div class="muted-note" style="font-size:0.75rem;">💥 ${esc(atk.dmgDie)} ${fmtMod(atk.dmgBonus)} ${esc(atk.dmgType)} ${esc(extraTxt)} ${esc(flatTxt)}</div>
+                    </div>
+                    <button type="button" class="btn btn-wax" data-roll-atk="${esc(atk.id)}">🎲 ${fmtMod(atk.atkBonus + exhPen)}</button>
+                  </div>
+                  ${(atk.masteries.length || atk.critMin < 20) ? `
+                    <div class="tag-list">
+                      ${atk.masteries.map((m) => `<span class="badge badge-arcane">Maestria: ${esc(m)}</span>`).join("")}
+                      ${atk.critMin < 20 ? `<span class="badge badge-wax">Crítico ${atk.critMin}–20</span>` : ""}
+                    </div>` : ""}
+                </div>`;
+            }).join("")}
+          </div>
+        </div>
+
+        <!-- 4. ESPAÇOS DE MAGIA RÁPIDOS (SE CONJURADOR) -->
+        ${slotsInfo.hasAny ? `
+          <div class="parchment-box">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>🔮 Espaços de Magia</strong>
+              <button type="button" id="btn-cc-goto-grim" class="btn btn-ink btn-sm">Abrir Grimório</button>
+            </div>
+            <div class="combat-slots-strip">
+              ${slotsInfo.standard.map((max, idx) => {
+                if (max <= 0) return "";
+                const circle = idx + 1;
+                const spent = Math.max(0, Math.min(max, Number(spState.slotsSpent[circle]) || 0));
+                const avail = max - spent;
+                return `
+                  <div class="combat-slot-pill">
+                    <strong>${circle}º</strong>
+                    <span class="badge ${avail > 0 ? "badge-arcane" : "badge-ink"}">${avail}/${max}</span>
+                    <button type="button" class="btn btn-wax btn-sm" data-cc-slot-spend="${circle}" data-cc-slot-max="${max}" ${avail <= 0 ? "disabled" : ""}>−</button>
+                    <button type="button" class="btn btn-emerald btn-sm" data-cc-slot-rec="${circle}" ${spent <= 0 ? "disabled" : ""}>+</button>
+                  </div>`;
+              }).join("")}
+              ${slotsInfo.pact.slots > 0 ? (() => {
+                const pMax = slotsInfo.pact.slots;
+                const pSpent = Math.max(0, Math.min(pMax, Number(spState.pactSpent) || 0));
+                const pAvail = pMax - pSpent;
+                return `
+                  <div class="combat-slot-pill" style="border-color:var(--gold);">
+                    <strong>Pacto ${slotsInfo.pact.circle}º</strong>
+                    <span class="badge ${pAvail > 0 ? "badge-gold" : "badge-ink"}">${pAvail}/${pMax}</span>
+                    <button type="button" class="btn btn-wax btn-sm" id="btn-cc-pact-spend" ${pAvail <= 0 ? "disabled" : ""}>−</button>
+                    <button type="button" class="btn btn-emerald btn-sm" id="btn-cc-pact-rec" ${pSpent <= 0 ? "disabled" : ""}>+</button>
+                  </div>`;
+              })() : ""}
+            </div>
+          </div>` : ""}
+
+        <!-- 5. RECURSOS DE CLASSE / ESPÉCIE / TALENTOS -->
+        ${resourcePools.length ? `
+          <div class="parchment-box">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>⚡ Recursos de Combate</strong>
+              <button type="button" id="btn-cc-rest" class="btn btn-emerald btn-sm">⛺ Descanso</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:0.35rem;">
+              ${resourcePools.map((rp) => {
+                const spent = Math.max(0, Math.min(rp.max, Number(ch.resourceSpent[rp.id]) || 0));
+                const avail = rp.max - spent;
+                return `
+                  <div class="vault-item" style="margin:0;">
+                    <div style="min-width:0; flex:1;">
+                      <strong>${esc(rp.name)}</strong>
+                      <span class="badge ${avail > 0 ? "badge-emerald" : "badge-ink"}" style="margin-left:0.25rem;">${avail}/${rp.max}</span>
+                    </div>
+                    <div class="inline-controls">
+                      <button type="button" class="btn btn-wax btn-sm" data-res-spend="${esc(rp.id)}" data-res-max="${rp.max}" ${avail <= 0 ? "disabled" : ""}>−1</button>
+                      <button type="button" class="btn btn-emerald btn-sm" data-res-rec="${esc(rp.id)}" ${spent <= 0 ? "disabled" : ""}>+1</button>
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>` : ""}
+
+        <!-- 6. CONDIÇÕES & SALVAGUARDAS RÁPIDAS (EXPANSÍVEL) -->
+        <details class="parchment-box" ${totalActiveConds > 0 ? "open" : ""}>
+          <summary style="cursor:pointer; font-weight:800; font-size:0.86rem;">
+            ⚠️ Condições (${totalActiveConds}) &amp; Salvaguardas Rápidas
+          </summary>
+          <div style="margin-top:0.5rem; display:flex; flex-direction:column; gap:0.5rem;">
+            <div class="inline-controls wrap">
+              ${ATTR_KEYS.map((k) => {
+                const isProfSave = ctx.saveProfs.includes(k);
+                const saveBon = getMod(finals[k]) + (isProfSave ? bp : 0) + exhPen;
+                return `<button type="button" class="btn btn-sm ${isProfSave ? "btn-emerald" : "btn-ink"}" data-roll-save="${k}">TR ${k} ${fmtMod(saveBon)}</button>`;
+              }).join("")}
+            </div>
+
+            <div class="tactical-checks">
+              ${CONDITIONS_55E.map((c) => {
+                const on = ch.conditions.includes(c.id);
+                return `
+                  <label class="check-pill" for="st-cond-${c.id}" style="${on ? "border-color:var(--wax); background:rgba(143,29,36,0.14);" : ""}">
+                    <input type="checkbox" id="st-cond-${c.id}" data-toggle-cond="${c.id}" ${on ? "checked" : ""}>
+                    <span>${esc(c.name)}</span>
+                  </label>`;
+              }).join("")}
+            </div>
+
+            ${optHumConds && humCondsDb.length ? `
+              <div class="tactical-checks" style="padding-top:0.35rem; border-top:1px dashed var(--border);">
+                ${humCondsDb.map((hc) => {
+                  const on = ch.humanoidConditions.some((x) => norm(x) === norm(hc.name) || norm(x) === norm(hc.id));
+                  return `
+                    <label class="check-pill" for="st-hcond-${esc(hc.id)}" style="${on ? "border-color:var(--wax); background:rgba(185,28,28,0.16);" : ""}">
+                      <input type="checkbox" id="st-hcond-${esc(hc.id)}" data-toggle-hcond="${esc(hc.name)}" ${on ? "checked" : ""}>
+                      <span>${hc.icon} ${esc(hc.name)}</span>
+                    </label>`;
+                }).join("")}
+              </div>` : ""}
+          </div>
+        </details>
+
+        <!-- 7. ÚLTIMAS ROLAGENS -->
+        ${rollLogs.length ? `
+          <div class="parchment-box no-glossary">
+            <div class="box-header" style="margin-bottom:0.25rem;">
+              <strong>🎲 Últimas Rolagens</strong>
+              <button type="button" id="btn-st-clear-log" class="btn btn-ink btn-sm">Limpar</button>
+            </div>
+            <div class="combat-log" style="max-height:140px;">
+              ${rollLogs.slice(0, 6).map((e) => `<div class="log-entry ${e.cls}"><small class="muted-note">[${e.time}]</small> ${e.html}</div>`).join("")}
+            </div>
+          </div>` : ""}
+      </div>
+    `;
+
+    bindCommonEvents(prof, container, ctx);
+
+    const bInit = container.querySelector("#btn-cc-init");
+    if (bInit) {
+      bInit.onclick = () => {
+        const r = rollD20WithMode(rollMode);
+        const tot = r.chosen + initInfo.total + exhPen;
+        playSfx("dice");
+        pushLog(`⚡ <strong>Iniciativa:</strong> d20 (${r.rolls.join("/")}) ${fmtMod(initInfo.total + exhPen)} = <strong>${tot}</strong>`, "log-hit");
+        recordInCentralDice({ label: "Iniciativa", source: ch.name || "Ficha", expression: `1d20${fmtMod(initInfo.total + exhPen)}`, total: tot, breakdown: `d20[${r.rolls.join("/")}] • ${initInfo.breakdown}`, mode: rollMode });
+        toast(`⚡ Iniciativa: <strong>${tot}</strong>`);
+        redraw();
+      };
+    }
+
+    const bDmg = container.querySelector("#btn-cc-dmgcalc");
+    if (bDmg) bDmg.onclick = () => openDamageCalculatorFor(prof, redraw);
+
+    const bTemp5 = container.querySelector("#btn-cc-temp-add");
+    if (bTemp5) {
+      bTemp5.onclick = () => {
+        ch.hpTemp = Math.max(hpTemp, hpTemp + 5);
+        vit.hpTemp = ch.hpTemp;
+        playSfx("click");
+        toast(`🛡️ PV Temporários: <strong>+${ch.hpTemp}</strong>`);
+        refresh();
+      };
+    }
+
+    const bInsp = container.querySelector("#btn-cc-insp");
+    if (bInsp) {
+      bInsp.onclick = () => {
+        ch.inspiration = !ch.inspiration;
+        vit.heroicInspiration = ch.inspiration;
+        playSfx("click");
+        refresh();
+      };
+    }
+
+    container.querySelectorAll("[data-turn-key]").forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.dataset.turnKey;
+        te[k] = !te[k];
+        playSfx("click");
+        st.save(`turn:${k}`);
+        redraw();
+      };
+    });
+
+    const bResetTurn = container.querySelector("#btn-cc-reset-turn");
+    if (bResetTurn) {
+      bResetTurn.onclick = () => {
+        te.action = false; te.bonus = false; te.reaction = false; te.moveUsed = 0;
+        playSfx("unlock");
+        st.save("turn:reset");
+        toast("↺ Novo turno pronto (Ação, Bônus e Reação liberadas)!");
+        redraw();
+      };
+    }
+
+    const bRollConc = container.querySelector("#btn-cc-roll-conc");
+    if (bRollConc) {
+      bRollConc.onclick = () => {
+        const dmgApi = getDamage();
+        if (dmgApi && typeof dmgApi.rollConcentrationSave === "function") {
+          dmgApi.rollConcentrationSave(prof, 10);
+          redraw();
+        }
+      };
+    }
+    const bDropConc = container.querySelector("#btn-cc-drop-conc");
+    if (bDropConc) {
+      bDropConc.onclick = () => {
+        spState.concentration = null;
+        st.save("spells:conc-dropped");
+        st.emit("spells:changed", { profileId: prof.id });
+        playSfx("click");
+        redraw();
+      };
+    }
+
+    const bAct24 = container.querySelector("#btn-cc-actions24");
+    if (bAct24) bAct24.onclick = () => { if (sh && sh.openActions2024Modal) sh.openActions2024Modal(); };
+    const bGrim = container.querySelector("#btn-cc-goto-grim");
+    if (bGrim) bGrim.onclick = () => { if (sh) sh.switchFichaSub("sub-ficha-grimorio"); };
+    const bRest = container.querySelector("#btn-cc-rest");
+    if (bRest) bRest.onclick = () => { if (sh) sh.openTimeModal(); };
+
+    container.querySelectorAll("[data-cc-slot-spend]").forEach((b) => {
+      b.onclick = () => {
+        const c = b.dataset.ccSlotSpend;
+        const max = parseInt(b.dataset.ccSlotMax, 10) || 1;
+        spState.slotsSpent[c] = Math.min(max, (Number(spState.slotsSpent[c]) || 0) + 1);
+        syncSpellSlotsBack(prof);
+        st.save("spells:slot-compact");
+        st.emit("spells:changed", { profileId: prof.id });
+        playSfx("click");
+        redraw();
+      };
+    });
+    container.querySelectorAll("[data-cc-slot-rec]").forEach((b) => {
+      b.onclick = () => {
+        const c = b.dataset.ccSlotRec;
+        spState.slotsSpent[c] = Math.max(0, (Number(spState.slotsSpent[c]) || 0) - 1);
+        syncSpellSlotsBack(prof);
+        st.save("spells:slot-compact");
+        st.emit("spells:changed", { profileId: prof.id });
+        playSfx("heal");
+        redraw();
+      };
+    });
+    const bPactSp = container.querySelector("#btn-cc-pact-spend");
+    if (bPactSp) {
+      bPactSp.onclick = () => {
+        spState.pactSpent = Math.min(slotsInfo.pact.slots, (Number(spState.pactSpent) || 0) + 1);
+        syncSpellSlotsBack(prof);
+        st.save("spells:pact-compact");
+        playSfx("click");
+        redraw();
+      };
+    }
+    const bPactRc = container.querySelector("#btn-cc-pact-rec");
+    if (bPactRc) {
+      bPactRc.onclick = () => {
+        spState.pactSpent = Math.max(0, (Number(spState.pactSpent) || 0) - 1);
+        syncSpellSlotsBack(prof);
+        st.save("spells:pact-compact");
+        playSfx("heal");
+        redraw();
+      };
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     6. VISÃO FICHA COMPLETA + EVENTOS COMPARTILHADOS
+     -------------------------------------------------------------------------- */
+  function openDamageCalculatorFor(prof, redraw) {
+    const dmgApi = getDamage();
+    if (dmgApi && typeof dmgApi.openDamageCalculatorModal === "function") {
+      dmgApi.openDamageCalculatorModal(prof, { onApplied: () => redraw() });
+    } else {
+      toast("⚠️ Motor da Calculadora de Dano não carregado.");
+    }
+  }
+
+  function bindCommonEvents(prof, container, ctx) {
+    const { ch, vit, finals, bp, exhPen, saveProfs, optBrutalCrits, attacks, refresh, redraw } = ctx;
+    const sh = getShell();
+    const dice = getDice();
+
+    container.querySelectorAll("[data-st-compact]").forEach((btn) => {
+      btn.onclick = () => {
+        setCombatCompactMode(btn.dataset.stCompact === "1");
+        redraw();
+      };
+    });
+
+    const bTopDmg = container.querySelector("#btn-st-open-dmgcalc");
+    if (bTopDmg) bTopDmg.onclick = () => openDamageCalculatorFor(prof, redraw);
+
+    const bTopCrit = container.querySelector("#btn-st-brutal-crit-top");
+    if (bTopCrit) bTopCrit.onclick = () => openBrutalCritModal("cortante", "");
+
+    const bTopDice = container.querySelector("#btn-st-open-dice");
+    if (bTopDice) bTopDice.onclick = () => {
+      if (dice && typeof dice.toggleDrawer === "function") dice.toggleDrawer();
+      else if (sh && typeof sh.openDiceDrawer === "function") sh.openDiceDrawer();
+    };
+
+    container.querySelectorAll("[data-hp-step]").forEach((btn) => {
+      btn.onclick = () => applyQuickHpChange(prof, parseInt(btn.dataset.hpStep, 10) || 0, refresh);
+    });
+
+    const togTortuga = container.querySelector("#st-tog-tortuga");
+    if (togTortuga) togTortuga.onchange = (e) => { ch.classState.tortugaShellActive = e.target.checked; playSfx("click"); refresh(); };
+    const togMorfos = container.querySelector("#st-tog-morfos");
+    if (togMorfos) togMorfos.onchange = (e) => { ch.classState.morfismoActive = e.target.checked; playSfx("click"); refresh(); };
+    const togTabaxi = container.querySelector("#st-tog-tabaxi");
+    if (togTabaxi) togTabaxi.onchange = (e) => { ch.classState.felineAgilityActive = e.target.checked; playSfx("click"); refresh(); };
+    const selLut = container.querySelector("#st-lut-stance");
+    if (selLut) selLut.onchange = (e) => { ch.classState.lutadorStance = e.target.value; playSfx("click"); refresh(); };
+
+    const bDeathRoll = container.querySelector("#btn-death-roll");
+    if (bDeathRoll) {
+      bDeathRoll.onclick = () => {
+        const r = rollDie(20);
+        playSfx("dice");
+        if (r === 20) {
+          ch.hpCurrent = 1; vit.hpCurrent = 1;
+          vit.deathSaves = { ok: 0, fail: 0 };
+          pushLog(`🌟 <strong>20 NATURAL no Teste contra a Morte!</strong> Voltou à consciência com 1 PV!`, "log-hit");
+        } else if (r === 1) {
+          vit.deathSaves.fail = Math.min(3, vit.deathSaves.fail + 2);
+          pushLog(`💀 <strong>1 NATURAL no Teste contra a Morte!</strong> (+2 falhas → ${vit.deathSaves.fail}/3)`, "log-warn");
+        } else if (r >= 10) {
+          vit.deathSaves.ok = Math.min(3, vit.deathSaves.ok + 1);
+          pushLog(`✅ Sucesso contra a Morte (d20=${r}) → ${vit.deathSaves.ok}/3`, "log-hit");
+        } else {
+          vit.deathSaves.fail = Math.min(3, vit.deathSaves.fail + 1);
+          pushLog(`❌ Falha contra a Morte (d20=${r}) → ${vit.deathSaves.fail}/3`, "log-warn");
+        }
+        recordInCentralDice({
+          label: "Teste contra a Morte",
+          source: ch.name || "Ficha",
+          expression: "1d20",
+          total: r,
+          breakdown: `✅ ${vit.deathSaves.ok}/3 • ❌ ${vit.deathSaves.fail}/3`,
+          isCrit: r === 20,
+          isFumble: r === 1
+        });
+        refresh();
+      };
+    }
+
+    const bDeathReset = container.querySelector("#btn-death-reset");
+    if (bDeathReset) bDeathReset.onclick = () => { vit.deathSaves = { ok: 0, fail: 0 }; refresh(); };
+
+    container.querySelectorAll("#st-roll-mode [data-rm]").forEach((b) => {
+      b.onclick = () => { rollMode = b.dataset.rm; playSfx("click"); redraw(); };
+    });
+
+    container.querySelectorAll("[data-roll-save]").forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.rollSave;
+        const isProf = saveProfs.includes(k);
+        const mod = getMod(finals[k]) + (isProf ? bp : 0) + exhPen;
+        const r = rollD20WithMode(rollMode);
+        const tot = r.chosen + mod;
+        playSfx("dice");
+        pushLog(`🛡️ <strong>Salvaguarda ${ATTR_LABELS[k]}:</strong> d20 (${r.rolls.join("/")}) ${fmtMod(mod)} = <strong>${tot}</strong>`, "log-hit");
+        recordInCentralDice({
+          label: `TR ${ATTR_LABELS[k]}`,
+          source: ch.name || "Ficha",
+          expression: `1d20${fmtMod(mod)}`,
+          total: tot,
+          breakdown: `d20[${r.rolls.join("/")}] ${fmtMod(mod)}`,
+          mode: rollMode,
+          isCrit: r.chosen === 20,
+          isFumble: r.chosen === 1
+        });
+        toast(`🛡️ TR ${k}: <strong>${tot}</strong>`);
+        redraw();
+      };
+    });
+
+    container.querySelectorAll("[data-roll-atk]").forEach((b) => {
+      b.onclick = () => {
+        const atk = attacks.find((x) => x.id === b.dataset.rollAtk);
+        executeAttackRoll(prof, atk, exhPen, optBrutalCrits, redraw);
+      };
+    });
+
+    container.querySelectorAll("[data-res-spend]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.resSpend;
+        const max = parseInt(b.dataset.resMax, 10) || 1;
+        ch.resourceSpent[id] = Math.min(max, (Number(ch.resourceSpent[id]) || 0) + 1);
+        playSfx("click");
+        refresh();
+      };
+    });
+    container.querySelectorAll("[data-res-rec]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.resRec;
+        ch.resourceSpent[id] = Math.max(0, (Number(ch.resourceSpent[id]) || 0) - 1);
+        playSfx("heal");
+        refresh();
+      };
+    });
+
+    container.querySelectorAll("[data-toggle-cond]").forEach((chk) => {
+      chk.onchange = () => {
+        const cid = chk.dataset.toggleCond;
+        if (chk.checked) {
+          if (!ch.conditions.includes(cid)) ch.conditions.push(cid);
+        } else {
+          ch.conditions = ch.conditions.filter((x) => x !== cid);
+        }
+        vit.conditions = ch.conditions.slice();
+        playSfx("click");
+        refresh();
+      };
+    });
+
+    container.querySelectorAll("[data-toggle-hcond]").forEach((chk) => {
+      chk.onchange = () => {
+        const cname = chk.dataset.toggleHcond;
+        if (chk.checked) {
+          if (!ch.humanoidConditions.some((x) => norm(x) === norm(cname))) ch.humanoidConditions.push(cname);
+        } else {
+          ch.humanoidConditions = ch.humanoidConditions.filter((x) => norm(x) !== norm(cname));
+        }
+        playSfx("click");
+        refresh();
+      };
+    });
+
+    const bClr = container.querySelector("#btn-st-clear-log");
+    if (bClr) bClr.onclick = () => { rollLogs.length = 0; redraw(); };
+  }
+
+  function renderFullStatusView(prof, container, ctx) {
+    const {
+      sh, ch, vit, totalLvl, bp, finals, titleBon, acInfo, spdInfo, initInfo,
+      exh, exhPen, hpMax, hpCur, hpTemp, isBloodied, optHumConds, optBrutalCrits,
+      humCondsDb, creatureType, darkvision, defSummary, firstClassDef, saveProfs,
+      skillProfs, expSet, hasJackOfAllTrades, passivePercep, attacks, resourcePools,
+      hasTortuga, hasMorfos, hasTabaxi, hasLutador, showQuickToggles,
+      refresh, redraw
+    } = ctx;
+
+    container.innerHTML = `
+      ${renderModeToggleBarHtml(optBrutalCrits, false)}
+
       <!-- BANNER DE IDENTIDADE & VITAIS RÁPIDOS -->
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header">
@@ -667,7 +1386,9 @@
               <span class="badge badge-ink">${esc(ch.alignment || "Neutro")}</span>
               ${creatureType !== "Humanoide" ? `<span class="badge badge-arcane">Tipo: ${esc(creatureType)}</span>` : ""}
               ${darkvision > 0 ? `<span class="badge badge-steel">👁️ Visão no Escuro ${darkvision} m</span>` : ""}
-              ${resistances.length ? `<span class="badge badge-emerald">🛡️ Resist.: ${esc(resistances.join(", "))}</span>` : ""}
+              ${defSummary.resistances.length ? `<span class="badge badge-emerald">🛡️ Resist.: ${esc(defSummary.resistances.join(", "))}</span>` : ""}
+              ${defSummary.immunities.length ? `<span class="badge badge-steel">⛔ Imune: ${esc(defSummary.immunities.join(", "))}</span>` : ""}
+              ${defSummary.vulnerabilities.length ? `<span class="badge badge-wax">⚠️ Vuln.: ${esc(defSummary.vulnerabilities.join(", "))}</span>` : ""}
               ${isBloodied ? `<span class="badge badge-wax" title="≤ 50% PV Máximos (Regra dos 50%: atenção à condição Vulnerável na próxima rodada)">🩸 Ensanguentado (≤50%)</span>` : ""}
               ${hpCur === 0 ? `<span class="badge badge-wax">💀 0 PV (Morrendo)</span>` : ""}
             </div>
@@ -677,7 +1398,6 @@
               ${ch.inspiration ? "⭐ Inspiração ATIVA" : "☆ Sem Inspiração"}
             </button>
             <button type="button" id="btn-st-init" class="btn btn-wax btn-sm" title="${esc(initInfo.breakdown)}">🎲 Iniciativa (${fmtMod(initInfo.total)})</button>
-            ${optBrutalCrits ? `<button type="button" id="btn-st-brutal-crit" class="btn btn-gold btn-sm">💥 Crítico Brutal</button>` : ""}
             <button type="button" id="btn-st-rest" class="btn btn-emerald btn-sm">⛺ Descanso / ⏳ Tempo</button>
           </div>
         </div>
@@ -711,16 +1431,22 @@
           </div>` : ""}
 
         <div class="three-col-layout">
-          <!-- PONTOS DE VIDA -->
+          <!-- PONTOS DE VIDA + BOTÕES TÁTEIS ±1 / ±5 + CALC. DANO -->
           <div class="feature-card" style="border-left-color:var(--wax);">
             <div class="box-header" style="margin-bottom:0.2rem;">
               <strong>❤️ Pontos de Vida</strong>
               <span class="badge ${hpCur === 0 ? "badge-wax" : (isBloodied ? "badge-gold" : "badge-emerald")}">${hpCur} / ${hpMax}${hpTemp > 0 ? ` (+${hpTemp} Temp)` : ""}</span>
             </div>
+            <div class="combat-quick-stepper" style="margin-bottom:0.35rem;">
+              <button type="button" class="btn btn-wax btn-sm" data-hp-step="-5">−5</button>
+              <button type="button" class="btn btn-wax btn-sm" data-hp-step="-1">−1</button>
+              <button type="button" class="btn btn-emerald btn-sm" data-hp-step="1">+1</button>
+              <button type="button" class="btn btn-emerald btn-sm" data-hp-step="5">+5</button>
+            </div>
             <div class="inline-controls wrap">
               <label for="st-hp-delta" class="inline-field">
                 Valor:
-                <input type="number" id="st-hp-delta" name="hpDeltaValue" min="1" value="5" style="width:66px;">
+                <input type="number" id="st-hp-delta" name="hpDeltaValue" min="1" value="5" style="width:62px;">
               </label>
               <button type="button" id="btn-hp-dmg" class="btn btn-wax btn-sm">− Dano</button>
               <button type="button" id="btn-hp-heal" class="btn btn-emerald btn-sm">+ Cura</button>
@@ -729,14 +1455,14 @@
             <div class="inline-controls wrap" style="margin-top:0.35rem;">
               <label for="st-hp-max" class="inline-field">
                 PV Máx:
-                <input type="number" id="st-hp-max" name="hpMaxManual" min="1" value="${hpMax}" style="width:68px;">
+                <input type="number" id="st-hp-max" name="hpMaxManual" min="1" value="${hpMax}" style="width:66px;">
               </label>
-              <span class="muted-note">Dados de Vida: ${Math.max(0, totalLvl - (Number(vit.hitDiceSpent) || 0))}/${totalLvl}</span>
+              <span class="muted-note">DV: ${Math.max(0, totalLvl - (Number(vit.hitDiceSpent) || 0))}/${totalLvl}</span>
               <button type="button" id="btn-hd-spend" class="btn btn-ink btn-sm" title="Gastar 1 Dado de Vida">🎲 −1 DV</button>
             </div>
           </div>
 
-          <!-- CA REATIVA & DESLOCAMENTO REAL (CAMINHADA / VOO / NATAÇÃO / ESCALADA) -->
+          <!-- CA REATIVA & DESLOCAMENTO REAL -->
           <div class="feature-card" style="border-left-color:var(--steel);">
             <div class="box-header" style="margin-bottom:0.2rem;">
               <strong>🛡️ CA Reativa: ${acInfo.total}</strong>
@@ -818,7 +1544,7 @@
               <span class="badge badge-ink">Clique p/ rolar CSPRNG</span>
             </div>
             <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap:0.32rem;">
-              ${skillsDb.map((sk) => {
+              ${DEFAULT_SKILLS.map((sk) => {
                 const isExp = expSet.has(sk.id);
                 const isProf = isExp || skillProfs.has(sk.id);
                 const profAdd = isExp ? bp * 2 : (isProf ? bp : (hasJackOfAllTrades ? Math.floor(bp / 2) : 0));
@@ -890,7 +1616,6 @@
               </div>
             </div>` : ""}
 
-          <!-- CONDIÇÕES 5.5e -->
           <div class="parchment-box">
             <div class="box-header">
               <h3>⚠️ Condições Ativas (D&amp;D 5.5e)</h3>
@@ -908,7 +1633,6 @@
             </div>
           </div>
 
-          <!-- 11 CONDIÇÕES HUMANOIDES OPCIONAIS (REGRAS ADICIONAIS) -->
           ${optHumConds && humCondsDb.length ? `
             <div class="parchment-box" style="border-color:var(--wax);">
               <div class="box-header">
@@ -934,8 +1658,7 @@
                 </div>` : ""}
             </div>` : ""}
 
-          <!-- HISTÓRICO DE ROLAGENS CSPRNG -->
-          <div class="parchment-box">
+          <div class="parchment-box no-glossary">
             <div class="box-header">
               <h4>🎲 Diário de Rolagens (CSPRNG)</h4>
               <button type="button" id="btn-st-clear-log" class="btn btn-ink btn-sm">Limpar</button>
@@ -950,14 +1673,7 @@
       </div>
     `;
 
-    /* ==================== EVENTOS INTERATIVOS ==================== */
-    const refresh = () => {
-      st.syncCharacterCompatibility(prof);
-      st.save("status:updated");
-      st.notifyVitalsRecalc(prof, "status:updated");
-      if (sh) sh.renderHeaderAndChrome();
-      render(prof, container);
-    };
+    bindCommonEvents(prof, container, ctx);
 
     container.querySelector("#btn-st-insp").onclick = () => {
       ch.inspiration = !ch.inspiration;
@@ -968,52 +1684,26 @@
     container.querySelector("#btn-st-rest").onclick = () => { if (sh) sh.openTimeModal(); };
     container.querySelector("#btn-st-goto-inv").onclick = () => { if (sh) sh.switchFichaSub("sub-ficha-inventario"); };
 
-    const btnBc = container.querySelector("#btn-st-brutal-crit");
-    if (btnBc) btnBc.onclick = () => openBrutalCritModal("cortante", "");
-
-    // Toggles de Espécie / Classe
-    const togTortuga = container.querySelector("#st-tog-tortuga");
-    if (togTortuga) togTortuga.onchange = (e) => { ch.classState.tortugaShellActive = e.target.checked; playSfx("click"); refresh(); };
-    const togMorfos = container.querySelector("#st-tog-morfos");
-    if (togMorfos) togMorfos.onchange = (e) => { ch.classState.morfismoActive = e.target.checked; playSfx("click"); refresh(); };
-    const togTabaxi = container.querySelector("#st-tog-tabaxi");
-    if (togTabaxi) togTabaxi.onchange = (e) => { ch.classState.felineAgilityActive = e.target.checked; playSfx("click"); refresh(); };
-    const selLut = container.querySelector("#st-lut-stance");
-    if (selLut) selLut.onchange = (e) => { ch.classState.lutadorStance = e.target.value; playSfx("click"); refresh(); };
-
     container.querySelector("#btn-st-init").onclick = () => {
       const r = rollD20WithMode(rollMode);
       const tot = r.chosen + initInfo.total + exhPen;
       playSfx("dice");
       pushLog(`⚡ <strong>Iniciativa:</strong> d20 (${r.rolls.join("/")}) ${fmtMod(initInfo.total + exhPen)} = <strong>${tot}</strong> <small>(${esc(initInfo.breakdown)})</small>`, "log-hit");
+      recordInCentralDice({
+        label: "Iniciativa",
+        source: ch.name || "Ficha",
+        expression: `1d20${fmtMod(initInfo.total + exhPen)}`,
+        total: tot,
+        breakdown: `d20[${r.rolls.join("/")}] • ${initInfo.breakdown}`,
+        mode: rollMode
+      });
       toast(`⚡ Iniciativa: <strong>${tot}</strong>`);
-      render(prof, container);
+      redraw();
     };
 
-    // Controles de PV (sincronizando ch.hp* e vit.*)
     const readDelta = () => Math.max(1, parseInt(container.querySelector("#st-hp-delta").value, 10) || 1);
-    container.querySelector("#btn-hp-dmg").onclick = () => {
-      const rawDmg = readDelta();
-      let dmg = rawDmg;
-      const absorb = Math.min(hpTemp, dmg);
-      ch.hpTemp = Math.max(0, hpTemp - absorb);
-      dmg -= absorb;
-      ch.hpCurrent = Math.max(0, hpCur - dmg);
-      vit.hpTemp = ch.hpTemp;
-      vit.hpCurrent = ch.hpCurrent;
-      playSfx("hit");
-      pushLog(`🩸 Sofreu <strong>${rawDmg} de dano</strong>${absorb ? ` (${absorb} absorvido por PV Temp)` : ""} → PV: ${ch.hpCurrent}/${hpMax}`, "log-warn");
-      refresh();
-    };
-    container.querySelector("#btn-hp-heal").onclick = () => {
-      const heal = readDelta();
-      ch.hpCurrent = Math.min(hpMax, hpCur + heal);
-      vit.hpCurrent = ch.hpCurrent;
-      if (ch.hpCurrent > 0) vit.deathSaves = { ok: 0, fail: 0 };
-      playSfx("heal");
-      pushLog(`💚 Recuperou <strong>+${heal} PV</strong> → PV: ${ch.hpCurrent}/${hpMax}`, "log-hit");
-      refresh();
-    };
+    container.querySelector("#btn-hp-dmg").onclick = () => applyQuickHpChange(prof, -readDelta(), refresh);
+    container.querySelector("#btn-hp-heal").onclick = () => applyQuickHpChange(prof, readDelta(), refresh);
     container.querySelector("#btn-hp-temp").onclick = () => {
       ch.hpTemp = Math.max(hpTemp, readDelta());
       vit.hpTemp = ch.hpTemp;
@@ -1038,40 +1728,19 @@
       vit.hpCurrent = ch.hpCurrent;
       playSfx("heal");
       pushLog(`⛺ Gastou 1d${die} (${roll} ${fmtMod(getMod(finals.CON))}) = <strong>+${heal} PV</strong>!`, "log-hit");
+      recordInCentralDice({
+        label: `Dado de Vida (1d${die})`,
+        source: ch.name || "Ficha",
+        expression: `1d${die}${fmtMod(getMod(finals.CON))}`,
+        total: `+${heal} PV`,
+        breakdown: `[${roll}] ${fmtMod(getMod(finals.CON))}`
+      });
       refresh();
     };
 
-    // Exaustão & Testes contra a Morte
     container.querySelector("#btn-exh-dec").onclick = () => { ch.exhaustion = Math.max(0, exh - 1); vit.exhaustion = ch.exhaustion; playSfx("click"); refresh(); };
     container.querySelector("#btn-exh-inc").onclick = () => { ch.exhaustion = Math.min(6, exh + 1); vit.exhaustion = ch.exhaustion; playSfx("jam"); refresh(); };
 
-    container.querySelector("#btn-death-roll").onclick = () => {
-      const r = rollDie(20);
-      playSfx("dice");
-      if (r === 20) {
-        ch.hpCurrent = 1; vit.hpCurrent = 1;
-        vit.deathSaves = { ok: 0, fail: 0 };
-        pushLog(`🌟 <strong>20 NATURAL no Teste contra a Morte!</strong> Voltou à consciência com 1 PV!`, "log-hit");
-      } else if (r === 1) {
-        vit.deathSaves.fail = Math.min(3, vit.deathSaves.fail + 2);
-        pushLog(`💀 <strong>1 NATURAL no Teste contra a Morte!</strong> (+2 falhas → ${vit.deathSaves.fail}/3)`, "log-warn");
-      } else if (r >= 10) {
-        vit.deathSaves.ok = Math.min(3, vit.deathSaves.ok + 1);
-        pushLog(`✅ Sucesso contra a Morte (d20=${r}) → ${vit.deathSaves.ok}/3`, "log-hit");
-      } else {
-        vit.deathSaves.fail = Math.min(3, vit.deathSaves.fail + 1);
-        pushLog(`❌ Falha contra a Morte (d20=${r}) → ${vit.deathSaves.fail}/3`, "log-warn");
-      }
-      refresh();
-    };
-    container.querySelector("#btn-death-reset").onclick = () => { vit.deathSaves = { ok: 0, fail: 0 }; refresh(); };
-
-    // Modo de rolagem
-    container.querySelectorAll("#st-roll-mode [data-rm]").forEach((b) => {
-      b.onclick = () => { rollMode = b.dataset.rm; playSfx("click"); render(prof, container); };
-    });
-
-    // Atributos & Salvaguardas
     container.querySelectorAll("[data-roll-attr]").forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.rollAttr;
@@ -1080,26 +1749,21 @@
         const tot = r.chosen + mod;
         playSfx("dice");
         pushLog(`🎲 <strong>Teste de ${ATTR_LABELS[k]}:</strong> d20 (${r.rolls.join("/")}) ${fmtMod(mod)} = <strong>${tot}</strong>`, "");
+        recordInCentralDice({
+          label: `Teste de ${ATTR_LABELS[k]}`,
+          source: ch.name || "Ficha",
+          expression: `1d20${fmtMod(mod)}`,
+          total: tot,
+          breakdown: `d20[${r.rolls.join("/")}] ${fmtMod(mod)}`,
+          mode: rollMode,
+          isCrit: r.chosen === 20,
+          isFumble: r.chosen === 1
+        });
         toast(`🎲 ${ATTR_LABELS[k]}: <strong>${tot}</strong>`);
-        render(prof, container);
+        redraw();
       };
     });
 
-    container.querySelectorAll("[data-roll-save]").forEach((b) => {
-      b.onclick = () => {
-        const k = b.dataset.rollSave;
-        const isProf = saveProfs.includes(k);
-        const mod = getMod(finals[k]) + (isProf ? bp : 0) + exhPen;
-        const r = rollD20WithMode(rollMode);
-        const tot = r.chosen + mod;
-        playSfx("dice");
-        pushLog(`🛡️ <strong>Salvaguarda ${ATTR_LABELS[k]}:</strong> d20 (${r.rolls.join("/")}) ${fmtMod(mod)} = <strong>${tot}</strong>`, "log-hit");
-        toast(`🛡️ TR ${k}: <strong>${tot}</strong>`);
-        render(prof, container);
-      };
-    });
-
-    // Perícias
     container.querySelectorAll("[data-roll-skill]").forEach((b) => {
       b.onclick = () => {
         const bon = parseInt(b.dataset.skillBonus, 10) || 0;
@@ -1108,106 +1772,137 @@
         const tot = r.chosen + bon;
         playSfx("dice");
         pushLog(`🎯 <strong>${esc(name)}:</strong> d20 (${r.rolls.join("/")}) ${fmtMod(bon)} = <strong>${tot}</strong>`, "");
+        recordInCentralDice({
+          label: `Perícia: ${name}`,
+          source: ch.name || "Ficha",
+          expression: `1d20${fmtMod(bon)}`,
+          total: tot,
+          breakdown: `d20[${r.rolls.join("/")}] ${fmtMod(bon)}`,
+          mode: rollMode,
+          isCrit: r.chosen === 20,
+          isFumble: r.chosen === 1
+        });
         toast(`🎯 ${esc(name)}: <strong>${tot}</strong>`);
-        render(prof, container);
+        redraw();
       };
     });
+  }
 
-    // Ataques (com gatilho direto p/ Crítico Brutal quando ativo!)
-    container.querySelectorAll("[data-roll-atk]").forEach((b) => {
-      b.onclick = () => {
-        const atk = attacks.find((x) => x.id === b.dataset.rollAtk);
-        if (!atk) return;
-        const r = rollD20WithMode(rollMode);
-        const isCrit = r.chosen >= atk.critMin;
-        const isFumble = r.chosen === 1;
-        const atkTotal = r.chosen + atk.atkBonus + exhPen;
+  /* --------------------------------------------------------------------------
+     7. DISPATCHER PRINCIPAL & EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STATUS` v6.0)
+     -------------------------------------------------------------------------- */
+  function render(prof, container) {
+    const st = getStore();
+    const sh = getShell();
+    const prereq = getPrereq();
+    const clsApi = getClasses();
+    const spApi = getSpecies();
+    const dmgApi = getDamage();
+    const extraRules = getExtraRules();
+    if (!prof || !prof.character || !container || !st) return;
 
-        const baseRoll = rollDiceExpression(atk.dmgDie, isCrit);
-        let dmgTotal = Math.max(1, baseRoll.total + atk.dmgBonus);
-        const extraBreakdown = [];
+    st.syncCharacterCompatibility(prof);
+    const ch = prof.character;
+    if (!ch.vitals.deathSaves) ch.vitals.deathSaves = { ok: 0, fail: 0 };
+    if (!Array.isArray(ch.conditions)) ch.conditions = [];
+    if (!Array.isArray(ch.humanoidConditions)) ch.humanoidConditions = [];
+    if (!ch.resourceSpent || typeof ch.resourceSpent !== "object") ch.resourceSpent = {};
+    if (!ch.classState || typeof ch.classState !== "object") ch.classState = {};
+    if (!ch.turnEconomy || typeof ch.turnEconomy !== "object") {
+      ch.turnEconomy = { action: false, bonus: false, reaction: false, moveUsed: 0 };
+    }
 
-        atk.extraDice.forEach((ed) => {
-          const er = rollDiceExpression(ed.dice, isCrit);
-          dmgTotal += er.total;
-          extraBreakdown.push(`+${er.total} ${ed.type}`);
-        });
-        atk.flatElemental.forEach((fl) => {
-          dmgTotal += Number(fl.amount) || 0;
-          extraBreakdown.push(`+${fl.amount} ${fl.type}`);
-        });
+    const vit = ch.vitals;
+    const totalLvl = getTotalLevel(prof);
+    const bp = st.getBP(totalLvl);
+    const finals = getEffectiveAttrs(prof);
+    const titleBon = getTitleBonuses(prof);
+    const acInfo = computeReactiveAC(prof, finals, titleBon);
+    const spdInfo = computeReactiveSpeed(prof, titleBon);
+    const initInfo = prereq && typeof prereq.computeInitiative === "function"
+      ? prereq.computeInitiative(prof)
+      : { total: getMod(finals.DES), breakdown: `DES ${fmtMod(getMod(finals.DES))}` };
 
-        playSfx(isCrit ? "crit" : (isFumble ? "jam" : "hit"));
-        const tag = isCrit ? "🌟 CRÍTICO! " : (isFumble ? "💥 1 NATURAL! " : "");
-        pushLog(
-          `⚔️ ${tag}<strong>${esc(atk.name)}:</strong> Acerto <strong>${atkTotal}</strong> (d20=${r.rolls.join("/")}) • Dano <strong>${dmgTotal}</strong> [${baseRoll.diceText}=${baseRoll.total}${fmtMod(atk.dmgBonus)} ${esc(atk.dmgType)} ${esc(extraBreakdown.join(" "))}]`,
-          isCrit ? "log-hit" : (isFumble ? "log-warn" : "")
-        );
-        toast(`⚔️ ${esc(atk.name)}: Acerto <strong>${atkTotal}</strong> • Dano <strong>${dmgTotal}</strong>`);
-        render(prof, container);
+    const exh = Math.max(0, Math.min(6, Number(ch.exhaustion) || 0));
+    const exhPen = exh * -2;
 
-        if (isCrit && optBrutalCrits) {
-          openBrutalCritModal(atk.dmgType, atk.name);
-        }
-      };
-    });
+    const hpMax = Math.max(1, Number(ch.hpMax) || 10);
+    const hpCur = Math.max(0, Math.min(hpMax, Number(ch.hpCurrent) || 0));
+    const hpTemp = Math.max(0, Number(ch.hpTemp) || 0);
+    const isBloodied = hpCur > 0 && hpCur <= Math.floor(hpMax / 2);
 
-    // Recursos
-    container.querySelectorAll("[data-res-spend]").forEach((b) => {
-      b.onclick = () => {
-        const id = b.dataset.resSpend;
-        const max = parseInt(b.dataset.resMax, 10) || 1;
-        ch.resourceSpent[id] = Math.min(max, (Number(ch.resourceSpent[id]) || 0) + 1);
-        playSfx("click");
-        refresh();
-      };
-    });
-    container.querySelectorAll("[data-res-rec]").forEach((b) => {
-      b.onclick = () => {
-        const id = b.dataset.resRec;
-        ch.resourceSpent[id] = Math.max(0, (Number(ch.resourceSpent[id]) || 0) - 1);
-        playSfx("heal");
-        refresh();
-      };
-    });
+    const optHumConds = st.isRuleEnabled("optCondicoesHumanoides");
+    const optBrutalCrits = st.isRuleEnabled("optCriticosBrutais");
+    const humCondsDb = (extraRules && Array.isArray(extraRules.HUMANOID_CONDITIONS)) ? extraRules.HUMANOID_CONDITIONS : [];
 
-    // Condições 5.5e
-    container.querySelectorAll("[data-toggle-cond]").forEach((chk) => {
-      chk.onchange = () => {
-        const cid = chk.dataset.toggleCond;
-        if (chk.checked) {
-          if (!ch.conditions.includes(cid)) ch.conditions.push(cid);
-        } else {
-          ch.conditions = ch.conditions.filter((x) => x !== cid);
-        }
-        vit.conditions = ch.conditions.slice();
-        playSfx("click");
-        refresh();
-      };
-    });
+    const spObj = spApi && spApi.getById ? spApi.getById(ch.speciesId) : null;
+    const spId = norm(ch.speciesId);
+    const creatureType = titleBon.creatureTypeOverride || (spObj && spObj.creatureType) || "Humanoide";
+    const darkvision = spApi && typeof spApi.getEffectiveDarkvision === "function"
+      ? spApi.getEffectiveDarkvision(ch.speciesId, ch.subraceId)
+      : 0;
 
-    // 11 Condições Humanoides
-    container.querySelectorAll("[data-toggle-hcond]").forEach((chk) => {
-      chk.onchange = () => {
-        const cname = chk.dataset.toggleHcond;
-        if (chk.checked) {
-          if (!ch.humanoidConditions.some((x) => norm(x) === norm(cname))) ch.humanoidConditions.push(cname);
-        } else {
-          ch.humanoidConditions = ch.humanoidConditions.filter((x) => norm(x) !== norm(cname));
-        }
-        playSfx("click");
-        refresh();
-      };
-    });
+    const defSummary = dmgApi && typeof dmgApi.getProfileDefenseSummary === "function"
+      ? dmgApi.getProfileDefenseSummary(prof)
+      : {
+          resistances: (spApi && typeof spApi.getResistances === "function") ? spApi.getResistances(ch.speciesId, ch.subraceId) : [],
+          immunities: [],
+          vulnerabilities: []
+        };
 
-    container.querySelector("#btn-st-clear-log").onclick = () => {
-      rollLogs.length = 0;
+    const firstClassDef = (clsApi && ch.classes && ch.classes[0]) ? clsApi.getClassById(ch.classes[0].classId) : null;
+    const saveProfs = (Array.isArray(ch.saveProfs) && ch.saveProfs.length)
+      ? ch.saveProfs
+      : ((firstClassDef && Array.isArray(firstClassDef.saves)) ? firstClassDef.saves : []);
+
+    const skillProfs = new Set((ch.skillProfs || []).map(normalizeSkillId));
+    const expSet = new Set([].concat(ch.expertiseSkills || [], titleBon.expertiseSkills || []).map(normalizeSkillId));
+    const hasJackOfAllTrades = getClassLevel(prof, "bardo") >= 2;
+
+    const percepAttr = getMod(finals.SAB);
+    const percepBonus = percepAttr + (expSet.has("percepcao") ? bp * 2 : (skillProfs.has("percepcao") ? bp : (hasJackOfAllTrades ? Math.floor(bp / 2) : 0))) + ((titleBon.skillBonus && titleBon.skillBonus.percepcao) || 0);
+    const passivePercep = 10 + percepBonus + (titleBon.passivePercepBonus || 0);
+
+    const attacks = buildAttackEntries(prof, finals, bp, titleBon);
+    const resourcePools = collectResourcePools(prof, bp, finals, titleBon);
+    const spState = ensureSpellsSync(prof);
+    const slotsInfo = computeQuickSpellSlots(prof, titleBon);
+
+    const hasTortuga = spId === "tortuga";
+    const hasMorfos = spId === "morfos";
+    const hasTabaxi = spId === "tabaxi";
+    const hasLutador = getClassLevel(prof, "lutador") >= 1;
+    const showQuickToggles = hasTortuga || hasMorfos || hasTabaxi || hasLutador;
+
+    const redraw = () => render(prof, container);
+    const refresh = () => {
+      st.syncCharacterCompatibility(prof);
+      st.save("status:updated");
+      st.notifyVitalsRecalc(prof, "status:updated");
+      if (sh) sh.renderHeaderAndChrome();
       render(prof, container);
     };
+
+    const ctx = {
+      st, sh, ch, vit, totalLvl, bp, finals, titleBon, acInfo, spdInfo, initInfo,
+      exh, exhPen, hpMax, hpCur, hpTemp, isBloodied, optHumConds, optBrutalCrits,
+      humCondsDb, creatureType, darkvision, defSummary, firstClassDef, saveProfs,
+      skillProfs, expSet, hasJackOfAllTrades, passivePercep, attacks, resourcePools,
+      slotsInfo, spState, hasTortuga, hasMorfos, hasTabaxi, hasLutador, showQuickToggles,
+      refresh, redraw
+    };
+
+    if (isCombatCompactMode()) {
+      renderCombatCompactView(prof, container, ctx);
+    } else {
+      renderFullStatusView(prof, container, ctx);
+    }
   }
 
   global.LIVRO_ALMA_STATUS = {
     render,
-    openBrutalCritModal
+    openBrutalCritModal,
+    isCombatCompactMode,
+    setCombatCompactMode
   };
 })(window);

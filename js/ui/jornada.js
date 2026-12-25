@@ -1,10 +1,13 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.4 — ÁRVORE DA ALMA ORGÂNICA EM SVG (TOGGLE DE CAMINHOS)
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.6: ÁRVORE DA ALMA, PRÉVIA DE NÍVEL,
+   FAVORITOS EM TALENTOS & GLOSSÁRIO VIVO
    Arquivo: js/ui/jornada.js
+   Exportação Global: window.LIVRO_ALMA_JORNADA
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
@@ -12,12 +15,12 @@
      - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
      - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
      - data/armas/registro.js (GRIMORIO_ARMAS)
-   Destaques v4.4:
-     - Usa o motor compartilhado `LIVRO_ALMA_SVG_TREE` com barra dedicada para
-       ativar/desativar (👁️/🚫) ou isolar (🎯) cada caminho (🌿 Linhagem,
-       ⚔️ Classe, 🔥 Relíquias) somente para visualização/exploração
-     - Exibe todos os Ramos Perdidos (⊘) no Modo Completo (1–20)
-     - Preserva Modo Lista Vertical e travas rigorosas de Talentos/Ferramentas
+   Novidades v6.0 (Itens 18 & 34):
+     - Painel "Prévia do Próximo Nível" com cálculo de PV médio, marcos de
+       classe/subclasse/espécie e gatilho direto para o Ritual de Ascensão
+     - Favoritos (⭐) no catálogo de Talentos (salvos no perfil) com filtro e
+       ordenação prioritária para planejamento de build
+     - Glossário Vivo clicável no inspetor da Árvore SVG, Lista e Talentos
    ============================================================================ */
 
 (function (global) {
@@ -68,6 +71,7 @@
     featCat: "all",
     featSource: "all",
     featQuery: "",
+    featFavoritesOnly: false,
     showLockedFeats: true,
     showFeatPicker: false
   };
@@ -75,16 +79,17 @@
   /* --------------------------------------------------------------------------
      1. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getStore()   { return global.LIVRO_ALMA_STORE || null; }
-  function getPrereq()  { return global.LIVRO_ALMA_PREREQ || null; }
-  function getSvgTree() { return global.LIVRO_ALMA_SVG_TREE || null; }
-  function getShell()   { return global.LIVRO_ALMA_SHELL || null; }
-  function getClasses() { return global.LIVRO_ALMA_CLASSES || null; }
-  function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
-  function getOrigins() { return global.LIVRO_ALMA_ORIGENS || null; }
-  function getFeats()   { return global.LIVRO_ALMA_TALENTOS || null; }
-  function getTitles()  { return global.LIVRO_ALMA_TITULOS || null; }
-  function getArmas()   { return global.GRIMORIO_ARMAS || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
+  function getSvgTree()  { return global.LIVRO_ALMA_SVG_TREE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getShell()    { return global.LIVRO_ALMA_SHELL || null; }
+  function getClasses()  { return global.LIVRO_ALMA_CLASSES || null; }
+  function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getOrigins()  { return global.LIVRO_ALMA_ORIGENS || null; }
+  function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
+  function getArmas()    { return global.GRIMORIO_ARMAS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -103,6 +108,10 @@
     return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
   }
 
+  function getMod(score) {
+    return Math.floor(((Number(score) || 10) - 10) / 2);
+  }
+
   function isGm() {
     const st = getStore();
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
@@ -116,6 +125,13 @@
   function toast(html) {
     const sh = getShell();
     if (sh && typeof sh.toast === "function") sh.toast(html);
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
   }
 
   function getTreeLayoutMode() {
@@ -190,7 +206,7 @@
     const milestoneLevels = Math.max(0, Number(rawMilestones) || 0);
 
     const pendingLevels = Number.isFinite(Number(raw.pendingLevels))
-      ? Number(raw.pendingLevels)
+      ? Math.max(0, Number(raw.pendingLevels))
       : (lvl < 20 && (xp >= next || milestoneLevels > 0) ? 1 : 0);
 
     const canLevelUp = typeof raw.canLevelUp === "boolean"
@@ -212,6 +228,24 @@
       if (r && r.finals) return r.finals;
     }
     return (prof && prof.character && (prof.character.finalAttrs || prof.character.baseAttrs)) || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
+  }
+
+  function getFavoriteFeatIds(prof) {
+    const ch = prof && prof.character;
+    if (!ch) return [];
+    if (!Array.isArray(ch.favoriteFeatIds)) ch.favoriteFeatIds = [];
+    return ch.favoriteFeatIds;
+  }
+
+  function toggleFavoriteFeat(prof, featId) {
+    const st = getStore();
+    if (!prof || !prof.character || !featId) return false;
+    const list = getFavoriteFeatIds(prof);
+    const idx = list.indexOf(featId);
+    if (idx >= 0) list.splice(idx, 1);
+    else list.push(featId);
+    if (st) st.save("jornada:feat-fav");
+    return idx < 0;
   }
 
   function getSealedValue(ch, key) {
@@ -262,8 +296,8 @@
 
   function getClassAsiMilestones(classId) {
     const cid = norm(classId);
-    if (cid === "guerreiro") return [4, 6, 8, 12, 14, 16, 19];
-    if (cid === "ladino")    return [4, 8, 10, 12, 16, 19];
+    if (cid === "guerreiro" || cid === "lutador") return [4, 6, 8, 12, 14, 16, 19];
+    if (cid === "ladino" || cid === "shinobi" || cid === "curandeiro") return [4, 8, 10, 12, 16, 19];
     return [4, 8, 12, 16, 19];
   }
 
@@ -438,7 +472,84 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. CONSTRUTOR DO GRAFO DA ÁRVORE DA ALMA (PARA `LIVRO_ALMA_SVG_TREE`)
+     2. PRÉVIA DO PRÓXIMO NÍVEL (PLANEJAMENTO DE SUBIDA DE NÍVEL — ITEM 18)
+     -------------------------------------------------------------------------- */
+  function buildNextLevelPreviewHtml(prof, clsApi, spApi, totalLvl, xpProg) {
+    if (!prof || !prof.character || totalLvl >= 20) return "";
+    const ch = prof.character;
+    const classes = Array.isArray(ch.classes) ? ch.classes : [];
+    const focusIdx = ui.treeClassIdx < classes.length ? ui.treeClassIdx : 0;
+    const entry = classes[focusIdx] || classes[0];
+    if (!entry) return "";
+
+    const clsDef = clsApi && clsApi.getClassById ? clsApi.getClassById(entry.classId) : null;
+    const clsName = (clsDef && clsDef.name) || entry.classId;
+    const nextTotalLvl = totalLvl + 1;
+    const nextClassLvl = (Number(entry.level) || 1) + 1;
+    const hitDie = Number(clsDef && clsDef.hitDie) || 8;
+    const finals = getEffectiveAttrs(prof);
+    const conMod = getMod(finals.CON);
+    const isDwarf = norm(ch.speciesId) === "anao";
+    const hasTough = (ch.feats || []).some((f) => {
+      const k = norm(typeof f === "string" ? f : (f && (f.id || f.name)));
+      return k === "vigoroso" || k === "tough";
+    });
+    const avgGain = Math.max(1, Math.floor(hitDie / 2) + 1 + conMod + (isDwarf ? 1 : 0) + (hasTough ? 2 : 0));
+
+    const curBp = getBpSafe(totalLvl);
+    const nextBp = getBpSafe(nextTotalLvl);
+    const subGate = Number(clsDef && clsDef.subclassLevel) || 3;
+    const needsSub = !entry.subclass && nextClassLvl >= subGate;
+    const grantsAsi = getClassAsiMilestones(entry.classId).includes(nextClassLvl);
+    const tierUp = nextTotalLvl === 5 ? "📘 Tomo de Ferro e Prata"
+      : (nextTotalLvl === 11 ? "📙 Grimório de Couro e Ouro"
+        : (nextTotalLvl === 17 ? "🌌 Códice Estelar" : ""));
+
+    const nextFeats = ((clsDef && Array.isArray(clsDef.progression)) ? clsDef.progression : [])
+      .filter((p) => Number(p.lvl) === nextClassLvl);
+    const nextSubFeats = (entry.subclass && clsDef && clsDef.subclassDetails && Array.isArray(clsDef.subclassDetails[entry.subclass]))
+      ? clsDef.subclassDetails[entry.subclass].filter((sf) => Number(sf.lvl) === nextClassLvl)
+      : [];
+    const spMilestones = (spApi && typeof spApi.getLevelUpDecisions === "function")
+      ? spApi.getLevelUpDecisions(ch.speciesId, nextTotalLvl, ch.subraceId)
+      : [];
+
+    const highlights = [
+      `❤️ +${avgGain} PV (média d${hitDie} + CON${isDwarf ? " + Anão" : ""}${hasTough ? " + Vigoroso" : ""})`
+    ];
+    if (nextBp > curBp) highlights.push(`⬆️ BP +${curBp} → +${nextBp}`);
+    if (needsSub) highlights.push(`🔱 Escolha de Subclasse`);
+    if (grantsAsi) highlights.push(`🌳 Marco: ASI / Talento / Relíquia`);
+    if (tierUp) highlights.push(tierUp);
+
+    return `
+      <details class="parchment-box" style="margin-bottom:0.75rem; border-color:${xpProg.canLevelUp ? "var(--gold)" : "var(--steel)"};" ${xpProg.canLevelUp ? "open" : ""}>
+        <summary style="cursor:pointer; font-weight:800; font-size:0.86rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.4rem;">
+          <span>🔭 Prévia do Próximo Nível — ${esc(clsName)} Nv. ${nextClassLvl} (Total ${nextTotalLvl})</span>
+          <span class="badge ${xpProg.canLevelUp ? "badge-gold" : "badge-steel"}">
+            ${xpProg.canLevelUp ? "✨ Pronto para Ascender!" : `Faltam ${xpProg.xpRemaining.toLocaleString("pt-BR")} XP`}
+          </span>
+        </summary>
+        <div style="margin-top:0.5rem;">
+          <div class="tag-list" style="margin-bottom:0.45rem;">
+            ${highlights.map((h) => `<span class="badge badge-ink">${esc(h)}</span>`).join("")}
+          </div>
+          ${(nextFeats.length || nextSubFeats.length || spMilestones.length) ? `
+            <div style="display:flex; flex-direction:column; gap:0.25rem; font-size:0.8rem;">
+              ${nextFeats.map((f) => `<div><strong>• ${esc(f.name)}:</strong> ${esc(f.desc || f.summary || "")}</div>`).join("")}
+              ${nextSubFeats.map((sf) => `<div style="color:var(--arcane);"><strong>★ [${esc(entry.subclass)}] ${esc(sf.name)}:</strong> ${esc(sf.desc || "")}</div>`).join("")}
+              ${spMilestones.map((ms) => `<div><strong>🧬 ${esc(ms.title)}:</strong> ${esc(ms.desc)}</div>`).join("")}
+            </div>` : `<div class="muted-note" style="font-size:0.79rem;">Progressão de Dados de Vida, espaços de magia e recursos da classe.</div>`}
+          ${xpProg.canLevelUp ? `
+            <div style="text-align:right; margin-top:0.5rem;">
+              <button type="button" id="btn-jn-prev-ascend" class="btn btn-gold btn-sm">✨ Abrir Ritual de Ascensão agora</button>
+            </div>` : ""}
+        </div>
+      </details>`;
+  }
+
+  /* --------------------------------------------------------------------------
+     3. CONSTRUTOR DO GRAFO DA ÁRVORE DA ALMA (PARA `LIVRO_ALMA_SVG_TREE`)
      -------------------------------------------------------------------------- */
   function buildSoulTreeConfig(prof, clsApi, spApi, totalLvl, gmMode) {
     const ch = prof.character;
@@ -470,7 +581,6 @@
     const activeTitles = getActiveTitlesList(prof);
     const budget = getEvolutionBudgetSafe(prof);
 
-    // RAIZ DA ALMA (sempre visível para ancorar qualquer caminho isolado)
     const rootNode = addNode({
       id: "soul_root",
       x: 800,
@@ -1073,6 +1183,7 @@
     };
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   function renderInspectorHtml(node) {
     if (!node) {
       return `
@@ -1145,7 +1256,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. MODAIS DE EVOLUÇÃO: ASI (+2 / +1+1) & AQUISIÇÃO DE TALENTO COM TRAVAS
+     4. MODAIS DE EVOLUÇÃO: ASI (+2 / +1+1) & AQUISIÇÃO DE TALENTO COM TRAVAS
      -------------------------------------------------------------------------- */
   function openAsiModal(prof, container) {
     const sh = getShell();
@@ -1335,7 +1446,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DA SUB-ABA JORNADA & ÁRVORE DA ALMA
+     5. RENDER PRINCIPAL DA SUB-ABA JORNADA & ÁRVORE DA ALMA
      -------------------------------------------------------------------------- */
   function render(prof, container) {
     const st = getStore();
@@ -1415,6 +1526,8 @@
         </div>
       </div>
 
+      ${buildNextLevelPreviewHtml(prof, clsApi, spApi, totalLvl, xpProg)}
+
       <div id="jornada-section-body"></div>
     `;
 
@@ -1422,10 +1535,13 @@
       b.onclick = () => { ui.activeSection = b.dataset.jnSec; playSfx("click"); render(prof, container); };
     });
 
+    const openAsc = () => {
+      if (sh && typeof sh.openAscensionModal === "function") sh.openAscensionModal(prof);
+    };
     const btnAsc = container.querySelector("#btn-jn-ascend");
-    if (btnAsc && sh && typeof sh.openAscensionModal === "function") {
-      btnAsc.onclick = () => sh.openAscensionModal(prof);
-    }
+    if (btnAsc) btnAsc.onclick = openAsc;
+    const btnPrevAsc = container.querySelector("#btn-jn-prev-ascend");
+    if (btnPrevAsc) btnPrevAsc.onclick = openAsc;
 
     const btnGmMl = container.querySelector("#btn-jn-gm-milestone");
     if (btnGmMl) {
@@ -1475,7 +1591,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. SEÇÃO 1: ÁRVORE DA ALMA (SVG VIA MOTOR COMPARTILHADO OU LISTA VERTICAL)
+     6. SEÇÃO 1: ÁRVORE DA ALMA (SVG VIA MOTOR COMPARTILHADO OU LISTA VERTICAL)
      -------------------------------------------------------------------------- */
   function renderArvoreSection(prof, body, rootContainer, clsApi, spApi, totalLvl, gmMode) {
     const st = getStore();
@@ -1525,10 +1641,10 @@
         ${buildListTreeHtml(prof, clsApi, spApi, totalLvl, maxLevelShown, gmMode)}
       `;
       bindListInteractions(prof, body, rootContainer, clsApi, entry, clsDef, clsLvl, totalLvl, gmMode, st, sh);
+      enhanceScope(body);
       return;
     }
 
-    // MODO 🌳 ÁRVORE SVG VIA MOTOR COMPARTILHADO (COM TOGGLE DE CAMINHOS)
     const built = buildSoulTreeConfig(prof, clsApi, spApi, totalLvl, gmMode);
     const subBarHtml = classes.length > 1 ? `
       <div style="display:flex; gap:0.35rem; flex-wrap:wrap; padding:0.35rem 0.72rem; background:rgba(8,12,22,0.72); border-bottom:1px solid rgba(255,255,255,0.08);">
@@ -1648,6 +1764,8 @@
         if (btnRel && sh) btnRel.onclick = () => { sh.switchView("view-arsenal"); sh.switchArsenalSub("sub-arsenal-forja"); };
         const btnCro = inspEl.querySelector("#btn-st-goto-cronica");
         if (btnCro && sh) btnCro.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-cronica"); };
+
+        enhanceScope(inspEl);
       },
       onBindExtraHud: (shellEl) => {
         shellEl.querySelectorAll("[data-tree-layout]").forEach((b) => {
@@ -1680,7 +1798,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5B. MODO LISTA VERTICAL
+     6B. MODO LISTA VERTICAL
      -------------------------------------------------------------------------- */
   function buildChoiceControlsHtml(entry, clsDef, clsLvl, subGate, subclasses, featsAtLvl, isReached, ch, gmMode, subDraftKey) {
     const isSubLvl = clsLvl === subGate;
@@ -1989,7 +2107,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. SEÇÃO 2: TALENTOS & ASI (TRAVAS ESTRITAS POR CATEGORIA & ORÇAMENTO)
+     7. SEÇÃO 2: TALENTOS & ASI (COM FAVORITOS ⭐ PARA PLANEJAMENTO DE BUILD)
      -------------------------------------------------------------------------- */
   function renderTalentosSection(prof, body, rootContainer, totalLvl, budget, styleBudget, gmMode) {
     const st = getStore();
@@ -1997,6 +2115,8 @@
     const fApi = getFeats();
     const ch = prof.character;
     const allFeats = getAllFeatsCatalog();
+    const favIds = getFavoriteFeatIds(prof);
+    const favSet = new Set(favIds);
 
     const filteredRes = (fApi && typeof fApi.filterFeats === "function")
       ? fApi.filterFeats({
@@ -2007,12 +2127,23 @@
         }, prof, ui.showLockedFeats)
       : { visible: allFeats.map((item) => ({ item, eval: { ok: false, alreadyOwned: false, reasons: ["Motor de pré-requisitos não carregado."] } })), hiddenCount: 0 };
 
+    let visibleEntries = filteredRes.visible.slice();
+    if (ui.featFavoritesOnly) {
+      visibleEntries = visibleEntries.filter((entry) => entry && entry.item && favSet.has(entry.item.id));
+    }
+    visibleEntries.sort((a, b) => {
+      const fa = favSet.has(a.item.id) ? 1 : 0;
+      const fb = favSet.has(b.item.id) ? 1 : 0;
+      if (fb !== fa) return fb - fa;
+      return String(a.item.name || "").localeCompare(String(b.item.name || ""), "pt-BR");
+    });
+
     const canSpendAsi = gmMode || budget.available > 0;
     const canPickAny = gmMode || budget.available > 0 || styleBudget.available > 0;
     const totalPending = budget.available + styleBudget.available;
 
     const evalById = {};
-    filteredRes.visible.forEach((entry) => {
+    visibleEntries.forEach((entry) => {
       if (entry && entry.item && entry.item.id) evalById[entry.item.id] = entry.eval;
     });
 
@@ -2034,7 +2165,7 @@
                 ? "✕ Fechar Catálogo"
                 : (canPickAny
                     ? (gmMode ? `+ Gerenciar Talentos (GM • ${allFeats.length})` : `+ Escolher Talento (${totalPending} disp.)`)
-                    : "Consultar Talentos (Somente Leitura)")}
+                    : `Consultar Talentos (${favIds.length} ⭐)`)}
             </button>
           </div>
         </div>
@@ -2042,7 +2173,7 @@
         ${!gmMode && !canPickAny ? `
           <div class="lock-notice" style="margin-bottom:0.55rem;">
             <strong>Novos talentos travados fora dos marcos de evolução:</strong>
-            Talentos de <strong>Origem</strong> só entram na Criação do Personagem; <strong>Estilos de Luta</strong> nos marcos de classe (Guerreiro Nv. 1, Paladino/Patrulheiro Nv. 2+, Bardo das Espadas Nv. 3+ ou Campeão Nv. 7+); <strong>Gerais</strong> e <strong>Épicas</strong> exigem Ponto de Evolução (Nv. 4, 8, 12, 16, 19; Guerreiro 6/14; Ladino 10) ou concessão do Mestre.
+            Talentos de <strong>Origem</strong> só entram na Criação do Personagem; <strong>Estilos de Luta</strong> nos marcos de classe; <strong>Gerais</strong> e <strong>Épicas</strong> exigem Ponto de Evolução (Nv. 4, 8, 12, 16, 19; Guerreiro 6/14; Ladino 10) ou concessão do Mestre. Use <strong>⭐</strong> no catálogo para favoritar talentos para os próximos níveis!
           </div>` : ""}
 
         ${ch.feats.length ? `
@@ -2068,11 +2199,14 @@
       ${ui.showFeatPicker ? `
         <div class="parchment-box">
           <div class="box-header">
-            <h3>Catálogo de Talentos (${filteredRes.visible.length} exibidos de ${allFeats.length})${!canPickAny ? " — Somente Leitura" : ""}</h3>
-            <label class="check-pill" for="jn-feat-show-locked" style="font-size:0.78rem;">
-              <input type="checkbox" id="jn-feat-show-locked" name="jornadaShowLockedFeats" ${ui.showLockedFeats ? "checked" : ""}>
-              <span>Mostrar bloqueados (${filteredRes.hiddenCount || 0})</span>
-            </label>
+            <h3>Catálogo de Talentos (${visibleEntries.length} exibidos de ${allFeats.length})${!canPickAny ? " — Planejamento" : ""}</h3>
+            <div class="inline-controls wrap">
+              <button type="button" id="btn-jn-feat-fav-only" class="btn btn-sm ${ui.featFavoritesOnly ? "btn-gold" : "btn-ink"}">⭐ Favoritos (${favIds.length})</button>
+              <label class="check-pill" for="jn-feat-show-locked" style="font-size:0.78rem;">
+                <input type="checkbox" id="jn-feat-show-locked" name="jornadaShowLockedFeats" ${ui.showLockedFeats ? "checked" : ""}>
+                <span>Bloqueados (${filteredRes.hiddenCount || 0})</span>
+              </label>
+            </div>
           </div>
 
           <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
@@ -2086,15 +2220,19 @@
           </div>
 
           <div class="card-grid">
-            ${filteredRes.visible.map(({ item: ft, eval: ev }) => {
+            ${visibleEntries.length ? visibleEntries.map(({ item: ft, eval: ev }) => {
               const catMeta = (fApi && fApi.CATEGORIES && fApi.CATEGORIES[ft.category]) || { icon: "★", label: ft.category, badgeClass: "badge-ink" };
               const gate = evaluateFeatAcquisition(ft, ev, totalLvl, budget, styleBudget, gmMode);
               const isOwnedLocked = Boolean(ev && ev.alreadyOwned && !ft.repeatable);
+              const isFav = favSet.has(ft.id);
 
               return `
-                <article class="feat-card" style="border-left-color:${isOwnedLocked ? "var(--emerald)" : (gate.canPick ? "var(--arcane)" : "var(--border-strong)")}; opacity:${gate.canPick || isOwnedLocked ? "1" : "0.72"};">
+                <article class="feat-card" style="border-left-color:${isOwnedLocked ? "var(--emerald)" : (isFav ? "var(--gold)" : (gate.canPick ? "var(--arcane)" : "var(--border-strong)"))}; opacity:${gate.canPick || isOwnedLocked || isFav ? "1" : "0.75"};">
                   <div class="spell-card-head">
-                    <strong>${catMeta.icon} ${esc(ft.name)}</strong>
+                    <div class="inline-controls" style="gap:0.25rem;">
+                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-feat="${esc(ft.id)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar talento para próximos níveis"}">${isFav ? "⭐" : "☆"}</button>
+                      <strong>${catMeta.icon} ${esc(ft.name)}</strong>
+                    </div>
                     <span class="badge ${catMeta.badgeClass}">${esc(catMeta.label)}</span>
                   </div>
                   <div class="muted-note" style="font-size:0.73rem;">
@@ -2108,13 +2246,30 @@
                       : `<button type="button" class="btn btn-sm ${gate.canPick ? "btn-gold" : "btn-ink"}" data-add-feat="${esc(ft.id)}" ${!gate.canPick ? "disabled" : ""}>${gate.canPick ? (gmMode && !gate.costsBudget && !gate.usesStyleSlot ? "+ Conceder (GM)" : "+ Selecionar") : "Travado"}</button>`}
                   </div>
                 </article>`;
-            }).join("")}
+            }).join("") : `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:0.75rem;">Nenhum talento corresponde aos filtros atuais.</div>`}
           </div>
         </div>` : ""}
     `;
 
     body.querySelector("#btn-jn-open-asi").onclick = () => openAsiModal(prof, rootContainer);
     body.querySelector("#btn-jn-toggle-feats").onclick = () => { ui.showFeatPicker = !ui.showFeatPicker; playSfx("click"); render(prof, rootContainer); };
+
+    const btnFavOnly = body.querySelector("#btn-jn-feat-fav-only");
+    if (btnFavOnly) {
+      btnFavOnly.onclick = () => {
+        ui.featFavoritesOnly = !ui.featFavoritesOnly;
+        playSfx("click");
+        renderTalentosSection(prof, body, rootContainer, totalLvl, budget, styleBudget, gmMode);
+      };
+    }
+
+    body.querySelectorAll("[data-fav-feat]").forEach((btn) => {
+      btn.onclick = () => {
+        toggleFavoriteFeat(prof, btn.dataset.favFeat);
+        playSfx("click");
+        renderTalentosSection(prof, body, rootContainer, totalLvl, budget, styleBudget, gmMode);
+      };
+    });
 
     const chkLocked = body.querySelector("#jn-feat-show-locked");
     if (chkLocked) chkLocked.onchange = (e) => { ui.showLockedFeats = e.target.checked; render(prof, rootContainer); };
@@ -2154,10 +2309,12 @@
         render(prof, rootContainer);
       };
     });
+
+    enhanceScope(body);
   }
 
   /* --------------------------------------------------------------------------
-     7. SEÇÃO 3: PROFICIÊNCIAS EM FERRAMENTAS (SOMENTE LEITURA P/ JOGADOR)
+     8. SEÇÃO 3: PROFICIÊNCIAS EM FERRAMENTAS (SOMENTE LEITURA P/ JOGADOR)
      -------------------------------------------------------------------------- */
   function renderProficienciasSection(prof, body, rootContainer, origApi, gmMode) {
     const st = getStore();

@@ -1,17 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 4 (PARTE 2): GERADOR DE LOOT EDITÁVEL (DMG + CAMPANHA)
+   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.3A: GERADOR DE LOOT EDITÁVEL
    Arquivo: js/ui/mestre/geradores/gen-loot.js
    Exportação Global: window.LIVRO_ALMA_GEN_LOOT
-   Recursos:
-     - Escala Individual ou Covil (Hoard) × 4 Patamares de ND × Tema × Raridade
-     - Mistura DMG (Moedas, Gemas, Obras de Arte, Itens Mágicos) com sistemas da
-       campanha (65 Orbes Tipados, Ramos Herbais, Ingredientes de Veneno,
-       Materiais Raros B–S e Pergaminhos de Receita) via checkboxes
-     - Edição pré-entrega: ajustar as 5 moedas, desmarcar itens, alterar qtd.,
-       rerrolar itens individuais e alternar Modo Zero-Spoiler p/ Itens Mágicos
-     - Entrega direta ao Herói Ativo (com depósito exato de Orbes Tipados e
-       Ramos) ou emissão de QR LA4:LOOT em 1 clique
-     - Helper público `rollQuickLootForDungeon(tierNum)` para o Gerador Dungeon SVG
+   Dependências (lidas dinamicamente):
+     - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes Tipados)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
+     - data/codex/dmg-itens-magicos.js (LIVRO_ALMA_ITENS_MAGICOS)
+     - data/codex/itens-mundanos-tesouros.js (LIVRO_ALMA_ITENS_MUNDANOS)
+     - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
+     - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
+     - data/bancadas/herbalismo.js (LIVRO_ALMA_HERBALISMO)
+     - data/bancadas/bombas.js (LIVRO_ALMA_BOMBAS)
+   Novidades v6.0 (Lote 6):
+     - Registro de geração e rerrolagens na Central de Rolagens 5.5e
+     - Entrega unificada de Orbes Tipados (5×13) via `deliverLootBundleToActiveHero`
+     - Botão "📋 Copiar Espólio" (respeitando o Modo Zero-Spoiler)
+     - Glossário Vivo clicável nos cards de recompensa
    ============================================================================ */
 
 (function (global) {
@@ -61,8 +68,29 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. UTILITÁRIOS DE SORTEIO & ACESSORES DINÂMICOS
+     1. ACESSORES, GLOSSÁRIO VIVO, CENTRAL 5.5e & UTILITÁRIOS DE SORTEIO
      -------------------------------------------------------------------------- */
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function enhanceScope(el, hub) {
+    if (hub && typeof hub.enhanceScope === "function") {
+      hub.enhanceScope(el);
+      return;
+    }
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
   function d(sides, hub) {
     if (hub && typeof hub.rollDie === "function") return hub.rollDie(sides);
     if (global.LIVRO_ALMA_STORE && typeof global.LIVRO_ALMA_STORE.rollDie === "function") return global.LIVRO_ALMA_STORE.rollDie(sides);
@@ -82,6 +110,14 @@
 
   function getTierMeta(tierId) {
     return ND_TIERS.find((t) => t.id === tierId) || ND_TIERS[0];
+  }
+
+  function formatCoinsSummary(coins) {
+    if (!coins) return "";
+    return ["pl", "po", "pe", "pp", "pc"]
+      .filter((u) => Number(coins[u]) > 0)
+      .map((u) => `${Number(coins[u]).toLocaleString("pt-BR")} ${u.toUpperCase()}`)
+      .join(", ");
   }
 
   function rollCoinsForTier(scale, tierId, hub) {
@@ -290,7 +326,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. HELPER PÚBLICO PARA O GERADOR DE DUNGEON SVG (LOTE 5)
+     3. HELPER PÚBLICO PARA O GERADOR DE DUNGEON SVG
      -------------------------------------------------------------------------- */
   function rollQuickLootForDungeon(tierNum) {
     const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
@@ -299,16 +335,16 @@
       scale: "hoard", tierId: tObj.id,
       incCoins: true, incGemsArt: true, incMagic: true, incOrbs: true, incHerbs: false, incMaterials: true, incPoisons: false, incRecipes: false
     });
-    const coinParts = ["pl", "po", "pe", "pp", "pc"].filter((k) => pkg.coins[k] > 0).map((k) => `${pkg.coins[k]} ${k.toUpperCase()}`);
+    const coinTxt = formatCoinsSummary(pkg.coins);
     const itemNames = pkg.entries.map((e) => `${e.qty > 1 ? `${e.qty}× ` : ""}${e.name}`);
     return {
       pkg,
-      summary: [coinParts.join(", "), itemNames.join(", ")].filter(Boolean).join(" • ")
+      summary: [coinTxt, itemNames.join(", ")].filter(Boolean).join(" • ")
     };
   }
 
   /* --------------------------------------------------------------------------
-     4. ENTREGA & EMISSÃO QR DO PACOTE EDITADO (Q19: A)
+     4. ENTREGA UNIFICADA (ORBES 5×13), CÓPIA DE RESUMO & EMISSÃO QR
      -------------------------------------------------------------------------- */
   function buildFinalBundleFromCurrent(pkg, zeroSpoiler) {
     const dmgApi = global.LIVRO_ALMA_ITENS_MAGICOS || null;
@@ -350,7 +386,6 @@
 
   function deliverEditedLootToHero(pkg, prof, hub) {
     if (!prof) { hub.toast("⚠️ Selecione um personagem ativo no Capítulo 0."); return; }
-    const econ = global.LIVRO_ALMA_ECONOMY || null;
     const st = global.LIVRO_ALMA_STORE || null;
     const sh = global.LIVRO_ALMA_SHELL || null;
 
@@ -359,36 +394,53 @@
       hub.playSfx("jam"); hub.toast("⚠️ Nenhum item marcado nem moedas para entregar."); return;
     }
 
-    // 1. Orbes Tipados vão direto para a bolsa de Orbes (5×13)
-    built.typedOrbs.forEach((o) => {
-      if (econ && typeof econ.adjustOrbs === "function") {
-        econ.adjustOrbs(o.tier, o.qty, prof, "mestre:loot-orb", o.category);
-      }
-    });
-
-    // 2. Filtra para não duplicar orbes/ramos como itens genéricos no inventário
+    // Filtra itens genéricos p/ não duplicar orbes (entregues em bundle.orbs) e ramos (bundle.herbs)
     const directItems = built.itemsForQr.filter((it) => it.subType !== "essence_orb" && it.subType !== "herb");
 
     hub.deliverLootBundleToActiveHero({
       coins: built.coins,
       items: directItems,
       herbs: Object.keys(built.herbsMap).length ? built.herbsMap : null,
-      orbs: null
+      orbs: built.typedOrbs.length ? built.typedOrbs : null
     }, prof);
 
     if (st && typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
     if (sh) sh.renderHeaderAndChrome();
   }
 
+  function copyLootSummary(pkg, hub) {
+    if (!pkg) return;
+    const built = buildFinalBundleFromCurrent(pkg, ui.zeroSpoilerMagic);
+    const lines = [`💰 *${pkg.title}*`];
+    const coinTxt = formatCoinsSummary(built.coins);
+    if (coinTxt) lines.push(`🪙 *Moedas:* ${coinTxt}`);
+    if (built.activeEntries.length) {
+      lines.push("🎁 *Itens:*");
+      built.activeEntries.forEach((e) => {
+        const displayName = (e.isMagic && ui.zeroSpoilerMagic) ? (e.unidentifiedName || "Item Mágico Misterioso") : e.name;
+        lines.push(`• ${e.qty > 1 ? `${e.qty}× ` : ""}${displayName}`);
+      });
+    }
+    const text = lines.join("\n");
+    if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
+      global.navigator.clipboard.writeText(text).then(() => {
+        hub.playSfx("coin");
+        hub.toast("📋 Resumo do espólio copiado!");
+      }).catch(() => hub.toast("⚠️ Não foi possível copiar automaticamente."));
+    } else {
+      hub.openExpandedModal("📋 Resumo do Espólio", `<textarea rows="8" style="width:100%;">${hub.esc(text)}</textarea>`);
+    }
+  }
+
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DO GERADOR DE LOOT
+     5. RENDER PRINCIPAL DO GERADOR DE LOOT (v6.0)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
     const pkg = ui.currentLoot;
 
     container.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
             <h3>💰 Gerador de Loot &amp; Tesouros (DMG 2024 + Campanha)</h3>
@@ -427,20 +479,23 @@
       </div>
 
       ${pkg ? `
-        <div class="gm-stat-panel">
-          <div class="box-header" style="margin-bottom:0.45rem;">
+        <div id="lt-result-panel" class="gm-stat-panel">
+          <div class="box-header no-glossary" style="margin-bottom:0.45rem;">
             <div>
               <h3>📦 ${hub.esc(pkg.title)}</h3>
               <div class="muted-note" style="font-size:0.76rem;">Edite moedas, desmarque ou rerrole qualquer item antes de enviar • Gerado às ${pkg.createdAt}</div>
             </div>
-            <label class="check-pill" for="lt-zero-sp">
-              <input type="checkbox" id="lt-zero-sp" ${ui.zeroSpoilerMagic ? "checked" : ""}>
-              <span>👁️ Mágicos Zero-Spoiler</span>
-            </label>
+            <div class="inline-controls wrap">
+              <button type="button" id="btn-lt-copy" class="btn btn-ink btn-sm" title="Copiar texto pronto para o chat do grupo">📋 Copiar</button>
+              <label class="check-pill" for="lt-zero-sp">
+                <input type="checkbox" id="lt-zero-sp" ${ui.zeroSpoilerMagic ? "checked" : ""}>
+                <span>👁️ Mágicos Zero-Spoiler</span>
+              </label>
+            </div>
           </div>
 
           <!-- MOEDAS EDITÁVEIS -->
-          <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
+          <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
             <div class="mini-label" style="margin-bottom:0.3rem;">🪙 Moedas no Espólio (editáveis)</div>
             <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));">
               ${["pl", "po", "pe", "pp", "pc"].map((u) => `
@@ -451,7 +506,7 @@
           </div>
 
           <!-- ITENS DO ESPÓLIO (EDITÁVEIS + RERROLAR INDIVIDUAL) -->
-          <div class="box-header" style="margin-bottom:0.3rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.3rem;">
             <span class="mini-label">🎁 Itens Sorteados (${pkg.entries.filter((e) => e.included).length}/${pkg.entries.length} marcados)</span>
             <div class="inline-controls wrap">
               <button type="button" class="btn btn-ink btn-sm" data-lt-add="magic">+ ✨ Mágico</button>
@@ -462,33 +517,34 @@
           </div>
 
           ${pkg.entries.length ? `
-            <div style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.6rem;">
+            <div id="lt-entries-list" style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.6rem;">
               ${pkg.entries.map((e, idx) => `
                 <div class="vault-item" style="margin:0; opacity:${e.included ? "1" : "0.52"}; border-color:${e.included ? "var(--border-strong)" : "var(--border)"};">
                   <label style="display:flex; align-items:flex-start; gap:0.45rem; flex:1; cursor:pointer; min-width:0;">
                     <input type="checkbox" data-lt-inc="${idx}" ${e.included ? "checked" : ""} style="margin-top:0.2rem;">
                     <div style="min-width:0;">
                       <strong>${hub.esc(e.name)}</strong>
-                      <span class="badge ${e.badgeCls}" style="margin-left:0.25rem;">${hub.esc(e.badge)}</span>
+                      <span class="badge ${e.badgeCls} no-glossary" style="margin-left:0.25rem;">${hub.esc(e.badge)}</span>
                       <div class="muted-note" style="font-size:0.75rem;">${hub.esc(e.subtitle)}</div>
-                      ${e.isMagic && ui.zeroSpoilerMagic ? `<div class="muted-note" style="font-size:0.73rem; color:var(--arcane);">👁️ Jogador verá: <em>${hub.esc(e.unidentifiedName)}</em></div>` : ""}
+                      ${e.desc ? `<div style="font-size:0.75rem; margin-top:0.12rem; opacity:0.88;">${hub.esc(e.desc.slice(0, 170))}${e.desc.length > 170 ? "…" : ""}</div>` : ""}
+                      ${e.isMagic && ui.zeroSpoilerMagic ? `<div class="muted-note no-glossary" style="font-size:0.73rem; color:var(--arcane);">👁️ Jogador verá: <em>${hub.esc(e.unidentifiedName)}</em></div>` : ""}
                     </div>
                   </label>
-                  <div class="inline-controls">
+                  <div class="inline-controls no-glossary">
                     <input type="number" data-lt-qty="${idx}" min="1" max="99" value="${e.qty}" style="width:56px;" title="Quantidade">
                     <button type="button" class="btn btn-ink btn-sm" data-lt-reroll="${idx}" title="Rerrolar este item">🎲</button>
                     <button type="button" class="btn btn-wax btn-sm" data-lt-del="${idx}" title="Remover item">✕</button>
                   </div>
                 </div>`).join("")}
-            </div>` : `<div class="muted-note" style="margin-bottom:0.55rem;">Nenhum item sorteado além das moedas. Use os botões <strong>+</strong> acima para acrescentar itens.</div>`}
+            </div>` : `<div class="muted-note no-glossary" style="margin-bottom:0.55rem;">Nenhum item sorteado além das moedas. Use os botões <strong>+</strong> acima para acrescentar itens.</div>`}
 
-          <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.45rem; border-top:1px dashed var(--border);">
+          <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; padding-top:0.45rem; border-top:1px dashed var(--border);">
             <button type="button" id="btn-lt-qr" class="btn btn-arcane btn-sm">📷 Emitir QR de Loot (LA4:LOOT)</button>
             ${prof ? `<button type="button" id="btn-lt-deliver" class="btn btn-gold btn-sm">🎁 Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>
       ` : `
-        <div class="feature-card" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
+        <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
           <p class="muted-note" style="margin:0;">Configure o patamar de ND e os tipos de recompensa acima e clique em <strong>🎲 Gerar Novo Loot</strong>.</p>
         </div>`}
     `;
@@ -511,11 +567,22 @@
 
     container.querySelector("#btn-lt-generate").onclick = () => {
       ui.currentLoot = generateLootPackage(hub);
+      const coinTxt = formatCoinsSummary(ui.currentLoot.coins);
+      recordInDice({
+        label: ui.currentLoot.title,
+        source: "Gerador de Loot",
+        expression: ui.scale === "hoard" ? "Covil" : "Individual",
+        total: `${ui.currentLoot.entries.length} item(ns)`,
+        breakdown: [coinTxt, ui.currentLoot.entries.map((e) => `${e.qty > 1 ? `${e.qty}× ` : ""}${e.name}`).join(", ")].filter(Boolean).join(" • ") || "Sem itens"
+      });
       hub.playSfx("coin");
       rootRender();
     };
 
     if (pkg) {
+      const bCopy = container.querySelector("#btn-lt-copy");
+      if (bCopy) bCopy.onclick = () => copyLootSummary(pkg, hub);
+
       const zChk = container.querySelector("#lt-zero-sp");
       if (zChk) zChk.onchange = (e) => { ui.zeroSpoilerMagic = e.target.checked; rootRender(); };
 
@@ -534,7 +601,16 @@
           const cur = pkg.entries[i];
           if (!cur) return;
           const next = genSingleEntry(cur.kind, getTierMeta(pkg.tierId), hub);
-          if (next) pkg.entries[i] = next;
+          if (next) {
+            pkg.entries[i] = next;
+            recordInDice({
+              label: `Rerrolagem de Loot (${cur.kind})`,
+              source: "Gerador de Loot",
+              expression: "Tabela",
+              total: next.name,
+              breakdown: next.subtitle || ""
+            });
+          }
           hub.playSfx("dice");
           rootRender();
         };
@@ -559,6 +635,9 @@
       }
       const bDeliv = container.querySelector("#btn-lt-deliver");
       if (bDeliv) bDeliv.onclick = () => deliverEditedLootToHero(pkg, prof, hub);
+
+      const entriesListEl = container.querySelector("#lt-entries-list");
+      if (entriesListEl) enhanceScope(entriesListEl, hub);
     }
   }
 
@@ -571,6 +650,7 @@
 
   global.LIVRO_ALMA_GEN_LOOT = API;
   if (global.LIVRO_ALMA_MESTRE_GERADORES && typeof global.LIVRO_ALMA_MESTRE_GERADORES.registerGenerator === "function") {
+    global.LIVRO_ALMA_MESTRE_GERADORES.registerGenerator("lojas") || null;
     global.LIVRO_ALMA_MESTRE_GERADORES.registerGenerator("loot", API);
   }
 })(window);

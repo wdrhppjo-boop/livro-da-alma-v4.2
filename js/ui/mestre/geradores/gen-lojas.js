@@ -1,18 +1,20 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 4 (PARTE 2): GERADOR DE LOJAS PERSISTENTE
+   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.3B: GERADOR DE LOJAS PERSISTENTE
    Arquivo: js/ui/mestre/geradores/gen-lojas.js
    Exportação Global: window.LIVRO_ALMA_GEN_LOJAS
-   Recursos:
-     - Tipo de Loja (8) × Tamanho (Vila/Cidade/Metrópole) × 3 Faixas de Preço
-       (Desconto −20%, Normal 100%, Acima do Mercado +30%) + Multiplicador %
-     - Categorias de Influência (Q20: A): Mestre marca livremente quais
-       categorias do Compêndio Universal devem influenciar o estoque gerado
-     - Gera Nome da Loja, NPC Lojista (sorteado das 40 Espécies), personalidade,
-       atitude e caixa em ouro para comprar espólio dos jogadores
-     - Estoque dinâmico puxado do Compêndio Universal (`LIVRO_ALMA_MESTRE_ITENS`)
-     - Persistência completa (`Salvar`, `Carregar`, `Apagar`) no Backup .json
-     - Ações por item: Vender ao Herói (cobra moedas + baixa estoque), 📷 QR,
-       🎁 Entregar e 🎲 Trocar item
+   Dependências (lidas dinamicamente):
+     - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/ui/mestre/mestre-itens.js (LIVRO_ALMA_MESTRE_ITENS — Compêndio)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — Moedas & Orbes 5×13)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
+     - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
+   Novidades v6.0 (Lote 6):
+     - Entrega direta sem cobrança (🎁) além da venda com débito (💰), ambos
+       compatíveis com os 65 Orbes Tipados e baixa automática de estoque
+     - Registro de geração/trocas na Central de Rolagens 5.5e
+     - Botão "📋 Copiar Vitrine" pronto para enviar o estoque no chat do grupo
+     - Glossário Vivo clicável nas descrições dos itens da vitrine
    ============================================================================ */
 
 (function (global) {
@@ -68,7 +70,7 @@
   const ui = {
     shopType: "geral",
     shopSize: "cidade",
-    pricePreset: "normal", // discount (80) | normal (100) | markup (130) | custom
+    pricePreset: "normal",
     pricePct: 100,
     influenceCats: ["aventura", "roupa", "ferramenta", "herbalismo"],
     allowMagic: true,
@@ -77,8 +79,29 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. UTILITÁRIOS & GERAÇÃO DINÂMICA A PARTIR DO COMPÊNDIO UNIVERSAL
+     1. ACESSORES, GLOSSÁRIO VIVO, CENTRAL 5.5e & GERAÇÃO DINÂMICA
      -------------------------------------------------------------------------- */
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function enhanceScope(el, hub) {
+    if (hub && typeof hub.enhanceScope === "function") {
+      hub.enhanceScope(el);
+      return;
+    }
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
   function d(sides, hub) {
     return hub && typeof hub.rollDie === "function" ? hub.rollDie(sides) : Math.floor(Math.random() * sides) + 1;
   }
@@ -116,7 +139,7 @@
     if (catItem.priceMode !== "range" && Number(catItem.valuePo) > 0) return Number(catItem.valuePo);
     const rKey = norm(catItem.rarity || "incomum");
     const base = RARITY_EST_PO[rKey] || 300;
-    const jitter = 0.8 + (d(40, hub) / 100); // 0.81x – 1.20x dentro da faixa
+    const jitter = 0.8 + (d(40, hub) / 100);
     return Math.round((catItem.isConsumable ? base * 0.5 : base) * jitter);
   }
 
@@ -151,7 +174,6 @@
     const cats = Array.isArray(influenceCats) && influenceCats.length ? influenceCats : ["aventura"];
     const maxOrd = sizeObj ? sizeObj.maxRarityOrder : 3;
 
-    // 1. Itens que respeitam categorias escolhidas + raridade do tamanho
     const byCat = all.filter((it) => {
       if (!cats.includes(it.category)) return false;
       if (!allowMagic && it.isMagicItem) return false;
@@ -161,7 +183,6 @@
       return true;
     });
 
-    // Dá peso 3× a itens afinados com o tipo da loja, mantendo 1× para categorias forçadas pelo Mestre
     const weighted = [];
     byCat.forEach((it) => {
       weighted.push(it);
@@ -181,7 +202,6 @@
     const pickedUids = new Set();
     const stock = [];
 
-    // Garante pelo menos 1 item de cada categoria de influência marcada (quando existir no pool)
     ui.influenceCats.forEach((cid) => {
       const subPool = pool.filter((x) => x.category === cid && !pickedUids.has(x.uid));
       const one = pick(subPool, hub);
@@ -228,9 +248,9 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. COMPRA PELO HERÓI ATIVO & RENDERIZAÇÃO
+     2. VENDA, ENTREGA DIRETA (INCL. ORBES 5×13) & CÓPIA DE VITRINE
      -------------------------------------------------------------------------- */
-  function buyItemFromShop(shop, itemIdx, prof, hub, rootRender) {
+  function grantStockItemToHero(shop, itemIdx, prof, hub, rootRender, chargeGold) {
     const it = shop && shop.stock[itemIdx];
     if (!it || it.qty <= 0) return;
     if (!prof) { hub.toast("⚠️ Selecione um personagem ativo no Capítulo 0."); return; }
@@ -239,32 +259,60 @@
     const sh = global.LIVRO_ALMA_SHELL || null;
     const finalPo = roundPrice(it.basePo * ((Number(shop.pricePct) || 100) / 100));
 
-    if (econ && typeof econ.spendMoney === "function") {
+    if (chargeGold && econ && typeof econ.spendMoney === "function") {
       const paid = econ.spendMoney(finalPo, "po", { profile: prof, reason: "mestre:shop-buy", label: `Loja ${shop.name}: ${it.name}` });
       if (!paid.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(paid.reason)}`); return; }
     }
 
     if (it.orbTier && it.orbCategory && econ && typeof econ.adjustOrbs === "function") {
-      econ.adjustOrbs(it.orbTier, 1, prof, "mestre:shop-orb", it.orbCategory);
+      econ.adjustOrbs(it.orbTier, 1, prof, chargeGold ? "mestre:shop-orb" : "mestre:shop-gift-orb", it.orbCategory);
     } else {
       const payload = Object.assign({}, it.payload, { qty: 1, valuePo: it.basePo });
       hub.deliverItemToActiveHero(payload, prof);
     }
 
     it.qty -= 1;
-    shop.cashPo = Math.round((Number(shop.cashPo) || 0) + finalPo);
+    if (chargeGold) shop.cashPo = Math.round((Number(shop.cashPo) || 0) + finalPo);
     if (it.qty <= 0) shop.stock.splice(itemIdx, 1);
 
-    // Se a loja já está salva na campanha, atualiza o estoque salvo
     if (hub.getSavedStores().some((s) => s.id === shop.id)) {
       hub.saveStore(shop);
     }
-    hub.playSfx("coin");
+    hub.playSfx(chargeGold ? "coin" : "unlock");
     if (sh) sh.renderHeaderAndChrome();
-    hub.toast(`🛍️ <strong>${hub.esc(prof.character.name)}</strong> comprou <strong>${hub.esc(it.name)}</strong> por <strong>${hub.fmtPo(finalPo)}</strong>!`);
+    hub.toast(
+      chargeGold
+        ? `🛍️ <strong>${hub.esc(prof.character.name)}</strong> comprou <strong>${hub.esc(it.name)}</strong> por <strong>${hub.fmtPo(finalPo)}</strong>!`
+        : `🎁 <strong>${hub.esc(it.name)}</strong> entregue diretamente a <strong>${hub.esc(prof.character.name)}</strong> (sem cobrança)!`
+    );
     rootRender();
   }
 
+  function copyShopShowcase(shop, hub) {
+    if (!shop) return;
+    const lines = [
+      `🏪 *${shop.name}* (${shop.typeLabel})`,
+      `🧙 Lojista: ${shop.keeper.name} (${shop.keeper.species}) — ${shop.keeper.attitude}`,
+      `📦 *Vitrine (${shop.stock.length} itens • Preços ${shop.pricePct}%):*`
+    ];
+    (shop.stock || []).forEach((it) => {
+      const finalPo = roundPrice(it.basePo * ((Number(shop.pricePct) || 100) / 100));
+      lines.push(`• ${it.qty}× ${it.name} [${it.rarity}] — ${hub.fmtPo(finalPo)}`);
+    });
+    const text = lines.join("\n");
+    if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
+      global.navigator.clipboard.writeText(text).then(() => {
+        hub.playSfx("coin");
+        hub.toast("📋 Vitrine da loja copiada!");
+      }).catch(() => hub.toast("⚠️ Não foi possível copiar automaticamente."));
+    } else {
+      hub.openExpandedModal(`📋 Vitrine — ${shop.name}`, `<textarea rows="10" style="width:100%;">${hub.esc(text)}</textarea>`);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     3. RENDER PRINCIPAL DO GERADOR DE LOJAS (v6.0)
+     -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
     const savedStores = hub.getSavedStores();
@@ -276,7 +324,7 @@
       : [];
 
     container.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
             <h3>🏪 Gerador de Lojas &amp; Inventário Dinâmico</h3>
@@ -303,7 +351,6 @@
           <label class="check-pill" for="sh-allow-mag"><input type="checkbox" id="sh-allow-mag" ${ui.allowMagic ? "checked" : ""}><span>✨ Incluir Mágicos</span></label>
         </div>
 
-        <!-- CATEGORIAS DE INFLUÊNCIA (Q20: A) -->
         <div class="mini-label" style="margin-bottom:0.25rem;">🎯 Influenciar Estoque por Categorias (marque o que deseja ver nesta loja):</div>
         <div class="tactical-checks">
           ${INFLUENCE_CATS.map((c) => `
@@ -326,7 +373,7 @@
 
       ${shop ? `
         <div class="gm-stat-panel">
-          <div class="box-header" style="margin-bottom:0.45rem;">
+          <div class="box-header no-glossary" style="margin-bottom:0.45rem;">
             <div style="flex:1; min-width:200px;">
               <input type="text" id="sh-edit-name" value="${hub.esc(shop.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:360px;">
               <div class="tag-list" style="margin-top:0.25rem;">
@@ -337,22 +384,23 @@
               </div>
             </div>
             <div class="inline-controls wrap">
+              <button type="button" id="btn-sh-copy" class="btn btn-ink btn-sm" title="Copiar vitrine para colar no chat do grupo">📋 Vitrine</button>
               <button type="button" id="btn-sh-save" class="btn btn-emerald btn-sm">💾 Salvar Loja</button>
               <button type="button" id="btn-sh-reroll-npc" class="btn btn-ink btn-sm">🎲 Outro Lojista</button>
             </div>
           </div>
 
-          <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.81rem;">
+          <div class="feature-card no-glossary" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.81rem;">
             <strong>🧙 Lojista: ${hub.esc(shop.keeper.name)}</strong> (${hub.esc(shop.keeper.species)}) • <em>${hub.esc(shop.keeper.attitude)}</em>
             <div class="muted-note" style="margin-top:0.15rem;">${hub.esc(shop.keeper.trait)}</div>
           </div>
 
-          <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
+          <div class="shelf-controls-row no-glossary" style="margin-bottom:0.45rem;">
             <input type="text" id="sh-stock-q" placeholder="🔍 Filtrar estoque da loja (${shop.stock.length} itens)..." value="${hub.esc(ui.stockSearch)}">
             <span class="badge badge-ink">${visibleStock.length} exibido(s)</span>
           </div>
 
-          <div style="max-height:430px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;">
+          <div id="sh-stock-list" style="max-height:430px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;">
             ${visibleStock.map((it) => {
               const realIdx = shop.stock.indexOf(it);
               const finalPo = roundPrice(it.basePo * ((Number(shop.pricePct) || 100) / 100));
@@ -360,24 +408,27 @@
                 <div class="vault-item" style="margin:0; gap:0.5rem;">
                   <div style="min-width:0; flex:1;">
                     <strong>${it.qty}× ${hub.esc(it.name)}</strong>
-                    <span class="badge ${hub.getRarityBadgeClass(it.rarity)}" style="margin-left:0.25rem;">${hub.esc(it.rarity)}</span>
-                    <div class="muted-note" style="font-size:0.75rem;">
+                    <span class="badge ${hub.getRarityBadgeClass(it.rarity)} no-glossary" style="margin-left:0.25rem;">${hub.esc(it.rarity)}</span>
+                    <div class="muted-note no-glossary" style="font-size:0.75rem;">
                       ${hub.esc(it.subType)} • Base: ${hub.fmtPo(it.basePo)}${it.isEstimatedRange ? " (estimado)" : ""} → <strong>${hub.fmtPo(finalPo)}</strong>
                     </div>
-                    ${it.desc ? `<div style="font-size:0.75rem; opacity:0.88;">${hub.esc(it.desc.slice(0, 140))}${it.desc.length > 140 ? "…" : ""}</div>` : ""}
+                    ${it.desc ? `<div style="font-size:0.75rem; opacity:0.88;">${hub.esc(it.desc.slice(0, 150))}${it.desc.length > 150 ? "…" : ""}</div>` : ""}
                   </div>
-                  <div class="inline-controls wrap">
-                    ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-sh-buy="${realIdx}" title="Cobra ${hub.fmtPo(finalPo)} de ${hub.esc(prof.character.name)} e entrega">💰 ${hub.fmtPo(finalPo)}</button>` : `<span class="badge badge-gold">${hub.fmtPo(finalPo)}</span>`}
+                  <div class="inline-controls wrap no-glossary">
+                    ${prof ? `
+                      <button type="button" class="btn btn-emerald btn-sm" data-sh-buy="${realIdx}" title="Cobra ${hub.fmtPo(finalPo)} de ${hub.esc(prof.character.name)} e entrega">💰 ${hub.fmtPo(finalPo)}</button>
+                      <button type="button" class="btn btn-gold btn-sm" data-sh-gift="${realIdx}" title="Entregar diretamente a ${hub.esc(prof.character.name)} sem cobrar moedas">🎁</button>
+                    ` : `<span class="badge badge-gold">${hub.fmtPo(finalPo)}</span>`}
                     <button type="button" class="btn btn-ink btn-sm" data-sh-qr="${realIdx}" title="Emitir QR deste item">📷</button>
                     <button type="button" class="btn btn-ink btn-sm" data-sh-swap="${realIdx}" title="Trocar por outro item">🎲</button>
                     <button type="button" class="btn btn-wax btn-sm" data-sh-rm="${realIdx}" title="Remover do estoque">✕</button>
                   </div>
                 </div>`;
-            }).join("") || `<div class="muted-note">Nenhum item encontrado neste filtro.</div>`}
+            }).join("") || `<div class="muted-note no-glossary">Nenhum item encontrado neste filtro.</div>`}
           </div>
         </div>
       ` : `
-        <div class="feature-card" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
+        <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
           <p class="muted-note" style="margin:0;">Escolha o <strong>Tipo</strong>, <strong>Tamanho</strong>, <strong>Faixa de Preço</strong> e as <strong>Categorias de Influência</strong> acima e clique em <strong>🎲 Gerar Nova Loja</strong>.</p>
         </div>`}
     `;
@@ -416,6 +467,13 @@
     container.querySelector("#btn-sh-gen").onclick = () => {
       ui.activeShop = generateNewShop(hub);
       ui.stockSearch = "";
+      recordInDice({
+        label: `Loja Gerada: ${ui.activeShop.name}`,
+        source: "Gerador de Lojas",
+        expression: ui.activeShop.sizeLabel,
+        total: `${ui.activeShop.stock.length} itens`,
+        breakdown: `${ui.activeShop.typeLabel} • Lojista: ${ui.activeShop.keeper.name} (${ui.activeShop.keeper.species}) • Caixa ${hub.fmtPo(ui.activeShop.cashPo)}`
+      });
       hub.playSfx("coin");
       rootRender();
     };
@@ -447,6 +505,8 @@
       if (nameInp) nameInp.oninput = (e) => { shop.name = e.target.value; };
       hub.bindSearchKeepFocus("#sh-stock-q", (v) => { ui.stockSearch = v; }, rootRender);
 
+      container.querySelector("#btn-sh-copy").onclick = () => copyShopShowcase(shop, hub);
+
       container.querySelector("#btn-sh-save").onclick = () => {
         const saved = hub.saveStore(shop);
         if (saved) {
@@ -469,7 +529,10 @@
       };
 
       container.querySelectorAll("[data-sh-buy]").forEach((b) => {
-        b.onclick = () => buyItemFromShop(shop, parseInt(b.dataset.shBuy, 10), prof, hub, rootRender);
+        b.onclick = () => grantStockItemToHero(shop, parseInt(b.dataset.shBuy, 10), prof, hub, rootRender, true);
+      });
+      container.querySelectorAll("[data-sh-gift]").forEach((b) => {
+        b.onclick = () => grantStockItemToHero(shop, parseInt(b.dataset.shGift, 10), prof, hub, rootRender, false);
       });
       container.querySelectorAll("[data-sh-qr]").forEach((b) => {
         b.onclick = () => {
@@ -483,7 +546,17 @@
           const sizeMeta = SHOP_SIZES.find((s) => s.id === shop.sizeId) || SHOP_SIZES[1];
           const pool = getFilteredCandidatePool(shop.typeId, sizeMeta, shop.influenceCats || ui.influenceCats, ui.allowMagic);
           const cand = pick(pool, hub);
-          if (cand) shop.stock[i] = buildStockEntryFromCatalogItem(cand, hub);
+          if (cand) {
+            const nextEntry = buildStockEntryFromCatalogItem(cand, hub);
+            shop.stock[i] = nextEntry;
+            recordInDice({
+              label: `Troca de Estoque (${shop.name})`,
+              source: "Gerador de Lojas",
+              expression: "Estoque",
+              total: nextEntry.name,
+              breakdown: `${nextEntry.qty}× • ${nextEntry.rarity} • ${hub.fmtPo(nextEntry.basePo)}`
+            });
+          }
           hub.playSfx("dice");
           rootRender();
         };
@@ -491,6 +564,9 @@
       container.querySelectorAll("[data-sh-rm]").forEach((b) => {
         b.onclick = () => { shop.stock.splice(parseInt(b.dataset.shRm, 10), 1); hub.playSfx("click"); rootRender(); };
       });
+
+      const stockListEl = container.querySelector("#sh-stock-list");
+      if (stockListEl) enhanceScope(stockListEl, hub);
     }
   }
 

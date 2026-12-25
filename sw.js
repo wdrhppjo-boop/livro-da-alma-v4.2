@@ -1,14 +1,16 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0.1 — SERVICE WORKER PWA (OFFLINE + DEV-FRIENDLY)
+   LIVRO DA ALMA v6.0.0 — SERVICE WORKER PWA (RELEASE FINAL OFFLINE)
    Arquivo: sw.js
    ============================================================================ */
 
-const CACHE_NAME = "livro-da-alma-v5.0.1";
+const SW_VERSION = "6.0.0";
+const CACHE_NAME = "livro-da-alma-v6.0.0";
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
+  "./css/mobile-mode.css",
   "./manifest.json",
 
   /* ==================== NÚCLEO (js/core/) ==================== */
@@ -18,6 +20,9 @@ const CORE_ASSETS = [
   "./js/core/prereq-engine.js",
   "./js/core/time-engine.js",
   "./js/core/glossary-inline.js",
+  "./js/core/search-engine.js",
+  "./js/core/dice-engine.js",
+  "./js/core/damage-engine.js",
   "./js/core/audio-ambiente.js",
   "./js/core/qr-engine.js",
   "./js/core/svg-tree-engine.js",
@@ -132,7 +137,7 @@ const CORE_ASSETS = [
   "./data/classes/cozinheiro.js",
   "./data/classes/lutador.js",
 
-  /* ==================== MAGIAS & BESTIÁRIO v5.0 (34 NDs + CAMPANHA) ==================== */
+  /* ==================== MAGIAS & BESTIÁRIO (34 NDs + CAMPANHA) ==================== */
   "./data/magias/motor-magias.js",
   "./data/magias/metamagia-invocacoes.js",
   "./data/magias/circulo-0.js",
@@ -274,7 +279,7 @@ self.addEventListener("install", (event) => {
     );
 
     if (missing.length) {
-      console.warn("[SW Livro da Alma v5.0.1] Arquivos não encontrados no pré-cache:", missing);
+      console.warn(`[SW Livro da Alma ${SW_VERSION}] Arquivos não encontrados no pré-cache:`, missing);
     }
 
     await self.skipWaiting();
@@ -286,6 +291,18 @@ self.addEventListener("activate", (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
     await self.clients.claim();
+
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    clients.forEach((client) => {
+      try {
+        client.postMessage({
+          type: "SW_ACTIVATED",
+          cacheName: CACHE_NAME,
+          version: SW_VERSION,
+          coreAssetCount: CORE_ASSETS.length
+        });
+      } catch (_) {}
+    });
   })());
 });
 
@@ -309,7 +326,7 @@ self.addEventListener("fetch", (event) => {
         return fresh;
       } catch (_) {
         const cached = await caches.match(req.mode === "navigate" ? "./index.html" : req);
-        return cached || new Response("Livro da Alma v5.0 offline.", {
+        return cached || new Response(`Livro da Alma v${SW_VERSION} offline.`, {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
@@ -341,8 +358,30 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   const data = event.data || {};
-  if (data.type === "SKIP_WAITING") self.skipWaiting();
-  else if (data.type === "CLEAR_CACHES") {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+  const reply = (payload) => {
+    try {
+      if (event.ports && event.ports[0]) {
+        event.ports[0].postMessage(payload);
+      } else if (event.source && typeof event.source.postMessage === "function") {
+        event.source.postMessage(payload);
+      }
+    } catch (_) {}
+  };
+
+  if (data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  } else if (data.type === "GET_VERSION") {
+    reply({
+      type: "SW_VERSION_INFO",
+      cacheName: CACHE_NAME,
+      version: SW_VERSION,
+      coreAssetCount: CORE_ASSETS.length
+    });
+  } else if (data.type === "CLEAR_CACHES") {
+    event.waitUntil((async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+      reply({ type: "SW_CACHES_CLEARED", removedCount: keys.length });
+    })());
   }
 });

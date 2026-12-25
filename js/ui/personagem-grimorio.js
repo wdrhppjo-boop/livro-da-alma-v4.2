@@ -1,27 +1,35 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.4 — GRIMÓRIO EM ÁRVORE SVG (CARDS DE MAGIA & NÍVEIS)
+   LIVRO DA ALMA v6.0 — LOTE 4, ENTREGA 4.1: GRIMÓRIO TÁTICO (FAVORITOS,
+   CONJURAÇÃO EM CÍRCULO SUPERIOR, RITUAL & CONCENTRAÇÃO INTEGRADA)
    Arquivo: js/ui/personagem-grimorio.js
+   Exportação Global: window.LIVRO_ALMA_GRIMORIO
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
+     - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
+     - js/core/damage-engine.js (LIVRO_ALMA_DAMAGE — Teste de Concentração)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
-     - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Críticos Brutais)
+     - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Fallback Críticos)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
      - data/magias/motor-magias.js (LIVRO_ALMA_MAGIAS)
      - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
-   Correção v4.4.1:
-     - Unificação bidirecional com `store.js` / `wizard.js`: lê e sincroniza
-       `cantripIds` <-> `cantrips`, `preparedIds` <-> `prepared`,
-       `spellbookIds` <-> `spellbook`, `alwaysPreparedIds` e `slotsUsed`
-     - Resolução tolerante por ID, nome PT/EN ou slug, exibindo na árvore SVG
-       todos os truques aprendidos e todas as magias preparadas por círculo
+   Novidades v6.0 (Lote 4):
+     - Favoritos (⭐) persistentes em magias com filtro dedicado e ordenação
+       prioritária tanto em Blocos quanto nos popovers da Constelação SVG
+     - Modal de Conjuração Inteligente: escolha de Círculo Superior (Upcasting),
+       Espaço de Pacto, Modo Ritual (0 espaços) ou Conjuração Livre
+     - Alerta preventivo de troca de Concentração e botão rápido 🎲 TR CON
    ============================================================================ */
 
 (function (global) {
   "use strict";
+
+  const SPELL_BATCH_SIZE = 36;
 
   const FULL_SLOTS_TABLE = [
     [],
@@ -55,24 +63,37 @@
     schoolFilter: "all",
     searchQuery: "",
     extraSearchQuery: "",
+    favoritesOnly: false,
     ritualOnly: false,
     concOnly: false
   };
 
   const castLogs = [];
+  let activeSpellsRenderer = null;
 
   /* --------------------------------------------------------------------------
      1. ACESSORES & UTILITÁRIOS SEGUROS
      -------------------------------------------------------------------------- */
-  function getStore()   { return global.LIVRO_ALMA_STORE || null; }
-  function getPrereq()  { return global.LIVRO_ALMA_PREREQ || null; }
-  function getSvgTree() { return global.LIVRO_ALMA_SVG_TREE || null; }
-  function getShell()   { return global.LIVRO_ALMA_SHELL || null; }
-  function getClasses() { return global.LIVRO_ALMA_CLASSES || null; }
-  function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
-  function getFeats()   { return global.LIVRO_ALMA_TALENTOS || null; }
-  function getSpells()  { return global.LIVRO_ALMA_MAGIAS || null; }
-  function getTitles()  { return global.LIVRO_ALMA_TITULOS || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
+  function getSvgTree()  { return global.LIVRO_ALMA_SVG_TREE || null; }
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getDamage()   { return global.LIVRO_ALMA_DAMAGE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getShell()    { return global.LIVRO_ALMA_SHELL || null; }
+  function getClasses()  { return global.LIVRO_ALMA_CLASSES || null; }
+  function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getSpells()   { return global.LIVRO_ALMA_MAGIAS || null; }
+  function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
+
+  function enhanceSpellScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -109,9 +130,9 @@
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
   }
 
-  function toast(html) {
+  function toast(html, ms) {
     const sh = getShell();
-    if (sh && typeof sh.toast === "function") sh.toast(html);
+    if (sh && typeof sh.toast === "function") sh.toast(html, ms);
   }
 
   function isGm() {
@@ -134,6 +155,8 @@
 
   function rollDie(sides) {
     const s = Math.max(2, parseInt(sides, 10) || 20);
+    const dice = getDice();
+    if (dice && typeof dice.rollDie === "function") return dice.rollDie(s);
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(s);
     if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(s);
@@ -256,7 +279,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. NORMALIZAÇÃO BIDIRECIONAL (`store.js` / `wizard.js` <-> `grimorio.js`)
+     2. NORMALIZAÇÃO BIDIRECIONAL & FAVORITOS EM MAGIAS (LOTE 4)
      -------------------------------------------------------------------------- */
   function ensureSpellsState(prof) {
     if (!prof.spells || typeof prof.spells !== "object") prof.spells = {};
@@ -266,7 +289,6 @@
     if (!Array.isArray(sp.slotsUsed) || sp.slotsUsed.length !== 9) {
       sp.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     }
-    // Sincroniza slotsUsed (array 0..8) -> slotsSpent (objeto 1..9) se houver uso salvo
     for (let c = 1; c <= 9; c++) {
       if (sp.slotsSpent[c] == null && Number(sp.slotsUsed[c - 1]) > 0) {
         sp.slotsSpent[c] = Number(sp.slotsUsed[c - 1]) || 0;
@@ -287,7 +309,25 @@
     if (!Array.isArray(sp.cantripIds)) sp.cantripIds = [];
     if (!Array.isArray(sp.preparedIds)) sp.preparedIds = [];
     if (!Array.isArray(sp.spellbookIds)) sp.spellbookIds = [];
+    if (!Array.isArray(sp.favoriteIds)) sp.favoriteIds = [];
     return sp;
+  }
+
+  function isFavoriteSpell(prof, spellKey) {
+    const sp = ensureSpellsState(prof);
+    return Boolean(spellKey && sp.favoriteIds.includes(spellKey));
+  }
+
+  function toggleFavoriteSpell(prof, spellKey) {
+    const sp = ensureSpellsState(prof);
+    if (!spellKey) return false;
+    const idx = sp.favoriteIds.indexOf(spellKey);
+    if (idx >= 0) {
+      sp.favoriteIds.splice(idx, 1);
+      return false;
+    }
+    sp.favoriteIds.push(spellKey);
+    return true;
   }
 
   function getSubclassAlwaysPreparedKeys(caster, allSpells) {
@@ -309,7 +349,6 @@
     const sp = ensureSpellsState(prof);
     const catalog = allSpells || getAllSpellsCatalog();
 
-    // Localiza chave existente em byClass mesmo com diferença de maiúsculas/acentos
     let targetKey = classId;
     if (!sp.byClass[targetKey]) {
       const altKey = Object.keys(sp.byClass).find((k) => norm(k) === norm(classId));
@@ -328,7 +367,6 @@
 
     const b = sp.byClass[classId];
 
-    // 1. Unifica chaves canônicas do store.js (`*Ids`) com as chaves locais (`cantrips`, `prepared`, `spellbook`)
     let cantrips = mergeCanonicalLists([b.cantrips, b.cantripIds], catalog);
     let prepared = mergeCanonicalLists([b.prepared, b.preparedIds], catalog);
     let spellbook = mergeCanonicalLists([b.spellbook, b.spellbookIds], catalog);
@@ -338,7 +376,6 @@
       casterObj ? getSubclassAlwaysPreparedKeys(casterObj, catalog) : []
     ], catalog);
 
-    // 2. Migração automática de magias criadas no Wizard (salvas nos arrays raiz de `prof.spells`)
     const hasAnyOtherBucketSpells = Object.keys(sp.byClass).some((cid) => {
       if (cid === classId) return false;
       const ob = sp.byClass[cid];
@@ -375,12 +412,10 @@
       spellbook = filterRootList(sp.spellbookIds, false);
     }
 
-    // Garante que magias preparadas também constem no Livro do Mago
     if (classId === "mago" && prepared.length) {
       spellbook = mergeCanonicalLists([spellbook, prepared], catalog);
     }
 
-    // Espelha nos dois formatos para compatibilidade total com store.js, wizard.js e prereq-engine.js
     b.cantrips = cantrips;
     b.cantripIds = cantrips.slice();
     b.prepared = prepared;
@@ -402,7 +437,6 @@
     Object.keys(sp.byClass || {}).forEach((cid) => {
       const b = sp.byClass[cid];
       if (!b) return;
-      // Mantém paridade interna dentro de cada classe
       b.cantripIds = Array.isArray(b.cantrips) ? b.cantrips.slice() : [];
       b.preparedIds = Array.isArray(b.prepared) ? b.prepared.slice() : [];
       b.spellbookIds = Array.isArray(b.spellbook) ? b.spellbook.slice() : [];
@@ -419,7 +453,6 @@
     sp.preparedIds = Array.from(prepSet);
     sp.spellbookIds = Array.from(bookSet);
 
-    // Sincroniza espaços gastos com `slotsUsed` e `pactSlotsUsed` do store.js
     for (let c = 1; c <= 9; c++) {
       sp.slotsUsed[c - 1] = Math.max(0, Number(sp.slotsSpent[c]) || 0);
     }
@@ -601,53 +634,156 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. CONJURAÇÃO UNIFICADA
+     4. CONJURAÇÃO UNIFICADA, CÍRCULO SUPERIOR, RITUAL & CONCENTRAÇÃO (LOTE 4)
      -------------------------------------------------------------------------- */
+  function triggerQuickConcentrationCheck(prof, onDone) {
+    const dmgApi = getDamage();
+    if (dmgApi && typeof dmgApi.rollConcentrationSave === "function") {
+      dmgApi.rollConcentrationSave(prof, 10);
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+
+    const st = getStore();
+    const dice = getDice();
+    const finals = getEffectiveAttrs(prof);
+    const bp = st ? st.getBP(getTotalLevel(prof)) : 2;
+    const ch = prof.character || {};
+    const isProfCon = Array.isArray(ch.saveProfs) && ch.saveProfs.includes("CON");
+    const exhPen = Math.max(0, Math.min(6, Number(ch.exhaustion) || 0)) * -2;
+    const bonus = getMod(finals.CON) + (isProfCon ? bp : 0) + exhPen;
+    const r = rollDie(20);
+    const total = r + bonus;
+    const passed = total >= 10;
+    const spellName = (prof.spells && prof.spells.concentration) || "Magia";
+
+    if (!passed && prof.spells) {
+      prof.spells.concentration = null;
+      if (st) st.save("spells:conc-failed");
+    }
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll({
+        label: `Concentração (${spellName}) • CD 10`,
+        source: "Grimório",
+        expression: `1d20${fmtMod(bonus)}`,
+        total,
+        breakdown: `[${r}] ${fmtMod(bonus)} • ${passed ? "Mantida!" : "Perdida!"}`
+      });
+    }
+    playSfx(passed ? "unlock" : "jam");
+    toast(
+      passed
+        ? `🧠 <strong>Concentração mantida</strong> em ${esc(spellName)}! TR CON <strong>${total}</strong> vs CD 10`
+        : `💥 <strong>Concentração perdida</strong> em ${esc(spellName)}! TR CON <strong>${total}</strong> vs CD 10`,
+      4500
+    );
+    if (typeof onDone === "function") onDone();
+  }
+
   function performSpellCast(prof, spellDef, cfg) {
     const st = getStore();
+    const dice = getDice();
     const spState = ensureSpellsState(prof);
     const o = cfg || {};
     const spellName = (spellDef && (spellDef.n || spellDef.name)) || o.fallbackName || "Magia";
-    const lvl = o.circle != null ? Number(o.circle) : getSpellLevel(spellDef);
+    const baseLvl = o.circle != null ? Number(o.circle) : getSpellLevel(spellDef);
+    const castCircle = Math.max(baseLvl, Number(o.castCircle) || baseLvl);
+    const isUpcast = baseLvl > 0 && castCircle > baseLvl;
     const spellDC = Number(o.spellDC) || 10;
     const spellAtk = Number(o.spellAtk) || 2;
     const spellMod = Number(o.spellMod) || 0;
     const critMin = Number(o.critMin) || 20;
 
-    let slotMsg = o.slotLabel || (lvl === 0 ? "Truque (0 espaços)" : "Conjuração Livre");
-    if (o.consumeInnateKey) {
+    let slotMsg = o.slotLabel || (baseLvl === 0 ? "Truque (0 espaços)" : "Conjuração Livre");
+    if (o.asRitual) {
+      slotMsg = "📖 Ritual (+10 min • 0 espaços)";
+    } else if (o.consumeInnateKey) {
       spState.innateSpent[o.consumeInnateKey] = (Number(spState.innateSpent[o.consumeInnateKey]) || 0) + 1;
-    } else if (o.slotsInfo && lvl > 0 && !o.skipSlot) {
-      const maxStd = o.slotsInfo.standard[lvl - 1] || 0;
-      const spentStd = Number(spState.slotsSpent[lvl]) || 0;
-      if (maxStd > spentStd) {
-        spState.slotsSpent[lvl] = spentStd + 1;
-        slotMsg = `Espaço de ${lvl}º Círculo`;
-      } else if (o.slotsInfo.pact.slots > (Number(spState.pactSpent) || 0) && o.slotsInfo.pact.circle >= lvl) {
-        spState.pactSpent = (Number(spState.pactSpent) || 0) + 1;
-        slotMsg = `Magia de Pacto (${o.slotsInfo.pact.circle}º Círculo)`;
+    } else if (o.slotsInfo && baseLvl > 0 && !o.skipSlot) {
+      if (o.usePact) {
+        const pMax = o.slotsInfo.pact.slots || 0;
+        const pSpent = Number(spState.pactSpent) || 0;
+        if (pMax > pSpent && o.slotsInfo.pact.circle >= baseLvl) {
+          spState.pactSpent = pSpent + 1;
+          slotMsg = `Magia de Pacto (${o.slotsInfo.pact.circle}º Círculo${o.slotsInfo.pact.circle > baseLvl ? " • Superior" : ""})`;
+        } else {
+          slotMsg = "Sem espaço de Pacto (Conjuração Livre)";
+        }
       } else {
-        slotMsg = "Sem espaço disponível (Conjuração Livre/Ritual)";
+        const maxStd = o.slotsInfo.standard[castCircle - 1] || 0;
+        const spentStd = Number(spState.slotsSpent[castCircle]) || 0;
+        if (maxStd > spentStd) {
+          spState.slotsSpent[castCircle] = spentStd + 1;
+          slotMsg = isUpcast
+            ? `Espaço de ${castCircle}º Círculo (Superior • base ${baseLvl}º)`
+            : `Espaço de ${castCircle}º Círculo`;
+        } else if (o.slotsInfo.pact.slots > (Number(spState.pactSpent) || 0) && o.slotsInfo.pact.circle >= baseLvl) {
+          spState.pactSpent = (Number(spState.pactSpent) || 0) + 1;
+          slotMsg = `Magia de Pacto (${o.slotsInfo.pact.circle}º Círculo)`;
+        } else {
+          slotMsg = "Sem espaço disponível (Conjuração Livre/Ritual)";
+        }
       }
     }
 
+    const prevConc = spState.concentration;
     if (spellDef && spellDef.conc) spState.concentration = spellName;
 
     const extraRolls = [];
+    const plainRolls = [slotMsg];
     let isCrit = false;
+    let isFumble = false;
+    let headlineTotal = baseLvl === 0 ? "Truque" : `${castCircle}º`;
+
+    if (prevConc && spellDef && spellDef.conc && norm(prevConc) !== norm(spellName)) {
+      extraRolls.push(`Encerrou Conc. anterior (${esc(prevConc)})`);
+    }
+
     if (spellDef && spellDef.atk) {
       const r = rollDie(20);
       isCrit = r >= critMin;
+      isFumble = r === 1;
+      headlineTotal = r + spellAtk;
       extraRolls.push(`Ataque: <strong>${r + spellAtk}</strong> (d20=${r}${isCrit ? " 🌟CRÍTICO!" : ""})`);
+      plainRolls.push(`Ataque ${r + spellAtk} (d20=${r}${fmtMod(spellAtk)})`);
     }
-    if (spellDef && spellDef.save) extraRolls.push(`TR ${spellDef.save} <strong>CD ${spellDC}</strong>`);
+    if (spellDef && spellDef.save) {
+      extraRolls.push(`TR ${spellDef.save} <strong>CD ${spellDC}</strong>`);
+      plainRolls.push(`TR ${spellDef.save} CD ${spellDC}`);
+      if (headlineTotal === "Truque" || headlineTotal === `${castCircle}º`) headlineTotal = `CD ${spellDC}`;
+    }
     if (spellDef && spellDef.dmg) {
       const dr = rollFormula(spellDef.dmg, isCrit);
-      if (dr) extraRolls.push(`Dano: <strong>${dr.total} ${esc(spellDef.dmgType || "")}</strong> [${dr.details}]`);
+      if (dr) {
+        extraRolls.push(`Dano base: <strong>${dr.total} ${esc(spellDef.dmgType || "")}</strong> [${dr.details}]`);
+        plainRolls.push(`Dano ${dr.total} ${spellDef.dmgType || ""} [${dr.details}]`);
+        if (typeof headlineTotal !== "number") headlineTotal = dr.total;
+      }
     }
     if (spellDef && spellDef.heal) {
       const hr = rollFormula(spellDef.heal, false);
-      if (hr) extraRolls.push(`Cura: <strong>+${hr.total + spellMod} PV</strong> [${hr.details}${fmtMod(spellMod)}]`);
+      if (hr) {
+        const healTot = hr.total + spellMod;
+        extraRolls.push(`Cura base: <strong>+${healTot} PV</strong> [${hr.details}${fmtMod(spellMod)}]`);
+        plainRolls.push(`Cura +${healTot} PV [${hr.details}${fmtMod(spellMod)}]`);
+        if (typeof headlineTotal !== "number") headlineTotal = `+${healTot}`;
+      }
+    }
+    if (isUpcast && spellDef && spellDef.up) {
+      extraRolls.push(`📈 <em>Superior (${castCircle}º):</em> ${esc(spellDef.up)}`);
+    }
+
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll({
+        label: `Magia: ${spellName}${isUpcast ? ` (${castCircle}º)` : (o.asRitual ? " [Ritual]" : "")}`,
+        source: "Grimório",
+        expression: (spellDef && (spellDef.dmg || spellDef.heal)) || (baseLvl === 0 ? "Truque" : `${castCircle}º Círc.`),
+        total: headlineTotal,
+        breakdown: plainRolls.join(" • "),
+        isCrit,
+        isFumble,
+        damageType: (spellDef && spellDef.dmgType) || "energia"
+      });
     }
 
     playSfx(isCrit ? "crit" : "focus");
@@ -658,19 +794,173 @@
       cls: "log-hit"
     });
     if (castLogs.length > 25) castLogs.length = 25;
-    toast(logLine);
+    toast(logLine, 4500);
 
-    if (isCrit && st && st.isRuleEnabled("optCriticosBrutais") && global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openBrutalCritModal === "function") {
-      global.LIVRO_ALMA_STATUS.openBrutalCritModal((spellDef && spellDef.dmgType) || "energia", spellName);
+    if (isCrit && st && st.isRuleEnabled("optCriticosBrutais")) {
+      const dmgKey = (spellDef && spellDef.dmgType) || "energia";
+      if (dice && typeof dice.openBrutalCritModal === "function") {
+        dice.openBrutalCritModal(dmgKey, spellName);
+      } else if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openBrutalCritModal === "function") {
+        global.LIVRO_ALMA_STATUS.openBrutalCritModal(dmgKey, spellName);
+      }
+    }
+  }
+
+  /**
+   * Modal de Conjuração Inteligente (Lote 4):
+   * Truques (nível 0) sem conflito de Concentração conjuram imediatamente;
+   * Magias de 1º+ círculo ou com troca de Concentração abrem o seletor rápido.
+   */
+  function openCastSpellModal(prof, spellDef, cfg) {
+    const sh = getShell();
+    const spState = ensureSpellsState(prof);
+    const o = cfg || {};
+    const baseLvl = getSpellLevel(spellDef);
+    const spellName = (spellDef && (spellDef.n || spellDef.name)) || o.fallbackName || "Magia";
+    const willSwapConc = Boolean(spellDef && spellDef.conc && spState.concentration && norm(spState.concentration) !== norm(spellName));
+
+    const finish = (castOpts) => {
+      performSpellCast(prof, spellDef, Object.assign({}, o, castOpts));
+      if (typeof o.onComplete === "function") o.onComplete();
+    };
+
+    if ((baseLvl === 0 && !willSwapConc) || !sh || typeof sh.openDialog !== "function") {
+      finish({ castCircle: baseLvl });
+      return;
+    }
+
+    const slotsInfo = o.slotsInfo || { standard: [0,0,0,0,0,0,0,0,0], pact: { slots: 0, circle: 1 } };
+    const stdOptions = [];
+    for (let c = Math.max(1, baseLvl); c <= 9; c++) {
+      const max = slotsInfo.standard[c - 1] || 0;
+      if (max <= 0) continue;
+      const spent = Math.max(0, Math.min(max, Number(spState.slotsSpent[c]) || 0));
+      const avail = max - spent;
+      stdOptions.push({ circle: c, avail, max, isUpcast: c > baseLvl });
+    }
+
+    const pactMax = (slotsInfo.pact && slotsInfo.pact.slots) || 0;
+    const pactCircle = (slotsInfo.pact && slotsInfo.pact.circle) || 1;
+    const pactAvail = Math.max(0, pactMax - (Number(spState.pactSpent) || 0));
+    const canUsePact = baseLvl > 0 && pactMax > 0 && pactCircle >= baseLvl;
+    const isRitual = Boolean(spellDef && spellDef.rit);
+
+    const body = sh.openDialog(`⚡ Conjurar — ${spellName}`, `
+      <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.55rem;">
+        <div class="tag-list">
+          <span class="badge ${baseLvl === 0 ? "badge-emerald" : "badge-arcane"}">${baseLvl === 0 ? "Truque (0)" : `${baseLvl}º Círculo`}</span>
+          ${spellDef && spellDef.s ? `<span class="tag-chip">${esc(spellDef.s)}</span>` : ""}
+          ${spellDef && spellDef.t ? `<span class="tag-chip">⏱️ ${esc(spellDef.t)}</span>` : ""}
+          ${spellDef && spellDef.r ? `<span class="tag-chip">📏 ${esc(spellDef.r)}</span>` : ""}
+          ${spellDef && spellDef.conc ? `<span class="badge badge-gold">🧠 Concentração</span>` : ""}
+          ${isRitual ? `<span class="badge badge-steel">📖 Ritual</span>` : ""}
+        </div>
+
+        ${willSwapConc ? `
+          <div class="lock-notice" style="font-size:0.81rem;">
+            ⚠️ <strong>Atenção à Concentração:</strong> você já está mantendo <strong>${esc(spState.concentration)}</strong>. Conjurar <strong>${esc(spellName)}</strong> encerrará a concentração anterior!
+          </div>` : ""}
+
+        ${spellDef && spellDef.up ? `
+          <div class="feature-card" style="border-left-color:var(--gold); font-size:0.79rem;">
+            <strong>📈 Em círculos superiores:</strong> ${esc(spellDef.up)}
+          </div>` : ""}
+
+        ${baseLvl === 0 ? `
+          <div class="inline-controls" style="justify-content:flex-end;">
+            <button type="button" id="btn-cm-cancel" class="btn btn-ink btn-sm">Cancelar</button>
+            <button type="button" id="btn-cm-cantrip" class="btn btn-wax">⚡ Confirmar Truque (Trocar Conc.)</button>
+          </div>` : `
+          <div class="parchment-box">
+            <div class="mini-label" style="margin-bottom:0.35rem;">Escolha o Espaço ou Modo de Conjuração:</div>
+            <div style="display:flex; flex-direction:column; gap:0.35rem;">
+              ${stdOptions.map((opt) => `
+                <button type="button" class="vault-item" style="cursor:pointer; margin:0; text-align:left; ${opt.avail <= 0 ? "opacity:0.55;" : ""}" data-cm-circle="${opt.circle}" ${opt.avail <= 0 ? "disabled" : ""}>
+                  <span>
+                    <strong>🔮 ${opt.circle}º Círculo</strong>
+                    ${opt.isUpcast ? `<span class="badge badge-gold" style="margin-left:0.25rem;">Superior (+${opt.circle - baseLvl})</span>` : `<span class="badge badge-arcane" style="margin-left:0.25rem;">Base</span>`}
+                  </span>
+                  <span class="badge ${opt.avail > 0 ? "badge-emerald" : "badge-ink"}">${opt.avail}/${opt.max} disp.</span>
+                </button>`).join("")}
+
+              ${canUsePact ? `
+                <button type="button" class="vault-item" style="cursor:pointer; margin:0; text-align:left; border-color:var(--arcane); ${pactAvail <= 0 ? "opacity:0.55;" : ""}" id="btn-cm-pact" ${pactAvail <= 0 ? "disabled" : ""}>
+                  <span><strong>✨ Magia de Pacto (${pactCircle}º Círculo)</strong> <small class="muted-note">• Recarrega em Descanso Curto</small></span>
+                  <span class="badge ${pactAvail > 0 ? "badge-gold" : "badge-ink"}">${pactAvail}/${pactMax} disp.</span>
+                </button>` : ""}
+
+              ${isRitual ? `
+                <button type="button" class="vault-item" style="cursor:pointer; margin:0; text-align:left; border-color:var(--steel);" id="btn-cm-ritual">
+                  <span><strong>📖 Conjurar como Ritual</strong> <small class="muted-note">• +10 minutos • 0 espaços gastos</small></span>
+                  <span class="badge badge-steel">Grátis</span>
+                </button>` : ""}
+
+              <button type="button" class="vault-item" style="cursor:pointer; margin:0; text-align:left;" id="btn-cm-free">
+                <span><strong>✨ Conjuração Livre</strong> <small class="muted-note">• Pergaminho, item mágico ou habilidade (0 espaços)</small></span>
+                <span class="badge badge-ink">Sem Slot</span>
+              </button>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <button type="button" id="btn-cm-cancel" class="btn btn-ink btn-sm">Cancelar</button>
+          </div>`}
+      </div>
+    `, "modal-sm");
+
+    if (!body) return;
+
+    const btnCancel = body.querySelector("#btn-cm-cancel");
+    if (btnCancel) btnCancel.onclick = () => sh.closeDialog();
+
+    const btnCantrip = body.querySelector("#btn-cm-cantrip");
+    if (btnCantrip) {
+      btnCantrip.onclick = () => {
+        sh.closeDialog();
+        finish({ castCircle: 0 });
+      };
+    }
+
+    body.querySelectorAll("[data-cm-circle]").forEach((btn) => {
+      btn.onclick = () => {
+        const chosen = parseInt(btn.dataset.cmCircle, 10) || baseLvl;
+        sh.closeDialog();
+        finish({ castCircle: chosen, usePact: false, asRitual: false, skipSlot: false });
+      };
+    });
+
+    const btnPact = body.querySelector("#btn-cm-pact");
+    if (btnPact) {
+      btnPact.onclick = () => {
+        sh.closeDialog();
+        finish({ castCircle: pactCircle, usePact: true, asRitual: false, skipSlot: false });
+      };
+    }
+
+    const btnRit = body.querySelector("#btn-cm-ritual");
+    if (btnRit) {
+      btnRit.onclick = () => {
+        sh.closeDialog();
+        finish({ castCircle: baseLvl, asRitual: true, skipSlot: true });
+      };
+    }
+
+    const btnFree = body.querySelector("#btn-cm-free");
+    if (btnFree) {
+      btnFree.onclick = () => {
+        sh.closeDialog();
+        finish({ castCircle: baseLvl, skipSlot: true, slotLabel: "Conjuração Livre (0 espaços)" });
+      };
     }
   }
 
   /* --------------------------------------------------------------------------
      5. CARDS RICOS PARA A JANELA FLUTUANTE DA ÁRVORE SVG (MAGIA & CÍRCULO)
      -------------------------------------------------------------------------- */
-  function renderPopoverSpellCard(node, spellDC, spellAtk) {
+  function renderPopoverSpellCard(node, spellDC, spellAtk, prof) {
     const s = node.spellDef || {};
     const lvl = Number(node.circle != null ? node.circle : getSpellLevel(s)) || 0;
+    const spKey = getSpellKey(s);
+    const isFav = Boolean(prof && spKey && isFavoriteSpell(prof, spKey));
     const isLocked = node.status === "future";
     const statusBadge = node.status === "reached"
       ? { cls: "badge-emerald", text: node.statusLabel || (lvl === 0 ? "✓ Aprendido" : "✓ Preparada") }
@@ -681,11 +971,14 @@
               : { cls: "badge-ink", text: node.statusLabel || "🔒 Bloqueada / Catálogo" }));
 
     return `
-      <div class="parchment-box st-inspector-card" style="border-left:4px solid ${isLocked ? "#64748b" : (lvl === 0 ? "var(--emerald)" : "var(--arcane)")};">
+      <div class="parchment-box st-inspector-card" style="border-left:4px solid ${isLocked ? "#64748b" : (isFav ? "var(--gold)" : (lvl === 0 ? "var(--emerald)" : "var(--arcane)"))};">
         <div class="spell-card-head" style="margin-bottom:0.3rem;">
-          <div>
-            <h3 style="font-size:0.98rem;">${esc(node.icon || "🔮")} ${esc(node.title)}</h3>
-            <div class="muted-note" style="font-size:0.76rem;">${esc(node.subtitle || "")}</div>
+          <div class="inline-controls" style="gap:0.3rem;">
+            ${spKey ? `<button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-spell="${esc(spKey)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar magia"}">${isFav ? "⭐" : "☆"}</button>` : ""}
+            <div>
+              <h3 style="font-size:0.98rem;">${esc(node.icon || "🔮")} ${esc(node.title)}</h3>
+              <div class="muted-note" style="font-size:0.76rem;">${esc(node.subtitle || "")}</div>
+            </div>
           </div>
           <span class="badge ${statusBadge.cls}">${esc(statusBadge.text)}</span>
         </div>
@@ -720,7 +1013,7 @@
       </div>`;
   }
 
-  function renderPopoverCircleCard(node) {
+  function renderPopoverCircleCard(node, prof) {
     const owned = Array.isArray(node.circleSpells) ? node.circleSpells : [];
     const isLocked = node.status === "future";
 
@@ -747,16 +1040,17 @@
             <div style="display:flex; flex-direction:column; gap:0.35rem;">
               ${owned.map((item) => {
                 const s = item.def || {};
+                const fav = Boolean(prof && isFavoriteSpell(prof, item.key));
                 return `
-                  <div class="feature-card" style="padding:0.45rem 0.55rem; border-left-color:${item.isPrep ? "var(--arcane)" : "var(--steel)"};">
+                  <div class="feature-card" style="padding:0.45rem 0.55rem; border-left-color:${fav ? "var(--gold)" : (item.isPrep ? "var(--arcane)" : "var(--steel)")};">
                     <div class="spell-card-head">
-                      <strong style="font-size:0.84rem;">${item.isPrep ? "🔮" : "📚"} ${esc(s.n || s.name || item.key)}</strong>
+                      <strong style="font-size:0.84rem;">${fav ? "⭐ " : ""}${item.isPrep ? "🔮" : "📚"} ${esc(s.n || s.name || item.key)}</strong>
                       <div class="inline-controls">
                         <button type="button" class="btn btn-ink btn-sm" data-open-spell-node="${esc(item.nodeId)}" title="Abrir card completo da magia">Card</button>
                         ${item.isPrep ? `<button type="button" class="btn btn-wax btn-sm" data-cast-spell="${esc(item.key)}">⚡</button>` : ""}
                       </div>
                     </div>
-                    <div class="muted-note" style="font-size:0.73rem;">${esc(s.s || "")} • ${esc(s.t || "1 Ação")} • ${esc(s.r || "—")}${s.conc ? " • Conc." : ""}</div>
+                    <div class="muted-note" style="font-size:0.73rem;">${esc(s.s || "")} • ${esc(s.t || "1 Ação")} • ${esc(s.r || "—")}${s.conc ? " • Conc." : ""}${s.rit ? " • Ritual" : ""}</div>
                   </div>`;
               }).join("")}
             </div>` : `<div class="muted-note" style="font-size:0.78rem;">Nenhuma magia preparada neste nível ainda. Ative <strong>📚 + Catálogo</strong> no topo do mapa para escolher.</div>`}
@@ -764,6 +1058,7 @@
       </div>`;
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
      6. EXPERIÊNCIA SVG — ÁRVORE ARCANA POR NÍVEL + CARDS FLUTUANTES
      -------------------------------------------------------------------------- */
@@ -795,7 +1090,7 @@
       ? (ui.svgShowLocked ? maxClassCircle : Math.max(1, limits.maxCircle))
       : 1;
 
-    // Resolve TODOS os truques aprendidos diretamente do bucket (nunca perde nenhum!)
+    // Resolve todos os truques aprendidos diretamente do bucket
     let ownedCantrips = [];
     if (hasCaster) {
       if (titleBon.knowsAllCantrips) {
@@ -803,10 +1098,16 @@
       } else {
         ownedCantrips = (bucket.cantrips || []).map((key) => findSpellDefByNameOrKey(key, allSpells) || makeFallbackSpellObj(key, 0));
       }
+      ownedCantrips.sort((a, b) => {
+        const fa = isFavoriteSpell(prof, getSpellKey(a)) ? 1 : 0;
+        const fb = isFavoriteSpell(prof, getSpellKey(b)) ? 1 : 0;
+        if (fb !== fa) return fb - fa;
+        return String(a.n || a.name || "").localeCompare(String(b.n || b.name || ""), "pt-BR");
+      });
     }
     const ownedCantripKeys = new Set(ownedCantrips.map((s) => getSpellKey(s)));
 
-    // Resolve TODAS as magias preparadas / sempre preparadas / do Livro por círculo (1..9)
+    // Resolve todas as magias preparadas / sempre preparadas / do Livro por círculo (1..9)
     const ownedByCircle = {};
     if (hasCaster) {
       const alwaysSet = new Set(bucket.alwaysPrepared || []);
@@ -867,12 +1168,14 @@
         ? [
             `Truques: ${titleBon.knowsAllCantrips ? "Todos" : `${ownedCantrips.length}/${limits.maxCantrips}`}`,
             `Preparadas: ${totalPreparedResolved}/${limits.maxPrepared}`,
+            `Favoritas: ${spState.favoriteIds.length} magia(s)`,
             ...(activeCaster.usesSpellbook ? [`Livro de Magias: ${bucket.spellbook.length} copiadas`] : []),
             `Círculo Atual: ${limits.maxCircle}º (Máx. da Classe: ${maxClassCircle}º)`
           ]
         : [`Magias inatas, de talentos e títulos: ${innateCount}`],
       actionsHtml: spState.concentration
-        ? `<button type="button" class="btn btn-ink btn-sm" data-svg-drop-conc="1">✕ Encerrar Concentração (${esc(spState.concentration)})</button>`
+        ? `<button type="button" class="btn btn-arcane btn-sm" data-svg-roll-conc="1">🎲 TR CON (${esc(spState.concentration)})</button>
+           <button type="button" class="btn btn-ink btn-sm" data-svg-drop-conc="1">✕ Encerrar Concentração</button>`
         : ""
     });
 
@@ -982,6 +1285,7 @@
       cantripsToPlace.forEach((s, idx) => {
         const key = getSpellKey(s);
         const isOwned = ownedCantripKeys.has(key);
+        const isFav = isFavoriteSpell(prof, key);
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         const nx = Math.max(95, 360 - col * 145 - (row % 2) * 20);
@@ -994,11 +1298,11 @@
           spellDef: s,
           x: nx,
           y: ny,
-          r: isOwned ? 18 : 13,
+          r: isOwned ? (isFav ? 20 : 18) : 13,
           bough: "cantrips",
           status: isOwned ? "reached" : "future",
           statusLabel: isOwned ? "✓ Truque Aprendido" : "🔒 Catálogo (Não Aprendido)",
-          icon: isOwned ? "✨" : "🔒",
+          icon: isOwned ? (isFav ? "⭐" : "✨") : "🔒",
           badge: s.conc ? "C" : "",
           shortLabel: trunc(s.n || s.name, 14),
           title: s.n || s.name,
@@ -1030,7 +1334,12 @@
         const isPactCircle = slotsInfo.pact.slots > 0 && slotsInfo.pact.circle === c;
         const pactAvail = isPactCircle ? Math.max(0, slotsInfo.pact.slots - (Number(spState.pactSpent) || 0)) : 0;
 
-        const ownedEntries = (ownedByCircle[c] || []).slice().sort((a, b) => (b.isPrep ? 1 : 0) - (a.isPrep ? 1 : 0));
+        const ownedEntries = (ownedByCircle[c] || []).slice().sort((a, b) => {
+          const fa = isFavoriteSpell(prof, a.key) ? 1 : 0;
+          const fb = isFavoriteSpell(prof, b.key) ? 1 : 0;
+          if (fb !== fa) return fb - fa;
+          return (b.isPrep ? 1 : 0) - (a.isPrep ? 1 : 0);
+        });
         const ownedKeysAtC = new Set(ownedEntries.map((x) => x.key));
         const prepCountAtC = ownedEntries.filter((x) => x.isPrep).length;
         const classSpellsAtC = classSpells.filter((s) => getSpellLevel(s) === c);
@@ -1086,7 +1395,6 @@
           addEdge(prevCircleNode, cNode, "circles", isUnlockedCircle ? "active" : "future", "vertical");
         }
 
-        // Nós finais de cada magia preparada / no Livro (+ catálogo se ativado)
         if (isUnlockedCircle) {
           const catalogEntries = ui.svgShowCatalog
             ? classSpellsAtC
@@ -1099,6 +1407,7 @@
           listAtC.forEach((item, idx) => {
             const s = item.def;
             const key = item.key;
+            const isFav = isFavoriteSpell(prof, key);
             const dir = idx % 2 === 0 ? -1 : 1;
             const step = Math.floor(idx / 2);
             const colInWing = step % 3;
@@ -1113,11 +1422,11 @@
               spellDef: s,
               x: sx,
               y: sy,
-              r: item.isPrep ? 18 : (item.inBook ? 15 : 12),
+              r: item.isPrep ? (isFav ? 20 : 18) : (item.inBook ? 15 : 12),
               bough: "circles",
               status: item.isPrep ? "reached" : (item.inBook ? "draft" : "future"),
               statusLabel: item.isAlways ? "★ Sempre Preparada" : (item.isPrep ? "✓ Preparada" : (item.inBook ? "📚 No Livro" : "🔒 Catálogo")),
-              icon: item.isPrep ? "🔮" : (item.inBook ? "📚" : "🔒"),
+              icon: item.isPrep ? (isFav ? "⭐" : "🔮") : (item.inBook ? "📚" : "🔒"),
               badge: s.conc ? "C" : (s.rit ? "R" : ""),
               shortLabel: trunc(s.n || s.name, 14),
               title: s.n || s.name,
@@ -1381,13 +1690,24 @@
           <button type="button" class="st-hud-btn ${ui.svgShowCatalog ? "active" : ""}" data-gr-svg-cat="1" title="Mostra magias não aprendidas do catálogo para preparar">📚 + Catálogo</button>` : ""}`,
       renderInspector: (node) => {
         if (!node) return "";
-        if (node.nodeKind === "spell") return renderPopoverSpellCard(node, hasCaster ? spellDC : racialDC, hasCaster ? spellAtk : racialAtk);
-        if (node.nodeKind === "circle") return renderPopoverCircleCard(node);
+        if (node.nodeKind === "spell") return renderPopoverSpellCard(node, hasCaster ? spellDC : racialDC, hasCaster ? spellAtk : racialAtk, prof);
+        if (node.nodeKind === "circle") return renderPopoverCircleCard(node, prof);
         return svgEngine.renderDefaultCard(node);
       },
       bindInspector: (inspEl, node, utils) => {
+        const rollConc = inspEl.querySelector("[data-svg-roll-conc]");
+        if (rollConc) rollConc.onclick = () => triggerQuickConcentrationCheck(prof, saveAndRedraw);
+
         const dropConc = inspEl.querySelector("[data-svg-drop-conc]");
         if (dropConc) dropConc.onclick = () => { spState.concentration = null; playSfx("click"); saveAndRedraw(); };
+
+        inspEl.querySelectorAll("[data-fav-spell]").forEach((b) => {
+          b.onclick = () => {
+            toggleFavoriteSpell(prof, b.dataset.favSpell);
+            playSfx("click");
+            saveAndRedraw();
+          };
+        });
 
         inspEl.querySelectorAll("[data-open-spell-node]").forEach((b) => {
           b.onclick = () => {
@@ -1473,8 +1793,10 @@
           b.onclick = () => {
             const key = b.dataset.castSpell;
             const sp = findSpellDefByNameOrKey(key, allSpells) || makeFallbackSpellObj(key, 0);
-            performSpellCast(prof, sp, { spellDC, spellAtk, spellMod, critMin: titleBon.spellCritRange || 20, slotsInfo });
-            saveAndRedraw();
+            openCastSpellModal(prof, sp, {
+              spellDC, spellAtk, spellMod, critMin: titleBon.spellCritRange || 20, slotsInfo,
+              onComplete: saveAndRedraw
+            });
           };
         });
 
@@ -1500,6 +1822,7 @@
         });
 
         bindInnateAndLogEvents(prof, inspEl, allSpells, racialDC, racialAtk, racialMod, titleBon.spellCritRange || 20, slotsInfo, container);
+        enhanceSpellScope(inspEl);
       },
       onBindExtraHud: (shellEl) => {
         shellEl.querySelectorAll("[data-gr-layout]").forEach((b) => {
@@ -1582,7 +1905,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. MODO BLOCOS & LISTAS (INATAS + RENDER PRINCIPAL)
+     7. MODO BLOCOS & LISTAS (PROGRESSIVO + FAVORITOS + CONCENTRAÇÃO + INATAS)
      -------------------------------------------------------------------------- */
   function renderInnateAndFeatsHtml(prof, allSpells, finals, bp, totalLvl, titleBon, slotsInfo) {
     const ch = prof.character;
@@ -1734,6 +2057,11 @@
     const titApi = getTitles();
     if (!prof || !prof.character || !container || !st) return;
 
+    if (activeSpellsRenderer && typeof activeSpellsRenderer.destroy === "function") {
+      activeSpellsRenderer.destroy();
+      activeSpellsRenderer = null;
+    }
+
     const spState = ensureSpellsState(prof);
     const totalLvl = getTotalLevel(prof);
     const bp = st.getBP(totalLvl);
@@ -1804,6 +2132,7 @@
       `;
       container.querySelectorAll("[data-gr-layout]").forEach((b) => { b.onclick = () => switchGlobalLayout(b.dataset.grLayout); });
       bindInnateAndLogEvents(prof, container, allSpells, racialDC, racialAtk, racialMod, titleBon.spellCritRange || 20, null, container);
+      enhanceSpellScope(container);
       return;
     }
 
@@ -1811,7 +2140,6 @@
     const cantripCount = titleBon.knowsAllCantrips ? allSpells.filter((s) => getSpellLevel(s) === 0).length : bucket.cantrips.length;
     const prepCount = bucket.prepared.length;
 
-    // Garante que magias do bucket fora de `classSpells` também apareçam no modo "Meu Grimório"
     const sourcePool = ui.viewMode === "prepared"
       ? (() => {
           const keys = new Set([
@@ -1832,8 +2160,11 @@
         })()
       : classSpells;
 
+    const favCountInPool = sourcePool.filter((s) => isFavoriteSpell(prof, getSpellKey(s))).length;
+
     const filteredSpells = sourcePool.filter((s) => {
       const lvl = getSpellLevel(s);
+      if (ui.favoritesOnly && !isFavoriteSpell(prof, getSpellKey(s))) return false;
       if (ui.circleFilter !== "all" && String(lvl) !== String(ui.circleFilter)) return false;
       if (ui.schoolFilter !== "all" && norm(s.s || s.school) !== norm(ui.schoolFilter)) return false;
       if (ui.ritualOnly && !s.rit) return false;
@@ -1843,7 +2174,12 @@
         if (!norm(`${s.n || s.name} ${s.en || ""} ${s.s || ""} ${s.desc || ""}`).includes(q)) return false;
       }
       return true;
-    }).sort((a, b) => (getSpellLevel(a) - getSpellLevel(b)) || String(a.n || "").localeCompare(String(b.n || ""), "pt-BR"));
+    }).sort((a, b) => {
+      const fa = isFavoriteSpell(prof, getSpellKey(a)) ? 1 : 0;
+      const fb = isFavoriteSpell(prof, getSpellKey(b)) ? 1 : 0;
+      if (fb !== fa) return fb - fa;
+      return (getSpellLevel(a) - getSpellLevel(b)) || String(a.n || "").localeCompare(String(b.n || ""), "pt-BR");
+    });
 
     const hasOptionsTab = activeCaster.classId === "feiticeiro" || activeCaster.classId === "bruxo";
 
@@ -1875,9 +2211,10 @@
             ${activeCaster.usesSpellbook ? `<span class="badge badge-steel">📚 Livro: ${bucket.spellbook.length} / ${limits.maxSpellbook}+</span>` : ""}
             <span class="badge badge-ink">Círculo Máx.: ${limits.maxCircle}º</span>
           </div>
-          <div class="inline-controls">
+          <div class="inline-controls wrap">
             ${spState.concentration
               ? `<span class="badge badge-arcane">🧠 Conc.: ${esc(spState.concentration)}</span>
+                 <button type="button" id="btn-gr-roll-conc" class="btn btn-arcane btn-sm" title="Rolar TR de Constituição para manter Concentração (CD 10+)">🎲 TR CON</button>
                  <button type="button" id="btn-gr-drop-conc" class="btn btn-ink btn-sm">✕ Encerrar</button>`
               : `<span class="muted-note">🧠 Sem Concentração ativa</span>`}
           </div>
@@ -1936,19 +2273,12 @@
               <option value="all">Todas Escolas</option>
               ${["Abjuração", "Adivinhação", "Conjuração", "Encantamento", "Evocação", "Ilusão", "Necromancia", "Transmutação"].map((sc) => `<option value="${sc}" ${ui.schoolFilter === sc ? "selected" : ""}>${sc}</option>`).join("")}
             </select>
+            <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">⭐ Favoritas (${favCountInPool})</button>
             <label class="check-pill" for="gr-ritual"><input type="checkbox" id="gr-ritual" name="grimorioRitual" ${ui.ritualOnly ? "checked" : ""}><span>Ritual</span></label>
             <label class="check-pill" for="gr-conc"><input type="checkbox" id="gr-conc" name="grimorioConc" ${ui.concOnly ? "checked" : ""}><span>Conc.</span></label>
           </div>
 
-          ${filteredSpells.length ? `
-            <div class="card-grid">
-              ${filteredSpells.map((s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon)).join("")}
-            </div>` : `
-            <div class="muted-note" style="text-align:center; padding:1rem;">
-              ${ui.viewMode === "prepared"
-                ? `Nenhuma magia preparada ainda. Clique em <strong>📚 Catálogo ${esc(activeCaster.name)}</strong> acima para escolher!`
-                : "Nenhuma magia encontrada com estes filtros."}
-            </div>`}
+          <div id="gr-spells-grid" class="card-grid"></div>
         ` : (ui.viewMode === "options"
           ? renderMetamagicOrInvocationsHtml(activeCaster, spState)
           : renderInnateAndFeatsHtml(prof, allSpells, finals, bp, totalLvl, titleBon, slotsInfo))}
@@ -1965,6 +2295,104 @@
       if (sh) sh.renderHeaderAndChrome();
       render(prof, container);
     };
+
+    const gridEl = container.querySelector("#gr-spells-grid");
+    if (gridEl) {
+      const emptyMsg = ui.favoritesOnly
+        ? `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia marcada como favorita neste filtro. Toque em <strong>☆</strong> no card de qualquer magia para favoritar!</div>`
+        : (ui.viewMode === "prepared"
+          ? `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia preparada ainda. Clique em <strong>📚 Catálogo ${esc(activeCaster.name)}</strong> acima para escolher!</div>`
+          : `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia encontrada com estes filtros.</div>`);
+
+      const sr = getSearch();
+      if (sr && typeof sr.createProgressiveRenderer === "function") {
+        activeSpellsRenderer = sr.createProgressiveRenderer({
+          items: filteredSpells,
+          container: gridEl,
+          batchSize: SPELL_BATCH_SIZE,
+          emptyHtml: emptyMsg,
+          renderItemHtml: (s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon, prof),
+          onAfterChunk: (el) => {
+            const sent = el.querySelector(":scope > button.full-width");
+            if (sent) sent.style.gridColumn = "1 / -1";
+            enhanceSpellScope(el);
+          }
+        });
+      } else {
+        gridEl.innerHTML = filteredSpells.length
+          ? filteredSpells.map((s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon, prof)).join("")
+          : emptyMsg;
+        enhanceSpellScope(gridEl);
+      }
+
+      // Delegação única na grade progressiva garante cliques funcionando em todos os lotes carregados
+      gridEl.onclick = (ev) => {
+        const target = ev.target && ev.target.closest
+          ? ev.target.closest("[data-fav-spell], [data-toggle-spell], [data-toggle-book], [data-cast-spell]")
+          : null;
+        if (!target) return;
+
+        if (target.hasAttribute("data-fav-spell")) {
+          toggleFavoriteSpell(prof, target.dataset.favSpell);
+          playSfx("click");
+          saveAndRedraw();
+          return;
+        }
+
+        if (target.hasAttribute("data-toggle-spell")) {
+          const key = target.dataset.toggleSpell;
+          const lvl = parseInt(target.dataset.spellLvl, 10) || 0;
+          if (lvl === 0) {
+            if (bucket.cantrips.includes(key)) { bucket.cantrips = bucket.cantrips.filter((x) => x !== key); playSfx("click"); }
+            else {
+              if (!gmMode && bucket.cantrips.length >= limits.maxCantrips) {
+                playSfx("jam");
+                toast(`🔒 Limite atingido: máximo ${limits.maxCantrips} Truque(s).`);
+                return;
+              }
+              bucket.cantrips.push(key);
+              playSfx("unlock");
+            }
+          } else {
+            if (bucket.prepared.includes(key)) { bucket.prepared = bucket.prepared.filter((x) => x !== key); playSfx("click"); }
+            else {
+              if (!gmMode && bucket.prepared.length >= limits.maxPrepared) {
+                playSfx("jam");
+                toast(`🔒 Limite de Preparadas atingido (${bucket.prepared.length}/${limits.maxPrepared})!`);
+                return;
+              }
+              if (activeCaster.usesSpellbook && !bucket.spellbook.includes(key)) bucket.spellbook.push(key);
+              bucket.prepared.push(key);
+              playSfx("unlock");
+            }
+          }
+          saveAndRedraw();
+          return;
+        }
+
+        if (target.hasAttribute("data-toggle-book")) {
+          const key = target.dataset.toggleBook;
+          if (bucket.spellbook.includes(key)) {
+            bucket.spellbook = bucket.spellbook.filter((x) => x !== key);
+            bucket.prepared = bucket.prepared.filter((x) => x !== key);
+          } else {
+            bucket.spellbook.push(key);
+          }
+          playSfx("page");
+          saveAndRedraw();
+          return;
+        }
+
+        if (target.hasAttribute("data-cast-spell")) {
+          const key = target.dataset.castSpell;
+          const sp = findSpellDefByNameOrKey(key, allSpells) || makeFallbackSpellObj(key, 0);
+          openCastSpellModal(prof, sp, {
+            spellDC, spellAtk, spellMod, critMin: titleBon.spellCritRange || 20, slotsInfo,
+            onComplete: saveAndRedraw
+          });
+        }
+      };
+    }
 
     container.querySelectorAll("[data-gr-layout]").forEach((b) => { b.onclick = () => switchGlobalLayout(b.dataset.grLayout); });
     container.querySelectorAll("[data-gr-cls]").forEach((b) => {
@@ -1988,10 +2416,15 @@
     if (cSel) cSel.onchange = (e) => { ui.circleFilter = e.target.value; render(prof, container); };
     const scSel = container.querySelector("#gr-school");
     if (scSel) scSel.onchange = (e) => { ui.schoolFilter = e.target.value; render(prof, container); };
+    const favBtn = container.querySelector("#btn-gr-fav-only");
+    if (favBtn) favBtn.onclick = () => { ui.favoritesOnly = !ui.favoritesOnly; playSfx("click"); render(prof, container); };
     const ritChk = container.querySelector("#gr-ritual");
     if (ritChk) ritChk.onchange = (e) => { ui.ritualOnly = e.target.checked; render(prof, container); };
     const concChk = container.querySelector("#gr-conc");
     if (concChk) concChk.onchange = (e) => { ui.concOnly = e.target.checked; render(prof, container); };
+
+    const btnRollConc = container.querySelector("#btn-gr-roll-conc");
+    if (btnRollConc) btnRollConc.onclick = () => triggerQuickConcentrationCheck(prof, saveAndRedraw);
 
     const btnDropConc = container.querySelector("#btn-gr-drop-conc");
     if (btnDropConc) btnDropConc.onclick = () => { spState.concentration = null; playSfx("click"); saveAndRedraw(); };
@@ -2018,61 +2451,6 @@
     const bPactRc = container.querySelector("#btn-pact-rec");
     if (bPactRc) bPactRc.onclick = () => { spState.pactSpent = Math.max(0, (Number(spState.pactSpent) || 0) - 1); playSfx("heal"); saveAndRedraw(); };
 
-    container.querySelectorAll("[data-toggle-spell]").forEach((b) => {
-      b.onclick = () => {
-        const key = b.dataset.toggleSpell;
-        const lvl = parseInt(b.dataset.spellLvl, 10) || 0;
-        if (lvl === 0) {
-          if (bucket.cantrips.includes(key)) { bucket.cantrips = bucket.cantrips.filter((x) => x !== key); playSfx("click"); }
-          else {
-            if (!gmMode && bucket.cantrips.length >= limits.maxCantrips) {
-              playSfx("jam");
-              toast(`🔒 Limite atingido: máximo ${limits.maxCantrips} Truque(s).`);
-              return;
-            }
-            bucket.cantrips.push(key);
-            playSfx("unlock");
-          }
-        } else {
-          if (bucket.prepared.includes(key)) { bucket.prepared = bucket.prepared.filter((x) => x !== key); playSfx("click"); }
-          else {
-            if (!gmMode && bucket.prepared.length >= limits.maxPrepared) {
-              playSfx("jam");
-              toast(`🔒 Limite de Preparadas atingido (${bucket.prepared.length}/${limits.maxPrepared})!`);
-              return;
-            }
-            if (activeCaster.usesSpellbook && !bucket.spellbook.includes(key)) bucket.spellbook.push(key);
-            bucket.prepared.push(key);
-            playSfx("unlock");
-          }
-        }
-        saveAndRedraw();
-      };
-    });
-
-    container.querySelectorAll("[data-toggle-book]").forEach((b) => {
-      b.onclick = () => {
-        const key = b.dataset.toggleBook;
-        if (bucket.spellbook.includes(key)) {
-          bucket.spellbook = bucket.spellbook.filter((x) => x !== key);
-          bucket.prepared = bucket.prepared.filter((x) => x !== key);
-        } else {
-          bucket.spellbook.push(key);
-        }
-        playSfx("page");
-        saveAndRedraw();
-      };
-    });
-
-    container.querySelectorAll("[data-cast-spell]").forEach((b) => {
-      b.onclick = () => {
-        const key = b.dataset.castSpell;
-        const sp = findSpellDefByNameOrKey(key, allSpells) || makeFallbackSpellObj(key, 0);
-        performSpellCast(prof, sp, { spellDC, spellAtk, spellMod, critMin: titleBon.spellCritRange || 20, slotsInfo });
-        saveAndRedraw();
-      };
-    });
-
     container.querySelectorAll("[data-toggle-meta]").forEach((b) => {
       b.onclick = () => {
         const id = b.dataset.toggleMeta;
@@ -2095,6 +2473,7 @@
     });
 
     bindInnateAndLogEvents(prof, container, allSpells, racialDC, racialAtk, racialMod, titleBon.spellCritRange || 20, slotsInfo, container);
+    if (!gridEl) enhanceSpellScope(container);
   }
 
   function bindInnateAndLogEvents(prof, scopeEl, allSpells, racialDC, racialAtk, racialMod, critMin, slotsInfo, rootContainer) {
@@ -2161,10 +2540,10 @@
         const nm = b.dataset.castInnateSlot;
         const circle = parseInt(b.dataset.innateCircle, 10) || 1;
         const def = findSpellDefByNameOrKey(nm, allSpells);
-        performSpellCast(prof, def, {
-          fallbackName: nm, circle, spellDC: racialDC, spellAtk: racialAtk, spellMod: racialMod, critMin, slotsInfo
+        openCastSpellModal(prof, def || makeFallbackSpellObj(nm, circle), {
+          fallbackName: nm, circle, spellDC: racialDC, spellAtk: racialAtk, spellMod: racialMod, critMin, slotsInfo,
+          onComplete: commit
         });
-        commit();
       };
     });
 
@@ -2175,7 +2554,7 @@
   function renderCastLogHtml() {
     if (!castLogs.length) return "";
     return `
-      <div class="parchment-box" style="margin-top:0.75rem;">
+      <div class="parchment-box no-glossary" style="margin-top:0.75rem;">
         <div class="box-header">
           <h4>✨ Registro de Conjurações</h4>
           <button type="button" id="btn-gr-clear-log" class="btn btn-ink btn-sm">Limpar</button>
@@ -2186,18 +2565,22 @@
       </div>`;
   }
 
-  function renderSpellCardHtml(s, caster, bucket, titleBon) {
+  function renderSpellCardHtml(s, caster, bucket, titleBon, prof) {
     const lvl = getSpellLevel(s);
     const key = getSpellKey(s);
+    const isFav = Boolean(prof && isFavoriteSpell(prof, key));
     const isOwned = lvl === 0
       ? (titleBon.knowsAllCantrips || bucket.cantrips.includes(key))
       : (bucket.prepared.includes(key) || (bucket.alwaysPrepared || []).includes(key));
     const inBook = caster.usesSpellbook && lvl > 0 && bucket.spellbook.includes(key);
 
     return `
-      <article class="spell-card" style="border-left-color:${isOwned ? "var(--arcane)" : "var(--border-strong)"};">
+      <article class="spell-card" style="border-left-color:${isFav ? "var(--gold)" : (isOwned ? "var(--arcane)" : "var(--border-strong)")};">
         <div class="spell-card-head">
-          <strong style="font-size:0.92rem;">${lvl === 0 ? "✨" : "🔮"} ${esc(s.n || s.name)}</strong>
+          <div class="inline-controls" style="gap:0.25rem;">
+            <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-spell="${esc(key)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar magia"}">${isFav ? "⭐" : "☆"}</button>
+            <strong style="font-size:0.92rem;">${lvl === 0 ? "✨" : "🔮"} ${esc(s.n || s.name)}</strong>
+          </div>
           <div class="inline-controls">
             <span class="badge ${lvl === 0 ? "badge-emerald" : "badge-arcane"}">${lvl === 0 ? "Truque" : `${lvl}º Círc.`}</span>
             ${isOwned ? `<button type="button" class="btn btn-wax btn-sm" data-cast-spell="${esc(key)}">⚡ Conjurar</button>` : ""}
@@ -2266,6 +2649,8 @@
   }
 
   global.LIVRO_ALMA_GRIMORIO = {
-    render
+    render,
+    openCastSpellModal,
+    toggleFavoriteSpell
   };
 })(window);

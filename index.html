@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default" data-book-tier="1">
+<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default" data-book-tier="1" data-layout-mode="auto" data-layout-resolved="desktop" data-mobile-density="normal">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -7,16 +7,17 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Livro da Alma v5.0 — Compêndio Vivo de D&amp;D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Bestiário de 2.373 Criaturas, Hub do Mestre, Central QR e 150 Títulos.">
-  <title>Livro da Alma v5.0 — D&amp;D 5.5e</title>
+  <meta name="description" content="Livro da Alma v6.0 — Compêndio Vivo de D&amp;D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Bestiário de 2.373 Criaturas, Hub do Mestre, Central QR e 150 Títulos.">
+  <title>Livro da Alma v6.0 — D&amp;D 5.5e</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/mobile-mode.css">
 </head>
 <body>
   <!-- ======================================================================
-       BARRA SUPERIOR (CABEÇALHO FIXO DO LIVRO DA ALMA v5.0)
+       BARRA SUPERIOR (CABEÇALHO FIXO DO LIVRO DA ALMA v6.0)
        ====================================================================== -->
   <header id="app-header" class="app-header" role="banner">
     <div class="header-brand">
@@ -24,7 +25,7 @@
         <span class="brand-emblem" id="header-emblem">📖</span>
         <span class="brand-text">
           <strong>Livro da Alma</strong>
-          <small id="header-version-tag">v5.0 • D&amp;D 5.5e</small>
+          <small id="header-version-tag">v6.0 • D&amp;D 5.5e</small>
         </span>
       </button>
     </div>
@@ -43,18 +44,33 @@
     </div>
 
     <div class="header-actions">
+      <button type="button" id="btn-hdr-search" class="btn btn-gold btn-sm" title="Busca Global Omnibox (Ctrl+K)" onclick="if(window.LIVRO_ALMA_SEARCH&&window.LIVRO_ALMA_SEARCH.openOmnibox)window.LIVRO_ALMA_SEARCH.openOmnibox();">🔍</button>
+      <button type="button" id="btn-hdr-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens 5.5e (Alt+D)" onclick="if(window.LIVRO_ALMA_DICE&&window.LIVRO_ALMA_DICE.toggleDrawer)window.LIVRO_ALMA_DICE.toggleDrawer();">🎲</button>
+      <button type="button" id="btn-hdr-actions24" class="btn btn-ink btn-sm" title="Guia Rápido de Ações de Combate 2024" onclick="if(window.LIVRO_ALMA_GLOSSARY_INLINE&&window.LIVRO_ALMA_GLOSSARY_INLINE.openActions2024Modal)window.LIVRO_ALMA_GLOSSARY_INLINE.openActions2024Modal();">⚔️</button>
       <button type="button" id="btn-hdr-time" class="btn btn-gold btn-sm" title="Relógio da Campanha, Descansos &amp; Fila de Encomendas">⏳ Dia 1 • 08:00</button>
       <button type="button" id="btn-hdr-qr" class="btn btn-gold btn-sm" title="Central QR Unificada (Ler / Receber LA4)" onclick="if(window.LIVRO_ALMA_QR&&window.LIVRO_ALMA_QR.openScannerModal)window.LIVRO_ALMA_QR.openScannerModal();">📷</button>
       <button type="button" id="btn-hdr-theme" class="btn btn-ink btn-sm" title="Alternar Tema (Pergaminho / Claro / Escuro)">🎨</button>
       <button type="button" id="btn-hdr-contrast" class="btn btn-ink btn-sm" title="Alternar Alto Contraste (Acessibilidade)">👁️</button>
       <button type="button" id="btn-hdr-audio" class="btn btn-ink btn-sm" title="Som Ambiente &amp; Efeitos">🔊</button>
-      <button type="button" id="btn-hdr-settings" class="btn btn-ink btn-sm" title="Configurações, Aparência, Regras, Backup &amp; Cache Offline" onclick="if(window.LIVRO_ALMA_CONFIG&&window.LIVRO_ALMA_CONFIG.open)window.LIVRO_ALMA_CONFIG.open();">⚙ Config.</button>
+      <button type="button" id="btn-hdr-settings" class="btn btn-ink btn-sm" title="Configurações, Aparência, Regras, Backup &amp; Diagnóstico PWA" onclick="if(window.LIVRO_ALMA_SHELL&&window.LIVRO_ALMA_SHELL.openSettingsModal)window.LIVRO_ALMA_SHELL.openSettingsModal();else if(window.LIVRO_ALMA_CONFIG&&window.LIVRO_ALMA_CONFIG.open)window.LIVRO_ALMA_CONFIG.open();">⚙ Config.</button>
       <button type="button" id="btn-hdr-gm" class="btn btn-wax btn-sm" title="Modo Mestre (PIN)">🔒</button>
+      <button type="button" id="btn-hdr-gm-lock" class="btn btn-wax btn-sm gm-quicklock-btn hidden" title="Trava Rápida: trancar Hub do Mestre com PIN em 1 clique">🔒 Trancar</button>
     </div>
   </header>
 
   <!-- ======================================================================
-       NAVEGAÇÃO PRINCIPAL (ABAS DO LIVRO)
+       BANNER DE ATUALIZAÇÃO PWA (EXIBIDO QUANDO HÁ NOVO SERVICE WORKER PRONTO)
+       ====================================================================== -->
+  <div id="pwa-update-banner" class="pwa-update-banner hidden" role="status" aria-live="polite">
+    <span id="pwa-update-text">✨ Nova versão do <strong>Livro da Alma</strong> pronta para carregar (seus personagens permanecem intactos).</span>
+    <div class="inline-controls">
+      <button type="button" id="btn-pwa-reload" class="btn btn-gold btn-sm">🔄 Recarregar Nova Versão</button>
+      <button type="button" id="btn-pwa-dismiss" class="btn btn-ink btn-sm" aria-label="Dispensar aviso">✕</button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       NAVEGAÇÃO PRINCIPAL (ABAS DO LIVRO — DESKTOP)
        ====================================================================== -->
   <nav id="main-nav" class="main-nav" role="navigation" aria-label="Navegação principal">
     <button type="button" class="nav-tab active" data-view="view-home">📖 Cap. 0</button>
@@ -76,7 +92,7 @@
       <div class="home-hero-card parchment-box">
         <div class="home-hero-head">
           <div>
-            <h1 id="home-title">📖 Livro da Alma v5.0</h1>
+            <h1 id="home-title">📖 Livro da Alma v6.0</h1>
             <p class="muted-note">Compêndio Vivo de D&amp;D 5.5e: 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, 13 Tabelas de Críticos Brutais, 11 Condições Humanoides, 68 Materiais, 6 Bancadas, Mercado de Viagem, Oficina NPC, Hub do Mestre com Bestiário Completo (2.373 criaturas), Central QR e 150 Títulos.</p>
           </div>
           <div class="home-cta-group">
@@ -101,7 +117,7 @@
     <section id="view-wizard" class="app-view" aria-labelledby="wizard-title">
       <div class="parchment-box">
         <div class="box-header">
-          <h2 id="wizard-title">✨ Forja de Personagem (5.5e • v5.0)</h2>
+          <h2 id="wizard-title">✨ Forja de Personagem (5.5e • v6.0)</h2>
           <button type="button" id="btn-wizard-cancel" class="btn btn-ink btn-sm">✕ Cancelar</button>
         </div>
         <div id="wizard-stepper" class="wizard-stepper"></div>
@@ -358,6 +374,32 @@
   </main>
 
   <!-- ======================================================================
+       NAVEGAÇÃO INFERIOR MOBILE (ZONA DO POLEGAR — VISÍVEL SÓ NO MODO CELULAR)
+       ====================================================================== -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" role="navigation" aria-label="Navegação Mobile">
+    <button type="button" class="mbn-btn" data-mbn="ficha">
+      <span class="mbn-ico">📜</span>
+      <span>Ficha</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn="combate">
+      <span class="mbn-ico">⚔️</span>
+      <span>Combate</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn="magias">
+      <span class="mbn-ico" id="mbn-magias-ico">🔮</span>
+      <span id="mbn-magias-lbl">Magias</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn="busca">
+      <span class="mbn-ico">🔍</span>
+      <span>Busca</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn="mais">
+      <span class="mbn-ico">☰</span>
+      <span>Mais</span>
+    </button>
+  </nav>
+
+  <!-- ======================================================================
        MODAL UNIVERSAL, GLOSSÁRIO INLINE & TOASTS
        ====================================================================== -->
   <div id="app-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
@@ -373,7 +415,7 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- ======================================================================
-       SCRIPTS DA v5.0 — ORDEM ESTRITA DE DEPENDÊNCIAS (MODULAR)
+       SCRIPTS DA v6.0 — ORDEM ESTRITA DE DEPENDÊNCIAS (MODULAR)
        ====================================================================== -->
 
   <!-- NÚCLEO (js/core/) -->
@@ -383,6 +425,9 @@
   <script src="js/core/prereq-engine.js"></script>
   <script src="js/core/time-engine.js"></script>
   <script src="js/core/glossary-inline.js"></script>
+  <script src="js/core/search-engine.js"></script>
+  <script src="js/core/dice-engine.js"></script>
+  <script src="js/core/damage-engine.js"></script>
   <script src="js/core/audio-ambiente.js"></script>
   <script src="js/core/qr-engine.js"></script>
   <script src="js/core/svg-tree-engine.js"></script>
@@ -511,7 +556,7 @@
   <script src="data/magias/circulo-8.js"></script>
   <script src="data/magias/circulo-9.js"></script>
 
-  <!-- BESTIÁRIO COMPLETO v5.0 (34 NDs INDIVIDUAIS + COMPANHEIROS + CAMPANHA) -->
+  <!-- BESTIÁRIO COMPLETO v5.0+ (34 NDs INDIVIDUAIS + COMPANHEIROS + CAMPANHA) -->
   <script src="data/monstros/registro-monstros.js"></script>
   <script src="data/monstros/companheiros.js"></script>
   <script src="data/monstros/nd-0.js"></script>

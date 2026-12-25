@@ -1,25 +1,23 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 3, ENTREGA 3.3: FICHA — COMPANHEIROS & FORMAS
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.4: COMPANHEIROS & FORMA SELVAGEM 2024
    Arquivo: js/ui/personagem-companheiros.js
+   Exportação Global: window.LIVRO_ALMA_COMPANHEIROS
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
-     - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Críticos Brutais)
+     - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Fallback Críticos)
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
-   Novidades & Correções v4.3:
-     - Painel de Elegibilidade em tempo real: exibe os limites desbloqueados
-       para o personagem (Forma Selvagem com ND/Natação/Voo, Familiar/Pacto da
-       Corrente, Besta Primal, Corcel Sobrenatural, Constructo Artífice,
-       Invocações, Montaria Comum e Aliados de Títulos/Mestre)
-     - Zero-Spoiler mantido no catálogo geral + 100% da ficha tática completa
-       dos companheiros já vinculados (com PV Temporários, Condições Rápidas,
-       rolador CSPRNG de Ações e gatilho de Crítico Brutal quando ativo)
-     - Botão direto para receber companheiro enviado pelo Mestre via QR (`UNLK`)
-       e opção de criar aliado/montaria customizada no Modo Mestre
-     - Fix de UX: preserva o foco e a posição do cursor ao digitar na busca do
-       catálogo de criaturas elegíveis
+   Novidades v6.0 (Item 36):
+     - Botão de 1 clique "Ativar Forma Selvagem (2024)" com PV Temporários
+       automáticos (Druida = Nv. / Círculo da Lua = 3× Nv.), preservação de
+       INT/SAB/CAR e Concentração, e Banner Tático de Forma Ativa
+     - Controles táteis −5 / −1 / +1 / +5 para PV dos companheiros
+     - Registro automático das rolagens na Central de Rolagens 5.5e
+     - Glossário Vivo clicável nos traços e ações dos companheiros
    ============================================================================ */
 
 (function (global) {
@@ -61,6 +59,8 @@
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
   function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getShell()    { return global.LIVRO_ALMA_SHELL || null; }
   function getQr()       { return global.LIVRO_ALMA_QR || null; }
   function getMonsters() { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
@@ -100,13 +100,22 @@
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
   }
 
-  function toast(html) {
+  function toast(html, ms) {
     const sh = getShell();
-    if (sh && typeof sh.toast === "function") sh.toast(html);
+    if (sh && typeof sh.toast === "function") sh.toast(html, ms);
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
   }
 
   function rollDie(sides) {
     const s = Math.max(2, parseInt(sides, 10) || 20);
+    const dice = getDice();
+    if (dice && typeof dice.rollDie === "function") return dice.rollDie(s);
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(s);
     if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(s);
@@ -138,6 +147,24 @@
     return { total: Math.max(1, total), text: chunks.join(" + ") };
   }
 
+  function recordInDice(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
+  function triggerBrutalCrit(dmgType, label) {
+    const dice = getDice();
+    if (dice && typeof dice.openBrutalCritModal === "function") {
+      dice.openBrutalCritModal(dmgType || "perfurante", label);
+      return;
+    }
+    if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openBrutalCritModal === "function") {
+      global.LIVRO_ALMA_STATUS.openBrutalCritModal(dmgType || "perfurante", label);
+    }
+  }
+
   function ensureCompanions(prof) {
     if (!Array.isArray(prof.companions)) prof.companions = [];
     prof.companions.forEach((c) => {
@@ -149,7 +176,146 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. PAINEL DE ELEGIBILIDADE & LIMITES (ZERO-SPOILER v4.3)
+     2. MOTOR DE FORMA SELVAGEM 2024 (1 CLIQUE — ITEM 36)
+     -------------------------------------------------------------------------- */
+  function getWildShapeProfileInfo(prof) {
+    const ch = (prof && prof.character) || {};
+    const classes = Array.isArray(ch.classes) ? ch.classes : [];
+    const druid = classes.find((c) => c && norm(c.classId) === "druida" && Number(c.level) >= 2);
+    const xama = classes.find((c) => c && norm(c.classId) === "xama" && Number(c.level) >= 3 && norm(c.subclass).includes("best"));
+    const canUse = Boolean(druid || xama || isGm());
+    const druidLvl = druid ? (Number(druid.level) || 2) : (xama ? (Number(xama.level) || 3) : 2);
+    const isMoon = Boolean(druid && norm(druid.subclass).includes("lua"));
+    const tempHpGrant = isMoon ? druidLvl * 3 : druidLvl;
+    const maxUses = druidLvl >= 17 ? 4 : (druidLvl >= 6 ? 3 : 2);
+    const spent = Math.max(0, Number(ch.resourceSpent && ch.resourceSpent.res_forma_selv) || 0);
+    const availUses = Math.max(0, maxUses - spent);
+
+    const prereq = getPrereq();
+    const eff = prereq && typeof prereq.getEffectiveAttributes === "function"
+      ? prereq.getEffectiveAttributes(prof)
+      : { finals: ch.baseAttrs || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 }, mods: { SAB: 0 } };
+    const moonMinAc = isMoon ? (13 + (Number(eff.mods && eff.mods.SAB) || 0)) : 0;
+
+    return {
+      canUse,
+      druidLvl,
+      isMoon,
+      tempHpGrant,
+      moonMinAc,
+      maxUses,
+      availUses,
+      mentalAttrs: {
+        INT: Number(eff.finals && eff.finals.INT) || 10,
+        SAB: Number(eff.finals && eff.finals.SAB) || 10,
+        CAR: Number(eff.finals && eff.finals.CAR) || 10
+      }
+    };
+  }
+
+  function activateWildShape(prof, comp) {
+    const st = getStore();
+    const sh = getShell();
+    if (!prof || !prof.character || !comp || !st) return;
+
+    const ch = prof.character;
+    if (!ch.classState || typeof ch.classState !== "object") ch.classState = {};
+    if (!ch.resourceSpent || typeof ch.resourceSpent !== "object") ch.resourceSpent = {};
+
+    const wsInfo = getWildShapeProfileInfo(prof);
+    const beastAc = Math.max(Number(comp.ac) || 10, wsInfo.moonMinAc || 0);
+
+    // Regra 2024: concede PV Temporários = Nível de Druida (3× para Círculo da Lua)
+    const prevTemp = Math.max(0, Number(ch.hpTemp) || 0);
+    ch.hpTemp = Math.max(prevTemp, wsInfo.tempHpGrant);
+    if (ch.vitals) ch.vitals.hpTemp = ch.hpTemp;
+
+    // Consome 1 uso de Forma Selvagem se houver disponível
+    if (wsInfo.availUses > 0) {
+      ch.resourceSpent.res_forma_selv = (Number(ch.resourceSpent.res_forma_selv) || 0) + 1;
+    }
+
+    ch.classState.activeWildShape = {
+      companionId: comp.id,
+      name: comp.name,
+      ac: beastAc,
+      speed: comp.speed || "9 m",
+      senses: comp.senses || "—",
+      attrs: {
+        FOR: Number(comp.attrs && comp.attrs.FOR) || 10,
+        DES: Number(comp.attrs && comp.attrs.DES) || 10,
+        CON: Number(comp.attrs && comp.attrs.CON) || 10
+      },
+      traits: Array.isArray(comp.traits) ? comp.traits.slice(0, 4) : [],
+      actions: Array.isArray(comp.actions) ? comp.actions.slice(0, 4) : [],
+      tempHpGranted: wsInfo.tempHpGrant
+    };
+
+    st.syncCharacterCompatibility(prof);
+    st.save("companions:wild-shape-on");
+    st.notifyVitalsRecalc(prof, "companions:wild-shape-on");
+    playSfx("unlock");
+    if (sh) sh.renderHeaderAndChrome();
+    toast(`🐺 <strong>Forma Selvagem ativada: ${esc(comp.name)}!</strong> (+${wsInfo.tempHpGrant} PV Temp • CA ${beastAc} • INT/SAB/CAR e Concentração mantidos)`, 4800);
+  }
+
+  function deactivateWildShape(prof) {
+    const st = getStore();
+    const sh = getShell();
+    if (!prof || !prof.character || !st) return;
+
+    const ch = prof.character;
+    const prevName = ch.classState && ch.classState.activeWildShape ? ch.classState.activeWildShape.name : "Fera";
+    if (ch.classState) ch.classState.activeWildShape = null;
+
+    st.save("companions:wild-shape-off");
+    st.notifyVitalsRecalc(prof, "companions:wild-shape-off");
+    playSfx("click");
+    if (sh) sh.renderHeaderAndChrome();
+    toast(`🌿 Retornou à forma original (encerrou <strong>${esc(prevName)}</strong>).`);
+  }
+
+  function renderActiveWildShapeBannerHtml(prof) {
+    const ch = prof && prof.character;
+    const ws = ch && ch.classState && ch.classState.activeWildShape;
+    if (!ws) return "";
+
+    const wsInfo = getWildShapeProfileInfo(prof);
+    const activeConc = (prof.spells && prof.spells.concentration) || null;
+
+    return `
+      <div class="parchment-box" style="margin-bottom:0.75rem; border:2px solid var(--emerald); background:rgba(36,107,71,0.09);">
+        <div class="box-header" style="margin-bottom:0.35rem;">
+          <div>
+            <h3>🐺 Forma Selvagem Ativa — ${esc(ws.name)}</h3>
+            <div class="tag-list" style="margin-top:0.2rem;">
+              <span class="badge badge-steel">🛡️ CA ${ws.ac}</span>
+              <span class="badge badge-emerald">❤️ PV ${ch.hpCurrent}/${ch.hpMax}${ch.hpTemp > 0 ? ` (+${ch.hpTemp} Temp)` : ""}</span>
+              <span class="badge badge-ink">🧭 ${esc(ws.speed)}</span>
+              ${activeConc ? `<span class="badge badge-arcane">🧠 Conc.: ${esc(activeConc)}</span>` : ""}
+            </div>
+          </div>
+          <button type="button" id="btn-ws-deactivate" class="btn btn-wax btn-sm">🌿 Encerrar Forma</button>
+        </div>
+
+        <div class="muted-note" style="font-size:0.76rem; margin-bottom:0.4rem;">
+          <strong>Físicos da Fera:</strong> FOR ${ws.attrs.FOR} (${fmtMod(getMod(ws.attrs.FOR))}) • DES ${ws.attrs.DES} (${fmtMod(getMod(ws.attrs.DES))}) • CON ${ws.attrs.CON} (${fmtMod(getMod(ws.attrs.CON))})
+          &nbsp;|&nbsp;
+          <strong>Mentais Mantidos:</strong> INT ${wsInfo.mentalAttrs.INT} • SAB ${wsInfo.mentalAttrs.SAB} • CAR ${wsInfo.mentalAttrs.CAR}
+        </div>
+
+        ${(ws.actions || []).length ? `
+          <div class="inline-controls wrap" style="gap:0.35rem;">
+            ${ws.actions.map((act, idx) => `
+              <button type="button" class="btn btn-wax btn-sm" data-ws-act-idx="${idx}">
+                ⚔️ ${esc(act.name)}${act.atkBonus != null ? ` (${fmtMod(act.atkBonus)})` : ""}
+              </button>`).join("")}
+          </div>` : ""}
+      </div>`;
+  }
+
+  /* --------------------------------------------------------------------------
+     3. PAINEL DE ELEGIBILIDADE & LIMITES (ZERO-SPOILER)
      -------------------------------------------------------------------------- */
   function collectProfileSpellNames(prof) {
     const names = [];
@@ -176,10 +342,8 @@
     const invocs = (prof && prof.spells && Array.isArray(prof.spells.invocationIds)) ? prof.spells.invocationIds.map(norm) : [];
     const badges = [];
 
-    // Montaria Comum sempre elegível
     badges.push({ icon: "🐎", label: "Montaria Comum", detail: "Sempre elegível", cls: "badge-ink" });
 
-    // Druida — Forma Selvagem (5.5e)
     const druid = classes.find((c) => c && norm(c.classId) === "druida" && Number(c.level) >= 2);
     if (druid) {
       const lvl = Number(druid.level) || 2;
@@ -196,7 +360,6 @@
       });
     }
 
-    // Familiar & Pacto da Corrente
     const warlock = classes.find((c) => c && norm(c.classId) === "bruxo" && Number(c.level) >= 1);
     const hasChain = Boolean(warlock && (invocs.some((i) => i.includes("corrente") || i.includes("chain")) || norm(warlock.subclass).includes("corrente")));
     const hasFamiliarSpell = spells.some((s) => s.includes("familiar"));
@@ -206,31 +369,26 @@
       badges.push({ icon: "🦉", label: "Familiar", detail: "Via Convocar Familiar", cls: "badge-steel" });
     }
 
-    // Patrulheiro — Besta Primal
     const ranger = classes.find((c) => c && norm(c.classId) === "patrulheiro" && Number(c.level) >= 3);
     if (ranger) {
       badges.push({ icon: "🐾", label: "Besta Primal", detail: `Patrulheiro Nv. ${ranger.level}`, cls: "badge-emerald" });
     }
 
-    // Paladino / Corcel Sobrenatural
     const paladin = classes.find((c) => c && norm(c.classId) === "paladino" && Number(c.level) >= 5);
     const hasSteedSpell = spells.some((s) => s.includes("montaria") || s.includes("corcel") || s.includes("steed"));
     if (paladin || hasSteedSpell) {
       badges.push({ icon: "✨", label: "Corcel Sobrenatural", detail: "Convocar Montaria", cls: "badge-gold" });
     }
 
-    // Artífice — Constructo
     const art = classes.find((c) => c && norm(c.classId) === "artifice" && Number(c.level) >= 3);
     if (art) {
       badges.push({ icon: "⚙️", label: "Constructo Artífice", detail: `Artífice Nv. ${art.level}`, cls: "badge-steel" });
     }
 
-    // Invocações
     if (spells.some((s) => s.includes("invocar") || s.includes("conjurar") || s.includes("summon"))) {
       badges.push({ icon: "🔮", label: "Invocações", detail: "Magias de Conjuração preparadas", cls: "badge-arcane" });
     }
 
-    // Modo Mestre
     if (isGm()) {
       badges.push({ icon: "👑", label: "Modo Mestre Ativo", detail: "Catálogo completo liberado", cls: "badge-gold" });
     }
@@ -239,7 +397,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. MODAL DE CRIAR COMPANHEIRO / ALIADO CUSTOM (MODO MESTRE)
+     4. MODAL DE CRIAR COMPANHEIRO / ALIADO CUSTOM (MODO MESTRE)
      -------------------------------------------------------------------------- */
   function openCustomCompanionModal(prof, container) {
     const sh = getShell();
@@ -320,7 +478,60 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DA SUB-ABA COMPANHEIROS (v4.3)
+     5. ROLAGEM DE AÇÕES DE COMPANHEIRO / FORMA SELVAGEM
+     -------------------------------------------------------------------------- */
+  function executeCompanionAction(actorName, act, st, redraw) {
+    if (!act) return;
+    const parts = [];
+    const plain = [];
+    let isCrit = false;
+    let isFumble = false;
+    let headline = "✓";
+
+    if (act.atkBonus != null) {
+      const d20 = rollDie(20);
+      isCrit = d20 === 20;
+      isFumble = d20 === 1;
+      headline = d20 + Number(act.atkBonus);
+      parts.push(`Acerto <strong>${headline}</strong> (d20=${d20}${isCrit ? " 🌟CRÍTICO!" : ""})`);
+      plain.push(`Acerto ${headline} (d20=${d20}${fmtMod(act.atkBonus)})`);
+    }
+    if (act.dmg) {
+      const dr = rollDmgExpr(act.dmg, isCrit);
+      parts.push(`Dano <strong>${dr.total} ${esc(act.dmgType || "")}</strong> [${dr.text}]`);
+      plain.push(`Dano ${dr.total} ${act.dmgType || ""} [${dr.text}]`);
+      if (headline === "✓") headline = dr.total;
+    }
+
+    recordInDice({
+      label: `${actorName} — ${act.name}`,
+      source: "Companheiros",
+      expression: act.atkBonus != null ? `1d20${fmtMod(act.atkBonus)}` : (act.dmg || "Ação"),
+      total: headline,
+      breakdown: plain.join(" • ") || (act.desc || ""),
+      isCrit,
+      isFumble,
+      damageType: act.dmgType || "perfurante"
+    });
+
+    playSfx(isCrit ? "crit" : "hit");
+    const msg = `🐾 <strong>${esc(actorName)} — ${esc(act.name)}:</strong> ${parts.join(" • ") || esc(act.desc)}`;
+    compLogs.unshift({
+      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+      html: msg,
+      cls: isCrit ? "log-hit" : ""
+    });
+    if (compLogs.length > 20) compLogs.length = 20;
+    toast(msg);
+    redraw();
+
+    if (isCrit && st && st.isRuleEnabled("optCriticosBrutais")) {
+      triggerBrutalCrit(act.dmgType || "perfurante", `${actorName} — ${act.name}`);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     6. RENDER PRINCIPAL DA SUB-ABA COMPANHEIROS (v6.0)
      -------------------------------------------------------------------------- */
   function render(prof, container) {
     const st = getStore();
@@ -332,6 +543,7 @@
       ui.selectedCompId = list[0].id;
     }
     const active = list.find((c) => c.id === ui.selectedCompId) || null;
+    const wsInfo = getWildShapeProfileInfo(prof);
 
     const camp = typeof st.getCampaign === "function" ? st.getCampaign() : null;
     const customCreatures = (camp && Array.isArray(camp.customCreatures)) ? camp.customCreatures : [];
@@ -343,6 +555,8 @@
     const gmMode = isGm();
 
     container.innerHTML = `
+      ${renderActiveWildShapeBannerHtml(prof)}
+
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header">
           <div>
@@ -384,7 +598,6 @@
           </div>` : ""}
 
         <div class="two-col-layout">
-          <!-- LISTA DOS COMPANHEIROS DO JOGADOR -->
           <div>
             <div class="mini-label" style="margin-bottom:0.35rem;">Seus Companheiros Ativos (${list.length})</div>
             ${list.length ? list.map((c) => `
@@ -399,9 +612,8 @@
               <div class="muted-note">Você ainda não vinculou nenhuma montaria, familiar, forma selvagem ou aliado. Clique em <strong>+ Catálogo Elegível</strong> acima!</div>`}
           </div>
 
-          <!-- FICHA COMPLETA DO COMPANHEIRO SELECIONADO -->
           <div>
-            ${active ? renderCompanionStatBlock(active) : `
+            ${active ? renderCompanionStatBlock(active, prof, wsInfo) : `
               <div class="parchment-box" style="text-align:center;">
                 <p class="muted-note">Selecione um companheiro à esquerda para visualizar sua ficha tática completa e rolar ataques.</p>
               </div>`}
@@ -410,7 +622,7 @@
       </div>
 
       ${compLogs.length ? `
-        <div class="parchment-box">
+        <div class="parchment-box no-glossary">
           <div class="box-header">
             <h4>🎲 Rolagens dos Companheiros</h4>
             <button type="button" id="btn-comp-clear-log" class="btn btn-ink btn-sm">Limpar</button>
@@ -422,15 +634,30 @@
     `;
 
     /* ==================== EVENTOS ==================== */
+    const redraw = () => render(prof, container);
     const saveAndRedraw = () => {
       st.save("companions:updated");
       render(prof, container);
     };
 
+    const btnWsOff = container.querySelector("#btn-ws-deactivate");
+    if (btnWsOff) btnWsOff.onclick = () => { deactivateWildShape(prof); redraw(); };
+
+    const activeWs = prof.character && prof.character.classState && prof.character.classState.activeWildShape;
+    if (activeWs) {
+      container.querySelectorAll("[data-ws-act-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.wsActIdx, 10);
+          const act = activeWs.actions && activeWs.actions[idx];
+          executeCompanionAction(`Forma Selvagem (${activeWs.name})`, act, st, redraw);
+        };
+      });
+    }
+
     container.querySelector("#btn-comp-toggle-cat").onclick = () => {
       ui.showCatalog = !ui.showCatalog;
       playSfx("click");
-      render(prof, container);
+      redraw();
     };
 
     const btnQr = container.querySelector("#btn-comp-qr");
@@ -449,13 +676,13 @@
     if (qInp) {
       qInp.oninput = (e) => {
         ui.catalogQuery = e.target.value;
-        render(prof, container);
+        redraw();
         const again = container.querySelector("#comp-cat-search");
         if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
       };
     }
     const tSel = container.querySelector("#comp-cat-tag");
-    if (tSel) tSel.onchange = (e) => { ui.catalogTag = e.target.value; render(prof, container); };
+    if (tSel) tSel.onchange = (e) => { ui.catalogTag = e.target.value; redraw(); };
 
     container.querySelectorAll("[data-add-comp]").forEach((btn) => {
       btn.onclick = () => {
@@ -481,7 +708,7 @@
         if (e.target && e.target.closest("[data-del-comp]")) return;
         ui.selectedCompId = row.dataset.selComp;
         playSfx("click");
-        render(prof, container);
+        redraw();
       };
     });
 
@@ -496,6 +723,14 @@
     });
 
     if (active) {
+      const btnWsOn = container.querySelector("#btn-comp-activate-ws");
+      if (btnWsOn) {
+        btnWsOn.onclick = () => {
+          activateWildShape(prof, active);
+          redraw();
+        };
+      }
+
       const nameInp = container.querySelector("#comp-edit-name");
       if (nameInp) nameInp.onchange = (e) => { active.name = e.target.value.trim() || active.speciesName || "Companheiro"; saveAndRedraw(); };
 
@@ -512,30 +747,33 @@
       const notesInp = container.querySelector("#comp-edit-notes");
       if (notesInp) notesInp.onchange = (e) => { active.notes = e.target.value; st.save("companions:notes"); };
 
+      const applyCompHp = (delta) => {
+        if (delta < 0) {
+          let dmg = Math.abs(delta);
+          const abs = Math.min(Number(active.hpTemp) || 0, dmg);
+          active.hpTemp = Math.max(0, (Number(active.hpTemp) || 0) - abs);
+          dmg -= abs;
+          active.hpCurrent = Math.max(0, (Number(active.hpCurrent) || 0) - dmg);
+          playSfx("hit");
+        } else if (delta > 0) {
+          active.hpCurrent = Math.min(active.hpMax, (Number(active.hpCurrent) || 0) + delta);
+          playSfx("heal");
+        }
+        saveAndRedraw();
+      };
+
+      container.querySelectorAll("[data-comp-hp-step]").forEach((btn) => {
+        btn.onclick = () => applyCompHp(parseInt(btn.dataset.compHpStep, 10) || 0);
+      });
+
       const deltaVal = () => Math.max(1, parseInt(container.querySelector("#comp-hp-delta").value, 10) || 1);
       const bDmg = container.querySelector("#btn-comp-dmg");
       const bHeal = container.querySelector("#btn-comp-heal");
       const bTemp = container.querySelector("#btn-comp-temp");
       const bFull = container.querySelector("#btn-comp-full");
 
-      if (bDmg) {
-        bDmg.onclick = () => {
-          let dmg = deltaVal();
-          const abs = Math.min(Number(active.hpTemp) || 0, dmg);
-          active.hpTemp = Math.max(0, (Number(active.hpTemp) || 0) - abs);
-          dmg -= abs;
-          active.hpCurrent = Math.max(0, (Number(active.hpCurrent) || 0) - dmg);
-          playSfx("hit");
-          saveAndRedraw();
-        };
-      }
-      if (bHeal) {
-        bHeal.onclick = () => {
-          active.hpCurrent = Math.min(active.hpMax, (Number(active.hpCurrent) || 0) + deltaVal());
-          playSfx("heal");
-          saveAndRedraw();
-        };
-      }
+      if (bDmg)  bDmg.onclick  = () => applyCompHp(-deltaVal());
+      if (bHeal) bHeal.onclick = () => applyCompHp(deltaVal());
       if (bTemp) {
         bTemp.onclick = () => {
           active.hpTemp = Math.max(Number(active.hpTemp) || 0, deltaVal());
@@ -552,7 +790,6 @@
         };
       }
 
-      // Condições rápidas do companheiro
       container.querySelectorAll("[data-comp-cond]").forEach((chk) => {
         chk.onchange = () => {
           const cond = chk.dataset.compCond;
@@ -566,49 +803,27 @@
         };
       });
 
-      // Rolador CSPRNG das Ações do Companheiro + Crítico Brutal se ativo
       container.querySelectorAll("[data-comp-act-idx]").forEach((btn) => {
         btn.onclick = () => {
           const idx = parseInt(btn.dataset.compActIdx, 10);
           const act = active.actions && active.actions[idx];
-          if (!act) return;
-          const parts = [];
-          let isCrit = false;
-          if (act.atkBonus != null) {
-            const d20 = rollDie(20);
-            isCrit = d20 === 20;
-            parts.push(`Acerto <strong>${d20 + Number(act.atkBonus)}</strong> (d20=${d20}${isCrit ? " 🌟CRÍTICO!" : ""})`);
-          }
-          if (act.dmg) {
-            const dr = rollDmgExpr(act.dmg, isCrit);
-            parts.push(`Dano <strong>${dr.total} ${esc(act.dmgType || "")}</strong> [${dr.text}]`);
-          }
-          playSfx(isCrit ? "crit" : "hit");
-          const msg = `🐾 <strong>${esc(active.name)} — ${esc(act.name)}:</strong> ${parts.join(" • ") || esc(act.desc)}`;
-          compLogs.unshift({
-            time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-            html: msg,
-            cls: isCrit ? "log-hit" : ""
-          });
-          if (compLogs.length > 20) compLogs.length = 20;
-          toast(msg);
-          render(prof, container);
-
-          if (isCrit && st.isRuleEnabled("optCriticosBrutais") && global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openBrutalCritModal === "function") {
-            global.LIVRO_ALMA_STATUS.openBrutalCritModal(act.dmgType || "perfurante", `${active.name} — ${act.name}`);
-          }
+          executeCompanionAction(active.name, act, st, redraw);
         };
       });
     }
 
     const clr = container.querySelector("#btn-comp-clear-log");
-    if (clr) clr.onclick = () => { compLogs.length = 0; render(prof, container); };
+    if (clr) clr.onclick = () => { compLogs.length = 0; redraw(); };
+
+    enhanceScope(container);
   }
 
-  function renderCompanionStatBlock(c) {
+  function renderCompanionStatBlock(c, prof, wsInfo) {
     const attrs = c.attrs || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
     const hpTemp = Number(c.hpTemp) || 0;
     const isBloodied = c.hpCurrent > 0 && c.hpCurrent <= Math.floor((Number(c.hpMax) || 1) / 2);
+    const canWildShapeThis = Boolean(wsInfo && wsInfo.canUse && (c.role === "wild_shape" || norm(c.type).includes("fera") || norm(c.type).includes("besta")));
+    const isCurrentWs = Boolean(prof && prof.character && prof.character.classState && prof.character.classState.activeWildShape && prof.character.classState.activeWildShape.companionId === c.id);
 
     return `
       <div class="parchment-box" style="border-color:var(--gold);">
@@ -626,6 +841,20 @@
           <span class="badge badge-gold">${esc(c.size || "Médio")} • ${esc(c.type || "Fera")} • ND ${esc(c.cr || "—")}</span>
           <span class="badge badge-steel">🧭 ${esc(c.speed || "9 m")}</span>
           <span class="badge ${c.hpCurrent === 0 ? "badge-wax" : (isBloodied ? "badge-gold" : "badge-emerald")}">❤️ PV ${c.hpCurrent}/${c.hpMax}${hpTemp > 0 ? ` (+${hpTemp} Temp)` : ""}</span>
+        </div>
+
+        ${canWildShapeThis ? `
+          <div style="margin-bottom:0.5rem;">
+            <button type="button" id="btn-comp-activate-ws" class="btn ${isCurrentWs ? "btn-emerald" : "btn-gold"} btn-sm full-width">
+              🐺 ${isCurrentWs ? "Forma Selvagem Ativa (Reaplicar +PV Temp)" : `Ativar Forma Selvagem 2024 (+${wsInfo.tempHpGrant} PV Temp • ${wsInfo.availUses}/${wsInfo.maxUses} usos)`}
+            </button>
+          </div>` : ""}
+
+        <div class="combat-quick-stepper" style="margin-bottom:0.35rem;">
+          <button type="button" class="btn btn-wax btn-sm" data-comp-hp-step="-5">−5</button>
+          <button type="button" class="btn btn-wax btn-sm" data-comp-hp-step="-1">−1</button>
+          <button type="button" class="btn btn-emerald btn-sm" data-comp-hp-step="1">+1</button>
+          <button type="button" class="btn btn-emerald btn-sm" data-comp-hp-step="5">+5</button>
         </div>
 
         <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
@@ -700,6 +929,8 @@
   }
 
   global.LIVRO_ALMA_COMPANHEIROS = {
-    render
+    render,
+    activateWildShape,
+    deactivateWildShape
   };
 })(window);

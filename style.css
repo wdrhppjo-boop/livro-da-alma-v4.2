@@ -1,5 +1,5 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 5, ENTREGA 5.2: FOLHA DE ESTILOS PRINCIPAL
+   LIVRO DA ALMA v6.0 — LOTE 0, ENTREGA 0.2B: FOLHA DE ESTILOS PRINCIPAL
    Arquivo: style.css
    Cobertura:
      - Temas Pergaminho, Claro, Escuro e Alto Contraste (acessibilidade total)
@@ -7,6 +7,7 @@
      - Pulsação do Ritual de Ascensão (.btn-ascend-pulse), .btn-steel e .tier-SA
      - Zero overflow em cartões de magia, talentos, espécies, origens e críticos
      - Layout responsivo + áreas seguras (safe-area-inset) p/ APK Android PWA
+     - Lote 0 v6.0: Banner PWA, Trava Rápida Mestre, Diagnóstico & Auto-Backups
    ============================================================================ */
 
 :root {
@@ -347,7 +348,7 @@ details summary {
 }
 
 /* ==========================================================================
-   BOTÕES, BADGES, INPUTS & CONTROLES (v4.3 + RITUAL DE ASCENSÃO)
+   BOTÕES, BADGES, INPUTS & CONTROLES (v4.3+ / RITUAL DE ASCENSÃO)
    ========================================================================== */
 .btn {
   display: inline-flex;
@@ -375,7 +376,7 @@ details summary {
 .btn-steel   { background: var(--steel); border-color: var(--steel-dark); color: #ffffff; }
 .btn-ink     { background: var(--parchment-card-strong); border-color: var(--border-strong); color: var(--ink); }
 
-/* Pulsação dourada do botão de Ritual de Ascensão (v4.3) */
+/* Pulsação dourada do botão de Ritual de Ascensão */
 .btn-ascend-pulse {
   animation: ascendPulse 1.85s ease-in-out infinite;
   box-shadow: 0 0 0 0 rgba(223, 177, 79, 0.75);
@@ -621,7 +622,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ==========================================================================
-   RELÍQUIAS, GRAUS I–V, BANCADAS & OFICINA NPC v4.3
+   RELÍQUIAS, GRAUS I–V, BANCADAS & OFICINA NPC
    ========================================================================== */
 .shelf-controls-row {
   display: flex;
@@ -958,4 +959,107 @@ input:focus, select:focus, textarea:focus {
 .check-pill {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* ==========================================================================
+   LOTE 0 v6.0 — BANNER PWA, TRAVA RÁPIDA MESTRE, DIAGNÓSTICO & AUTO-BACKUPS
+   ========================================================================== */
+.pwa-update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.5rem 0.9rem;
+  background: linear-gradient(90deg, var(--emerald-dark), var(--leather-mid));
+  border-bottom: 2px solid var(--gold-bright);
+  color: #fff8eb;
+  font-size: 0.82rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.gm-quicklock-btn {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(223, 177, 79, 0.35);
+}
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.45rem;
+  margin: 0.45rem 0;
+}
+
+.diag-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  padding: 0.48rem 0.58rem;
+  border-radius: var(--radius-sm);
+  background: var(--parchment-card-strong);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.diag-stat-card .diag-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+.diag-stat-card .diag-value {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.diag-meter {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--parchment-warm);
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+  margin: 0.35rem 0 0.25rem;
+}
+.diag-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--emerald), var(--gold-bright));
+  transition: width 0.25s ease;
+}
+.diag-meter-fill.warn {
+  background: linear-gradient(90deg, var(--gold), var(--amber-warn));
+}
+.diag-meter-fill.danger {
+  background: linear-gradient(90deg, var(--amber-warn), var(--wax));
+}
+
+.autobackup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.autobackup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--parchment-card-strong);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+html[data-high-contrast="true"] .pwa-update-banner {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-bottom: 2px solid #ffd700 !important;
+}
+html[data-high-contrast="true"] .diag-meter-fill {
+  background: #ffd700 !important;
 }

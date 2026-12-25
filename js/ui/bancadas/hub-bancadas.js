@@ -1,19 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.4 — ETAPA 3: HUB UI DAS 6 BANCADAS (SVG GLOBAL & BLOCOS)
+   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.7B: HUB UI DAS 6 BANCADAS
    Arquivo: js/ui/bancadas/hub-bancadas.js
+   Exportação Global: window.LIVRO_ALMA_BANCADAS_UI
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/time-engine.js (LIVRO_ALMA_TIME)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
      - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
-   Evoluções v4.4:
-     - Orquestração nativa da Experiência SVG Global (`registerSvgRenderer`):
-       cria automaticamente `#bancada-svg-stage` acima do layout em 2 colunas
-       e alterna sem recarregar entre 🌳 Árvore SVG e 📋 Blocos & Listas
-     - Sincronizado com `LIVRO_ALMA_SHELL.getTreeLayout()` / `setTreeLayout()`
+   Novidades v6.0 (Lote 3 — Item 33):
+     - Atalho direto "⏳ Relógio" e integração de tempo (`advanceCraftHours`)
+       para sincronizar preparos com validade 24h e Oficina NPC
+     - Glossário Vivo clicável automático nos painéis das 6 Bancadas
+     - Ponte `recordCraftRoll()` para auditar testes de ofício na Central 5.5e
+     - Atualização reativa ao receber kits/ramos/QR ou alterar Modo Mestre
    ============================================================================ */
 
 (function (global) {
@@ -21,18 +26,22 @@
 
   let shellRef = null;
   let initialized = false;
+  let storeListenersBound = false;
   let activeBenchId = "forja";
   const renderers = {};
   const svgRenderers = {};
   const logs = [];
 
-  function getStore()   { return global.LIVRO_ALMA_STORE || null; }
-  function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getQr()      { return global.LIVRO_ALMA_QR || null; }
-  function getSvgTree() { return global.LIVRO_ALMA_SVG_TREE || null; }
-  function getShell()   { return shellRef || global.LIVRO_ALMA_SHELL || null; }
-  function getHubData() { return global.LIVRO_ALMA_BANCADAS || null; }
-  function getVenApi()  { return global.LIVRO_ALMA_VENENOS || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getTime()     { return global.LIVRO_ALMA_TIME || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getQr()       { return global.LIVRO_ALMA_QR || null; }
+  function getSvgTree()  { return global.LIVRO_ALMA_SVG_TREE || null; }
+  function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getHubData()  { return global.LIVRO_ALMA_BANCADAS || null; }
+  function getVenApi()   { return global.LIVRO_ALMA_VENENOS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -70,6 +79,13 @@
   function toast(html, ms) {
     const sh = getShell();
     if (sh && typeof sh.toast === "function") sh.toast(html, ms);
+  }
+
+  function enhanceScope(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
   }
 
   function isGm() {
@@ -113,6 +129,37 @@
       return st.spendMoney(amountPo, "po", { profile: prof, reason: reason || "bancada:spend" });
     }
     return { ok: false, reason: "Motor econômico indisponível." };
+  }
+
+  function advanceCraftHours(hours, reason) {
+    const timeApi = getTime();
+    const h = Math.max(0, Number(hours) || 0);
+    if (!timeApi || typeof timeApi.advanceHours !== "function" || h <= 0) return null;
+    const res = timeApi.advanceHours(h, { reason: reason || `bancada:${activeBenchId}`, isTravel: false });
+    const sh = getShell();
+    if (sh) sh.renderHeaderAndChrome();
+    return res;
+  }
+
+  function recordCraftRoll(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function" && payload) {
+      dice.recordExternalRoll(Object.assign({ source: `Bancada (${activeBenchId})` }, payload));
+    }
+  }
+
+  function openTimeModal() {
+    const sh = getShell();
+    if (sh && typeof sh.openTimeModal === "function") {
+      playSfx("click");
+      sh.openTimeModal();
+      return;
+    }
+    const timeApi = getTime();
+    if (timeApi && typeof timeApi.openModal === "function") {
+      playSfx("click");
+      timeApi.openModal();
+    }
   }
 
   function bindSearchKeepFocus(container, selector, setterFn, prof) {
@@ -161,22 +208,28 @@
     if (!wrap) {
       wrap = global.document.createElement("div");
       wrap.id = "bancada-mode-switch-wrap";
-      wrap.className = "segmented";
+      wrap.className = "inline-controls wrap";
       wrap.style.marginLeft = "auto";
       badge.parentElement.insertBefore(wrap, badge);
     }
     const svgOn = isSvgMode();
     wrap.innerHTML = `
-      <button type="button" class="seg-btn ${svgOn ? "active" : ""}" data-ban-layout="arvore">🌳 Árvore SVG</button>
-      <button type="button" class="seg-btn ${!svgOn ? "active" : ""}" data-ban-layout="lista">📋 Blocos</button>`;
+      <div class="segmented">
+        <button type="button" class="seg-btn ${svgOn ? "active" : ""}" data-ban-layout="arvore">🌳 Árvore SVG</button>
+        <button type="button" class="seg-btn ${!svgOn ? "active" : ""}" data-ban-layout="lista">📋 Blocos</button>
+      </div>
+      <button type="button" id="btn-ban-quick-time" class="btn btn-ink btn-sm" title="Abrir Relógio, Descansos & Fila da Oficina NPC">⏳ Relógio</button>`;
     wrap.querySelectorAll("[data-ban-layout]").forEach((b) => {
       b.onclick = () => switchGlobalLayout(b.dataset.banLayout);
     });
+    const bTime = wrap.querySelector("#btn-ban-quick-time");
+    if (bTime) bTime.onclick = () => openTimeModal();
   }
 
   function renderLogBox() {
     const el = global.document.getElementById("bancada-log");
     if (!el) return;
+    el.classList.add("no-glossary");
     if (!logs.length) {
       el.innerHTML = `<div class="muted-note">Nenhuma operação registrada nesta sessão de bancada.</div>`;
       return;
@@ -213,6 +266,7 @@
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
           ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">🎒 Abrir Inventário / Mercado</button>` : ""}
           ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">🛠️ Ver Proficiências</button>` : ""}
+          <button type="button" class="btn btn-ink btn-sm" data-bench-nav="oficina">🔨 Oficina NPC</button>
         </div>
       </div>`;
   }
@@ -234,6 +288,8 @@
           sh.switchFichaSub("sub-ficha-jornada");
         } else if (dest === "qr") {
           openQrScanner();
+        } else if (dest === "time") {
+          openTimeModal();
         }
       };
     });
@@ -330,6 +386,7 @@
         hub: API
       });
       bindShortcuts(svgStage);
+      enhanceScope(svgStage);
     } else {
       if (svgStage) { svgStage.innerHTML = ""; svgStage.classList.add("hidden"); }
       if (twoColWrap) twoColWrap.classList.remove("hidden");
@@ -338,6 +395,8 @@
         fn({ prof, access, leftEl, rightEl, rightTitleEl, hub: API });
         bindShortcuts(leftEl);
         bindShortcuts(rightEl);
+        enhanceScope(leftEl);
+        enhanceScope(rightEl);
       } else {
         leftEl.innerHTML = `<div class="muted-note">Módulo de interface da bancada <strong>${esc(activeBenchId)}</strong> ainda não carregado.</div>`;
         rightEl.innerHTML = "";
@@ -362,6 +421,20 @@
 
     const btnClr = global.document.getElementById("btn-clear-bancada-log");
     if (btnClr) btnClr.onclick = () => { playSfx("click"); clearLog(); };
+
+    const st = getStore();
+    if (!storeListenersBound && st && typeof st.on === "function") {
+      storeListenersBound = true;
+      ["gm:changed", "inventory:changed", "economy:changed", "time:changed"].forEach((evName) => {
+        st.on(evName, () => {
+          const sh = getShell();
+          if (sh && sh.getActiveView && sh.getActiveView() === "view-arsenal" &&
+              sh.getActiveArsenalSub && sh.getActiveArsenalSub() === "sub-arsenal-bancada") {
+            render();
+          }
+        });
+      });
+    }
   }
 
   const API = {
@@ -379,6 +452,10 @@
     bindShortcuts,
     bindSearchKeepFocus,
     openQrScanner,
+    openTimeModal,
+    advanceCraftHours,
+    recordCraftRoll,
+    enhanceScope,
     refreshAll,
     hasFeat,
     spendGold,

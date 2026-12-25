@@ -1,17 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.4 — PARTE 3: CASCA DO LIVRO VIVO, RITUAL COMPLETO & MODO SVG
+   LIVRO DA ALMA v6.0 — LOTE 2: CASCA, MODO MOBILE DEDICADO, OMNIBOX & PWA
    Arquivo: js/ui/shell.js
-   Dependências (lidas dinamicamente):
-     - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
-     - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
-     - js/core/time-engine.js (LIVRO_ALMA_TIME)
-     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
-     - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO)
-     - js/core/qr-engine.js (LIVRO_ALMA_QR)
-     - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
-     - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
-     - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
+   Novidades v6.0 (Lotes 0 + 1 + 2):
+     - Fonte única de versão (LIVRO_ALMA_VERSION / LIVRO_ALMA_STORE)
+     - Painel de Diagnóstico PWA, Banner de Atualização & 3 Auto-Backups
+     - Trava Rápida do Mestre em 1 clique (#btn-hdr-gm-lock)
+     - Omnibox (Ctrl+K), Central de Rolagens 5.5e (Alt+D) & Ações 2024
+     - Seletor Visual de Interface nas Configurações (Auto / Desktop / Celular)
+       e Densidade/Fonte (Compacta / Padrão / Grande) — Itens 19 e 21
+     - Navegação Inferior fixa (Zona do Polegar) + Gaveta "Mais" — Item 20
+     - Atalho direto para Modo Combate Compacto e Calculadora de Dano
    ============================================================================ */
 
 (function (global) {
@@ -19,6 +17,7 @@
 
   const PREFS_KEY = "livro_alma_v43_ui_prefs";
   const LEGACY_PREFS_KEY = "livro_alma_v42_ui_prefs";
+  const MOBILE_AUTO_BREAKPOINT = 768;
 
   const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
   const GRAU_ROMAN = ["0", "I", "II", "III", "IV", "V"];
@@ -64,15 +63,30 @@
     activeView: "view-home",
     activeFichaSub: "sub-ficha-status",
     activeArsenalSub: "sub-arsenal-forja",
-    themeMode: "parchment", // parchment | class-light | class-dark
+    themeMode: "parchment",   // parchment | class-light | class-dark
     highContrast: false,
-    treeLayout: "arvore",   // "arvore" (Experiência SVG Global) | "lista" (Blocos & Listas)
+    treeLayout: "arvore",     // "arvore" (Experiência SVG Global) | "lista" (Blocos & Listas)
+    layoutMode: "auto",       // "auto" | "desktop" | "mobile"
+    mobileDensity: "normal",  // "compact" | "normal" | "large"
     booted: false,
     unlockModalShowing: false
   };
 
+  const pwaState = {
+    registration: null,
+    waitingWorker: null,
+    updateAvailable: false,
+    dismissedBanner: false,
+    cacheName: "verificando...",
+    swVersion: "",
+    coreAssetCount: 0,
+    reloadingOnController: false
+  };
+
+  let resizeTimer = null;
+
   /* --------------------------------------------------------------------------
-     1. ACESSORES, WRAPPERS & UTILITÁRIOS SEGUROS
+     1. ACESSORES, VERSÃO CENTRALIZADA & UTILITÁRIOS SEGUROS
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
@@ -80,10 +94,41 @@
   function getTime()     { return global.LIVRO_ALMA_TIME || null; }
   function getAudio()    { return global.LIVRO_ALMA_AUDIO || global.GRIMORIO_VISUAL_AUDIO || null; }
   function getQr()       { return global.LIVRO_ALMA_QR || null; }
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getDamage()   { return global.LIVRO_ALMA_DAMAGE || null; }
   function getClasses()  { return global.LIVRO_ALMA_CLASSES || null; }
   function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
   function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function getVersionInfo() {
+    const st = getStore();
+    if (global.LIVRO_ALMA_VERSION && global.LIVRO_ALMA_VERSION.short) {
+      return global.LIVRO_ALMA_VERSION;
+    }
+    if (st && st.VERSION_INFO && st.VERSION_INFO.short) {
+      return st.VERSION_INFO;
+    }
+    const ver = (st && st.APP_VERSION) || "6.0.0";
+    const shortVer = (st && st.APP_DISPLAY_VERSION) || "v6.0";
+    return {
+      version: ver,
+      short: shortVer,
+      build: (st && st.APP_BUILD_TAG) || ver,
+      schemaVersion: (st && st.SCHEMA_VERSION) || 6,
+      label: `Livro da Alma ${shortVer}`,
+      fullLabel: `Livro da Alma ${shortVer} (${ver})`
+    };
+  }
+
+  function getVersionShort() {
+    return getVersionInfo().short || "v6.0";
+  }
+
+  function getVersionSlug() {
+    return String(getVersionShort() || "v6.0").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -101,6 +146,13 @@
       .toLowerCase();
   }
 
+  function fmtBytes(bytes) {
+    const b = Math.max(0, Number(bytes) || 0);
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1).replace(".", ",")} KB`;
+    return `${(b / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+  }
+
   function playSfx(name) {
     const a = getAudio();
     if (a && typeof a.playSfx === "function") a.playSfx(name);
@@ -109,18 +161,36 @@
   function loadPrefs() {
     try {
       const raw = global.localStorage.getItem(PREFS_KEY) || global.localStorage.getItem(LEGACY_PREFS_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        if (["parchment", "class-light", "class-dark"].includes(parsed.themeMode)) {
-          uiState.themeMode = parsed.themeMode;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          if (["parchment", "class-light", "class-dark"].includes(parsed.themeMode)) {
+            uiState.themeMode = parsed.themeMode;
+          }
+          if (["arvore", "lista"].includes(parsed.treeLayout)) {
+            uiState.treeLayout = parsed.treeLayout;
+          }
+          if (["auto", "desktop", "mobile"].includes(parsed.layoutMode)) {
+            uiState.layoutMode = parsed.layoutMode;
+          }
+          if (["compact", "normal", "large"].includes(parsed.mobileDensity)) {
+            uiState.mobileDensity = parsed.mobileDensity;
+          }
+          uiState.highContrast = Boolean(parsed.highContrast);
         }
-        if (["arvore", "lista"].includes(parsed.treeLayout)) {
-          uiState.treeLayout = parsed.treeLayout;
-        }
-        uiState.highContrast = Boolean(parsed.highContrast);
       }
     } catch (_) {}
+
+    const st = getStore();
+    if (st && typeof st.getUiPrefs === "function") {
+      const sp = st.getUiPrefs() || {};
+      if (["auto", "desktop", "mobile"].includes(sp.layoutMode) && uiState.layoutMode === "auto") {
+        uiState.layoutMode = sp.layoutMode;
+      }
+      if (["compact", "normal", "large"].includes(sp.mobileDensity) && uiState.mobileDensity === "normal") {
+        uiState.mobileDensity = sp.mobileDensity;
+      }
+    }
   }
 
   function savePrefs() {
@@ -128,7 +198,9 @@
       global.localStorage.setItem(PREFS_KEY, JSON.stringify({
         themeMode: uiState.themeMode,
         highContrast: uiState.highContrast,
-        treeLayout: uiState.treeLayout
+        treeLayout: uiState.treeLayout,
+        layoutMode: uiState.layoutMode,
+        mobileDensity: uiState.mobileDensity
       }));
     } catch (_) {}
     const st = getStore();
@@ -137,6 +209,8 @@
       if (prefs.themeMode !== uiState.themeMode) st.setUiPref("themeMode", uiState.themeMode);
       if (prefs.highContrast !== uiState.highContrast) st.setUiPref("highContrast", uiState.highContrast);
       if (prefs.treeLayout !== uiState.treeLayout) st.setUiPref("treeLayout", uiState.treeLayout);
+      if (prefs.layoutMode !== uiState.layoutMode) st.setUiPref("layoutMode", uiState.layoutMode);
+      if (prefs.mobileDensity !== uiState.mobileDensity) st.setUiPref("mobileDensity", uiState.mobileDensity);
     }
   }
 
@@ -160,6 +234,60 @@
         : "📋 Modo Visual alterado para <strong>Blocos & Listas</strong>.");
     }
     return next;
+  }
+
+  function getLayoutMode() {
+    return ["auto", "desktop", "mobile"].includes(uiState.layoutMode) ? uiState.layoutMode : "auto";
+  }
+
+  function getResolvedLayout() {
+    const m = getLayoutMode();
+    if (m === "mobile" || m === "desktop") return m;
+    const vw = global.innerWidth || (global.document && global.document.documentElement && global.document.documentElement.clientWidth) || 1024;
+    return vw <= MOBILE_AUTO_BREAKPOINT ? "mobile" : "desktop";
+  }
+
+  function setLayoutMode(mode, opts) {
+    const next = ["auto", "desktop", "mobile"].includes(mode) ? mode : "auto";
+    uiState.layoutMode = next;
+    savePrefs();
+    applyLayoutPreferences();
+    if (!(opts && opts.silent)) playSfx("click");
+    if (opts && opts.notify) {
+      const lbl = next === "mobile" ? "Celular (Forçado)" : (next === "desktop" ? "Desktop (Forçado)" : `Automático (${getResolvedLayout() === "mobile" ? "Celular" : "Desktop"})`);
+      toast(`📱 Interface alterada para <strong>${esc(lbl)}</strong>.`);
+    }
+    return next;
+  }
+
+  function getMobileDensity() {
+    return ["compact", "normal", "large"].includes(uiState.mobileDensity) ? uiState.mobileDensity : "normal";
+  }
+
+  function setMobileDensity(density, opts) {
+    const next = ["compact", "normal", "large"].includes(density) ? density : "normal";
+    uiState.mobileDensity = next;
+    savePrefs();
+    applyLayoutPreferences();
+    if (!(opts && opts.silent)) playSfx("click");
+    if (opts && opts.notify) {
+      const lbl = next === "large" ? "Fonte Grande (18px)" : (next === "compact" ? "Compacta (15px)" : "Padrão (16px)");
+      toast(`🔤 Escala de leitura ajustada para <strong>${esc(lbl)}</strong>.`);
+    }
+    return next;
+  }
+
+  function applyLayoutPreferences() {
+    const root = global.document && global.document.documentElement;
+    if (!root) return;
+    const mode = getLayoutMode();
+    const resolved = getResolvedLayout();
+    const density = getMobileDensity();
+
+    root.dataset.layoutMode = mode;
+    root.dataset.layoutResolved = resolved;
+    root.dataset.mobileDensity = density;
+    syncMobileBottomNav();
   }
 
   function getTotalLevelSafe(prof) {
@@ -391,7 +519,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. ESTILOS AUTO-INJETADOS DO LIVRO VIVO
+     2. ESTILOS AUTO-INJETADOS DO LIVRO VIVO & BOTÕES DINÂMICOS (LOTE 0–2)
      -------------------------------------------------------------------------- */
   function injectLivingBookStyles() {
     if (!global.document || global.document.getElementById("la-living-book-v43-style")) return;
@@ -481,6 +609,42 @@
     const actionsWrap = global.document.querySelector("#app-header .header-actions");
     if (!actionsWrap) return;
 
+    const firstAction = actionsWrap.firstChild;
+
+    if (!global.document.getElementById("btn-hdr-search")) {
+      const sBtn = global.document.createElement("button");
+      sBtn.type = "button";
+      sBtn.id = "btn-hdr-search";
+      sBtn.className = "btn btn-gold btn-sm";
+      sBtn.title = "Busca Global Omnibox (Ctrl+K)";
+      sBtn.textContent = "🔍";
+      actionsWrap.insertBefore(sBtn, firstAction);
+    }
+
+    if (!global.document.getElementById("btn-hdr-dice")) {
+      const dBtn = global.document.createElement("button");
+      dBtn.type = "button";
+      dBtn.id = "btn-hdr-dice";
+      dBtn.className = "btn btn-emerald btn-sm";
+      dBtn.title = "Central de Rolagens 5.5e (Alt+D)";
+      dBtn.textContent = "🎲";
+      const sRef = global.document.getElementById("btn-hdr-search");
+      if (sRef && sRef.nextSibling) actionsWrap.insertBefore(dBtn, sRef.nextSibling);
+      else actionsWrap.insertBefore(dBtn, actionsWrap.firstChild);
+    }
+
+    if (!global.document.getElementById("btn-hdr-actions24")) {
+      const aBtn = global.document.createElement("button");
+      aBtn.type = "button";
+      aBtn.id = "btn-hdr-actions24";
+      aBtn.className = "btn btn-ink btn-sm";
+      aBtn.title = "Guia Rápido de Ações de Combate 2024";
+      aBtn.textContent = "⚔️";
+      const dRef = global.document.getElementById("btn-hdr-dice");
+      if (dRef && dRef.nextSibling) actionsWrap.insertBefore(aBtn, dRef.nextSibling);
+      else actionsWrap.insertBefore(aBtn, actionsWrap.firstChild);
+    }
+
     if (!global.document.getElementById("btn-hdr-qr")) {
       const qrBtn = global.document.createElement("button");
       qrBtn.type = "button";
@@ -503,11 +667,21 @@
       cfgBtn.type = "button";
       cfgBtn.id = "btn-hdr-settings";
       cfgBtn.className = "btn btn-ink btn-sm";
-      cfgBtn.title = "Configurações, Experiência SVG Global, Tema, Áudio, Regras & Backup";
+      cfgBtn.title = "Configurações, Layout Mobile, Experiência SVG, Tema, Áudio, Regras, Backup & Diagnóstico PWA";
       cfgBtn.textContent = "⚙ Config.";
       const gmBtn = global.document.getElementById("btn-hdr-gm");
       if (gmBtn) actionsWrap.insertBefore(cfgBtn, gmBtn);
       else actionsWrap.appendChild(cfgBtn);
+    }
+
+    if (!global.document.getElementById("btn-hdr-gm-lock")) {
+      const lockBtn = global.document.createElement("button");
+      lockBtn.type = "button";
+      lockBtn.id = "btn-hdr-gm-lock";
+      lockBtn.className = "btn btn-wax btn-sm gm-quicklock-btn hidden";
+      lockBtn.title = "Trava Rápida: trancar Hub do Mestre com PIN em 1 clique";
+      lockBtn.textContent = "🔒 Trancar";
+      actionsWrap.appendChild(lockBtn);
     }
   }
 
@@ -542,7 +716,7 @@
     if (!backdrop || !dialog || !titleEl || !bodyEl) return null;
 
     dialog.className = `modal-dialog ${sizeClass || "modal-md"}`;
-    titleEl.textContent = titleText || "Livro da Alma";
+    titleEl.textContent = titleText || getVersionInfo().label;
     bodyEl.innerHTML = bodyHtml || "";
     backdrop.classList.remove("hidden");
     enhanceGlossary(bodyEl);
@@ -570,6 +744,8 @@
     const root = global.document.documentElement;
     if (!root) return;
 
+    applyLayoutPreferences();
+
     root.dataset.highContrast = uiState.highContrast ? "true" : "false";
     const btnContrast = global.document.getElementById("btn-hdr-contrast");
     if (btnContrast) {
@@ -588,9 +764,10 @@
     root.dataset.bookTier = tier ? tier.id : "viajante";
     root.dataset.bookTierNum = tier ? String(tier.tier) : "1";
 
+    const vShort = getVersionShort();
     const verTag = global.document.getElementById("header-version-tag");
     if (verTag) {
-      verTag.textContent = tier ? `v4.4 • ${tier.icon} ${tier.name}` : "v4.4 • D&D 5.5e";
+      verTag.textContent = tier ? `${vShort} • ${tier.icon} ${tier.name}` : `${vShort} • D&D 5.5e`;
     }
 
     if (clsApi && typeof clsApi.applyThemeToDocument === "function") {
@@ -638,7 +815,178 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. PAINEL UNIFICADO DE CONFIGURAÇÕES & MODO EXPERIÊNCIA SVG GLOBAL
+     5. DIAGNÓSTICO PWA, CICLO DO SERVICE WORKER & BANNER DE ATUALIZAÇÃO
+     -------------------------------------------------------------------------- */
+  function showPwaUpdateBanner(customMsg) {
+    pwaState.updateAvailable = true;
+    if (pwaState.dismissedBanner) return;
+    const banner = global.document && global.document.getElementById("pwa-update-banner");
+    const txt = global.document && global.document.getElementById("pwa-update-text");
+    if (txt && customMsg) txt.innerHTML = customMsg;
+    if (banner) banner.classList.remove("hidden");
+  }
+
+  function hidePwaUpdateBanner(markDismissed) {
+    if (markDismissed) pwaState.dismissedBanner = true;
+    const banner = global.document && global.document.getElementById("pwa-update-banner");
+    if (banner) banner.classList.add("hidden");
+  }
+
+  async function querySwVersion() {
+    const info = {
+      cacheName: pwaState.cacheName || "sem cache SW",
+      version: pwaState.swVersion || "",
+      coreAssetCount: pwaState.coreAssetCount || 0,
+      hasController: false
+    };
+
+    try {
+      if (global.navigator && "serviceWorker" in global.navigator) {
+        const reg = pwaState.registration || await global.navigator.serviceWorker.getRegistration();
+        if (reg) pwaState.registration = reg;
+        const worker = global.navigator.serviceWorker.controller || (reg && (reg.active || reg.waiting));
+        info.hasController = Boolean(global.navigator.serviceWorker.controller);
+
+        if (worker && typeof global.MessageChannel === "function") {
+          const swResp = await new Promise((resolve) => {
+            const ch = new global.MessageChannel();
+            const timer = global.setTimeout(() => resolve(null), 1100);
+            ch.port1.onmessage = (ev) => {
+              global.clearTimeout(timer);
+              resolve(ev.data || null);
+            };
+            try {
+              worker.postMessage({ type: "GET_VERSION" }, [ch.port2]);
+            } catch (_) {
+              global.clearTimeout(timer);
+              resolve(null);
+            }
+          });
+          if (swResp && swResp.cacheName) {
+            info.cacheName = swResp.cacheName;
+            info.version = swResp.version || "";
+            info.coreAssetCount = Number(swResp.coreAssetCount) || 0;
+            pwaState.cacheName = info.cacheName;
+            pwaState.swVersion = info.version;
+            pwaState.coreAssetCount = info.coreAssetCount;
+            return info;
+          }
+        }
+      }
+
+      if (global.caches && typeof global.caches.keys === "function") {
+        const keys = await global.caches.keys();
+        const found = keys.find((k) => String(k).startsWith("livro-da-alma-")) || keys[0];
+        info.cacheName = found || "nenhum cache gravado";
+        pwaState.cacheName = info.cacheName;
+      } else {
+        info.cacheName = "indisponível (file:// ou sem SW)";
+      }
+    } catch (_) {
+      info.cacheName = "indisponível";
+    }
+    return info;
+  }
+
+  async function checkPwaUpdates(silent) {
+    if (!(global.navigator && "serviceWorker" in global.navigator)) {
+      if (!silent) toast("ℹ️ Service Worker indisponível neste navegador.");
+      return { ok: false, updateFound: false };
+    }
+    try {
+      const reg = pwaState.registration || await global.navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        if (!silent) toast("ℹ️ Nenhum Service Worker registrado (modo local).");
+        return { ok: false, updateFound: false };
+      }
+      pwaState.registration = reg;
+      await reg.update();
+      await querySwVersion();
+      if (reg.waiting) {
+        pwaState.waitingWorker = reg.waiting;
+        pwaState.dismissedBanner = false;
+        showPwaUpdateBanner();
+        if (!silent) toast("✨ Nova versão encontrada! Clique em <strong>Recarregar Nova Versão</strong>.");
+        return { ok: true, updateFound: true };
+      }
+      if (!silent) toast(`✅ App atualizado! Cache ativo: <strong>${esc(pwaState.cacheName)}</strong>.`);
+      return { ok: true, updateFound: false };
+    } catch (_) {
+      if (!silent) toast("⚠️ Não foi possível verificar atualizações (modo offline).");
+      return { ok: false, updateFound: false };
+    }
+  }
+
+  async function applyPwaUpdate(forceClearCache) {
+    try {
+      if (pwaState.waitingWorker) {
+        pwaState.waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      }
+      if (forceClearCache) {
+        if (global.caches && typeof global.caches.keys === "function") {
+          const keys = await global.caches.keys();
+          await Promise.all(keys.map((k) => global.caches.delete(k)));
+        }
+        if (global.navigator && global.navigator.serviceWorker) {
+          const reg = pwaState.registration || await global.navigator.serviceWorker.getRegistration();
+          if (reg && reg.active) reg.active.postMessage({ type: "CLEAR_CACHES" });
+          if (reg && typeof reg.update === "function") await reg.update();
+        }
+      }
+    } catch (_) {}
+    global.location.reload();
+  }
+
+  function registerServiceWorker() {
+    if (!("serviceWorker" in global.navigator) || !/^https?:$/i.test(global.location.protocol)) return;
+
+    global.navigator.serviceWorker.addEventListener("message", (event) => {
+      const data = event.data || {};
+      if (data.type === "SW_ACTIVATED" && data.cacheName) {
+        const prev = pwaState.cacheName;
+        pwaState.cacheName = data.cacheName;
+        pwaState.swVersion = data.version || "";
+        pwaState.coreAssetCount = Number(data.coreAssetCount) || 0;
+        if (prev && prev !== "verificando..." && prev !== data.cacheName) {
+          pwaState.dismissedBanner = false;
+          showPwaUpdateBanner(`✨ Versão <strong>${esc(data.cacheName)}</strong> instalada! Recarregue para aplicar os novos arquivos (dados intactos).`);
+        }
+      }
+    });
+
+    global.navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (pwaState.reloadingOnController) return;
+      if (pwaState.updateAvailable) {
+        pwaState.reloadingOnController = true;
+        global.location.reload();
+      }
+    });
+
+    global.navigator.serviceWorker.register("sw.js").then((reg) => {
+      pwaState.registration = reg;
+      if (reg.waiting) {
+        pwaState.waitingWorker = reg.waiting;
+        showPwaUpdateBanner();
+      }
+
+      reg.addEventListener("updatefound", () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener("statechange", () => {
+          if (newWorker.state === "installed" && global.navigator.serviceWorker.controller) {
+            pwaState.waitingWorker = newWorker;
+            pwaState.dismissedBanner = false;
+            showPwaUpdateBanner();
+          }
+        });
+      });
+
+      querySwVersion();
+    }).catch(() => {});
+  }
+
+  /* --------------------------------------------------------------------------
+     6. PAINEL UNIFICADO DE CONFIGURAÇÕES, MODO MOBILE, DIAGNÓSTICO & BACKUPS
      -------------------------------------------------------------------------- */
   function openSettingsModal() {
     const st = getStore();
@@ -647,14 +995,54 @@
 
     const renderSettingsBody = (body) => {
       if (!body) return;
+      const vInfo = getVersionInfo();
       const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
       const muted = isAudioMutedSafe();
       const hasMixer = Boolean(audio && typeof audio.openModal === "function");
-      const hasSw = Boolean(global.navigator && "serviceWorker" in global.navigator);
       const curTree = getTreeLayout();
+      const curLayout = getLayoutMode();
+      const resolvedLayout = getResolvedLayout();
+      const curDensity = getMobileDensity();
+
+      const diag = (st && typeof st.getStorageDiagnostics === "function")
+        ? st.getStorageDiagnostics()
+        : {
+            appVersion: vInfo.version, displayVersion: vInfo.short, buildTag: vInfo.build,
+            schemaVersion: vInfo.schemaVersion, storageBackend: "localStorage",
+            serviceWorkerSupported: Boolean(global.navigator && "serviceWorker" in global.navigator),
+            online: true, profileCount: 0, snapshotCount: 0, autoBackupCount: 0, maxAutoBackups: 3,
+            totalLocalStorageBytes: 0, quotaEstimateBytes: 5 * 1024 * 1024, usedPct: 0,
+            lastMigration: { migrated: false }
+          };
+      const autoBackups = (st && typeof st.getAutoBackups === "function") ? st.getAutoBackups() : [];
+      const meterCls = diag.usedPct >= 80 ? "danger" : (diag.usedPct >= 55 ? "warn" : "");
 
       body.innerHTML = `
         <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.75rem;">
+          <!-- SELETOR DE INTERFACE: AUTO / DESKTOP / CELULAR + DENSIDADE (ITENS 19 & 21) -->
+          <div class="parchment-box" style="border-color:var(--wax);">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>📱 Layout da Interface &amp; Leitura</strong>
+              <span class="badge ${resolvedLayout === "mobile" ? "badge-wax" : "badge-steel"}">
+                Ativo: ${resolvedLayout === "mobile" ? "📱 Celular" : "🖥️ Desktop"}
+              </span>
+            </div>
+            <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
+              Altera apenas a apresentação visual (barra inferior na zona do polegar, gavetas deslizantes e botões maiores no modo <strong>Celular</strong>) sem mudar nada nos seus dados.
+            </p>
+            <div class="segmented wrap" style="margin-bottom:0.5rem;">
+              <button type="button" class="seg-btn ${curLayout === "auto" ? "active" : ""}" data-cfg-layout="auto">✨ Auto (Tela)</button>
+              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">🖥️ Desktop</button>
+              <button type="button" class="seg-btn ${curLayout === "mobile" ? "active" : ""}" data-cfg-layout="mobile">📱 Celular</button>
+            </div>
+            <div class="mini-label" style="margin-bottom:0.25rem;">Densidade &amp; Tamanho da Fonte (Mesa com pouca luz)</div>
+            <div class="segmented wrap">
+              <button type="button" class="seg-btn ${curDensity === "compact" ? "active" : ""}" data-cfg-density="compact">Compacta</button>
+              <button type="button" class="seg-btn ${curDensity === "normal" ? "active" : ""}" data-cfg-density="normal">Padrão</button>
+              <button type="button" class="seg-btn ${curDensity === "large" ? "active" : ""}" data-cfg-density="large">Fonte Grande</button>
+            </div>
+          </div>
+
           <!-- MODO VISUAL GLOBAL: EXPERIÊNCIA SVG vs BLOCOS & LISTAS -->
           <div class="parchment-box" style="border-color:var(--gold);">
             <div class="box-header" style="margin-bottom:0.35rem;">
@@ -662,7 +1050,7 @@
               <span class="badge badge-gold">${curTree === "arvore" ? "Experiência SVG" : "Blocos & Listas"}</span>
             </div>
             <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
-              Escolha entre a <strong>Experiência SVG Interativa</strong> (árvores e constelações com pan/zoom, janelas flutuantes e ramos perdidos na Jornada, nos Grimórios e nas 6 Bancadas) ou a visão tradicional em <strong>Blocos &amp; Listas</strong>.
+              Escolha entre a <strong>Experiência SVG Interativa</strong> (árvores e constelações com pan/zoom na Jornada, Grimórios e 6 Bancadas) ou a visão tradicional em <strong>Blocos &amp; Listas</strong>.
             </p>
             <div class="segmented wrap">
               <button type="button" class="seg-btn ${curTree === "arvore" ? "active" : ""}" data-cfg-tree="arvore">🌳 Experiência SVG Global</button>
@@ -674,7 +1062,7 @@
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>Aparência, Acessibilidade &amp; Áudio</strong>
-              <span class="badge badge-ink">Livro da Alma v4.4</span>
+              <span class="badge badge-ink">${esc(vInfo.label)}</span>
             </div>
             <div class="inline-controls wrap" style="gap:0.45rem;">
               <button type="button" id="cfg-btn-theme" class="btn btn-ink btn-sm">Tema: <strong>${esc(getThemeLabel(uiState.themeMode))}</strong> (alternar)</button>
@@ -692,7 +1080,7 @@
             </div>
             <div style="margin-bottom:0.45rem;">
               <button type="button" id="cfg-btn-gm" class="btn ${isGm ? "btn-wax" : "btn-gold"} btn-sm">
-                ${isGm ? "Travar Modo Mestre" : "Desbloquear Modo Mestre (PIN)"}
+                ${isGm ? "🔒 Trancar Modo Mestre" : "🔓 Desbloquear Modo Mestre (PIN)"}
               </button>
             </div>
             <div style="display:flex; flex-direction:column; gap:0.28rem;">
@@ -708,21 +1096,95 @@
             ${!isGm ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.3rem;">Regras da campanha ficam somente leitura para jogadores. Destrave o Modo Mestre para alterá-las.</div>` : ""}
           </div>
 
-          <!-- BACKUP & CACHE OFFLINE (PWA) -->
+          <!-- PAINEL DE DIAGNÓSTICO PWA & ATUALIZAÇÃO ASSISTIDA -->
+          <div class="parchment-box" style="border-color:var(--steel);">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>🩺 Diagnóstico PWA &amp; Armazenamento</strong>
+              <span id="cfg-pwa-status-badge" class="badge ${pwaState.updateAvailable ? "badge-gold" : (diag.online ? "badge-emerald" : "badge-steel")}">
+                ${pwaState.updateAvailable ? "✨ Atualização Pronta" : (diag.online ? "Online • PWA" : "Modo Offline")}
+              </span>
+            </div>
+
+            <div class="diag-grid">
+              <div class="diag-stat-card">
+                <span class="diag-label">Versão / Schema</span>
+                <span class="diag-value">${esc(diag.displayVersion)} <small class="muted-note">(S${diag.schemaVersion})</small></span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Cache Ativo (SW)</span>
+                <span class="diag-value" id="cfg-pwa-cache-val">${esc(pwaState.cacheName)}</span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Banco / Perfis</span>
+                <span class="diag-value">${esc(diag.storageBackend)} • ${diag.profileCount}</span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Uso localStorage</span>
+                <span class="diag-value">${fmtBytes(diag.totalLocalStorageBytes)} (${diag.usedPct}%)</span>
+              </div>
+            </div>
+
+            <div class="diag-meter" title="Uso estimado da cota do localStorage (${fmtBytes(diag.totalLocalStorageBytes)} de ~5 MB)">
+              <div class="diag-meter-fill ${meterCls}" style="width:${Math.max(2, diag.usedPct)}%;"></div>
+            </div>
+            <div class="muted-note" style="font-size:0.74rem; margin-bottom:0.5rem;">
+              Ficha principal: <strong>${fmtBytes(diag.mainStateBytes)}</strong> • Auto-backups: <strong>${fmtBytes(diag.autoBackupsBytes)}</strong>
+              ${diag.lastMigration && diag.lastMigration.migrated ? ` • Migrado de <strong>${esc(diag.lastMigration.fromVersion)}</strong> sem perda de dados.` : ""}
+            </div>
+
+            <div class="inline-controls wrap" style="gap:0.45rem;">
+              <button type="button" id="cfg-btn-check-update" class="btn btn-steel btn-sm">🔍 Verificar Atualização</button>
+              <button type="button" id="cfg-btn-refresh-cache" class="btn ${pwaState.updateAvailable ? "btn-gold" : "btn-emerald"} btn-sm">🔄 Recarregar Nova Versão</button>
+            </div>
+            <p class="muted-note" style="font-size:0.74rem; margin-top:0.35rem;">
+              Recarregar renova apenas o cache de arquivos do <code>sw.js</code> — seus personagens salvos no dispositivo permanecem 100% intactos.
+            </p>
+          </div>
+
+          <!-- BACKUP MANUAL & ANEL DE 3 AUTO-BACKUPS PRÉ-IMPORTAÇÃO -->
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Dados, Backup &amp; Cache Offline (PWA)</strong>
-              <span class="badge badge-steel">${hasSw ? "PWA Ativo" : "Navegador"}</span>
+              <strong>💾 Backup (.json) &amp; Auto-Backups Seguros (${autoBackups.length}/${diag.maxAutoBackups})</strong>
+              <button type="button" id="cfg-btn-make-autobkp" class="btn btn-ink btn-sm">+ Salvar Ponto</button>
             </div>
-            <div class="inline-controls wrap" style="gap:0.45rem;">
-              <button type="button" id="cfg-btn-export" class="btn btn-gold btn-sm">Exportar Backup (.json)</button>
-              <button type="button" id="cfg-btn-import" class="btn btn-ink btn-sm">Importar Backup (.json)</button>
-              <button type="button" id="cfg-btn-refresh-cache" class="btn btn-emerald btn-sm">Atualizar App (Limpar Cache)</button>
+            <div class="inline-controls wrap" style="gap:0.45rem; margin-bottom:0.45rem;">
+              <button type="button" id="cfg-btn-export" class="btn btn-gold btn-sm">📤 Exportar Backup (.json)</button>
+              <button type="button" id="cfg-btn-import" class="btn btn-ink btn-sm">📥 Importar Backup (.json)</button>
             </div>
-            <p class="muted-note" style="font-size:0.75rem; margin-top:0.35rem;">Limpar o cache remove apenas cópias antigas dos arquivos do app e recarrega a página — seus personagens salvos no dispositivo não são apagados.</p>
+            <p class="muted-note" style="font-size:0.74rem; margin:0;">
+              Antes de qualquer importação <code>.json</code>, o app grava automaticamente um ponto de restauração (mantendo os 3 mais recentes).
+            </p>
+            <div class="autobackup-list">
+              ${autoBackups.length ? autoBackups.map((ab) => `
+                <div class="autobackup-row">
+                  <div style="min-width:0; flex:1;">
+                    <strong>${esc(ab.reason)}</strong>
+                    <div class="muted-note" style="font-size:0.72rem;">${esc(ab.createdAt)} • ${ab.profileCount} perfil(is) • ${fmtBytes(ab.sizeBytes)}</div>
+                  </div>
+                  <div class="inline-controls">
+                    <button type="button" class="btn btn-emerald btn-sm" data-restore-autobkp="${esc(ab.id)}">↩ Restaurar</button>
+                    <button type="button" class="btn btn-ink btn-sm" data-del-autobkp="${esc(ab.id)}" title="Remover este ponto">🗑️</button>
+                  </div>
+                </div>`).join("") : `
+                <div class="muted-note" style="font-size:0.76rem; padding:0.35rem 0;">Nenhum auto-backup registrado ainda.</div>`}
+            </div>
           </div>
         </div>
       `;
+
+      body.querySelectorAll("[data-cfg-layout]").forEach((btn) => {
+        btn.onclick = () => {
+          setLayoutMode(btn.dataset.cfgLayout, { notify: true });
+          renderSettingsBody(body);
+        };
+      });
+
+      body.querySelectorAll("[data-cfg-density]").forEach((btn) => {
+        btn.onclick = () => {
+          setMobileDensity(btn.dataset.cfgDensity, { notify: true });
+          renderSettingsBody(body);
+        };
+      });
 
       body.querySelectorAll("[data-cfg-tree]").forEach((btn) => {
         btn.onclick = () => {
@@ -758,34 +1220,215 @@
         };
       });
 
+      body.querySelector("#cfg-btn-check-update").onclick = async () => {
+        playSfx("click");
+        await checkPwaUpdates(false);
+        const cacheEl = body.querySelector("#cfg-pwa-cache-val");
+        if (cacheEl) cacheEl.textContent = pwaState.cacheName;
+      };
+
+      body.querySelector("#cfg-btn-refresh-cache").onclick = () => {
+        playSfx("click");
+        applyPwaUpdate(true);
+      };
+
       body.querySelector("#cfg-btn-export").onclick = () => shareOrExportBackup(null);
       body.querySelector("#cfg-btn-import").onclick = () => {
         const inp = global.document.getElementById("input-home-import-json");
         if (inp) { closeDialog(); inp.click(); }
       };
 
-      body.querySelector("#cfg-btn-refresh-cache").onclick = async () => {
-        try {
-          if (global.caches && typeof global.caches.keys === "function") {
-            const keys = await global.caches.keys();
-            await Promise.all(keys.map((k) => global.caches.delete(k)));
-          }
-          if (global.navigator && global.navigator.serviceWorker) {
-            const reg = await global.navigator.serviceWorker.getRegistration();
-            if (reg && reg.active) reg.active.postMessage({ type: "CLEAR_CACHES" });
-            if (reg && typeof reg.update === "function") await reg.update();
-          }
-        } catch (_) {}
-        global.location.reload();
+      body.querySelector("#cfg-btn-make-autobkp").onclick = () => {
+        if (st && typeof st.createAutoBackup === "function") {
+          st.createAutoBackup("Ponto manual de segurança");
+          playSfx("coin");
+          toast("💾 Ponto de restauração salvo!");
+          renderSettingsBody(body);
+        }
       };
+
+      body.querySelectorAll("[data-restore-autobkp]").forEach((btn) => {
+        btn.onclick = () => {
+          if (!(st && typeof st.restoreAutoBackup === "function")) return;
+          const res = st.restoreAutoBackup(btn.dataset.restoreAutobkp);
+          if (res && res.ok) {
+            playSfx("unlock");
+            closeDialog();
+            renderAll();
+            toast(`↩ Auto-backup restaurado (${res.profileCount} perfil[is])!`);
+          } else {
+            playSfx("jam");
+            toast(`⚠️ ${esc((res && res.reason) || "Falha ao restaurar auto-backup.")}`);
+          }
+        };
+      });
+
+      body.querySelectorAll("[data-del-autobkp]").forEach((btn) => {
+        btn.onclick = () => {
+          if (st && typeof st.deleteAutoBackup === "function") {
+            st.deleteAutoBackup(btn.dataset.delAutobkp);
+            playSfx("click");
+            renderSettingsBody(body);
+          }
+        };
+      });
+
+      querySwVersion().then((swInfo) => {
+        const cacheEl = body.querySelector("#cfg-pwa-cache-val");
+        if (cacheEl && swInfo && swInfo.cacheName) {
+          cacheEl.textContent = swInfo.cacheName;
+        }
+      });
     };
 
-    const body = openDialog("⚙ Configurações & Sistema", "", "modal-md");
+    const body = openDialog(`⚙ Configurações & Diagnóstico (${getVersionShort()})`, "", "modal-md");
     renderSettingsBody(body);
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     6. DESABROCHAR PROGRESSIVO
+     7. NAVEGAÇÃO INFERIOR MOBILE (ZONA DO POLEGAR) & GAVETA "MAIS" (ITEM 20)
+     -------------------------------------------------------------------------- */
+  function getMobileThirdSlotTarget() {
+    const st = getStore();
+    const prereq = getPrereq();
+    const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+    const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    const map = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
+      ? prereq.getProgressiveUnlockMap(prof)
+      : { grimorio: true, arsenal: true };
+
+    if (prof && (map.grimorio || isGm)) {
+      return { kind: "grimorio", icon: "🔮", label: "Magias" };
+    }
+    if (map.arsenal || isGm) {
+      return { kind: "arsenal", icon: "⚒️", label: "Arsenal" };
+    }
+    if (prof) {
+      return { kind: "inventario", icon: "🎒", label: "Mochila" };
+    }
+    return { kind: "home", icon: "📖", label: "Perfis" };
+  }
+
+  function syncMobileBottomNav() {
+    const nav = global.document && global.document.getElementById("mobile-bottom-nav");
+    if (!nav) return;
+
+    const third = getMobileThirdSlotTarget();
+    const icoEl = global.document.getElementById("mbn-magias-ico");
+    const lblEl = global.document.getElementById("mbn-magias-lbl");
+    if (icoEl) icoEl.textContent = third.icon;
+    if (lblEl) lblEl.textContent = third.label;
+
+    const isCompact = Boolean(
+      global.LIVRO_ALMA_STATUS &&
+      typeof global.LIVRO_ALMA_STATUS.isCombatCompactMode === "function" &&
+      global.LIVRO_ALMA_STATUS.isCombatCompactMode()
+    );
+
+    const activeSlot = (() => {
+      if (uiState.activeView === "view-ficha") {
+        if (uiState.activeFichaSub === "sub-ficha-status") return isCompact ? "combate" : "ficha";
+        if (third.kind === "grimorio" && uiState.activeFichaSub === "sub-ficha-grimorio") return "magias";
+        if (third.kind === "inventario" && uiState.activeFichaSub === "sub-ficha-inventario") return "magias";
+        return "ficha";
+      }
+      if (third.kind === "arsenal" && uiState.activeView === "view-arsenal") return "magias";
+      if (third.kind === "home" && uiState.activeView === "view-home") return "magias";
+      return "mais";
+    })();
+
+    nav.querySelectorAll(".mbn-btn[data-mbn]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.mbn === activeSlot);
+    });
+  }
+
+  function openMobileMoreSheet() {
+    const st = getStore();
+    const prereq = getPrereq();
+    const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+    const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    const map = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
+      ? prereq.getProgressiveUnlockMap(prof)
+      : { arsenal: true, oficina: true, arena: true, codex: true };
+    const muted = isAudioMutedSafe();
+
+    playSfx("click");
+
+    const tiles = [
+      { id: "home",      ico: "📖", label: "Capítulo 0 (Perfis)" },
+      ...(map.arsenal || isGm ? [{ id: "arsenal", ico: "⚔️", label: "Arsenal & Bancadas" }] : []),
+      ...(map.oficina || isGm ? [{ id: "oficina", ico: "🔨", label: "Oficina NPC" }] : []),
+      ...(map.arena || isGm   ? [{ id: "arena",   ico: "🎯", label: "Arena 2D" }] : []),
+      { id: "codex",     ico: "📚", label: "Códex Vivo" },
+      ...(prof ? [{ id: "dmgcalc", ico: "🩸", label: "Calc. Dano" }] : []),
+      { id: "dice",      ico: "🎲", label: "Central de Dados" },
+      { id: "actions24", ico: "⚔️", label: "Ações 2024" },
+      { id: "qr",        ico: "📷", label: "Central QR (LA4)" },
+      { id: "settings",  ico: "⚙",  label: "Configurações" },
+      { id: "theme",     ico: "🎨", label: `Tema: ${uiState.themeMode === "parchment" ? "Perg." : (uiState.themeMode === "class-dark" ? "Escuro" : "Claro")}` },
+      { id: "contrast",  ico: "👁️", label: uiState.highContrast ? "Contraste: ON" : "Alto Contraste" },
+      { id: "audio",     ico: muted ? "🔇" : "🔊", label: muted ? "Som: Mudo" : "Som: Ativo" },
+      isGm
+        ? { id: "mestre",   ico: "👑", label: "Hub do Mestre" }
+        : { id: "gm_unlock", ico: "🔒", label: "Modo Mestre (PIN)" }
+    ];
+
+    const body = openDialog("☰ Menu & Ferramentas", `
+      <div class="no-glossary">
+        <div class="mobile-more-grid">
+          ${tiles.map((t) => `
+            <button type="button" class="mobile-more-tile" data-mm-act="${esc(t.id)}">
+              <span class="mm-ico">${t.ico}</span>
+              <span>${esc(t.label)}</span>
+            </button>`).join("")}
+        </div>
+        ${isGm ? `
+          <div style="margin-top:0.65rem;">
+            <button type="button" id="btn-mm-gm-lock" class="btn btn-wax full-width">🔒 Trancar Hub do Mestre (1 clique)</button>
+          </div>` : ""}
+      </div>
+    `, "modal-md");
+
+    if (!body) return;
+
+    body.querySelectorAll("[data-mm-act]").forEach((btn) => {
+      btn.onclick = () => {
+        const act = btn.dataset.mmAct;
+        closeDialog();
+        if (act === "home") switchView("view-home");
+        else if (act === "arsenal") switchView("view-arsenal");
+        else if (act === "oficina") switchView("view-oficina");
+        else if (act === "arena") switchView("view-arena");
+        else if (act === "codex") switchView("view-codex");
+        else if (act === "mestre") switchView("view-mestre");
+        else if (act === "gm_unlock") openGmPinModal();
+        else if (act === "dmgcalc") openDamageCalculator();
+        else if (act === "dice") openDiceDrawer();
+        else if (act === "actions24") openActions2024Modal();
+        else if (act === "qr") {
+          const qr = getQr();
+          if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
+          else toast("⚠️ Motor QR não carregado.");
+        } else if (act === "settings") openSettingsModal();
+        else if (act === "theme") cycleThemeMode();
+        else if (act === "contrast") toggleHighContrast();
+        else if (act === "audio") {
+          const audio = getAudio();
+          if (audio && typeof audio.toggleMute === "function") {
+            const mNow = audio.toggleMute();
+            toast(mNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
+          }
+        }
+      };
+    });
+
+    const lockBtn = body.querySelector("#btn-mm-gm-lock");
+    if (lockBtn) lockBtn.onclick = () => quickLockGm();
+  }
+
+  /* --------------------------------------------------------------------------
+     8. DESABROCHAR PROGRESSIVO
      -------------------------------------------------------------------------- */
   function setBadgeOnButton(btn, unseen) {
     if (!btn) return;
@@ -875,6 +1518,8 @@
     if (uiState.activeView === "view-arsenal" && arsenalSubRules[uiState.activeArsenalSub] === false) {
       uiState.activeArsenalSub = showRelicsSub ? "sub-arsenal-forja" : "sub-arsenal-bancada";
     }
+
+    syncMobileBottomNav();
   }
 
   function flushPendingUnlockModals() {
@@ -908,7 +1553,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. RITUAL DE ASCENSÃO COMPLETO (TODAS AS ESCOLHAS DE CADA NÍVEL)
+     9. RITUAL DE ASCENSÃO COMPLETO (TODAS AS ESCOLHAS DE CADA NÍVEL)
      -------------------------------------------------------------------------- */
   function getClassSubclassesList(clsDef) {
     if (!clsDef) return [];
@@ -932,7 +1577,6 @@
       if (cat !== "geral" && !(cat === "epica" && nextTotalLvl >= 19)) return false;
       if (owned.has(norm(ft.id)) && !ft.repeatable) return false;
       if (typeof fApi.evaluateFeatForProfile === "function") {
-        // Avalia assumindo que o personagem já alcançou nextTotalLvl
         const simProf = Object.assign({}, prof, {
           character: Object.assign({}, prof.character, {
             classes: (prof.character.classes || []).map((c, idx) => idx === 0 ? Object.assign({}, c, { level: (Number(c.level) || 1) + 1 }) : c)
@@ -1007,18 +1651,16 @@
       pickedExpertise: [],
       pickedStyleId: "",
       pickedClassChoices: {},
-      // Marco de Evolução (ASI / Talento / Relíquia / Depois)
-      milestoneKind: "asi", // "asi" | "feat" | "relic" | "defer"
+      milestoneKind: "asi",
       asiAttr1: "FOR",
       asiAttr2: "CON",
       featSearch: "",
       pickedFeatId: "",
       pickedFeatAsiAttr: "",
-      relicTargetItemId: "__reserve__", // "__reserve__" ou itemId
+      relicTargetItemId: "__reserve__",
       relicAttrChoice: "FOR"
     };
 
-    // Pré-seleciona atributos abaixo de 20 para ASI
     const firstNonMax = ATTRS.find((k) => (Number(finals[k]) || 10) < 20) || "FOR";
     const secondNonMax = ATTRS.find((k) => k !== firstNonMax && (Number(finals[k]) || 10) < 20) || firstNonMax;
     modalState.asiAttr1 = firstNonMax;
@@ -1058,7 +1700,6 @@
       const expertiseNeeded = detectExpertiseCountAt(featsAtLvl);
       const structuralChoices = featsAtLvl.filter((f) => f && f.choiceKey && Array.isArray(f.choices) && f.choices.length);
 
-      // Perícias elegíveis para Especialização (proficientes que ainda não têm Especialização)
       const skillMap = (prof.character && prof.character.skills) || {};
       const eligibleExpSkills = Object.keys(SKILL_LABELS).filter((sid) => Number(skillMap[sid]) === 1);
       const expPool = eligibleExpSkills.length >= expertiseNeeded
@@ -1066,13 +1707,11 @@
         : Object.keys(SKILL_LABELS).filter((sid) => Number(skillMap[sid]) < 2);
       modalState.pickedExpertise = modalState.pickedExpertise.filter((sid) => expPool.includes(sid)).slice(0, expertiseNeeded);
 
-      // Estilos de Luta elegíveis
       const styleFeats = grantsStyle ? getEligibleFeatsForLevel(prof, prog.nextLevel, "estilo") : [];
       if (grantsStyle && styleFeats.length && !styleFeats.some((s) => s.id === modalState.pickedStyleId)) {
         modalState.pickedStyleId = styleFeats[0].id;
       }
 
-      // Talentos elegíveis para Marco de Evolução (Geral / Épica)
       const qFt = norm(modalState.featSearch);
       const eligibleFeats = grantsAsi ? getEligibleFeatsForLevel(prof, prog.nextLevel, "marco") : [];
       const filteredFeats = eligibleFeats.filter((ft) => !qFt || norm(`${ft.name} ${ft.summary || ""} ${ft.source || ""}`).includes(qFt));
@@ -1088,7 +1727,6 @@
         modalState.pickedFeatAsiAttr = "";
       }
 
-      // Opções de Equipamentos para Despertar / Evoluir Relíquia
       const relicEquipOpts = grantsAsi ? getAwakenableEquipmentOptions(prof, prog.nextLevel, st) : [];
       const selectedRelicOpt = relicEquipOpts.find((o) => o.id === modalState.relicTargetItemId) || null;
       const highLootOn = getRuleVal("highLoot", true);
@@ -1118,7 +1756,6 @@
             </div>
           </div>
 
-          <!-- 1. CLASSE, SUBCLASSE & CARACTERÍSTICAS GANHAS NESTE NÍVEL -->
           <div class="parchment-box" style="margin-bottom:0.55rem;">
             <label for="asc-class-sel" class="mini-label">1. Classe a evoluir (+1 nível):</label>
             <select id="asc-class-sel" name="ascensionClassId" style="width:100%; margin-top:0.25rem;">
@@ -1160,7 +1797,6 @@
               </div>` : ""}
           </div>
 
-          <!-- 2. PONTOS DE VIDA -->
           <div class="parchment-box" style="margin-bottom:0.55rem;">
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>❤️ 2. Pontos de Vida do Nível (d${hitDie} • CON ${conMod >= 0 ? "+" : ""}${conMod})</strong>
@@ -1187,7 +1823,6 @@
               </div>`}
           </div>
 
-          <!-- 3. ESPECIALIZAÇÃO EM PERÍCIAS (QUANDO O NÍVEL CONCEDE) -->
           ${expertiseNeeded > 0 ? `
             <div class="parchment-box" style="margin-bottom:0.55rem; border-color:var(--gold);">
               <div class="box-header" style="margin-bottom:0.3rem;">
@@ -1207,7 +1842,6 @@
               </div>
             </div>` : ""}
 
-          <!-- 4. ESTILO DE LUTA (QUANDO O NÍVEL CONCEDE) -->
           ${grantsStyle && styleFeats.length ? `
             <div class="parchment-box" style="margin-bottom:0.55rem; border-color:var(--steel);">
               <label for="asc-style-sel" class="mini-label">⚔️ Estilo de Luta da Classe:</label>
@@ -1216,7 +1850,6 @@
               </select>
             </div>` : ""}
 
-          <!-- 5. ESCOLHAS ESTRUTURAIS DA CLASSE (choiceKey) -->
           ${structuralChoices.map((feat) => {
             const curVal = modalState.pickedClassChoices[feat.choiceKey] || (feat.choices[0] && feat.choices[0].id) || "";
             modalState.pickedClassChoices[feat.choiceKey] = curVal;
@@ -1229,7 +1862,6 @@
               </div>`;
           }).join("")}
 
-          <!-- 6. MARCO DE EVOLUÇÃO (ASI / TALENTO / DESPERTAR RELÍQUIA / DEPOIS) -->
           ${grantsAsi ? `
             <div class="parchment-box" style="margin-bottom:0.65rem; border-color:var(--emerald);">
               <div class="box-header" style="margin-bottom:0.35rem;">
@@ -1421,7 +2053,6 @@
           return;
         }
 
-        // Valida Marco de Evolução se houver e não for "Decidir Depois"
         let milestoneChoice = null;
         if (grantsAsi && modalState.milestoneKind !== "defer") {
           if (modalState.milestoneKind === "asi") {
@@ -1572,7 +2203,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. CABEÇALHO REATIVO
+     10. CABEÇALHO REATIVO & TRAVA RÁPIDA DO MESTRE (1 CLIQUE)
      -------------------------------------------------------------------------- */
   function computeQuickVitals(prof) {
     if (!prof || !prof.character) return { hpCur: "—", hpMax: "—", hpTemp: 0, ac: "—", speedM: "—", isBloodied: false };
@@ -1675,16 +2306,78 @@
       gmBtn.textContent = isGm ? "👑" : "🔒";
       gmBtn.classList.toggle("btn-gold", isGm);
       gmBtn.classList.toggle("btn-wax", !isGm);
-      gmBtn.title = isGm ? "Modo Mestre ATIVO (clique para travar)" : "Desbloquear Modo Mestre (PIN)";
+      gmBtn.title = isGm ? "Abrir Hub do Mestre" : "Desbloquear Modo Mestre (PIN)";
+    }
+
+    const gmQuickLockBtn = global.document.getElementById("btn-hdr-gm-lock");
+    if (gmQuickLockBtn) {
+      gmQuickLockBtn.classList.toggle("hidden", !isGm);
     }
 
     applyVisualPreferences();
     applyProgressiveBloom();
   }
 
+  function quickLockGm() {
+    const st = getStore();
+    if (!st || !(typeof st.isGmUnlocked === "function" && st.isGmUnlocked())) return false;
+    if (typeof st.lockGm === "function") st.lockGm();
+    playSfx("lock");
+    if (isDialogOpen()) closeDialog();
+    if (uiState.activeView === "view-mestre") switchView("view-home");
+    else renderAll();
+    toast("🔒 Hub do Mestre trancado com PIN (Modo Jogador ativo).");
+    return true;
+  }
+
   /* --------------------------------------------------------------------------
-     9. MODAIS RÁPIDOS DO CABEÇALHO (5 MOEDAS, TEMPO & MODO MESTRE)
+     11. MODAIS RÁPIDOS DO CABEÇALHO (OMNIBOX, DADOS, DANO, AÇÕES, MOEDAS, GM)
      -------------------------------------------------------------------------- */
+  function openOmnibox(initialQuery, initialCategory) {
+    const sr = getSearch();
+    if (sr && typeof sr.openOmnibox === "function") {
+      sr.openOmnibox(initialQuery, initialCategory);
+      return true;
+    }
+    toast("⚠️ Motor de Busca Global não carregado.");
+    return false;
+  }
+
+  function openDiceDrawer() {
+    const dice = getDice();
+    if (dice && typeof dice.toggleDrawer === "function") {
+      dice.toggleDrawer();
+      return true;
+    }
+    toast("⚠️ Central de Rolagens 5.5e não carregada.");
+    return false;
+  }
+
+  function openDamageCalculator(profOverride, opts) {
+    const dmgApi = getDamage();
+    const st = getStore();
+    const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
+    if (dmgApi && typeof dmgApi.openDamageCalculatorModal === "function") {
+      dmgApi.openDamageCalculatorModal(prof, opts);
+      return true;
+    }
+    toast("⚠️ Calculadora de Dano não carregada.");
+    return false;
+  }
+
+  function openActions2024Modal(initialGroup) {
+    const gl = getGlossary();
+    if (gl && typeof gl.openActions2024Modal === "function") {
+      gl.openActions2024Modal(initialGroup);
+      return true;
+    }
+    if (gl && typeof gl.openGlossaryModal === "function") {
+      gl.openGlossaryModal("");
+      return true;
+    }
+    return false;
+  }
+
   function openGoldModal() {
     const st = getStore();
     const econ = getEconomy();
@@ -1814,11 +2507,7 @@
     if (!st) return;
 
     if (typeof st.isGmUnlocked === "function" && st.isGmUnlocked()) {
-      if (typeof st.lockGm === "function") st.lockGm();
-      playSfx("lock");
-      if (uiState.activeView === "view-mestre") switchView("view-home");
-      else renderAll();
-      toast("🔒 Modo Mestre travado (Modo Jogador ativo).");
+      quickLockGm();
       return;
     }
 
@@ -1849,7 +2538,7 @@
       playSfx("unlock");
       closeDialog();
       renderAll();
-      toast("👑 <strong>Modo Mestre desbloqueado!</strong>");
+      toast("👑 <strong>Modo Mestre desbloqueado!</strong> Use <strong>🔒 Trancar</strong> no topo para travar em 1 clique.");
     };
     body.querySelector("#btn-gm-pin-submit").onclick = submit;
     inp.onkeydown = (e) => { if (e.key === "Enter") submit(); };
@@ -1857,14 +2546,14 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. CAPÍTULO 0 — PERFIS & BACKUP / COMPARTILHAMENTO ANDROID
+     12. CAPÍTULO 0 — PERFIS & BACKUP / COMPARTILHAMENTO ANDROID
      -------------------------------------------------------------------------- */
   function renderHomeView() {
     const st = getStore();
     const grid = global.document.getElementById("home-profiles-grid");
     const countBadge = global.document.getElementById("home-profile-count");
     const titleEl = global.document.getElementById("home-title");
-    if (titleEl) titleEl.textContent = "📖 Livro da Alma v4.4";
+    if (titleEl) titleEl.textContent = `📖 ${getVersionInfo().label}`;
     if (!grid || !st) return;
 
     const list = typeof st.getProfiles === "function" ? st.getProfiles() : [];
@@ -1958,10 +2647,12 @@
     if (!payload) { toast("⚠️ Nada para exportar."); return; }
 
     const dateTag = new Date().toISOString().slice(0, 10);
+    const vSlug = getVersionSlug();
+    const vShort = getVersionShort();
     const safeName = isSingle
       ? norm(payload.profile && payload.profile.character && payload.profile.character.name).replace(/[^a-z0-9]+/g, "-") || "heroi"
       : "completo";
-    const filename = `livro-da-alma-v44-${safeName}-${dateTag}.json`;
+    const filename = `livro-da-alma-${vSlug}-${safeName}-${dateTag}.json`;
     const jsonStr = JSON.stringify(payload, null, 2);
 
     if (global.navigator && typeof global.navigator.share === "function" && typeof global.File === "function") {
@@ -1969,7 +2660,7 @@
         const file = new global.File([jsonStr], filename, { type: "application/json" });
         if (!global.navigator.canShare || global.navigator.canShare({ files: [file] })) {
           await global.navigator.share({
-            title: isSingle ? `Ficha — ${payload.profile.character.name}` : "Backup Livro da Alma v4.4",
+            title: isSingle ? `Ficha — ${payload.profile.character.name}` : `Backup Livro da Alma ${vShort}`,
             text: "Backup da ficha do Livro da Alma (D&D 5.5e).",
             files: [file]
           });
@@ -2004,7 +2695,9 @@
         if (res && res.ok === false) throw new Error(res.reason || "Formato inválido.");
         playSfx("unlock");
         renderAll();
-        toast("📥 Backup importado e sincronizado com sucesso!");
+        toast(res && res.autoBackupId
+          ? "📥 Backup importado! Um <strong>auto-backup de segurança</strong> do estado anterior foi salvo nas Configurações."
+          : "📥 Backup importado e sincronizado com sucesso!");
       } catch (err) {
         playSfx("jam");
         toast(`⚠️ Erro ao importar JSON: ${esc(err.message)}`);
@@ -2014,7 +2707,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. NAVEGAÇÃO ENTRE VISÕES & SUB-ABAS
+     13. NAVEGAÇÃO ENTRE VISÕES & SUB-ABAS
      -------------------------------------------------------------------------- */
   function renderActiveView() {
     const st = getStore();
@@ -2039,6 +2732,7 @@
       if (global.LIVRO_ALMA_MESTRE_HUB && typeof global.LIVRO_ALMA_MESTRE_HUB.render === "function") global.LIVRO_ALMA_MESTRE_HUB.render(prof);
     }
 
+    syncMobileBottomNav();
     if (viewEl) enhanceGlossary(viewEl);
   }
 
@@ -2129,18 +2823,106 @@
   }
 
   /* --------------------------------------------------------------------------
-     12. BINDING DE EVENTOS ESTÁTICOS & BOOTSTRAP
+     14. BINDING DE EVENTOS ESTÁTICOS, RESIZE MOBILE & BOOTSTRAP
      -------------------------------------------------------------------------- */
   function bindEvents() {
     const byId = (id) => global.document.getElementById(id);
 
     if (byId("btn-brand-home")) byId("btn-brand-home").onclick = () => switchView("view-home");
+    if (byId("btn-hdr-search")) byId("btn-hdr-search").onclick = () => openOmnibox();
+    if (byId("btn-hdr-dice")) byId("btn-hdr-dice").onclick = () => openDiceDrawer();
+    if (byId("btn-hdr-actions24")) byId("btn-hdr-actions24").onclick = () => openActions2024Modal();
     if (byId("btn-hdr-gold")) byId("btn-hdr-gold").onclick = openGoldModal;
     if (byId("btn-hdr-time")) byId("btn-hdr-time").onclick = openTimeModal;
     if (byId("btn-hdr-theme")) byId("btn-hdr-theme").onclick = cycleThemeMode;
     if (byId("btn-hdr-contrast")) byId("btn-hdr-contrast").onclick = toggleHighContrast;
     if (byId("btn-hdr-settings")) byId("btn-hdr-settings").onclick = openSettingsModal;
-    if (byId("btn-hdr-gm")) byId("btn-hdr-gm").onclick = openGmPinModal;
+
+    if (byId("btn-hdr-gm")) {
+      byId("btn-hdr-gm").onclick = () => {
+        const st = getStore();
+        if (st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked()) {
+          playSfx("click");
+          switchView("view-mestre");
+        } else {
+          openGmPinModal();
+        }
+      };
+    }
+
+    if (byId("btn-hdr-gm-lock")) {
+      byId("btn-hdr-gm-lock").onclick = () => quickLockGm();
+    }
+
+    if (byId("btn-pwa-reload")) {
+      byId("btn-pwa-reload").onclick = () => applyPwaUpdate(false);
+    }
+    if (byId("btn-pwa-dismiss")) {
+      byId("btn-pwa-dismiss").onclick = () => hidePwaUpdateBanner(true);
+    }
+
+    // Barra de Navegação Inferior Mobile (Zona do Polegar)
+    global.document.querySelectorAll("#mobile-bottom-nav .mbn-btn[data-mbn]").forEach((btn) => {
+      btn.onclick = () => {
+        const slot = btn.dataset.mbn;
+        const st = getStore();
+        const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+        playSfx("click");
+
+        if (slot === "ficha") {
+          if (!prof) { switchView("view-home"); return; }
+          if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
+            global.LIVRO_ALMA_STATUS.setCombatCompactMode(false, { silent: true });
+          }
+          uiState.activeFichaSub = "sub-ficha-status";
+          global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-status"));
+          global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-status"));
+          switchView("view-ficha");
+          return;
+        }
+
+        if (slot === "combate") {
+          if (!prof) { switchView("view-home"); toast("⚠️ Abra ou crie um personagem para entrar no Modo Combate."); return; }
+          if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
+            global.LIVRO_ALMA_STATUS.setCombatCompactMode(true, { silent: true });
+          }
+          uiState.activeFichaSub = "sub-ficha-status";
+          global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-status"));
+          global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-status"));
+          switchView("view-ficha");
+          return;
+        }
+
+        if (slot === "magias") {
+          const third = getMobileThirdSlotTarget();
+          if (third.kind === "grimorio") {
+            uiState.activeFichaSub = "sub-ficha-grimorio";
+            global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-grimorio"));
+            global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-grimorio"));
+            switchView("view-ficha");
+          } else if (third.kind === "arsenal") {
+            switchView("view-arsenal");
+          } else if (third.kind === "inventario") {
+            uiState.activeFichaSub = "sub-ficha-inventario";
+            global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-inventario"));
+            global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-inventario"));
+            switchView("view-ficha");
+          } else {
+            switchView("view-home");
+          }
+          return;
+        }
+
+        if (slot === "busca") {
+          openOmnibox();
+          return;
+        }
+
+        if (slot === "mais") {
+          openMobileMoreSheet();
+        }
+      };
+    });
 
     const audioBtn = byId("btn-hdr-audio");
     if (audioBtn) {
@@ -2191,6 +2973,12 @@
     global.document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && isDialogOpen()) closeDialog();
     });
+
+    global.addEventListener("resize", () => {
+      if (getLayoutMode() !== "auto") return;
+      if (resizeTimer) global.clearTimeout(resizeTimer);
+      resizeTimer = global.setTimeout(() => applyLayoutPreferences(), 90);
+    });
   }
 
   function registerSubmodules() {
@@ -2210,16 +2998,11 @@
     });
   }
 
-  function registerServiceWorker() {
-    if ("serviceWorker" in global.navigator && /^https?:$/i.test(global.location.protocol)) {
-      global.navigator.serviceWorker.register("sw.js").catch(() => {});
-    }
-  }
-
   function boot() {
     if (uiState.booted) return;
     uiState.booted = true;
     loadPrefs();
+    applyLayoutPreferences();
     injectLivingBookStyles();
     ensureHeaderDynamicButtons();
 
@@ -2231,6 +3014,10 @@
         "xp:changed", "bloom:badge-changed", "relic:updated"
       ].forEach((ev) => {
         st.on(ev, () => renderHeaderAndChrome());
+      });
+
+      st.on("ui:prefs-changed", (ev) => {
+        if (ev && ev.key === "combatCompactMode") syncMobileBottomNav();
       });
 
       st.on("store:ready", () => { renderAll(); });
@@ -2260,6 +3047,12 @@
     const gl = getGlossary();
     if (gl && typeof gl.init === "function") gl.init(API);
 
+    const sr = getSearch();
+    if (sr && typeof sr.init === "function") sr.init(API);
+
+    const dice = getDice();
+    if (dice && typeof dice.init === "function") dice.init(API);
+
     bindEvents();
     registerSubmodules();
     renderAll();
@@ -2267,15 +3060,23 @@
   }
 
   /* --------------------------------------------------------------------------
-     13. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_SHELL` v4.4)
+     15. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_SHELL` v6.0)
      -------------------------------------------------------------------------- */
   const API = {
+    getVersionInfo,
+    getVersionShort,
     getActiveView: () => uiState.activeView,
     getActiveFichaSub: () => uiState.activeFichaSub,
     getActiveArsenalSub: () => uiState.activeArsenalSub,
     getTreeLayout,
     setTreeLayout,
     isSvgExperience,
+    getLayoutMode,
+    getResolvedLayout,
+    setLayoutMode,
+    getMobileDensity,
+    setMobileDensity,
+    openMobileMoreSheet,
     switchView,
     switchFichaSub,
     switchArsenalSub,
@@ -2285,6 +3086,14 @@
     applyProgressiveBloom,
     openAscensionModal,
     openSettingsModal,
+    openOmnibox,
+    openDiceDrawer,
+    openDamageCalculator,
+    openActions2024Modal,
+    quickLockGm,
+    checkPwaUpdates,
+    applyPwaUpdate,
+    querySwVersion,
     shareOrExportBackup,
     exportBackupJson: () => shareOrExportBackup(null),
     openDialog,
@@ -2303,6 +3112,7 @@
   };
 
   global.LIVRO_ALMA_SHELL = API;
+  global.LIVRO_ALMA_CONFIG = { open: openSettingsModal };
 
   if (global.document.readyState === "loading") {
     global.document.addEventListener("DOMContentLoaded", boot);

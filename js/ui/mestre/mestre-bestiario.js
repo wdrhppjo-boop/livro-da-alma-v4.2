@@ -1,24 +1,45 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — LOTE 6 (PARTE 2): BESTIÁRIO COMPLETO & STATBLOCK VIVO
+   LIVRO DA ALMA v6.0 — LOTE 5, ENTREGA 5.3: BESTIÁRIO PROGRESSIVO, FAVORITOS,
+   TESTE NA ARENA 2D & SIMULADOR DE DANO CONTRA RESISTÊNCIAS
    Arquivo: js/ui/mestre/mestre-bestiario.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_BESTIARIO
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
+     - js/core/damage-engine.js (LIVRO_ALMA_DAMAGE — Resist./Imun./Vuln.)
+     - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
-     - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Críticos Brutais)
+     - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Fallback Críticos)
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
-   Recursos:
-     - Split-Screen com paginação (+120) para 500+ criaturas + ⛶ Expandir
-     - Busca bilíngue PT/EN + ND mín/máx + Tipo + Tamanho + Habitat + Toggles
-     - Statblock Vivo (Iniciativa, Atributos, TR, Perícias, Ataques, Dano,
-       Recarga 5–6 e PV clicáveis via CSPRNG com mini-log e Crítico Brutal)
-     - + Nova Criatura / 📄 Clonar Criatura / ✏️ Editar / 🗑️ Excluir (Backup .json)
-     - 📲 Conceder Companheiro (QR) e 🎁 Vincular ao Herói Ativo
+   Novidades v6.0 (Lote 5):
+     - ⭐ Favoritos do Bestiário (persistidos em localStorage) com filtro e topo
+     - Botão "⚔️ Testar na Arena" enviando a criatura direto para a Arena 2D
+     - Simulador rápido de Dano & PV de mesa usando as defesas reais da criatura
    ============================================================================ */
 
 (function (global) {
   "use strict";
+
+  const PROGRESSIVE_BATCH = 60;
+  const FAVORITES_STORAGE_KEY = "livro_alma_v6_bestiary_favs";
+
+  const FALLBACK_DAMAGE_TYPES = [
+    { id: "cortante",   name: "Cortante",        icon: "🗡️" },
+    { id: "perfurante", name: "Perfurante",      icon: "🏹" },
+    { id: "concussao",  name: "Concussão",       icon: "🔨" },
+    { id: "fogo",       name: "Fogo",            icon: "🔥" },
+    { id: "frio",       name: "Frio",            icon: "❄️" },
+    { id: "eletrico",   name: "Elétrico",        icon: "⚡" },
+    { id: "acido",      name: "Ácido",           icon: "🧪" },
+    { id: "trovejante", name: "Trovejante",      icon: "💥" },
+    { id: "veneno",     name: "Veneno",          icon: "☠️" },
+    { id: "necrotico",  name: "Necrótico",       icon: "💀" },
+    { id: "radiante",   name: "Radiante",        icon: "☀️" },
+    { id: "psiquico",   name: "Psíquico",        icon: "🧠" },
+    { id: "energia",    name: "Energia (Força)", icon: "🔮" }
+  ];
 
   const ui = {
     query: "",
@@ -27,17 +48,100 @@
     type: "all",
     size: "all",
     habitat: "all",
+    favoritesOnly: false,
     legendaryOnly: false,
     spellcasterOnly: false,
     companionOnly: false,
     campaignOrCustomOnly: false,
     selectedId: null,
     limit: 120,
+    simDmgAmount: 15,
+    simDmgType: "cortante",
+    simOpen: false,
+    sessionHpById: {},
     rollLog: []
   };
 
-  function getMonApi() {
-    return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null;
+  let activeListRenderer = null;
+  let favoritesCache = null;
+
+  /* --------------------------------------------------------------------------
+     1. ACESSORES SEGUROS, FAVORITOS & UTILITÁRIOS
+     -------------------------------------------------------------------------- */
+  function getMonApi()   { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getDamage()   { return global.LIVRO_ALMA_DAMAGE || null; }
+  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function loadFavoritesSet() {
+    if (favoritesCache instanceof Set) return favoritesCache;
+    try {
+      const raw = global.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          favoritesCache = new Set(arr.filter((x) => typeof x === "string" && x));
+          return favoritesCache;
+        }
+      }
+    } catch (_) {}
+    favoritesCache = new Set();
+    return favoritesCache;
+  }
+
+  function saveFavoritesSet() {
+    try {
+      global.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(Array.from(loadFavoritesSet())));
+    } catch (_) {}
+  }
+
+  function isFavoriteMonster(monId) {
+    return Boolean(monId && loadFavoritesSet().has(monId));
+  }
+
+  function toggleFavoriteMonster(monId) {
+    if (!monId) return false;
+    const set = loadFavoritesSet();
+    let added = false;
+    if (set.has(monId)) {
+      set.delete(monId);
+    } else {
+      set.add(monId);
+      added = true;
+    }
+    saveFavoritesSet();
+    return added;
+  }
+
+  function enhanceStatblock(el) {
+    const gl = getGlossary();
+    if (gl && el && typeof gl.enhanceContainer === "function") {
+      gl.enhanceContainer(el);
+    }
+  }
+
+  function recordInDiceHistory(payload) {
+    const dice = getDice();
+    if (dice && typeof dice.recordExternalRoll === "function") {
+      dice.recordExternalRoll(payload);
+    }
+  }
+
+  function triggerBrutalCrit(dmgType, contextLabel) {
+    const dice = getDice();
+    if (dice && typeof dice.openBrutalCritModal === "function") {
+      dice.openBrutalCritModal(dmgType || "cortante", contextLabel);
+      return;
+    }
+    if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openBrutalCritModal === "function") {
+      global.LIVRO_ALMA_STATUS.openBrutalCritModal(dmgType || "cortante", contextLabel);
+    }
+  }
+
+  function invalidateGlobalSearch() {
+    const sr = getSearch();
+    if (sr && typeof sr.invalidateIndex === "function") sr.invalidateIndex();
   }
 
   function pushRollLog(html, cls) {
@@ -52,21 +156,56 @@
   function applyFocus(opts) {
     if (!opts || !opts.monsterId) return;
     ui.selectedId = opts.monsterId;
-    // Limpa filtros restritivos para garantir que a criatura focada apareça na lista
     ui.query = "";
     ui.minCr = "all";
     ui.maxCr = "all";
     ui.type = "all";
     ui.size = "all";
     ui.habitat = "all";
+    ui.favoritesOnly = false;
     ui.legendaryOnly = false;
     ui.spellcasterOnly = false;
     ui.companionOnly = false;
     ui.campaignOrCustomOnly = false;
   }
 
+  function getSessionHp(mon) {
+    if (!mon) return { cur: 10, max: 10 };
+    const baseMax = Math.max(1, Number(mon.hp) || 10);
+    if (!ui.sessionHpById[mon.id]) {
+      ui.sessionHpById[mon.id] = { cur: baseMax, max: baseMax };
+    }
+    return ui.sessionHpById[mon.id];
+  }
+
+  function computeDamagePreviewForMonster(mon, rawAmount, dmgType) {
+    const dmgApi = getDamage();
+    const hpObj = getSessionHp(mon);
+    if (dmgApi && typeof dmgApi.getMonsterDefenseSummary === "function" && typeof dmgApi.calculateDamage === "function") {
+      const def = dmgApi.getMonsterDefenseSummary(mon);
+      return dmgApi.calculateDamage(rawAmount, dmgType, def, {
+        hpCurrent: hpObj.cur,
+        hpMax: hpObj.max,
+        hpTemp: 0
+      });
+    }
+    const raw = Math.max(0, Math.floor(Number(rawAmount) || 0));
+    const nextHp = Math.max(0, hpObj.cur - raw);
+    return {
+      rawAmount: raw,
+      damageTypeId: dmgType,
+      damageTypeName: dmgType,
+      relation: "normal",
+      finalDamage: raw,
+      prevHp: hpObj.cur,
+      nextHp,
+      hpMax: hpObj.max,
+      steps: [`Dano bruto: ${raw} → PV: ${hpObj.cur} → ${nextHp}/${hpObj.max}`]
+    };
+  }
+
   /* --------------------------------------------------------------------------
-     1. CONCESSÃO DIRETA DE COMPANHEIRO AO HERÓI ATIVO (Q4: A)
+     2. CONCESSÃO DIRETA DE COMPANHEIRO AO HERÓI ATIVO
      -------------------------------------------------------------------------- */
   function grantCompanionDirectly(mon, prof, hub) {
     const st = global.LIVRO_ALMA_STORE || null;
@@ -88,6 +227,8 @@
       ac: mon.ac,
       hpMax: mon.hp,
       hpCurrent: mon.hp,
+      hpTemp: 0,
+      conditions: [],
       speed: mon.speed,
       attrs: Object.assign({}, mon.attrs),
       traits: (mon.traits || []).slice(),
@@ -103,7 +244,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. STATBLOCK COMPLETO & VIVO ESTILO MANUAL DOS MONSTROS 5.5e (Q7: A)
+     3. STATBLOCK COMPLETO & VIVO + SIMULADOR DE DANO CONTRA RESISTÊNCIAS
      -------------------------------------------------------------------------- */
   function renderActionRowHtml(a, sectionKey, idx, hub) {
     const hasAtk = a.atkBonus != null && Number.isFinite(Number(a.atkBonus));
@@ -124,11 +265,56 @@
       </div>`;
   }
 
+  function buildDamageSimulatorHtml(mon, hub) {
+    const dmgApi = getDamage();
+    const types = (dmgApi && Array.isArray(dmgApi.DAMAGE_TYPES)) ? dmgApi.DAMAGE_TYPES : FALLBACK_DAMAGE_TYPES;
+    const hpObj = getSessionHp(mon);
+    const prev = computeDamagePreviewForMonster(mon, ui.simDmgAmount, ui.simDmgType);
+    const relMeta = {
+      immune:     { cls: "badge-steel",   label: "⛔ IMUNE (0)" },
+      resistant:  { cls: "badge-emerald", label: "🛡️ RESISTENTE (½)" },
+      vulnerable: { cls: "badge-wax",     label: "⚠️ VULNERÁVEL (×2)" },
+      canceled:   { cls: "badge-gold",    label: "⚖️ Anulado (Normal)" },
+      normal:     { cls: "badge-ink",     label: "Normal (1×)" }
+    }[prev.relation] || { cls: "badge-ink", label: "Normal" };
+
+    const isBloodied = hpObj.cur > 0 && hpObj.cur <= Math.floor(hpObj.max / 2);
+
+    return `
+      <details class="parchment-box no-glossary" data-mb-sim-box="1" style="margin-top:0.55rem; border-color:var(--wax);" ${ui.simOpen ? "open" : ""}>
+        <summary style="cursor:pointer; font-weight:800; font-size:0.82rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.35rem;">
+          <span>🩸 Simulador Rápido de Dano &amp; PV de Mesa</span>
+          <span class="badge ${hpObj.cur === 0 ? "badge-wax" : (isBloodied ? "badge-gold" : "badge-emerald")}">❤️ PV Mesa: ${hpObj.cur}/${hpObj.max}</span>
+        </summary>
+        <div style="margin-top:0.45rem; display:flex; flex-direction:column; gap:0.4rem;">
+          <div class="inline-controls wrap" style="gap:0.35rem;">
+            <label class="inline-field" style="font-size:0.78rem;">Dano Bruto:
+              <input type="number" data-mb-sim-amt="1" min="0" value="${ui.simDmgAmount}" style="width:70px;">
+            </label>
+            <select data-mb-sim-type="1" style="flex:1; min-width:130px;">
+              ${types.map((t) => `<option value="${hub.esc(t.id)}" ${ui.simDmgType === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.name)}</option>`).join("")}
+            </select>
+            <span class="badge ${relMeta.cls}">${relMeta.label}</span>
+          </div>
+
+          <div class="inline-controls wrap" style="justify-content:space-between; font-size:0.79rem;">
+            <span>Resultado: <strong>−${prev.finalDamage} PV</strong> (${prev.prevHp} → <strong>${prev.nextHp}/${prev.hpMax}</strong>)</span>
+            <div class="inline-controls">
+              <button type="button" class="btn btn-wax btn-sm" data-mb-sim-apply="1">🩸 Aplicar −${prev.finalDamage}</button>
+              <button type="button" class="btn btn-emerald btn-sm" data-mb-sim-heal="1">+10 PV</button>
+              <button type="button" class="btn btn-ink btn-sm" data-mb-sim-reset="1" title="Restaurar PV de mesa">↺</button>
+            </div>
+          </div>
+        </div>
+      </details>`;
+  }
+
   function buildStatblockHtml(mon, prof, hub, monApi, hideExpand) {
     const attrs = mon.attrs || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
     const saves = mon.saves || {};
     const skills = mon.skills || {};
     const skillKeys = Object.keys(skills);
+    const isFav = isFavoriteMonster(mon.id);
 
     const divider = `<hr style="border:none; border-top:2px solid var(--wax); margin:0.55rem 0; opacity:0.65;">`;
 
@@ -164,14 +350,17 @@
       <div class="gm-stat-panel">
         <!-- CABEÇALHO DO STATBLOCK -->
         <div class="box-header" style="margin-bottom:0.25rem;">
-          <div>
-            <h3 style="font-size:1.15rem; margin:0;">🐉 ${hub.esc(mon.name)}</h3>
-            <div class="muted-note" style="font-size:0.79rem;">
-              ${mon.en ? `<em>${hub.esc(mon.en)}</em> • ` : ""}
-              ${hub.esc(mon.size)} ${hub.esc(mon.type)}${mon.tag ? ` (${hub.esc(mon.tag)})` : ""}, ${hub.esc(mon.alignment)}
+          <div class="inline-controls" style="gap:0.35rem; align-items:flex-start;">
+            <button type="button" class="btn btn-ink btn-sm no-glossary" style="padding:0.12rem 0.38rem; min-height:30px;" data-mb-fav="${hub.esc(mon.id)}" title="${isFav ? "Remover dos Favoritos do Bestiário" : "Favoritar criatura"}">${isFav ? "⭐" : "☆"}</button>
+            <div>
+              <h3 style="font-size:1.15rem; margin:0;">🐉 ${hub.esc(mon.name)}</h3>
+              <div class="muted-note" style="font-size:0.79rem;">
+                ${mon.en ? `<em>${hub.esc(mon.en)}</em> • ` : ""}
+                ${hub.esc(mon.size)} ${hub.esc(mon.type)}${mon.tag ? ` (${hub.esc(mon.tag)})` : ""}, ${hub.esc(mon.alignment)}
+              </div>
             </div>
           </div>
-          <div class="inline-controls wrap">
+          <div class="inline-controls wrap no-glossary">
             <span class="badge badge-wax">ND ${hub.esc(mon.cr)} (${mon.xp.toLocaleString("pt-BR")} XP • BP +${mon.bp})</span>
             ${mon.isLegendary ? `<span class="badge badge-gold">👑 Lendário</span>` : ""}
             ${mon.isSpellcaster ? `<span class="badge badge-arcane">🔮 Conjurador</span>` : ""}
@@ -184,7 +373,7 @@
         ${divider}
 
         <!-- BLOCO DE VITAIS (CA, PV, INICIATIVA, DESLOCAMENTO) -->
-        <div class="tag-list" style="gap:0.45rem; margin-bottom:0.45rem;">
+        <div class="tag-list no-glossary" style="gap:0.45rem; margin-bottom:0.45rem;">
           <span class="badge badge-steel">🛡️ CA ${mon.ac}${mon.acNote ? ` (${hub.esc(mon.acNote)})` : ""}</span>
           <span class="badge badge-emerald">
             ❤️ PV ${mon.hp}${mon.hpFormula ? ` (${hub.esc(mon.hpFormula)})` : ""}
@@ -197,7 +386,7 @@
         </div>
 
         <!-- GRADE DOS 6 ATRIBUTOS (MODIFICADOR & TR CLICÁVEIS) -->
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap:0.35rem; margin:0.5rem 0;">
+        <div class="no-glossary" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap:0.35rem; margin:0.5rem 0;">
           ${monApi.ATTRS.map((k) => {
             const score = Number(attrs[k]) || 10;
             const mod = monApi.getMod(score);
@@ -220,7 +409,7 @@
         <!-- PERÍCIAS, DEFESAS, SENTIDOS, IDIOMAS, HABITATS & TESOURO -->
         <div style="display:flex; flex-direction:column; gap:0.24rem; font-size:0.81rem;">
           ${skillKeys.length ? `
-            <div class="inline-controls wrap" style="gap:0.28rem;">
+            <div class="inline-controls wrap no-glossary" style="gap:0.28rem;">
               <strong>Perícias:</strong>
               ${skillKeys.map((sk) => `<button type="button" class="gm-roll-chip" data-mb-roll-skill="${hub.esc(sk)}:${Number(skills[sk]) || 0}">${hub.esc(sk)} ${monApi.fmtMod(skills[sk])}</button>`).join("")}
             </div>` : ""}
@@ -237,6 +426,9 @@
             <span class="muted-note"><strong>Fonte:</strong> ${hub.esc(mon.source)}</span>
           </div>
         </div>
+
+        <!-- SIMULADOR RÁPIDO DE DANO & PV DE MESA -->
+        ${buildDamageSimulatorHtml(mon, hub)}
 
         <!-- TRAÇOS & CONJURAÇÃO -->
         ${(mon.traits.length || mon.spellcasting) ? `
@@ -289,9 +481,10 @@
           ${divider}
           <div style="font-size:0.8rem; font-style:italic; opacity:0.9;">📖 ${hub.esc(mon.lore)}</div>` : ""}
 
-        <!-- BARRA DE AÇÕES DO MESTRE (COMPANHEIRO, QR & HOMEBREW) -->
-        <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.65rem; padding-top:0.5rem; border-top:1px dashed var(--border);">
+        <!-- BARRA DE AÇÕES DO MESTRE (ARENA 2D, COMPANHEIRO, QR & HOMEBREW) -->
+        <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-top:0.65rem; padding-top:0.5rem; border-top:1px dashed var(--border);">
           <div class="inline-controls wrap">
+            <button type="button" class="btn btn-wax btn-sm" data-mb-arena="1" title="Enviar esta criatura direto para a Arena Tática 2D">⚔️ Testar na Arena</button>
             <button type="button" class="btn btn-ink btn-sm" data-mb-clone="1">📄 Clonar p/ Editar</button>
             ${mon.isCustom ? `
               <button type="button" class="btn btn-gold btn-sm" data-mb-edit="1">✏️ Editar Homebrew</button>
@@ -305,9 +498,10 @@
       </div>`;
   }
 
-  function bindStatblockEvents(scope, mon, prof, hub, monApi, rootRender) {
+  function bindStatblockEvents(scope, mon, prof, hub, monApi, rootRender, detailRefresh) {
     if (!scope || !mon) return;
     const st = global.LIVRO_ALMA_STORE || null;
+    const refreshAfterRoll = typeof detailRefresh === "function" ? detailRefresh : rootRender;
 
     const getActionByRef = (ref) => {
       const [sec, idxStr] = String(ref || "").split(":");
@@ -316,16 +510,107 @@
       return Array.isArray(mon[sec]) ? mon[sec][idx] : null;
     };
 
+    const bFav = scope.querySelector("[data-mb-fav]");
+    if (bFav) {
+      bFav.onclick = () => {
+        const added = toggleFavoriteMonster(mon.id);
+        hub.playSfx("click");
+        hub.toast(added ? `⭐ <strong>${hub.esc(mon.name)}</strong> adicionado aos Favoritos do Bestiário!` : `Removido dos Favoritos.`);
+        rootRender();
+      };
+    }
+
+    const bArena = scope.querySelector("[data-mb-arena]");
+    if (bArena) {
+      bArena.onclick = () => {
+        if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.closeDialog === "function") {
+          global.LIVRO_ALMA_SHELL.closeDialog();
+        }
+        if (typeof hub.sendMonsterToArena === "function") {
+          hub.sendMonsterToArena(mon.id);
+        } else if (global.LIVRO_ALMA_ARENA && typeof global.LIVRO_ALMA_ARENA.openWithMonster === "function") {
+          global.LIVRO_ALMA_ARENA.openWithMonster(mon.id);
+        }
+      };
+    }
+
+    // Simulador rápido de Dano & PV de Mesa
+    const simBox = scope.querySelector("[data-mb-sim-box]");
+    if (simBox) {
+      simBox.ontoggle = () => { ui.simOpen = Boolean(simBox.open); };
+    }
+    const simAmt = scope.querySelector("[data-mb-sim-amt]");
+    if (simAmt) {
+      simAmt.onchange = (e) => {
+        ui.simDmgAmount = Math.max(0, parseInt(e.target.value, 10) || 0);
+        ui.simOpen = true;
+        refreshAfterRoll();
+      };
+    }
+    const simType = scope.querySelector("[data-mb-sim-type]");
+    if (simType) {
+      simType.onchange = (e) => {
+        ui.simDmgType = e.target.value;
+        ui.simOpen = true;
+        refreshAfterRoll();
+      };
+    }
+    const bSimApply = scope.querySelector("[data-mb-sim-apply]");
+    if (bSimApply) {
+      bSimApply.onclick = () => {
+        const hpObj = getSessionHp(mon);
+        const calc = computeDamagePreviewForMonster(mon, ui.simDmgAmount, ui.simDmgType);
+        hpObj.cur = calc.nextHp;
+        ui.simOpen = true;
+        hub.playSfx(calc.finalDamage === 0 ? "click" : "hit");
+        const msg = `🩸 <strong>${hub.esc(mon.name)}</strong> recebeu <strong>−${calc.finalDamage} PV</strong> (${hub.esc(calc.damageTypeName)}${calc.relation !== "normal" ? ` • ${calc.relation}` : ""}) → PV Mesa: <strong>${hpObj.cur}/${hpObj.max}</strong>`;
+        pushRollLog(msg, calc.nextHp === 0 ? "log-warn" : "log-hit");
+        hub.toast(msg);
+        refreshAfterRoll();
+      };
+    }
+    const bSimHeal = scope.querySelector("[data-mb-sim-heal]");
+    if (bSimHeal) {
+      bSimHeal.onclick = () => {
+        const hpObj = getSessionHp(mon);
+        hpObj.cur = Math.min(hpObj.max, hpObj.cur + 10);
+        ui.simOpen = true;
+        hub.playSfx("heal");
+        refreshAfterRoll();
+      };
+    }
+    const bSimReset = scope.querySelector("[data-mb-sim-reset]");
+    if (bSimReset) {
+      bSimReset.onclick = () => {
+        const hpObj = getSessionHp(mon);
+        hpObj.cur = hpObj.max;
+        ui.simOpen = true;
+        hub.playSfx("click");
+        refreshAfterRoll();
+      };
+    }
+
     const doRollD20 = (label, bonus, onCrit) => {
       const d20 = hub.rollDie(20);
       const total = d20 + (Number(bonus) || 0);
-      const tag = d20 === 20 ? " 🌟20 NAT!" : (d20 === 1 ? " 💀1 NAT!" : "");
+      const isCrit = d20 === 20;
+      const isFumble = d20 === 1;
+      const tag = isCrit ? " 🌟20 NAT!" : (isFumble ? " 💀1 NAT!" : "");
       const msg = `🎲 <strong>${hub.esc(mon.name)}</strong> — ${hub.esc(label)}: <strong>${total}</strong> (d20=${d20}${monApi.fmtMod(bonus)}${tag})`;
-      pushRollLog(msg, d20 === 20 ? "log-hit" : (d20 === 1 ? "log-warn" : ""));
-      hub.playSfx(d20 === 20 ? "crit" : "dice");
+      pushRollLog(msg, isCrit ? "log-hit" : (isFumble ? "log-warn" : ""));
+      recordInDiceHistory({
+        label: `${mon.name} — ${label}`,
+        source: "Bestiário",
+        expression: `1d20${monApi.fmtMod(bonus)}`,
+        total,
+        breakdown: `[${d20}] ${monApi.fmtMod(bonus)}`,
+        isCrit,
+        isFumble
+      });
+      hub.playSfx(isCrit ? "crit" : "dice");
       hub.toast(msg, 4200);
-      if (d20 === 20 && typeof onCrit === "function") onCrit();
-      rootRender();
+      if (isCrit && typeof onCrit === "function") onCrit();
+      refreshAfterRoll();
     };
 
     const bInit = scope.querySelector("[data-mb-roll-init]");
@@ -335,11 +620,20 @@
     if (bHp && mon.hpFormula) {
       bHp.onclick = () => {
         const res = hub.rollFormula(mon.hpFormula, false);
-        const msg = `❤️ <strong>${hub.esc(mon.name)}</strong> — PV Rolado (${hub.esc(mon.hpFormula)}): <strong>${Math.max(1, res.total)} PV</strong> [${res.text}]`;
+        const totalHp = Math.max(1, res.total);
+        ui.sessionHpById[mon.id] = { cur: totalHp, max: totalHp };
+        const msg = `❤️ <strong>${hub.esc(mon.name)}</strong> — PV Rolado (${hub.esc(mon.hpFormula)}): <strong>${totalHp} PV</strong> [${res.text}]`;
         pushRollLog(msg, "log-hit");
+        recordInDiceHistory({
+          label: `${mon.name} — PV Aleatório`,
+          source: "Bestiário",
+          expression: mon.hpFormula,
+          total: totalHp,
+          breakdown: res.text
+        });
         hub.playSfx("dice");
         hub.toast(msg, 4000);
-        rootRender();
+        refreshAfterRoll();
       };
     }
 
@@ -360,19 +654,32 @@
         const d20 = hub.rollDie(20);
         const total = d20 + (Number(a.atkBonus) || 0);
         const isCrit = d20 === 20;
+        const isFumble = d20 === 1;
         let dmgPart = "";
+        let dmgPlain = "";
         if (a.dmg) {
           const dr = hub.rollFormula(a.dmg, isCrit);
           dmgPart = ` • Dano: <strong>${dr.total} ${hub.esc(a.dmgType || "")}</strong> [${dr.text}]`;
+          dmgPlain = ` • Dano ${dr.total} ${a.dmgType || ""} [${dr.text}]`;
         }
         const msg = `⚔️ <strong>${hub.esc(mon.name)}</strong> (${hub.esc(a.name)}) — Acerto: <strong>${total}</strong> (d20=${d20}${monApi.fmtMod(a.atkBonus)}${isCrit ? " 🌟CRÍTICO!" : ""})${dmgPart}`;
         pushRollLog(msg, isCrit ? "log-warn" : "log-hit");
+        recordInDiceHistory({
+          label: `${mon.name}: ${a.name}`,
+          source: "Bestiário",
+          expression: `1d20${monApi.fmtMod(a.atkBonus)}`,
+          total,
+          breakdown: `[${d20}] ${monApi.fmtMod(a.atkBonus)}${dmgPlain}`,
+          isCrit,
+          isFumble,
+          damageType: a.dmgType || "cortante"
+        });
         hub.playSfx(isCrit ? "crit" : "dice");
         hub.toast(msg, 4800);
-        if (isCrit && st && typeof st.isRuleEnabled === "function" && st.isRuleEnabled("optCriticosBrutais") && global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openBrutalCritModal === "function") {
-          global.LIVRO_ALMA_STATUS.openBrutalCritModal(a.dmgType || "cortante", `${mon.name}: ${a.name}`);
+        if (isCrit && st && typeof st.isRuleEnabled === "function" && st.isRuleEnabled("optCriticosBrutais")) {
+          triggerBrutalCrit(a.dmgType || "cortante", `${mon.name}: ${a.name}`);
         }
-        rootRender();
+        refreshAfterRoll();
       };
     });
 
@@ -383,9 +690,17 @@
         const dr = hub.rollFormula(a.dmg, false);
         const msg = `💥 <strong>${hub.esc(mon.name)}</strong> (${hub.esc(a.name)}) — Dano: <strong>${dr.total} ${hub.esc(a.dmgType || "")}</strong> [${dr.text}]`;
         pushRollLog(msg, "log-hit");
+        recordInDiceHistory({
+          label: `${mon.name}: Dano (${a.name})`,
+          source: "Bestiário",
+          expression: a.dmg,
+          total: dr.total,
+          breakdown: `${dr.text} ${a.dmgType || ""}`.trim(),
+          damageType: a.dmgType || "cortante"
+        });
         hub.playSfx("dice");
         hub.toast(msg, 4200);
-        rootRender();
+        refreshAfterRoll();
       };
     });
 
@@ -399,16 +714,29 @@
         const ok = r >= minNeed;
         const msg = `🎲 <strong>${hub.esc(mon.name)}</strong> — Recarga (${range}) de ${hub.esc(actName)}: d6 = <strong>${r}</strong> → ${ok ? "✅ RECARREGOU!" : "⏳ Ainda indisponível"}`;
         pushRollLog(msg, ok ? "log-hit" : "");
+        recordInDiceHistory({
+          label: `${mon.name} — Recarga (${actName})`,
+          source: "Bestiário",
+          expression: `1d6 (${range})`,
+          total: r,
+          breakdown: ok ? "Recarregou!" : "Ainda indisponível"
+        });
         hub.playSfx(ok ? "unlock" : "click");
         hub.toast(msg, 4200);
-        rootRender();
+        refreshAfterRoll();
       };
     });
 
     const bExp = scope.querySelector("[data-mb-expand]");
     if (bExp) {
       bExp.onclick = () => hub.openExpandedModal(`🐉 ${mon.name} (ND ${mon.cr})`, buildStatblockHtml(mon, prof, hub, monApi, true), (mBody) => {
-        bindStatblockEvents(mBody, mon, prof, hub, monApi, rootRender);
+        bindStatblockEvents(mBody, mon, prof, hub, monApi, rootRender, () => {
+          mBody.innerHTML = buildStatblockHtml(mon, prof, hub, monApi, true);
+          bindStatblockEvents(mBody, mon, prof, hub, monApi, rootRender, refreshAfterRoll);
+          enhanceStatblock(mBody);
+          refreshAfterRoll();
+        });
+        enhanceStatblock(mBody);
       });
     }
 
@@ -428,6 +756,7 @@
     if (bDel) {
       bDel.onclick = () => {
         hub.deleteCustomCreature(mon.id);
+        invalidateGlobalSearch();
         ui.selectedId = null;
         hub.playSfx("click");
         hub.toast(`🗑️ Criatura Homebrew <strong>${hub.esc(mon.name)}</strong> removida.`);
@@ -438,7 +767,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. EDITOR / CLONADOR DE CRIATURAS HOMEBREW (Q8: A)
+     4. EDITOR / CLONADOR DE CRIATURAS HOMEBREW
      -------------------------------------------------------------------------- */
   function parseLinesToEntries(txt) {
     return String(txt || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
@@ -598,6 +927,7 @@
 
         const saved = hub.saveCustomCreature(payload);
         if (saved) {
+          invalidateGlobalSearch();
           ui.selectedId = saved.id;
           hub.playSfx("unlock");
           if (global.LIVRO_ALMA_SHELL) global.LIVRO_ALMA_SHELL.closeDialog();
@@ -609,15 +939,34 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DA ABA BESTIÁRIO v5.0
+     5. RENDER PRINCIPAL DA ABA BESTIÁRIO v6.0 (LISTA PROGRESSIVA + FAVORITOS)
      -------------------------------------------------------------------------- */
+  function renderMonsterRowHtml(m, hub) {
+    const isAct = ui.selectedId === m.id;
+    const fav = isFavoriteMonster(m.id);
+    return `
+      <button type="button" class="gm-list-item ${isAct ? "active" : ""}" data-mb-pick="${hub.esc(m.id)}">
+        <span style="min-width:0;">
+          <strong>${fav ? "⭐ " : ""}${m.isLegendary ? "👑 " : ""}${m.isCampaign || m.isCustom ? "✦ " : ""}${hub.esc(m.name)}</strong><br>
+          <small class="muted-note">${m.en ? `${hub.esc(m.en)} • ` : ""}${hub.esc(m.type)} (${hub.esc(m.size)})</small>
+        </span>
+        <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
+      </button>`;
+  }
+
   function render(ctx) {
     const { prof, bodyEl, rootRender, hub } = ctx;
     const monApi = getMonApi();
     if (!monApi) { bodyEl.innerHTML = `<div class="muted-note">Motor do Bestiário não carregado.</div>`; return; }
 
+    if (activeListRenderer && typeof activeListRenderer.destroy === "function") {
+      activeListRenderer.destroy();
+      activeListRenderer = null;
+    }
+
     const totalAll = monApi.getAll().length;
-    const filtered = monApi.filter({
+    const favSet = loadFavoritesSet();
+    let filtered = monApi.filter({
       query: ui.query,
       minCr: ui.minCr,
       maxCr: ui.maxCr,
@@ -630,20 +979,32 @@
       campaignOrCustomOnly: ui.campaignOrCustomOnly
     });
 
+    if (ui.favoritesOnly) {
+      filtered = filtered.filter((m) => favSet.has(m.id));
+    } else if (favSet.size > 0) {
+      const favs = [];
+      const rest = [];
+      filtered.forEach((m) => (favSet.has(m.id) ? favs : rest).push(m));
+      filtered = favs.concat(rest);
+    }
+
     if (filtered.length && (!ui.selectedId || !filtered.some((m) => m.id === ui.selectedId))) {
       ui.selectedId = filtered[0].id;
     }
-    const sel = filtered.find((m) => m.id === ui.selectedId) || null;
-    const shown = filtered.slice(0, ui.limit);
+
+    const byIdMap = new Map(filtered.map((m) => [m.id, m]));
+    const sr = getSearch();
+    const hasProgressive = Boolean(sr && typeof sr.createProgressiveRenderer === "function");
 
     bodyEl.innerHTML = `
-      <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
+      <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.3rem;">
           <div>
-            <strong>🐉 Bestiário Completo do Mestre (${totalAll} criaturas • ${filtered.length} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Clique em qualquer bônus, ataque, dano, TR, perícia ou recarga no Statblock para rolar via CSPRNG na hora.</div>
+            <strong>🐉 Bestiário Completo do Mestre (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
+            <div class="muted-note" style="font-size:0.76rem;">Clique em qualquer bônus, ataque, dano, TR, perícia ou recarga para rolar via CSPRNG. Favorite chefes com ⭐ ou envie para a Arena 2D em 1 clique.</div>
           </div>
           <div class="inline-controls wrap">
+            <button type="button" id="btn-mb-dice" class="btn btn-emerald btn-sm" title="Abrir Central de Rolagens & Histórico">🎲 Dados</button>
             <button type="button" id="btn-mb-new" class="btn btn-gold btn-sm">+ Nova Criatura</button>
             <button type="button" id="btn-mb-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
           </div>
@@ -674,43 +1035,77 @@
         </div>
 
         <div class="tactical-checks">
+          <label class="check-pill" for="mb-f-fav"><input type="checkbox" id="mb-f-fav" ${ui.favoritesOnly ? "checked" : ""}><span>⭐ Favoritos (${favSet.size})</span></label>
           <label class="check-pill" for="mb-f-leg"><input type="checkbox" id="mb-f-leg" ${ui.legendaryOnly ? "checked" : ""}><span>👑 Lendário</span></label>
           <label class="check-pill" for="mb-f-spl"><input type="checkbox" id="mb-f-spl" ${ui.spellcasterOnly ? "checked" : ""}><span>🔮 Conjurador</span></label>
           <label class="check-pill" for="mb-f-cmp"><input type="checkbox" id="mb-f-cmp" ${ui.companionOnly ? "checked" : ""}><span>🐾 Companheiro</span></label>
-          <label class="check-pill" for="mb-f-cam"><input type="checkbox" id="mb-f-cam" ${ui.campaignOrCustomOnly ? "checked" : ""}><span>⭐ Campanha / Homebrew</span></label>
+          <label class="check-pill" for="mb-f-cam"><input type="checkbox" id="mb-f-cam" ${ui.campaignOrCustomOnly ? "checked" : ""}><span>✦ Campanha / Homebrew</span></label>
         </div>
       </div>
 
       <div class="gm-split-layout">
         <div class="gm-list-col">
-          <div class="gm-list-scroll">
-            ${shown.map((m) => `
-              <button type="button" class="gm-list-item ${sel && sel.id === m.id ? "active" : ""}" data-mb-pick="${hub.esc(m.id)}">
-                <span style="min-width:0;">
-                  <strong>${m.isLegendary ? "👑 " : ""}${m.isCampaign || m.isCustom ? "⭐ " : ""}${hub.esc(m.name)}</strong><br>
-                  <small class="muted-note">${m.en ? `${hub.esc(m.en)} • ` : ""}${hub.esc(m.type)} (${hub.esc(m.size)})</small>
-                </span>
-                <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
-              </button>`).join("") || `<div class="muted-note">Nenhuma criatura corresponde aos filtros.</div>`}
-            ${filtered.length > shown.length ? `<button type="button" id="btn-mb-more" class="btn btn-ink btn-sm full-width">Carregar mais (+120 • restam ${filtered.length - shown.length})</button>` : ""}
-          </div>
+          <div id="mb-list-scroll" class="gm-list-scroll"></div>
         </div>
 
-        <div class="gm-detail-col">
-          ${sel ? buildStatblockHtml(sel, prof, hub, monApi, false) : `<div class="muted-note">Selecione uma criatura à esquerda para ver o Statblock completo.</div>`}
-
-          ${ui.rollLog.length ? `
-            <div class="parchment-box">
-              <div class="box-header" style="margin-bottom:0.25rem;">
-                <h4>🎲 Mini-Log de Rolagens do Bestiário</h4>
-                <button type="button" id="btn-mb-clr-log" class="btn btn-ink btn-sm">Limpar</button>
-              </div>
-              <div class="combat-log">
-                ${ui.rollLog.map((e) => `<div class="log-entry ${e.cls}"><small class="muted-note">[${e.time}]</small> ${e.html}</div>`).join("")}
-              </div>
-            </div>` : ""}
-        </div>
+        <div id="mb-detail-col" class="gm-detail-col"></div>
       </div>`;
+
+    const listEl = bodyEl.querySelector("#mb-list-scroll");
+    const detailEl = bodyEl.querySelector("#mb-detail-col");
+
+    const renderDetailCol = () => {
+      const sel = byIdMap.get(ui.selectedId) || null;
+      detailEl.innerHTML = `
+        ${sel ? buildStatblockHtml(sel, prof, hub, monApi, false) : `<div class="muted-note">Selecione uma criatura à esquerda para ver o Statblock completo.</div>`}
+
+        ${ui.rollLog.length ? `
+          <div class="parchment-box no-glossary">
+            <div class="box-header" style="margin-bottom:0.25rem;">
+              <h4>🎲 Mini-Log de Rolagens do Bestiário</h4>
+              <button type="button" id="btn-mb-clr-log" class="btn btn-ink btn-sm">Limpar</button>
+            </div>
+            <div class="combat-log">
+              ${ui.rollLog.map((e) => `<div class="log-entry ${e.cls}"><small class="muted-note">[${e.time}]</small> ${e.html}</div>`).join("")}
+            </div>
+          </div>` : ""}`;
+
+      const bClr = detailEl.querySelector("#btn-mb-clr-log");
+      if (bClr) bClr.onclick = () => { ui.rollLog = []; renderDetailCol(); };
+
+      if (sel) {
+        bindStatblockEvents(detailEl, sel, prof, hub, monApi, rootRender, renderDetailCol);
+        enhanceStatblock(detailEl);
+      }
+    };
+
+    if (hasProgressive) {
+      activeListRenderer = sr.createProgressiveRenderer({
+        items: filtered,
+        container: listEl,
+        scrollRoot: listEl,
+        batchSize: PROGRESSIVE_BATCH,
+        emptyHtml: `<div class="muted-note">${ui.favoritesOnly ? "Nenhuma criatura favoritada corresponde aos filtros. Toque em ☆ no topo de um statblock para favoritar!" : "Nenhuma criatura corresponde aos filtros."}</div>`,
+        renderItemHtml: (m) => renderMonsterRowHtml(m, hub)
+      });
+    } else {
+      const shown = filtered.slice(0, ui.limit);
+      listEl.innerHTML = (shown.map((m) => renderMonsterRowHtml(m, hub)).join("") || `<div class="muted-note">Nenhuma criatura corresponde aos filtros.</div>`) +
+        (filtered.length > shown.length ? `<button type="button" id="btn-mb-more" class="btn btn-ink btn-sm full-width">Carregar mais (+120 • restam ${filtered.length - shown.length})</button>` : "");
+      const bMore = listEl.querySelector("#btn-mb-more");
+      if (bMore) bMore.onclick = () => { ui.limit += 120; rootRender(); };
+    }
+
+    // Delegação única preserva o scroll da lista ao clicar em qualquer criatura carregada
+    listEl.onclick = (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-mb-pick]") : null;
+      if (!btn) return;
+      ui.selectedId = btn.dataset.mbPick;
+      listEl.querySelectorAll("[data-mb-pick].active").forEach((el) => el.classList.remove("active"));
+      btn.classList.add("active");
+      hub.playSfx("click");
+      renderDetailCol();
+    };
 
     hub.bindSearchKeepFocus("#mb-q", (v) => { ui.query = v; ui.limit = 120; }, rootRender);
     bodyEl.querySelector("#mb-mincr").onchange = (e) => { ui.minCr = e.target.value; ui.limit = 120; rootRender(); };
@@ -719,33 +1114,34 @@
     bodyEl.querySelector("#mb-size").onchange  = (e) => { ui.size = e.target.value; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-hab").onchange   = (e) => { ui.habitat = e.target.value; ui.limit = 120; rootRender(); };
 
+    bodyEl.querySelector("#mb-f-fav").onchange = (e) => { ui.favoritesOnly = e.target.checked; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-f-leg").onchange = (e) => { ui.legendaryOnly = e.target.checked; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-f-spl").onchange = (e) => { ui.spellcasterOnly = e.target.checked; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-f-cmp").onchange = (e) => { ui.companionOnly = e.target.checked; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-f-cam").onchange = (e) => { ui.campaignOrCustomOnly = e.target.checked; ui.limit = 120; rootRender(); };
 
+    const bDice = bodyEl.querySelector("#btn-mb-dice");
+    if (bDice) {
+      bDice.onclick = () => {
+        const dice = getDice();
+        if (dice && typeof dice.openDrawer === "function") dice.openDrawer();
+      };
+    }
+
     bodyEl.querySelector("#btn-mb-new").onclick = () => openCreatureEditorModal(null, false, hub, monApi, rootRender);
     bodyEl.querySelector("#btn-mb-reset").onclick = () => {
       ui.query = ""; ui.minCr = "all"; ui.maxCr = "all"; ui.type = "all"; ui.size = "all"; ui.habitat = "all";
-      ui.legendaryOnly = false; ui.spellcasterOnly = false; ui.companionOnly = false; ui.campaignOrCustomOnly = false;
+      ui.favoritesOnly = false; ui.legendaryOnly = false; ui.spellcasterOnly = false; ui.companionOnly = false; ui.campaignOrCustomOnly = false;
       ui.limit = 120; hub.playSfx("click"); rootRender();
     };
 
-    bodyEl.querySelectorAll("[data-mb-pick]").forEach((b) => {
-      b.onclick = () => { ui.selectedId = b.dataset.mbPick; hub.playSfx("click"); rootRender(); };
-    });
-
-    const bMore = bodyEl.querySelector("#btn-mb-more");
-    if (bMore) bMore.onclick = () => { ui.limit += 120; rootRender(); };
-
-    const bClr = bodyEl.querySelector("#btn-mb-clr-log");
-    if (bClr) bClr.onclick = () => { ui.rollLog = []; rootRender(); };
-
-    if (sel) bindStatblockEvents(bodyEl, sel, prof, hub, monApi, rootRender);
+    renderDetailCol();
   }
 
   const API = {
     applyFocus,
+    toggleFavoriteMonster,
+    isFavoriteMonster,
     render
   };
 

@@ -1,37 +1,169 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.4: GLOSSÁRIO VIVO INLINE & POPOVER
+   LIVRO DA ALMA v6.0 — LOTE 1, ENTREGA 1.3: GLOSSÁRIO VIVO & AÇÕES 2024
    Arquivo: js/core/glossary-inline.js
-   Dependências (lidas dinamicamente):
-     - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO)
-     - js/ui/shell.js (LIVRO_ALMA_SHELL)
-     - js/ui/codex-ui.js (LIVRO_ALMA_CODEX_UI)
-     - data/codex/glossario-iniciante.js (LIVRO_ALMA_GLOSSARIO)
-     - data/codex/regras-maestrias.js (GRIMORIO_REGRAS)
-     - data/oficina/modificacoes.js (GRIMORIO_MODS)
-     - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-     - data/magias/motor-magias.js (LIVRO_ALMA_MAGIAS)
-   Correções & Evoluções v4.3 (V43-010 & Q15A):
-     - Corrigido o alvo raiz do DOM: passa a varrer `#app-main` (e modais) em
-       vez do obsoleto `#grimoire-cover` da v3.0
-     - Implementado `registerTerms(entries)` chamado por `glossario-iniciante.js`
-       (corrige falha silenciosa de registro de termos extras)
-     - Popover Flutuante Elegante ancorado na própria tela (Q15A): exibe o
-       verbete, exemplo prático e botões "Ver no Códex" e "Glossário Completo"
-       sem tirar o jogador da ficha; adapta-se automaticamente no Celular
-       Android (cartão inferior ergonômico) e no Tablet 13" / PC (ancorado)
-     - Inclusão nativa das condições e ações do `Regras Adicionais.pdf`
-       (Vulnerável 50%, Hemorragia, Queimando, Empréstimo de Poder, Críticos
-       Brutais, Ataque de Raspão, Escudo Vivo, etc.)
-     - Suporte a termos em textos dinâmicos, `MutationObserver` com debounce
-       leve, preservação de Zero-Spoiler em Materiais e estilos auto-injetados
+   Exportação Global: window.LIVRO_ALMA_GLOSSARY_INLINE
+   Novidades v6.0 (Lote 1 — Item 38):
+     - Expansão automática para os 2.373 statblocks do Bestiário (.gm-stat-panel),
+       cards de Magias (.spell-card), popovers SVG (.st-inspector-card) e
+       pré-visualização da Omnibox (.omni-preview-text) com deduplicação de DOM
+     - Novos verbetes de Sentidos & Bestiário 5.5e (Visão no Escuro, Percepção
+       às Cegas, Sentido Sísmico, Visão Verdadeira, Resistência Lendária, Ação
+       Lendária, Ação de Covil, Resistência à Magia, Telepatia, etc.)
+     - Cartão Rápido de Ações de Combate 2024 (Estudar, Influenciar, Utilizar,
+       Esconder, Agarrar, Empurrar, Procurar, Magia, Esquivar, Ajudar, Preparar)
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
   /* --------------------------------------------------------------------------
-     1. DICIONÁRIO NUCLEAR 5.5e + CAMPANHA + REGRAS ADICIONAIS
+     1. GUIA RÁPIDO DE AÇÕES DE COMBATE 2024 (PHB 2024 • SISTEMA MÉTRICO)
+     -------------------------------------------------------------------------- */
+  const ACTIONS_2024 = [
+    {
+      id: "act_atacar",
+      name: "Atacar",
+      icon: "⚔️",
+      cost: "Ação",
+      group: "Ofensiva",
+      skills: "Ataque com Arma / Golpe Desarmado",
+      summary: "Realiza 1 ataque com arma ou Golpe Desarmado (pode sacar ou guardar 1 arma como parte do ataque; aplica Maestria de Arma se dominar).",
+      rule: "Na 5.5e, você pode intercalar seu movimento entre ataques (com Ataque Extra) e substituir um ataque por Agarrar ou Empurrar usando Golpe Desarmado."
+    },
+    {
+      id: "act_agarrar",
+      name: "Agarrar",
+      icon: "🤼",
+      cost: "Golpe Desarmado (Ação / 1 Ataque)",
+      group: "Ofensiva",
+      skills: "TR FOR ou DES do alvo (CD 8 + FOR + BP)",
+      summary: "Tenta segurar uma criatura até 1 tamanho maior que você a 1,5 m com 1 mão livre.",
+      rule: "Na 5.5e, Agarrar NÃO é mais disputa de Atletismo: o alvo faz um Teste de Resistência de Força ou Destreza contra CD = 8 + seu mod. de Força + BP. Se falhar, fica Agarrado (deslocamento 0; você pode arrastá-lo pagando 3 m por 1,5 m). Para escapar, o alvo usa sua Ação (Atletismo ou Acrobacia vs mesma CD)."
+    },
+    {
+      id: "act_empurrar",
+      name: "Empurrar",
+      icon: "💥",
+      cost: "Golpe Desarmado (Ação / 1 Ataque)",
+      group: "Ofensiva",
+      skills: "TR FOR ou DES do alvo (CD 8 + FOR + BP)",
+      summary: "Empurra uma criatura até 1 tamanho maior 1,5 m para longe OU derruba-a Caída.",
+      rule: "Parte do Golpe Desarmado na 5.5e: o alvo faz TR de Força ou Destreza (CD = 8 + mod. de Força + BP). Em falha, escolha: afastar o alvo 1,5 m de você OU deixá-lo Caído."
+    },
+    {
+      id: "act_magia",
+      name: "Magia",
+      icon: "🔮",
+      cost: "Ação (ou tempo da magia)",
+      group: "Arcana & Itens",
+      skills: "Conjuração / Item Mágico",
+      summary: "Conjura uma magia com tempo de 1 Ação, ativa um traço mágico ou usa um item mágico que exija a ação Magia.",
+      rule: "Na 5.5e, você só pode gastar 1 Espaço de Magia por turno (truques e magias sem gasto de espaço continuam liberados no mesmo turno)."
+    },
+    {
+      id: "act_utilizar",
+      name: "Utilizar",
+      icon: "🧰",
+      cost: "Ação",
+      group: "Arcana & Itens",
+      skills: "Ferramentas / Objeto Mundano",
+      summary: "Usa um objeto não mágico ou uma ferramenta (ex.: acionar alavanca, espalhar estrepes/esferas, aplicar óleo, usar Kit de Primeiros Socorros ou Ferramentas de Ladrão).",
+      rule: "Substitui o antigo 'Usar um Objeto'. Beber ou administrar uma Poção de Cura passou a ser Ação Bônus na 5.5e; itens mágicos usam a ação Magia."
+    },
+    {
+      id: "act_estudar",
+      name: "Estudar",
+      icon: "📚",
+      cost: "Ação",
+      group: "Mental & Social",
+      skills: "Arcanismo, História, Investigação, Natureza ou Religião",
+      summary: "Analisa uma criatura, fenômeno, pista ou objeto para recordar informações cruciais (fraquezas, resistências, natureza mágica ou segredos).",
+      rule: "Ação oficial nova de 2024: o Mestre escolhe a perícia de Inteligência adequada (Arcanismo para construtos/magia/planos; História para eventos/civilizações; Investigação para armadilhas/cifras; Natureza para bestas/plantas/clima; Religião para celestiais/ínferos/mortos-vivos)."
+    },
+    {
+      id: "act_influenciar",
+      name: "Influenciar",
+      icon: "🗣️",
+      cost: "Ação",
+      group: "Mental & Social",
+      skills: "Enganação, Intimidação, Atuação, Persuasão ou Adestrar Animais",
+      summary: "Tenta convencer, intimidar, acalmar ou enganar um monstro ou NPC a agir conforme seu pedido.",
+      rule: "Ação oficial nova de 2024: a CD base costuma ser 15 ou o valor de Inteligência do alvo (o que for maior), com Vantagem para criaturas Amigáveis e Desvantagem para Hostis (criaturas Hostis em combate raramente cedem sem barganha real)."
+    },
+    {
+      id: "act_procurar",
+      name: "Procurar",
+      icon: "🔎",
+      cost: "Ação",
+      group: "Mental & Social",
+      skills: "Intuição, Medicina, Percepção ou Sobrevivência",
+      summary: "Dedica atenção ativa para localizar algo escondido, ler intenções, diagnosticar um ferimento ou seguir rastros.",
+      rule: "Na 5.5e: Percepção encontra criaturas/objetos ocultos; Intuição lê emoções/mentiras; Medicina avalia doenças ou causas de morte; Sobrevivência rastreia pegadas e ameaças naturais."
+    },
+    {
+      id: "act_esconder",
+      name: "Esconder",
+      icon: "🥷",
+      cost: "Ação",
+      group: "Defensiva & Mobilidade",
+      skills: "Destreza (Furtividade) CD 15",
+      summary: "Tenta ocultar-se fora da linha de visão (Três-Quartos/Cobertura Total ou Área de Escuridão Densa) para adquirir a condição Invisível.",
+      rule: "Na 5.5e, o teste mínimo é Furtividade CD 15. Em sucesso, você fica oculto (ganha os benefícios da condição Invisível) e o resultado do seu teste torna-se a CD para inimigos encontrarem você com a ação Procurar (Percepção). Falar alto, atacar ou perder cobertura encerra o efeito."
+    },
+    {
+      id: "act_esquivar",
+      name: "Esquivar",
+      icon: "🛡️",
+      cost: "Ação",
+      group: "Defensiva & Mobilidade",
+      skills: "Postura Defensiva",
+      summary: "Até o início do seu próximo turno, ataques de atacantes visíveis contra você têm Desvantagem e você tem Vantagem em TR de Destreza.",
+      rule: "Você perde este benefício se ficar Incapacitado ou se seu deslocamento cair para 0."
+    },
+    {
+      id: "act_desengajar",
+      name: "Desengajar",
+      icon: "💨",
+      cost: "Ação",
+      group: "Defensiva & Mobilidade",
+      skills: "Recuo Seguro",
+      summary: "Seu movimento não provoca Ataques de Oportunidade pelo restante do turno atual.",
+      rule: "Ideal para conjuradores ou feridos saírem do alcance de 1,5 m (ou 3 m de criaturas com Alcance) sem sofrer golpes de oportunidade."
+    },
+    {
+      id: "act_disparada",
+      name: "Disparada",
+      icon: "🏃",
+      cost: "Ação",
+      group: "Defensiva & Mobilidade",
+      skills: "Movimento Extra",
+      summary: "Ganha deslocamento extra igual ao seu Deslocamento atual (ex.: +9 m) neste turno, já considerando modificadores.",
+      rule: "Se você tiver 9 m de deslocamento, pode mover até 18 m no turno (lembrando que Terreno Difícil custa 3 m por 1,5 m percorridos)."
+    },
+    {
+      id: "act_ajudar",
+      name: "Ajudar",
+      icon: "🤝",
+      cost: "Ação",
+      group: "Apoio & Reação",
+      skills: "Perícia Proficiente / Distração (1,5 m)",
+      summary: "Concede Vantagem ao próximo teste de habilidade de um aliado (exige proficiência na 5.5e) OU ao próximo ataque contra 1 inimigo a 1,5 m de você.",
+      rule: "Na 5.5e, para Ajudar em um teste de habilidade, você precisa ter proficiência na perícia ou ferramenta utilizada. Para Ajudar no ataque, basta distrair um inimigo a até 1,5 m de você."
+    },
+    {
+      id: "act_preparar",
+      name: "Preparar",
+      icon: "⏳",
+      cost: "Ação (+ Reação no gatilho)",
+      group: "Apoio & Reação",
+      skills: "Gatilho Perceptível",
+      summary: "Define um gatilho observável e guarda 1 ação (ou movimento até seu deslocamento) para disparar usando sua Reação antes do próximo turno.",
+      rule: "Preparar uma magia exige Concentração até o gatilho disparar; se o gatilho não ocorrer até seu próximo turno, o espaço de magia gasto é perdido."
+    }
+  ];
+
+  /* --------------------------------------------------------------------------
+     2. DICIONÁRIO NUCLEAR 5.5e + BESTIÁRIO + AÇÕES 2024 + REGRAS ADICIONAIS
      -------------------------------------------------------------------------- */
   const CORE_TERMS = [
     // Combate & Testes d20
@@ -65,14 +197,56 @@
       desc: "Obstáculo que cobre cerca de três quartos do corpo concede +5 na Classe de Armadura (CA) e +5 em Testes de Resistência de Destreza." },
     { term: "Terreno Difícil", category: "Combate", badge: "Movimento", autoLink: true,
       desc: "Cada 1,5 m movido em Terreno Difícil custa 3 m do seu deslocamento (custo dobrado)." },
-    { term: "Desengajar", category: "Combate", badge: "Ação", autoLink: true,
-      desc: "Ação que impede seu movimento de provocar Ataques de Oportunidade pelo restante do turno." },
-    { term: "Disparada", category: "Combate", badge: "Ação", autoLink: true,
-      desc: "Ação que concede deslocamento adicional igual ao seu Deslocamento atual neste turno." },
     { term: "Acerto Crítico", aliases: ["Acertos Críticos"], category: "Combate", badge: "20 Natural", autoLink: true,
       desc: "Tirar 20 natural no ataque acerta automaticamente e dobra todos os dados de dano rolados no golpe (somando modificadores fixos apenas uma vez)." },
 
-    // Siglas (Case-Sensitive para evitar falsos positivos no meio de frases)
+    // Ações de Combate 2024
+    { term: "Desengajar", category: "Ações 2024", badge: "Ação", autoLink: true,
+      desc: "Ação que impede seu movimento de provocar Ataques de Oportunidade pelo restante do turno." },
+    { term: "Disparada", category: "Ações 2024", badge: "Ação", autoLink: true,
+      desc: "Ação que concede deslocamento adicional igual ao seu Deslocamento atual neste turno." },
+    { term: "Esquivar", category: "Ações 2024", badge: "Ação", autoLink: true,
+      desc: "Até o início do seu próximo turno, ataques de atacantes visíveis contra você têm Desvantagem e você tem Vantagem em TR de Destreza." },
+    { term: "Estudar", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
+      desc: "Ação oficial 2024: faz um teste de Inteligência (Arcanismo, História, Investigação, Natureza ou Religião) para descobrir fraquezas, resistências ou segredos de criaturas e fenômenos." },
+    { term: "Influenciar", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
+      desc: "Ação oficial 2024: usa Carisma (Enganação, Intimidação, Atuação, Persuasão) ou Adestrar Animais para persuadir ou intimidar um NPC/criatura." },
+    { term: "Utilizar", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
+      desc: "Ação oficial 2024: interage com um objeto não mágico ou ferramenta (alavancas, óleo, estrepes, Ferramentas de Ladrão). Itens mágicos usam a ação Magia." },
+    { term: "Esconder", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
+      desc: "Ação oficial 2024: fora da visão inimiga, faça Furtividade CD 15 para ganhar a condição Invisível (oculto) até ser encontrado por Procurar (Percepção), atacar ou falar alto." },
+    { term: "Agarrar", category: "Ações 2024", badge: "Golpe Desarmado", autoLink: true,
+      desc: "Parte do Golpe Desarmado na 5.5e: alvo até 1 tamanho maior faz TR de FOR ou DES (CD 8 + FOR + BP); em falha, fica Agarrado." },
+    { term: "Empurrar", category: "Ações 2024", badge: "Golpe Desarmado", autoLink: true,
+      desc: "Parte do Golpe Desarmado na 5.5e: alvo até 1 tamanho maior faz TR de FOR ou DES (CD 8 + FOR + BP); em falha, é afastado 1,5 m ou cai Caído." },
+
+    // Sentidos & Mecânicas do Bestiário 5.5e
+    { term: "Visão no Escuro", category: "Sentidos & Bestiário", badge: "Sentido", autoLink: true,
+      desc: "Enxerga na Penumbra como Luz Plena e na Escuridão como Penumbra (em tons de cinza) dentro do raio indicado em metros." },
+    { term: "Percepção às Cegas", aliases: ["Visão às Cegas"], category: "Sentidos & Bestiário", badge: "Sentido", autoLink: true,
+      desc: "Percebe tudo dentro do raio indicado em metros sem depender da visão — ignora escuridão, névoa, Cegueira e criaturas Invisíveis nesse alcance." },
+    { term: "Sentido Sísmico", category: "Sentidos & Bestiário", badge: "Sentido", autoLink: true,
+      desc: "Detecta a posição exata de criaturas e objetos em movimento que estejam tocando a mesma superfície ou líquido dentro do raio indicado em metros." },
+    { term: "Visão Verdadeira", category: "Sentidos & Bestiário", badge: "Sentido", autoLink: true,
+      desc: "Enxerga na escuridão normal e mágica, vê criaturas e objetos Invisíveis, detecta ilusões visuais automaticamente, enxerga a forma real de metamorfos e alcança o Plano Etéreo." },
+    { term: "Resistência Lendária", category: "Sentidos & Bestiário", badge: "Chefe", autoLink: true,
+      desc: "Se a criatura falhar em um Teste de Resistência, pode gastar 1 uso de Resistência Lendária para escolher ter sucesso automaticamente." },
+    { term: "Ações Lendárias", aliases: ["Ação Lendária"], category: "Sentidos & Bestiário", badge: "Chefe", autoLink: true,
+      desc: "Ações especiais que um chefe pode realizar imediatamente ao final do turno de outra criatura (recupera os usos no início do próprio turno)." },
+    { term: "Ações de Covil", aliases: ["Ação de Covil"], category: "Sentidos & Bestiário", badge: "Chefe", autoLink: true,
+      desc: "Efeitos ambientais poderosos disparados na contagem de Iniciativa 20 (perdendo empates) quando o chefe luta em seu próprio covil." },
+    { term: "Resistência à Magia", category: "Sentidos & Bestiário", badge: "Defesa", autoLink: true,
+      desc: "A criatura tem Vantagem em Testes de Resistência contra magias e outros efeitos mágicos." },
+    { term: "Ataques Múltiplos", aliases: ["Ataque Múltiplo"], category: "Sentidos & Bestiário", badge: "Bestiário", autoLink: true,
+      desc: "Ação exclusiva de monstros que permite desferir múltiplos ataques específicos em uma única Ação no turno (não se aplica a Ataques de Oportunidade)." },
+    { term: "Telepatia", category: "Sentidos & Bestiário", badge: "Comunicação", autoLink: true,
+      desc: "Comunicação mental silenciosa dentro do alcance em metros com criaturas que compreendam ao menos um idioma." },
+    { term: "Imunidade", aliases: ["Imunidades"], category: "Sentidos & Bestiário", badge: "Defesa", autoLink: true,
+      desc: "Reduz a zero todo dano do tipo listado ou impede completamente que a condição listada afete a criatura." },
+    { term: "Resistência", aliases: ["Resistências"], category: "Sentidos & Bestiário", badge: "Defesa", autoLink: true,
+      desc: "Reduz pela metade (arredondado para baixo) todo dano sofrido daquele tipo. Múltiplas resistências ao mesmo tipo não se acumulam." },
+
+    // Siglas (Case-Sensitive)
     { term: "CA", category: "Combate", badge: "Sigla", autoLink: true, caseSensitive: true,
       desc: "Classe de Armadura: número mínimo que uma jogada de ataque inimiga precisa igualar ou superar para acertar você.",
       example: "Com CA 17, ataques somando 17+ acertam; 16 ou menos erram." },
@@ -121,7 +295,7 @@
     { term: "Surdo", aliases: ["Surda"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
       desc: "Não ouve e falha automaticamente em testes de habilidade que dependam de audição." },
 
-    // Regras Adicionais da Campanha (PDF Regras Adicionais)
+    // Regras Adicionais da Campanha
     { term: "Vulnerável", category: "Regras Adicionais", badge: "Regra dos 50%", autoLink: true,
       desc: "Qualquer criatura com esta condição sofre dano dobrado de todas as fontes (Resistência impede a dobra; Imunidade continua zerando). Ativa-se na rodada seguinte ao ficar com 50% ou menos dos PV máximos." },
     { term: "Hemorragia", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
@@ -172,7 +346,7 @@
       desc: "Vínculo mágico com um item (1 Descanso Curto). Limite padrão de 3 itens simultâneos (Artífice amplia para 4/5/6 nos Níveis 10/14/18)." },
     { term: "Sobrecarga", category: "Descanso & Carga", badge: "10×(FOR+CON) kg", autoLink: true,
       desc: "Ocorre quando o peso pessoal excede 10 × (FOR + CON) kg (× porte). Reduz deslocamento em −3 m / −6 m, aplica Desvantagem física em carga pesada e exige TR de CON ao viajar." },
-    { term: "High Loot", category: "Ofícios & Economia", badge: "Regra v4.3", autoLink: true,
+    { term: "High Loot", category: "Ofícios & Economia", badge: "Regra v6.0", autoLink: true,
       desc: "Modo padrão da campanha: Relíquias concedem +1 de Atributo nos Graus I, III e V (omitindo os bônus de atributo nos Graus II e IV para equilíbrio)." },
     { term: "Anti-Combo", category: "Ofícios & Economia", badge: "Relíquias", autoLink: true,
       desc: "Cada personagem pode manter apenas 1 Relíquia desperta em Grau II ou superior simultaneamente (múltiplos itens em Grau I continuam liberados)." },
@@ -183,23 +357,27 @@
   ];
 
   /* --------------------------------------------------------------------------
-     2. ESTADO DO ÍNDICE, REGEX, POPOVER & GUARDAS DE DOM
+     3. ESTADO DO ÍNDICE, REGEX, POPOVER & GUARDAS DE DOM (v6.0)
      -------------------------------------------------------------------------- */
   const WORD_CHAR_RE = /[A-Za-z0-9À-ÖØ-öø-ÿ_]/;
 
   const SKIP_TAGS = new Set([
     "SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "OPTION",
-    "BUTTON", "A", "CODE", "PRE", "CANVAS", "SVG", "H1", "H2", "LABEL", "KBD"
+    "BUTTON", "A", "CODE", "PRE", "CANVAS", "SVG", "H1", "H2", "H3", "H4", "LABEL", "KBD"
   ]);
 
   const SKIP_CLASS_SELECTOR = [
     ".kw-link", ".no-glossary", ".glossary-popover", ".badge", ".tag-chip",
     ".mini-label", ".vital-pill", ".vital-chip", ".combat-box-lbl", ".seg-btn",
-    ".nav-tab", ".char-subtab", ".wizard-step-pill"
+    ".nav-tab", ".char-subtab", ".wizard-step-pill", ".gm-roll-chip", ".st-hud-btn", ".omni-item"
   ].join(", ");
 
-  // Seletores abrangentes para varrer descrições reais em toda a v4.3
+  // Cobertura ampliada v6.0: Bestiário (2.373 statblocks), Magias, Popovers SVG e Omnibox
   const AUTO_SCAN_SELECTOR = [
+    ".gm-stat-panel",
+    ".spell-card",
+    ".st-inspector-card",
+    ".omni-preview-text",
     ".parchment-box p",
     ".parchment-box li",
     ".feature-card p",
@@ -238,7 +416,7 @@
   let activeAnchorEl = null;
 
   /* --------------------------------------------------------------------------
-     3. ACESSORES SEGUROS & UTILITÁRIOS
+     4. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
   function getStore() { return global.LIVRO_ALMA_STORE || null; }
   function getShell() { return shellRef || global.LIVRO_ALMA_SHELL || null; }
@@ -296,7 +474,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. ESTILOS AUTO-INJETADOS DO POPOVER & REALCE INLINE (.kw-link)
+     5. ESTILOS AUTO-INJETADOS DO POPOVER & REALCE INLINE (.kw-link)
      -------------------------------------------------------------------------- */
   function injectPopoverStyles() {
     if (!global.document || global.document.getElementById("la-glossary-popover-style")) return;
@@ -393,8 +571,9 @@
     global.document.head.appendChild(style);
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     5. CONSTRUÇÃO DO ÍNDICE UNIFICADO + `registerTerms()` (FIX B0.4 / V43-010)
+     6. CONSTRUÇÃO DO ÍNDICE UNIFICADO + `registerTerms()`
      -------------------------------------------------------------------------- */
   function registerEntry(raw) {
     if (!raw || !(raw.term || raw.name || raw.title)) return;
@@ -441,10 +620,6 @@
     });
   }
 
-  /**
-   * Permite que módulos de dados externos (como `glossario-iniciante.js`)
-   * registrem verbetes a qualquer momento com recompilação imediata do índice.
-   */
   function registerTerms(entries) {
     if (!Array.isArray(entries) || !entries.length) return 0;
     entries.forEach((it) => {
@@ -459,7 +634,7 @@
     lookupMap = {};
     exactCaseMap = {};
 
-    // 1. Termos nucleares 5.5e, Campanha e Regras Adicionais
+    // 1. Termos nucleares 5.5e, Sentidos, Ações 2024 e Regras Adicionais
     CORE_TERMS.forEach(registerEntry);
 
     // 2. Termos registrados via `registerTerms()`
@@ -583,7 +758,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. RESOLUÇÃO DE TERMOS (GLOSSÁRIO + REGRAS + MAGIAS 5.5e)
+     7. RESOLUÇÃO DE TERMOS (GLOSSÁRIO + REGRAS + MAGIAS 5.5e)
      -------------------------------------------------------------------------- */
   function lookupTerm(rawTerm) {
     if (!indexReady) rebuildIndex();
@@ -614,22 +789,23 @@
     if (magApi && typeof magApi.findSpellByName === "function") {
       const sp = magApi.findSpellByName(clean);
       if (sp) {
-        const lvlTxt = Number(sp.level) === 0 ? "Truque" : `${sp.level}º Círculo`;
+        const lvl = Number(sp.l != null ? sp.l : sp.level) || 0;
+        const lvlTxt = lvl === 0 ? "Truque" : `${lvl}º Círculo`;
         return {
-          id: `sp_${sp.id}`,
-          term: sp.name,
+          id: `sp_${sp.id || key}`,
+          term: sp.n || sp.name || clean,
           category: "Magia",
-          badge: `🔮 ${lvlTxt} • ${sp.school || "Magia"}${sp.concentration ? " • Conc." : ""}`,
+          badge: `🔮 ${lvlTxt} • ${sp.s || sp.school || "Magia"}${sp.conc || sp.concentration ? " • Conc." : ""}`,
           desc: sp.desc || "",
           example: "",
           bodyHtml: `
             <div style="font-size:0.78rem; margin-bottom:0.35rem; opacity:0.9;">
-              <strong>Tempo:</strong> ${esc(sp.castingTime || "1 Ação")} •
-              <strong>Alcance:</strong> ${esc(sp.range || "—")} •
-              <strong>Duração:</strong> ${esc(sp.duration || "—")}
+              <strong>Tempo:</strong> ${esc(sp.t || sp.castingTime || "1 Ação")} •
+              <strong>Alcance:</strong> ${esc(sp.r || sp.range || "—")} •
+              <strong>Duração:</strong> ${esc(sp.d || sp.duration || "—")}
             </div>
             <p style="margin:0;">${esc(sp.desc || "")}</p>
-            ${sp.higherLevel ? `<p class="muted-note" style="margin:0.35rem 0 0;"><strong>Círculos Superiores:</strong> ${esc(sp.higherLevel)}</p>` : ""}
+            ${sp.up || sp.higherLevel ? `<p class="muted-note" style="margin:0.35rem 0 0;"><strong>Círculos Superiores:</strong> ${esc(sp.up || sp.higherLevel)}</p>` : ""}
           `
         };
       }
@@ -639,7 +815,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. MOTOR DE ANOTAÇÃO INLINE (STRING & DOM SEGURO PARA ACENTOS PT-BR)
+     8. MOTOR DE ANOTAÇÃO INLINE (DOM DEDUPLICADO E SEGURO P/ PT-BR)
      -------------------------------------------------------------------------- */
   function matchEntryForToken(token) {
     if (exactCaseMap[token]) return exactCaseMap[token];
@@ -764,12 +940,17 @@
     isAnnotating = true;
     let total = 0;
     try {
-      const blocks = target.matches && target.matches(AUTO_SCAN_SELECTOR)
+      const matched = target.matches && target.matches(AUTO_SCAN_SELECTOR)
         ? [target]
         : Array.from(target.querySelectorAll(AUTO_SCAN_SELECTOR));
 
-      if (blocks.length) blocks.forEach((blk) => { total += enhanceElementNode(blk); });
-      else total += enhanceElementNode(target);
+      if (matched.length) {
+        // Evita varredura redundante em filhos que já pertencem a um bloco pai selecionado (ex.: <p> dentro de .gm-stat-panel)
+        const uniqueBlocks = matched.filter((blk) => !matched.some((other) => other !== blk && other.contains(blk)));
+        uniqueBlocks.forEach((blk) => { total += enhanceElementNode(blk); });
+      } else {
+        total += enhanceElementNode(target);
+      }
     } finally {
       isAnnotating = false;
     }
@@ -791,7 +972,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. POPOVER FLUTUANTE ELEGANTE NA PRÓPRIA TELA (Q15A)
+     9. POPOVER FLUTUANTE, GLOSSÁRIO COMPLETO & GUIA DE AÇÕES 2024
      -------------------------------------------------------------------------- */
   function closePopover() {
     if (popoverEl) {
@@ -839,7 +1020,6 @@
         codexUi.openGlossaryTerm(termQuery);
         return;
       }
-      // Fallback: preenche a busca do Códex se já estiver renderizada
       global.setTimeout(() => {
         const inp = global.document.querySelector("#codex-root input[type='text'], #codex-root input[type='search']");
         if (inp) {
@@ -859,7 +1039,6 @@
       return false;
     }
 
-    // Se clicou novamente no mesmo termo já aberto, fecha o popover
     if (popoverEl && activeAnchorEl === anchorEl) {
       closePopover();
       return true;
@@ -908,7 +1087,6 @@
   }
 
   function openTermModal(termOrKey, anchorEl) {
-    // Q15A: Por padrão abre o Popover Flutuante na própria tela!
     if (anchorEl) return openTermPopover(termOrKey, anchorEl);
 
     const entry = lookupTerm(termOrKey);
@@ -946,6 +1124,83 @@
     return openTermPopover(termOrKey, null);
   }
 
+  function openActions2024Modal(initialGroup) {
+    closePopover();
+    const sh = getShell();
+    if (!sh || typeof sh.openDialog !== "function") return;
+
+    playSfx("click");
+    let activeGroup = initialGroup || "all";
+    let query = "";
+
+    const groups = ["all"].concat(Array.from(new Set(ACTIONS_2024.map((a) => a.group))));
+
+    const renderBody = (body) => {
+      if (!body) return;
+      const q = norm(query);
+      const filtered = ACTIONS_2024.filter((a) => {
+        if (activeGroup !== "all" && a.group !== activeGroup) return false;
+        if (!q) return true;
+        return norm(`${a.name} ${a.skills} ${a.summary} ${a.rule} ${a.group}`).includes(q);
+      });
+
+      body.innerHTML = `
+        <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.55rem;">
+          <div class="inline-controls wrap">
+            <input type="search" id="act24-search" value="${esc(query)}" placeholder="🔍 Filtrar ação (Estudar, Influenciar, Agarrar, Esconder...)" style="flex:1; min-width:180px;">
+            <button type="button" id="btn-act24-glossary" class="btn btn-ink btn-sm">📘 Glossário Completo</button>
+          </div>
+
+          <div class="inline-controls wrap">
+            ${groups.map((g) => `
+              <button type="button" class="btn btn-sm ${activeGroup === g ? "btn-wax" : "btn-ink"}" data-act24-grp="${esc(g)}">
+                ${g === "all" ? `Todas (${ACTIONS_2024.length})` : esc(g)}
+              </button>`).join("")}
+          </div>
+
+          <div class="card-grid" style="max-height:56vh; overflow-y:auto; padding-right:0.15rem;">
+            ${filtered.map((a) => `
+              <article class="feature-card" style="border-left-color:var(--gold);">
+                <div class="spell-card-head">
+                  <strong style="font-size:0.92rem;">${esc(a.icon)} ${esc(a.name)}</strong>
+                  <span class="badge badge-gold">${esc(a.cost)}</span>
+                </div>
+                <div class="tag-list">
+                  <span class="tag-chip">${esc(a.group)}</span>
+                  <span class="tag-chip">🎯 ${esc(a.skills)}</span>
+                </div>
+                <p style="font-size:0.8rem; margin:0.18rem 0 0;">${esc(a.summary)}</p>
+                <div class="muted-note" style="font-size:0.75rem; margin-top:0.2rem; padding-top:0.22rem; border-top:1px dashed var(--border);">
+                  ${esc(a.rule)}
+                </div>
+              </article>`).join("") || `<div class="muted-note" style="text-align:center; padding:0.75rem;">Nenhuma ação encontrada.</div>`}
+          </div>
+        </div>
+      `;
+
+      const inp = body.querySelector("#act24-search");
+      if (inp) {
+        inp.oninput = (e) => {
+          const pos = e.target.selectionStart;
+          query = e.target.value || "";
+          renderBody(body);
+          const re = body.querySelector("#act24-search");
+          if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+        };
+      }
+
+      body.querySelectorAll("[data-act24-grp]").forEach((btn) => {
+        btn.onclick = () => { activeGroup = btn.dataset.act24Grp; playSfx("click"); renderBody(body); };
+      });
+
+      const glBtn = body.querySelector("#btn-act24-glossary");
+      if (glBtn) glBtn.onclick = () => openGlossaryModal("");
+    };
+
+    const body = sh.openDialog("⚔️ Guia Rápido — Ações de Combate (D&D 5.5e / 2024)", "", "modal-lg");
+    renderBody(body);
+  }
+
   function openGlossaryModal(initialQuery) {
     closePopover();
     if (!indexReady) rebuildIndex();
@@ -962,7 +1217,10 @@
     const body = sh.openDialog("📘 Glossário Vivo de Regras & Termos (5.5e)", `
       <div class="no-glossary">
         <div class="shelf-controls" style="margin-bottom:0.5rem;">
-          <input type="text" id="glossary-modal-search" name="glossaryModalSearch" value="${esc(query)}" placeholder="🔍 Pesquisar condição, maestria, propriedade, sigla ou magia..." autocomplete="off" style="width:100%;">
+          <div class="inline-controls wrap" style="margin-bottom:0.35rem;">
+            <input type="text" id="glossary-modal-search" name="glossaryModalSearch" value="${esc(query)}" placeholder="🔍 Pesquisar condição, sentido, maestria, ação ou magia..." autocomplete="off" style="flex:1;">
+            <button type="button" id="btn-gl-actions24" class="btn btn-gold btn-sm">⚔️ Ações 2024</button>
+          </div>
           <div id="glossary-cat-bar" class="inline-controls wrap" style="margin-top:0.35rem;"></div>
         </div>
         <div id="glossary-results-list" class="features-stack" style="max-height:56vh; overflow-y:auto;"></div>
@@ -973,6 +1231,8 @@
     const searchInp = body.querySelector("#glossary-modal-search");
     const catBar = body.querySelector("#glossary-cat-bar");
     const listBox = body.querySelector("#glossary-results-list");
+    const btnAct24 = body.querySelector("#btn-gl-actions24");
+    if (btnAct24) btnAct24.onclick = () => openActions2024Modal();
 
     const renderList = () => {
       if (catBar) {
@@ -1029,7 +1289,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. OBSERVADOR AUTOMÁTICO LEVE (#app-main) & DELEGAÇÃO GLOBAL DE CLIQUES
+     10. OBSERVADOR AUTOMÁTICO LEVE (#app-main) & DELEGAÇÃO GLOBAL
      -------------------------------------------------------------------------- */
   function scheduleScan(el) {
     if (!isBeginnerModeActive() || isAnnotating || !el) return;
@@ -1129,9 +1389,12 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_GLOSSARY_INLINE v4.3)
+     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_GLOSSARY_INLINE` v6.0)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_GLOSSARY_INLINE = {
+    ACTIONS_2024,
+    getActions2024: () => ACTIONS_2024.slice(),
+    openActions2024Modal,
     init,
     registerTerms,
     rebuildIndex,
