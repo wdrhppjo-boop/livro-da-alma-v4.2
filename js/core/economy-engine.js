@@ -1,29 +1,29 @@
 /* ============================================================================
-   LIVRO DA ALMA v5.0 — MOTOR ECONÔMICO UNIFICADO & ORBES TIPADOS (65 ORBES)
+   LIVRO DA ALMA v7.1 — MOTOR ECONÔMICO UNIFICADO, 65 ORBES DE ESSÊNCIA (12+1)
+   & EXIBIÇÃO IMERSIVA EM MOEDAS REAIS (PO / PP / PC)
    Arquivo: js/core/economy-engine.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - data/itens-magicos/registro-itens-magicos.js (LIVRO_ALMA_REGISTRO_ITENS_MAGICOS)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/armas/titulos-escudos.js (GRIMORIO_DEFESAS)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
      - data/oficina/registro-oficina.js (LIVRO_ALMA_OFICINA_DATA)
-   Novidades v5.0:
-     - Reestruturação dos Orbes de Essência em 5 Raridades × 13 Subtipos:
-       Universal (Coringa), 6 grupos de Armas, 3 pesos de Armadura (Leve,
-       Média, Pesada), Escudos, Focos e Roupas & Vestes (Robes/Capas/Mantos)
-     - Migração automática de orbes legados da v4.x (`{ incomum: 2 }`) para
-       o subtipo `universal`, preservando 100% do estoque existente
-     - Consumo inteligente (`consumeOrb`): consome primeiro o subtipo exato
-       do equipamento e usa `universal` apenas como complemento/coringa
-     - Preserva integralmente 5 moedas, troco automático, Calculadora Oficina
-       NPC (Ajudante +50% taxa artesão / Entregador +15%) e Mercado de Viagem
+   Novidades v7.1:
+     - Reformulação completa dos 65 Orbes (5 raridades × 12 categorias + Universal)
+       cobrindo 100% dos 800+ itens mágicos permanentes do catálogo
+     - Bloqueio rigoroso contra encantamento de Consumíveis e Artefatos
+       (`isConsumableItem` e `checkItemEnchantable`)
+     - Migração automática e sem perdas de Orbes legados (v4–v7.0 → v7.1)
+     - Peças-base mundanas no Mercado para encantar Tapetes, Vassouras,
+       Anéis/Amuletos, Máscaras e Estatuetas na Oficina NPC
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
   /* --------------------------------------------------------------------------
-     1. TABELAS OFICIAIS DE MOEDAS, ORBES TIPADOS, MERCADO & EQUIPAMENTOS
+     1. TABELAS OFICIAIS DE MOEDAS, 65 ORBES (12+1), MERCADO & EQUIPAMENTOS
      -------------------------------------------------------------------------- */
   const COIN_RATES = {
     pc: 1,
@@ -57,35 +57,183 @@
 
   const ORB_CATEGORY_ORDER = [
     "universal",
-    "espadas",
-    "sutis",
-    "haste",
-    "corporais",
-    "colossais",
-    "distancia",
-    "armaduras_leves",
-    "armaduras_medias",
-    "armaduras_pesadas",
-    "escudos",
-    "focos",
-    "roupas"
+    "orb_marcial",
+    "orb_bastiao",
+    "orb_tecelagem",
+    "orb_face",
+    "orb_joalheria",
+    "orb_arcana",
+    "orb_travessia",
+    "orb_recipientes",
+    "orb_sonora",
+    "orb_artifice",
+    "orb_saber",
+    "orb_dominio"
   ];
 
   const ORB_CATEGORIES = {
-    universal:         { id: "universal",         label: "Universal (Essência Pura)", short: "Universal",   icon: "🌟", shopTypes: ["arcano", "negro"],            desc: "Coringa raro — pode ser usado para encantar qualquer categoria de equipamento." },
-    espadas:           { id: "espadas",           label: "Espadas",                   short: "Espadas",     icon: "⚔️", shopTypes: ["ferreiro", "armeiro", "arcano"], desc: "Exclusivo para Espadas." },
-    sutis:             { id: "sutis",             label: "Armas Sutis",               short: "Sutis",       icon: "🗡️", shopTypes: ["armeiro", "negro", "arcano"],    desc: "Exclusivo para Armas Sutis (adagas, rapieiras, cimitarras, etc.)." },
-    haste:             { id: "haste",             label: "Armas de Haste",            short: "Haste",       icon: "🔱", shopTypes: ["ferreiro", "armeiro", "arcano"], desc: "Exclusivo para Armas de Haste (lanças, alabardas, glaives, etc.)." },
-    corporais:         { id: "corporais",         label: "Armas Corporais",           short: "Corporais",   icon: "🥊", shopTypes: ["armeiro", "negro", "arcano"],    desc: "Exclusivo para Armas Corporais (manoplas, soqueiras, garras, etc.)." },
-    colossais:         { id: "colossais",         label: "Armas Colossais",           short: "Colossais",   icon: "🪓", shopTypes: ["ferreiro", "armeiro", "arcano"], desc: "Exclusivo para Armas Colossais (montantes, malhos, machados grandes, etc.)." },
-    distancia:         { id: "distancia",         label: "Armas à Distância",         short: "Distância",   icon: "🏹", shopTypes: ["armeiro", "geral", "arcano"],    desc: "Exclusivo para Arcos, Bestas, Fundas e Armas de Fogo." },
-    armaduras_leves:   { id: "armaduras_leves",   label: "Armaduras Leves",           short: "Arm. Leve",   icon: "🥋", shopTypes: ["armeiro", "geral", "arcano"],    desc: "Exclusivo para Armaduras Leves (acolchoada, couro, couro batido)." },
-    armaduras_medias:  { id: "armaduras_medias",  label: "Armaduras Médias",          short: "Arm. Média",  icon: "🦺", shopTypes: ["armeiro", "ferreiro", "arcano"], desc: "Exclusivo para Armaduras Médias (gibão, camisão, brunea, peitoral, meia-armadura)." },
-    armaduras_pesadas: { id: "armaduras_pesadas", label: "Armaduras Pesadas",         short: "Arm. Pesada", icon: "🛡️", shopTypes: ["armeiro", "ferreiro", "arcano"], desc: "Exclusivo para Armaduras Pesadas (cota de anéis, malha, talas, placas)." },
-    escudos:           { id: "escudos",           label: "Escudos",                   short: "Escudos",     icon: "🔰", shopTypes: ["armeiro", "ferreiro", "arcano"], desc: "Exclusivo para Escudos." },
-    focos:             { id: "focos",             label: "Focos de Conjuração",       short: "Focos",       icon: "🔮", shopTypes: ["arcano", "boticario"],           desc: "Exclusivo para Focos Arcanos, Druídicos e Símbolos Sagrados." },
-    roupas:            { id: "roupas",            label: "Roupas & Vestes",           short: "Roupas",      icon: "🧥", shopTypes: ["arcano", "geral", "joalheiro"],  desc: "Exclusivo para Robes de Mago, Capas Élficas, Mantos, Botas e Trajes." }
+    universal: {
+      id: "universal", d12: 0, icon: "🌟",
+      label: "Universal (Essência Pura)", short: "Universal",
+      requiresMetalTier: false,
+      shopTypes: ["arcano", "negro"],
+      desc: "Coringa raro — substitui qualquer uma das 12 categorias para encantar itens permanentes (nunca consumíveis nem artefatos)."
+    },
+    orb_marcial: {
+      id: "orb_marcial", d12: 1, icon: "⚔️",
+      label: "Essência Marcial", short: "Marcial",
+      requiresMetalTier: true,
+      shopTypes: ["ferreiro", "armeiro", "arcano"],
+      desc: "Todas as armas permanentes: espadas, adagas, hastes, contundentes, arcos, bestas, redes, discos, armas de fogo e manoplas de golpe."
+    },
+    orb_bastiao: {
+      id: "orb_bastiao", d12: 2, icon: "🛡️",
+      label: "Essência de Bastião", short: "Bastião",
+      requiresMetalTier: true,
+      shopTypes: ["ferreiro", "armeiro", "arcano"],
+      desc: "Armaduras leves, médias e pesadas, peles blindadas, simbiontes vivos e escudos de todos os tipos."
+    },
+    orb_tecelagem: {
+      id: "orb_tecelagem", d12: 3, icon: "🧥",
+      label: "Essência de Tecelagem", short: "Tecelagem",
+      requiresMetalTier: false,
+      shopTypes: ["geral", "arcano", "joalheiro"],
+      desc: "Capas, mantos, robes, batinas, túnicas, botas, sapatilhas, cintos, cinturões, luvas, braceletes, faixas e asas."
+    },
+    orb_face: {
+      id: "orb_face", d12: 4, icon: "🎭",
+      label: "Essência de Face & Visão", short: "Face & Visão",
+      requiresMetalTier: false,
+      shopTypes: ["arcano", "joalheiro", "negro"],
+      desc: "Máscaras, óculos, lentes oculares, chapéus, capuzes, elmos, tiaras e coroas."
+    },
+    orb_joalheria: {
+      id: "orb_joalheria", d12: 5, icon: "💍",
+      label: "Essência de Joalheria", short: "Joalheria",
+      requiresMetalTier: false,
+      shopTypes: ["joalheiro", "arcano"],
+      desc: "Anéis, alianças, amuletos, colares, medalhões, pingentes, broches, brincos, insígnias e gemas/cristais permanentes."
+    },
+    orb_arcana: {
+      id: "orb_arcana", d12: 6, icon: "🔮",
+      label: "Essência Arcana", short: "Arcana",
+      requiresMetalTier: false,
+      shopTypes: ["arcano", "boticario"],
+      desc: "Cajados, varinhas, bastões, cetros, focos de conjuração, bolas de cristal, orbes permanentes, símbolos sagrados e pentagramas."
+    },
+    orb_travessia: {
+      id: "orb_travessia", d12: 7, icon: "🦅",
+      label: "Essência de Travessia", short: "Travessia",
+      requiresMetalTier: false,
+      shopTypes: ["geral", "arcano", "negro"],
+      desc: "Tapetes, vassouras e pilões voadores, balões, carruagens, navios, barcos, âncoras, ferraduras, bússolas, astrolábios, relógios e ampulhetas permanentes."
+    },
+    orb_recipientes: {
+      id: "orb_recipientes", d12: 8, icon: "🎒",
+      label: "Essência de Recipientes", short: "Recipientes",
+      requiresMetalTier: false,
+      shopTypes: ["geral", "boticario", "arcano"],
+      desc: "Mochilas, bolsas, sacos, baús, buracos portáteis, caixas, barris, jarros, cantis, caldeirões, bacias, bules, taças, xícaras, urnas e frascos permanentes."
+    },
+    orb_sonora: {
+      id: "orb_sonora", d12: 9, icon: "🎵",
+      label: "Essência Sonora", short: "Sonora",
+      requiresMetalTier: false,
+      shopTypes: ["geral", "arcano", "joalheiro"],
+      desc: "Flautas, harpas, liras, tambores, gaitas, sinos, gongos, chifres, trombetas, apitos, diapasões e pianos."
+    },
+    orb_artifice: {
+      id: "orb_artifice", d12: 10, icon: "🛠️",
+      label: "Essência de Artífice", short: "Artífice",
+      requiresMetalTier: false,
+      shopTypes: ["ferreiro", "geral", "arcano"],
+      desc: "Ferramentas mágicas, chaves, cadeados, tesouras, cordas, correntes, laços, grilhões, escadas, ganchos, armadilhas, cubos, balanças, lâmpadas e braseiros."
+    },
+    orb_saber: {
+      id: "orb_saber", d12: 11, icon: "📜",
+      label: "Essência de Saber & Reflexo", short: "Saber & Reflexo",
+      requiresMetalTier: false,
+      shopTypes: ["arcano", "joalheiro"],
+      desc: "Livros, tomos, diários, horóscopos, mapas, baralhos, dados, papéis permanentes, penas, paletas de pintura, quadros mágicos e espelhos."
+    },
+    orb_dominio: {
+      id: "orb_dominio", d12: 12, icon: "🏛️",
+      label: "Essência de Domínio", short: "Domínio",
+      requiresMetalTier: false,
+      shopTypes: ["ferreiro", "arcano", "negro"],
+      desc: "Estatuetas invocadoras, autômatos, companheiros mecânicos, estandartes/bandeiras de guerra e estruturas ou mobiliário mágico."
+    }
   };
+
+  // Mapeamento completo de chaves antigas (v4–v7.0) → novas 12+1 categorias
+  const LEGACY_ORB_CATEGORY_MAP = {
+    universal: "universal",
+    coringa: "universal",
+    pura: "universal",
+    qualquer: "universal",
+    // Antigas categorias de armas → Essência Marcial
+    espadas: "orb_marcial",
+    sutis: "orb_marcial",
+    haste: "orb_marcial",
+    hastes: "orb_marcial",
+    corporais: "orb_marcial",
+    colossais: "orb_marcial",
+    distancia: "orb_marcial",
+    fogo: "orb_marcial",
+    armas: "orb_marcial",
+    arma: "orb_marcial",
+    outras: "orb_marcial",
+    marcial: "orb_marcial",
+    // Antigas categorias de armaduras & escudos → Essência de Bastião
+    armaduras: "orb_bastiao",
+    armadura: "orb_bastiao",
+    armaduras_leves: "orb_bastiao",
+    armaduras_medias: "orb_bastiao",
+    armaduras_pesadas: "orb_bastiao",
+    armadura_leve: "orb_bastiao",
+    armadura_media: "orb_bastiao",
+    armadura_pesada: "orb_bastiao",
+    leve: "orb_bastiao",
+    media: "orb_bastiao",
+    pesada: "orb_bastiao",
+    escudos: "orb_bastiao",
+    escudo: "orb_bastiao",
+    bastiao: "orb_bastiao",
+    // Antigas categorias de vestes → Essência de Tecelagem
+    roupas: "orb_tecelagem",
+    roupa: "orb_tecelagem",
+    vestes: "orb_tecelagem",
+    veste: "orb_tecelagem",
+    vestimentas: "orb_tecelagem",
+    vestimenta: "orb_tecelagem",
+    clothing: "orb_tecelagem",
+    tecelagem: "orb_tecelagem",
+    // Antigas categorias de focos / acessórios / utilitários
+    focos: "orb_arcana",
+    foco: "orb_arcana",
+    arcana: "orb_arcana",
+    aneis: "orb_joalheria",
+    anel: "orb_joalheria",
+    amuletos: "orb_joalheria",
+    joias: "orb_joalheria",
+    joalheria: "orb_joalheria",
+    ferramentas: "orb_artifice",
+    artifice: "orb_artifice",
+    instrumentos: "orb_sonora",
+    sonora: "orb_sonora",
+    face: "orb_face",
+    travessia: "orb_travessia",
+    recipientes: "orb_recipientes",
+    saber: "orb_saber",
+    dominio: "orb_dominio"
+  };
+
+  const CONSUMABLE_ITEM_TYPES = new Set(["Poção", "Elixir", "Óleo", "Bálsamo", "Pergaminho", "Munição"]);
+  const CONSUMABLE_SUBTYPES = new Set([
+    "oil", "poison_dose", "poison_ingredient", "alcoholic_drink",
+    "ammo_base", "ammo_mod", "ammo_crafted", "powder",
+    "herb", "raw_material", "essence_orb", "potion", "scroll"
+  ]);
 
   const TRAVEL_MARKET_BUY_MULT = 1.5;
   const TRAVEL_MARKET_SELL_MULT = 0.5;
@@ -115,10 +263,10 @@
   };
 
   const ADVENTURING_GEAR_DB = [
-    { id: "gear_mochila",        name: "Mochila",                      category: "gear",       costPo: 2,    weightKg: 2.5,  desc: "Comporta até 35 kg de equipamento." },
+    { id: "gear_mochila",        name: "Mochila",                      category: "gear",       costPo: 2,    weightKg: 2.5,  desc: "Comporta até 35 kg de equipamento (base para Essência de Recipientes)." },
     { id: "gear_saco_dormir",    name: "Saco de Dormir",               category: "gear",       costPo: 1,    weightKg: 3.5,  desc: "Descanso confortável ao relento." },
     { id: "gear_barraca",        name: "Barraca (2 pessoas)",          category: "gear",       costPo: 2,    weightKg: 10,   desc: "Abrigo portátil de lona resistente." },
-    { id: "gear_corda_15m",      name: "Corda de Cânhamo (15 m)",      category: "gear",       costPo: 1,    weightKg: 2.5,  desc: "Corda resistente para escalada e amarração." },
+    { id: "gear_corda_15m",      name: "Corda de Cânhamo (15 m)",      category: "gear",       costPo: 1,    weightKg: 2.5,  desc: "Corda resistente para escalada e amarração (base para Essência de Artífice)." },
     { id: "gear_corda_seda",     name: "Corda de Seda (15 m)",         category: "gear",       costPo: 10,   weightKg: 1.5,  desc: "Mais leve e resistente que a de cânhamo." },
     { id: "gear_arpeu",          name: "Arpéu (Gancho de Escalada)",   category: "gear",       costPo: 2,    weightKg: 2,    desc: "Gancho metálico para ancorar cordas." },
     { id: "gear_pe_cabra",       name: "Pé de Cabra",                  category: "gear",       costPo: 2,    weightKg: 2.5,  desc: "Concede Vantagem em testes de Força usando alavanca." },
@@ -129,7 +277,7 @@
     { id: "gear_oleo_frasco",    name: "Óleo (Frasco)",                category: "consumable", costPo: 0.1,  weightKg: 0.5,  desc: "Combustível de lanterna ou arremesso inflamável." },
     { id: "gear_caixa_fogo",     name: "Caixa de Fogo (Pederneira)",   category: "gear",       costPo: 0.5,  weightKg: 0.5,  desc: "Acende tochas e fogueiras com 1 Ação." },
     { id: "gear_racoes_1d",      name: "Rações de Viagem (1 dia)",     category: "consumable", costPo: 0.5,  weightKg: 1,    desc: "Alimento seco suficiente para 1 dia de marcha." },
-    { id: "gear_cantil",         name: "Cantil (2 litros)",            category: "gear",       costPo: 0.2,  weightKg: 2.5,  desc: "Armazena água potável para viagem." },
+    { id: "gear_cantil",         name: "Cantil (2 litros)",            category: "gear",       costPo: 0.2,  weightKg: 2.5,  desc: "Armazena água potável para viagem (base para Essência de Recipientes)." },
     { id: "gear_kit_socorros",   name: "Kit de Primeiros Socorros",    category: "consumable", costPo: 5,    weightKg: 1.5,  desc: "10 usos: estabiliza criatura a 0 PV sem teste de Medicina." },
     { id: "gear_algemas",        name: "Algemas",                      category: "gear",       costPo: 2,    weightKg: 3,    desc: "Prende criaturas Pequenas ou Médias (CD 20 p/ escapar)." },
     { id: "gear_corrente_3m",    name: "Corrente (3 m)",               category: "gear",       costPo: 5,    weightKg: 5,    desc: "Corrente de ferro de alta resistência." },
@@ -138,14 +286,20 @@
     { id: "gear_estrepes",       name: "Estrepes (Bolsa com 20)",      category: "consumable", costPo: 1,    weightKg: 1,    desc: "Cobre 1,5 m; TR DES CD 15 ou 1 dano perfurante e para." },
     { id: "gear_luneta",         name: "Luneta",                       category: "gear",       costPo: 1000, weightKg: 0.5,  desc: "Amplia objetos distantes em 2×." },
     { id: "gear_lupa",           name: "Lupa",                         category: "gear",       costPo: 100,  weightKg: 0.1,  desc: "Vantagem para avaliar itens pequenos ou detalhes minuciosos." },
-    { id: "gear_espelho",        name: "Espelho de Aço",               category: "gear",       costPo: 5,    weightKg: 0.25, desc: "Permite espiar esquinas e refletir luz." },
+    { id: "gear_espelho",        name: "Espelho de Aço",               category: "gear",       costPo: 5,    weightKg: 0.25, desc: "Permite espiar esquinas e refletir luz (base para Essência de Saber & Reflexo)." },
     { id: "gear_bolsa_comp",     name: "Bolsa de Componentes",         category: "gear",       costPo: 25,   weightKg: 1,    desc: "Substitui componentes materiais sem custo listado." },
-    { id: "gear_grimorio_vazio", name: "Grimório em Branco",           category: "gear",       costPo: 50,   weightKg: 1.5,  desc: "100 páginas de pergaminho encadernado para magias." },
+    { id: "gear_grimorio_vazio", name: "Grimório em Branco",           category: "gear",       costPo: 50,   weightKg: 1.5,  desc: "100 páginas de pergaminho encadernado para magias (base para Essência de Saber)." },
     { id: "gear_kit_escalada",   name: "Kit de Escalada",              category: "gear",       costPo: 25,   weightKg: 6,    desc: "Pítons, luvas e arreio: impede queda acima de 7,5 m do ponto fixo." },
-    { id: "gear_traje_viajante", name: "Traje de Viajante",            category: "clothing",   costPo: 2,    weightKg: 2,    desc: "Roupas resistentes para estrada e clima variado (encantável com Orbe de Roupas)." },
-    { id: "gear_traje_fino",     name: "Traje Fino",                   category: "clothing",   costPo: 15,   weightKg: 3,    desc: "Vestimenta elegante para cortes (base p/ Robes e Mantos encantados)." },
-    { id: "gear_robe_simples",   name: "Robe de Conjurador (Base)",    category: "clothing",   costPo: 10,   weightKg: 2,    desc: "Robe amplo de tecido preparado para encantamentos de Roupas & Vestes." },
+    { id: "gear_traje_viajante", name: "Traje de Viajante",            category: "clothing",   costPo: 2,    weightKg: 2,    desc: "Roupas resistentes para estrada e clima variado (encantável com Essência de Tecelagem)." },
+    { id: "gear_traje_fino",     name: "Traje Fino",                   category: "clothing",   costPo: 15,   weightKg: 3,    desc: "Vestimenta elegante para cortes (base p/ Robes e Mantos com Essência de Tecelagem)." },
+    { id: "gear_robe_simples",   name: "Robe de Conjurador (Base)",    category: "clothing",   costPo: 10,   weightKg: 2,    desc: "Robe amplo de tecido preparado para encantamentos de Essência de Tecelagem." },
     { id: "gear_capa_viagem",    name: "Capa com Capuz (Base)",        category: "clothing",   costPo: 5,    weightKg: 1,    desc: "Capa longa tecida para clima severo (base p/ Capa Élfica ou Manto de Proteção)." },
+    { id: "gear_tapete_base",    name: "Tapete Tecido Persa (Base)",   category: "gear",       costPo: 25,   weightKg: 4,    desc: "Tapete fino bordado pronto para receber Essência de Travessia (ex.: Tapete Voador)." },
+    { id: "gear_vassoura_base",  name: "Vassoura de Bétula (Base)",    category: "gear",       costPo: 2,    weightKg: 1.5,  desc: "Vassoura artesanal de cabo firme pronta para Essência de Travessia (ex.: Vassoura Voadora)." },
+    { id: "gear_anel_base",      name: "Anel de Prata Polida (Base)",  category: "gear",       costPo: 15,   weightKg: 0.05, desc: "Aro liso preparado por joalheiro para receber Essência de Joalheria." },
+    { id: "gear_amuleto_base",   name: "Amuleto / Medalhão (Base)",    category: "gear",       costPo: 20,   weightKg: 0.15, desc: "Pingente com engaste vazio pronto para receber Essência de Joalheria." },
+    { id: "gear_mascara_base",   name: "Máscara Artesanal (Base)",     category: "gear",       costPo: 10,   weightKg: 0.5,  desc: "Máscara lisa de madeira nobre ou porcelana pronta para Essência de Face & Visão." },
+    { id: "gear_estatueta_base", name: "Estatueta de Bronze (Base)",   category: "gear",       costPo: 25,   weightKg: 1,    desc: "Miniatura esculpida pronta para receber Essência de Domínio (autômatos e invocações)." },
     { id: "gear_pocao_cura",     name: "Poção de Cura (2d4+2 PV)",     category: "consumable", costPo: 50,   weightKg: 0.25, desc: "Bebe com Ação Bônus (5.5e) e recupera 2d4 + 2 PV." },
     { id: "gear_antitoxina",     name: "Antitoxina (Frasco)",          category: "consumable", costPo: 50,   weightKg: 0.1,  desc: "Vantagem em TR contra veneno por 1 hora." },
     { id: "gear_acido",          name: "Ácido (Frasco)",               category: "consumable", costPo: 25,   weightKg: 0.5,  desc: "Arremesso 6 m: TR DES ou 2d6 de dano ácido." },
@@ -154,18 +308,19 @@
     { id: "gear_aljava",         name: "Aljava (comporta 20 flechas)", category: "gear",       costPo: 1,    weightKg: 0.5,  desc: "Suporte de costas ou cinto para flechas." },
     { id: "gear_porta_virotes",  name: "Estojo de Virotes (20 unid.)", category: "gear",       costPo: 1,    weightKg: 0.5,  desc: "Suporte rígido para virotes de besta." },
     { id: "gear_alforje",        name: "Alforje de Montaria",          category: "gear",       costPo: 4,    weightKg: 4,    desc: "Bolsas laterais para sela de cavalo ou mula." },
-    { id: "gear_pergaminho",     name: "Pergaminho (Folha)",           category: "gear",       costPo: 0.1,  weightKg: 0.02, desc: "Folha tratada para escrita ou mapas." },
+    { id: "gear_pergaminho",     name: "Pergaminho (Folha)",           category: "consumable", costPo: 0.1,  weightKg: 0.02, desc: "Folha tratada para escrita ou mapas." },
     { id: "gear_tinta_caneta",   name: "Frasco de Tinta & Pena",       category: "gear",       costPo: 10,   weightKg: 0.1,  desc: "Tinta preta resistente para registros e contratos." }
   ];
 
   /* --------------------------------------------------------------------------
-     2. ACESSORES & NORMALIZADORES INTERNOS
+     2. ACESSORES, CLASSIFICADOR DE ORBES & TRAVA ANTI-CONSUMÍVEIS
      -------------------------------------------------------------------------- */
-  function getStore()   { return global.LIVRO_ALMA_STORE || null; }
-  function getArmas()   { return global.GRIMORIO_ARMAS || null; }
-  function getDefesas() { return global.GRIMORIO_DEFESAS || null; }
-  function getOrigens() { return global.LIVRO_ALMA_ORIGENS || null; }
-  function getOfic()    { return global.LIVRO_ALMA_OFICINA_DATA || global.GRIMORIO_REGRAS || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getMagicReg() { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || null; }
+  function getArmas()    { return global.GRIMORIO_ARMAS || null; }
+  function getDefesas()  { return global.GRIMORIO_DEFESAS || null; }
+  function getOrigens()  { return global.LIVRO_ALMA_ORIGENS || null; }
+  function getOfic()     { return global.LIVRO_ALMA_OFICINA_DATA || global.GRIMORIO_REGRAS || null; }
 
   function norm(str) {
     return String(str || "")
@@ -195,15 +350,18 @@
   }
 
   function normalizeOrbCategory(cat) {
-    const c = norm(cat).replace(/\s+/g, "_");
-    if (ORB_CATEGORIES[c]) return c;
-    if (c === "armadura_leve" || c === "leve") return "armaduras_leves";
-    if (c === "armadura_media" || c === "media") return "armaduras_medias";
-    if (c === "armadura_pesada" || c === "pesada") return "armaduras_pesadas";
-    if (c === "escudo") return "escudos";
-    if (c === "foco") return "focos";
-    if (c === "roupa" || c === "veste" || c === "vestes" || c === "clothing") return "roupas";
-    if (c === "coringa" || c === "pura" || c === "qualquer") return "universal";
+    if (!cat) return "universal";
+    const raw = String(cat).trim().toLowerCase();
+    if (ORB_CATEGORIES[raw]) return raw;
+    const clean = norm(raw).replace(/\s+/g, "_");
+    if (ORB_CATEGORIES[clean]) return clean;
+    if (LEGACY_ORB_CATEGORY_MAP[clean]) return LEGACY_ORB_CATEGORY_MAP[clean];
+    if (LEGACY_ORB_CATEGORY_MAP[raw]) return LEGACY_ORB_CATEGORY_MAP[raw];
+    const reg = getMagicReg();
+    if (reg && typeof reg.normalizeOrbCategoryId === "function") {
+      const resolved = reg.normalizeOrbCategoryId(cat);
+      if (ORB_CATEGORIES[resolved]) return resolved;
+    }
     return "universal";
   }
 
@@ -213,67 +371,134 @@
     if (it.category === "clothing" || it.clothingId || def.itemKind === "clothing" || def.group === "Roupas") return true;
     if (it.weaponId || it.armorId || it.shieldId || it.focusId || def.weaponId || def.armorId || def.shieldId || def.focusId) return false;
     const nm = norm(it.name || def.name || "");
-    return /\b(robe|capa|manto|traje|roupa|roupas|veste|vestes|tunica|capuz|bota|botas|luva|luvas|chapeu|cinturao|casaco)\b/.test(nm);
+    return /\b(robe|capa|manto|traje|roupa|roupas|veste|vestes|tunica|batina|capote|tarnish|bota|botas|sapato|sapatilha|luva|luvas|cinto|cinturao|bracelete|bracadeira|asas|velocino)\b/.test(nm);
+  }
+
+  function isConsumableItem(invItem, catalogDef) {
+    const it = invItem || {};
+    const def = catalogDef || {};
+    if (it.isConsumable === true || def.isConsumable === true) return true;
+    if (CONSUMABLE_ITEM_TYPES.has(it.itemType) || CONSUMABLE_ITEM_TYPES.has(def.itemType)) return true;
+    const cat = norm(it.category || def.invCategory || def.category || "");
+    if (cat === "consumable" || cat === "ammo" || cat === "bomb") return true;
+    const sub = norm(it.subType || def.subType || "");
+    if (CONSUMABLE_SUBTYPES.has(sub)) return true;
+    if (it.magicItemId) {
+      const reg = getMagicReg();
+      const mag = reg && typeof reg.getById === "function" ? reg.getById(it.magicItemId) : null;
+      if (mag && mag.isConsumable) return true;
+    }
+    return false;
   }
 
   /**
-   * Resolve a categoria canônica de Orbe exigida por um equipamento.
-   * Ex.: Escudo -> "escudos", Armadura de Placas -> "armaduras_pesadas",
-   *      Traje Fino / Robe / Capa -> "roupas", Rapieira -> "sutis".
+   * Valida se um item pode ser encantado com Orbe de Essência e retorna a
+   * categoria canônica (`orb_marcial` .. `orb_dominio`).
+   * Bloqueia 100% dos Consumíveis e Artefatos.
+   */
+  function checkItemEnchantable(invItem, catalogDef, opts) {
+    const it = invItem || {};
+    const def = catalogDef || {};
+    const allowArtifacts = Boolean(opts && opts.allowArtifacts);
+
+    if (isConsumableItem(it, def)) {
+      return {
+        ok: false,
+        eligible: false,
+        reason: "consumable",
+        categoryId: null,
+        category: null,
+        message: "Itens consumíveis (poções, elixires, óleos, bálsamos, pergaminhos, munições e itens descartáveis) não podem ser encantados com Orbes de Essência."
+      };
+    }
+
+    const rarity = it.rarity || def.rarity || "";
+    if (!allowArtifacts && norm(rarity) === "artefato") {
+      return {
+        ok: false,
+        eligible: false,
+        reason: "artifact",
+        categoryId: null,
+        category: null,
+        message: "Artefatos são relíquias únicas de campanha e não podem ser criados ou encantados com Orbes de Essência."
+      };
+    }
+
+    const reg = getMagicReg();
+    let magicMeta = null;
+    if (it.magicItemId && reg && typeof reg.getById === "function") {
+      magicMeta = reg.getById(it.magicItemId);
+    }
+
+    const merged = Object.assign({}, magicMeta || {}, def, it, {
+      name: it.name || def.name || (magicMeta && magicMeta.name) || "",
+      enName: it.enName || def.enName || (magicMeta && magicMeta.enName) || "",
+      itemType: it.itemType || def.itemType || (magicMeta && magicMeta.itemType) || ""
+    });
+
+    if (reg && typeof reg.resolveEssenceOrbCategory === "function") {
+      const res = reg.resolveEssenceOrbCategory(merged, { allowArtifacts });
+      if (!res.eligible) {
+        return {
+          ok: false,
+          eligible: false,
+          reason: res.reason || "ineligible",
+          categoryId: null,
+          category: null,
+          message: res.message || "Este item não é elegível para Orbes de Essência."
+        };
+      }
+      const catObj = ORB_CATEGORIES[res.categoryId] || res.category || ORB_CATEGORIES.orb_artifice;
+      return { ok: true, eligible: true, reason: "ok", categoryId: catObj.id, category: catObj };
+    }
+
+    // Fallback autônomo (caso registro-itens-magicos.js ainda não tenha carregado)
+    let catId = null;
+    if (merged.orbCategory) {
+      const explicit = normalizeOrbCategory(merged.orbCategory);
+      if (explicit && explicit !== "universal") catId = explicit;
+    }
+
+    const kind = norm(merged.itemKind || merged.invCategory || merged.category || "");
+    const sub = norm(merged.subType || "");
+    const t = norm(merged.itemType || "");
+    const nm = norm(`${merged.name} ${merged.enName}`);
+
+    if (!catId) {
+      if (t === "arma" || kind === "weapon" || merged.weaponId) catId = "orb_marcial";
+      else if (t === "armadura" || t === "escudo" || kind === "armor" || kind === "shield" || merged.armorId || merged.shieldId) catId = "orb_bastiao";
+      else if (t === "anel") catId = "orb_joalheria";
+      else if (sub === "instrument" || merged.instrumentId) catId = "orb_sonora";
+      else if (sub === "tool" || merged.toolId) catId = "orb_artifice";
+      else if (/\b(tapete|vassoura voadora|vassoura de betula|pilao voador|balao|carruagem|abobora|navio|barco|ancora|ferradura|bussola|astrolabio|relogio|ampulheta)\b/.test(nm)) catId = "orb_travessia";
+      else if (/\b(mascara|oculos|lentes|olhos de|olhos do|chapeu|capuz|elmo|tiara|coroa)\b/.test(nm)) catId = "orb_face";
+      else if (/\b(flauta|harpa|lira|tambor|quodbas|gaita|sino|gongo|chifre|trombeta|apito|diapasao|piano|alaude|violino)\b/.test(nm)) catId = "orb_sonora";
+      else if (/\b(espelho|quadro|livro|grimorio|tomo|diario|horoscopo|tabua|papel|papiro|pena de ditado|mapa|baralho|dados|paleta|xadrez)\b/.test(nm)) catId = "orb_saber";
+      else if (/\b(estatueta|estatua|bandeira|estandarte|fortaleza|banheira|forja|bigorna|menir)\b/.test(nm)) catId = "orb_dominio";
+      else if (/\b(mochila|bolsa|saco|bau|buraco portatil|caixa|barril|cesta|jarra|jarro|cantil|caldeirao|bacia|bule|taca|caneca|xicara|urna|aljava|estojo)\b/.test(nm)) catId = "orb_recipientes";
+      else if (t === "cajado" || t === "varinha" || t === "bastao" || t === "foco" || kind === "focus" || merged.focusId || /\b(bola de cristal|orbe|cetro|pentagrama|simbolo sagrado)\b/.test(nm)) catId = "orb_arcana";
+      else if (isClothingItem(it, def)) catId = "orb_tecelagem";
+      else if (/\b(anel|alianca|amuleto|colar|medalhao|pingente|broche|brinco|insignia|talisma|rubi|safira|diamante|esmeralda|perola|cristal)\b/.test(nm)) catId = "orb_joalheria";
+      else catId = "orb_artifice";
+    }
+
+    const catObj = ORB_CATEGORIES[catId] || ORB_CATEGORIES.orb_artifice;
+    return { ok: true, eligible: true, reason: "ok", categoryId: catObj.id, category: catObj };
+  }
+
+  /**
+   * Retorna a categoria canônica (`orb_marcial`..`orb_dominio`) para qualquer item
+   * permanente, ou `null` quando o item for consumível/artefato.
    */
   function resolveOrbCategoryForItem(invItem, catalogDef) {
-    const it = invItem || {};
-    const def = catalogDef || it;
-
-    if (it.orbCategory && ORB_CATEGORIES[it.orbCategory]) return it.orbCategory;
-    if (def.orbCategory && ORB_CATEGORIES[def.orbCategory]) return def.orbCategory;
-
-    if (isClothingItem(it, def)) return "roupas";
-
-    const kind = def.itemKind || it.itemKind || it.category || "";
-    const grp = norm(def.group || it.group || it.subGroup || "");
-    const nm = norm(def.name || it.name || "");
-
-    if (it.shieldId || kind === "shield" || grp === "escudos" || nm.includes("escudo")) {
-      return "escudos";
-    }
-    if (it.focusId || kind === "focus" || grp === "focos") {
-      return "focos";
-    }
-    if (it.armorId || kind === "armor" || grp === "armaduras") {
-      const aCat = norm(def.armorCategory || it.armorCategory || def.subGroup || "");
-      if (aCat.includes("pesada") || /placa|tala|cota de malha|cota de aneis|armadura completa/.test(nm)) {
-        return "armaduras_pesadas";
-      }
-      if (aCat.includes("media") || /peitoral|brunea|camisao|gibao|meia-armadura|meia armadura/.test(nm)) {
-        return "armaduras_medias";
-      }
-      return "armaduras_leves";
-    }
-
-    if (grp.includes("espada"))    return "espadas";
-    if (grp.includes("sutil") || grp.includes("sutis")) return "sutis";
-    if (grp.includes("haste"))     return "haste";
-    if (grp.includes("corporal") || grp.includes("corporais")) return "corporais";
-    if (grp.includes("colossal") || grp.includes("colossais")) return "colossais";
-    if (grp.includes("distancia") || grp.includes("fogo") || grp.includes("arco") || grp.includes("besta")) return "distancia";
-
-    // Fallback por propriedades da arma
-    const props = Array.isArray(def.properties) ? def.properties.map(norm) : [];
-    if (props.some((p) => p.includes("municao")) || /arco|besta|funda|pistola|mosquete|zarabatana/.test(nm)) return "distancia";
-    if (props.some((p) => p.includes("alcance")) || /lanca|alabarda|glaive|pique|tridente/.test(nm)) return "haste";
-    if (props.some((p) => p.includes("pesada")) || /montante|malho|machado grande|espada grande/.test(nm)) return "colossais";
-    if (props.some((p) => p.includes("acuidade")) || /adaga|rapieira|cimitarra|chicote/.test(nm)) return "sutis";
-    if (/soqueira|manopla|garra|cesto|faixa/.test(nm)) return "corporais";
-    if (it.weaponId || kind === "weapon") return "espadas";
-
-    return "universal";
+    const chk = checkItemEnchantable(invItem, catalogDef);
+    return chk.ok ? chk.categoryId : null;
   }
 
   function formatOrbLabel(tierId, categoryId) {
     const tMeta = ORB_META[normalizeOrbTier(tierId) || "comum"];
     const cMeta = ORB_CATEGORIES[normalizeOrbCategory(categoryId)];
-    return `${tMeta.name} (${cMeta.short})`;
+    return `${tMeta.name} (${cMeta.icon} ${cMeta.short})`;
   }
 
   function roundPo2(val) {
@@ -299,8 +524,8 @@
   }
 
   /**
-   * Garante estrutura de Orbes v5.0 (`orbs[tier][category]`) com migração
-   * automática e sem perda dos orbes legados v4.x (`orbs[tier] = N` -> `universal: N`).
+   * Garante a estrutura 5×13 de Orbes e migra sem perdas qualquer chave
+   * legada (ex.: `espadas` + `sutis` → `orb_marcial`, `armaduras_pesadas` → `orb_bastiao`).
    */
   function ensureOrbs(prof) {
     if (!prof || !prof.inventory) return null;
@@ -310,17 +535,18 @@
     const o = prof.inventory.orbs;
     ORB_ORDER.forEach((tier) => {
       const cur = o[tier];
+      const fresh = createEmptyOrbTierBucket();
       if (typeof cur === "number") {
-        const bucket = createEmptyOrbTierBucket();
-        bucket.universal = Math.max(0, Math.floor(cur) || 0);
-        o[tier] = bucket;
-      } else if (!cur || typeof cur !== "object") {
-        o[tier] = createEmptyOrbTierBucket();
-      } else {
-        ORB_CATEGORY_ORDER.forEach((cat) => {
-          cur[cat] = Math.max(0, Math.floor(Number(cur[cat]) || 0));
+        fresh.universal = Math.max(0, Math.floor(cur) || 0);
+      } else if (cur && typeof cur === "object") {
+        Object.keys(cur).forEach((rawCat) => {
+          const qty = Math.max(0, Math.floor(Number(cur[rawCat]) || 0));
+          if (qty <= 0) return;
+          const mapped = normalizeOrbCategory(rawCat);
+          fresh[mapped] = (fresh[mapped] || 0) + qty;
         });
       }
+      o[tier] = fresh;
     });
     return o;
   }
@@ -967,13 +1193,12 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. ORBES DE ESSÊNCIA TIPADOS (5 RARIDADES × 13 SUBTIPOS) & PILHAGEM
+     8. ORBES DE ESSÊNCIA TIPADOS (5 RARIDADES × 12 CATEGORIAS + UNIVERSAL)
      -------------------------------------------------------------------------- */
   function getOrbCount(tier, categoryOrProfile, profile, opts) {
     const tKey = normalizeOrbTier(tier);
     if (!tKey) return 0;
 
-    // Retrocompatibilidade: getOrbCount("raro", prof) retorna o total da raridade
     if (categoryOrProfile && typeof categoryOrProfile === "object" && (categoryOrProfile.inventory || categoryOrProfile.character)) {
       const orbs = ensureOrbs(resolveProfile(categoryOrProfile));
       if (!orbs) return 0;
@@ -996,20 +1221,14 @@
     return exact;
   }
 
-  /**
-   * Retorna detalhamento exato de orbes utilizáveis para uma categoria:
-   * - `exact`: quantidade do subtipo exato (ex.: Escudos)
-   * - `universal`: quantidade do coringa Universal naquela raridade
-   * - `totalUsable`: soma de ambos
-   */
   function getUsableOrbInfo(tier, category, profile) {
     const tKey = normalizeOrbTier(tier);
-    const cKey = normalizeOrbCategory(category);
     const prof = resolveProfile(profile);
     const orbs = ensureOrbs(prof);
-    if (!tKey || !orbs) {
-      return { tier: tKey || "comum", category: cKey, exact: 0, universal: 0, totalUsable: 0, canUse: false };
+    if (!tKey || !orbs || !category) {
+      return { tier: tKey || "comum", category: null, exact: 0, universal: 0, totalUsable: 0, canUse: false };
     }
+    const cKey = normalizeOrbCategory(category);
     const exact = orbs[tKey][cKey] || 0;
     const universal = cKey === "universal" ? 0 : (orbs[tKey].universal || 0);
     const totalUsable = exact + universal;
@@ -1089,12 +1308,6 @@
     return { ok: true, tier: tKey, category: cKey, count: next, orbs };
   }
 
-  /**
-   * Consome Orbe respeitando rigorosamente o subtipo do item:
-   * 1) Usa o subtipo exato (`category`) primeiro;
-   * 2) Se faltar, recorre ao coringa `universal` da mesma raridade;
-   * 3) Nunca consome orbe de outro equipamento incompatível!
-   */
   function consumeOrb(tier, qty, profile, category) {
     const tKey = normalizeOrbTier(tier);
     const prof = resolveProfile(profile);
@@ -1109,7 +1322,7 @@
       if (info.totalUsable < need) {
         return {
           ok: false,
-          reason: `Requer ${need}× ${formatOrbLabel(tKey, cKey)} (ou Universal). Disponível: ${info.exact} exato(s) + ${info.universal} Universal.`
+          reason: `Requer ${need}× ${formatOrbLabel(tKey, cKey)} (ou 🌟 Universal). Disponível: ${info.exact} exato(s) + ${info.universal} Universal.`
         };
       }
       const takeExact = Math.min(info.exact, need);
@@ -1130,7 +1343,6 @@
       };
     }
 
-    // Fallback legado sem categoria especificada: consome universal primeiro, depois qualquer categoria daquela raridade
     if (getOrbCount(tKey, "all", prof) < need) {
       return { ok: false, reason: `Estoque insuficiente de ${ORB_META[tKey].name}.` };
     }
@@ -1169,19 +1381,39 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. FORMATADORES DE EXIBIÇÃO
+     9. FORMATADORES DE EXIBIÇÃO IMERSIVOS (PO / PP / PC)
      -------------------------------------------------------------------------- */
-  function formatPo(val) {
-    const num = Math.round((Number(val) || 0) * 100) / 100;
-    return `${num.toLocaleString("pt-BR")} po`;
+  function formatCopperSmart(copper) {
+    const raw = Math.round(Number(copper) || 0);
+    if (raw === 0) return "0 po";
+
+    const sign = raw < 0 ? "−" : "";
+    const absCp = Math.abs(raw);
+
+    const po = Math.floor(absCp / 100);
+    const rem = absCp % 100;
+    const pp = Math.floor(rem / 10);
+    const pc = rem % 10;
+
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+
+    if (parts.length === 1) return `${sign}${parts[0]}`;
+    if (parts.length === 2) return `${sign}${parts[0]} e ${parts[1]}`;
+    return `${sign}${parts[0]}, ${parts[1]} e ${parts[2]}`;
   }
 
-  function formatCopperSmart(copper) {
-    const cp = Math.max(0, Math.round(Number(copper) || 0));
-    if (cp === 0) return "0 po";
-    if (cp >= 100) return formatPo(cp / 100);
-    if (cp % 10 === 0) return `${cp / 10} pp`;
-    return `${cp} pc`;
+  function formatPo(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num) || Math.round(num * 100) === 0) return "0 po";
+    return formatCopperSmart(Math.round(num * 100));
+  }
+
+  function formatPoDecimal(val) {
+    const num = Math.round((Number(val) || 0) * 100) / 100;
+    return `${num.toLocaleString("pt-BR")} po`;
   }
 
   function formatPouchSummary(currenciesOrProfile) {
@@ -1196,9 +1428,10 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_ECONOMY v5.0)
+     10. EXPORTAÇÃO PÚBLICA (LIVRO_ALMA_ECONOMY v7.1)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_ECONOMY = {
+    VERSION: "7.1.0",
     COIN_RATES,
     COIN_ORDER,
     COIN_META,
@@ -1207,6 +1440,7 @@
     ORB_META,
     ORB_CATEGORY_ORDER,
     ORB_CATEGORIES,
+    LEGACY_ORB_CATEGORY_MAP,
     TRAVEL_MARKET_BUY_MULT,
     TRAVEL_MARKET_SELL_MULT,
     MARKET_PROFILES,
@@ -1243,11 +1477,13 @@
     getMundaneShopCatalog,
     buildInventoryItemFromCatalog,
 
-    // Orbes Tipados (5 Raridades × 13 Subtipos)
+    // Orbes de Essência (5 Raridades × 12 Categorias + Universal = 65)
     ensureOrbs,
     normalizeOrbTier,
     normalizeOrbCategory,
     isClothingItem,
+    isConsumableItem,
+    checkItemEnchantable,
     resolveOrbCategoryForItem,
     formatOrbLabel,
     getOrbCount,
@@ -1261,6 +1497,8 @@
     splitLootEqual,
 
     formatPo,
+    formatCoins: formatPo,
+    formatPoDecimal,
     formatCopperSmart,
     formatPouchSummary
   };

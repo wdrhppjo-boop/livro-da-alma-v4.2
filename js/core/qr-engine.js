@@ -1,33 +1,22 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.6: CENTRAL QR UNIFICADA (LA4 OFFLINE)
+   LIVRO DA ALMA v7.1 — CENTRAL QR UNIFICADA (LA4 OFFLINE • 65 ORBES 12+1)
    Arquivo: js/core/qr-engine.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes 12+1)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO)
-   Responsabilidades v4.3 (Q30B):
-     1. Codificador QR Code ISO/IEC 18004 100% Offline (Zero CDN):
-        - Modo Byte UTF-8 com Reed-Solomon sobre GF(256) (polinômio 0x11d)
-        - Versões 1 a 26 (Nível M preferencial, fallback automático Nível L
-          até ~1.368 bytes) com seleção automática da melhor Máscara (0–7)
-        - Renderização nítida em <canvas> com margem silenciosa (4 módulos)
-     2. Protocolo Unificado LA4 com 11 Pacotes Oficiais (Tablet 13" → Celular):
-        - CHAR: Sincronização de Ficha (Painel do Grupo)
-        - XFER: Transferência Direta de Itens & Moedas entre jogadores
-        - ALLY: Cartão de Aliado ("Espiar Companheiro" + Roster do Grupo)
-        - SHOP: Loja / Mercado gerado pelo Mestre
-        - LOOT: Baú de Espólio / Tesouro DMG (5 Moedas + Orbes + Ramos + Itens)
-        - TAVN: Taverna, Estalagem & Serviços Urbanos
-        - NOTE: Carta, Pergaminho ou Pista Manuscrita
-        - CONT: Contrato, Boato ou Receita Rara
-        - TITL: Concessão / Revogação de Título (com Unlock Moment)
-        - XPML: Concessão de XP e/ou Marco de Nível (dispara Ritual de Ascensão!)
-        - UNLK: Desbloqueios do Mestre (Receitas, Materiais, Artesãos NPC,
-                Capítulos do Códex, Companheiros e Liberações de Abas/Mecânicas)
-        + Retrocompatibilidade automática com códigos v3.0 (`LIVRO_ALMA:v3:...`)
-     3. Leitor Unificado Híbrido (Câmera + Imagem/Print + Colar Código Texto)
-        + Compartilhamento nativo Android (`navigator.share`) no modal de envio
+     - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
+     - data/itens-magicos/pocoes-expandidas.js (LIVRO_ALMA_POCOES)
+     - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
+     - data/bancadas/cervejeiro.js (LIVRO_ALMA_CERVEJEIRO)
+   Novidades v7.1:
+     - Despacho completo de Orbes Tipados (12 Essências + 🌟 Universal) em
+       pacotes LOOT/XFER (suporta array, mapa aninhado, mapa legado e itens
+       com `subType: "essence_orb"`, creditando direto na bolsa de Orbes)
+     - Normalização automática de categorias legadas de Orbes (v4–v7.0 → v7.1)
+     - Direcionamento automático de Ramos (`subType: "herb"`) e desbloqueio
+       Zero-Spoiler de Matérias-Primas recebidas via QR
    ============================================================================ */
 
 (function (global) {
@@ -37,7 +26,7 @@
   const LEGACY_V3_PREFIX = "LIVRO_ALMA:v3:";
 
   /* --------------------------------------------------------------------------
-     1. METADADOS DOS 11 TIPOS OFICIAIS DE PACOTES QR (v4.3)
+     1. METADADOS DOS 11 TIPOS OFICIAIS DE PACOTES QR (v7.1)
      -------------------------------------------------------------------------- */
   const PACKET_TYPES = {
     CHAR: { code: "CHAR", icon: "🧙", label: "Ficha de Personagem",            badge: "Sincronização" },
@@ -50,7 +39,7 @@
     CONT: { code: "CONT", icon: "📌", label: "Contrato / Boato / Receita",     badge: "Missão" },
     TITL: { code: "TITL", icon: "🏆", label: "Concessão / Revogação de Título",badge: "Sistema de Títulos" },
     XPML: { code: "XPML", icon: "✨", label: "XP ou Marco de Nível",           badge: "Ritual de Ascensão" },
-    UNLK: { code: "UNLK", icon: "🔓", label: "Desbloqueio do Mestre",          badge: "Desabrochar Progressivo" }
+    UNLK: { code: "UNLK", icon: "🔓", label: "Desbloqueio do Mestre",          badge: "Desabrochar / Fórmulas" }
   };
 
   /* --------------------------------------------------------------------------
@@ -473,7 +462,7 @@
     if (!PACKET_TYPES[cleanType]) {
       throw new Error(`Tipo de pacote QR desconhecido: ${cleanType}`);
     }
-    const envelope = { v: 43, t: cleanType, d: payload || {} };
+    const envelope = { v: 71, t: cleanType, d: payload || {} };
     return `${PROTOCOL_PREFIX}${cleanType}:${utf8ToB64Url(JSON.stringify(envelope))}`;
   }
 
@@ -507,7 +496,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. ACESSORES, CONSTRUTORES RÁPIDOS & DESPACHANTE UNIFICADO v4.3
+     4. ACESSORES, DESBLOQUEIO DE FÓRMULAS & CONSTRUTORES RÁPIDOS
      -------------------------------------------------------------------------- */
   const customHandlers = {};
 
@@ -532,6 +521,101 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function resolveFormulaName(domain, recipeId, fallbackLabel) {
+    const d = String(domain || "").toLowerCase();
+    if (d === "pocoes" && global.LIVRO_ALMA_POCOES && global.LIVRO_ALMA_POCOES.BY_ID[recipeId]) {
+      return global.LIVRO_ALMA_POCOES.BY_ID[recipeId].name;
+    }
+    if (d === "venenos" && global.LIVRO_ALMA_VENENOS && global.LIVRO_ALMA_VENENOS.BY_ID[recipeId]) {
+      return global.LIVRO_ALMA_VENENOS.BY_ID[recipeId].name;
+    }
+    if (d === "cervejeiro" && global.LIVRO_ALMA_CERVEJEIRO && global.LIVRO_ALMA_CERVEJEIRO.BY_ID[recipeId]) {
+      return global.LIVRO_ALMA_CERVEJEIRO.BY_ID[recipeId].name;
+    }
+    if (d === "herbalismo" && global.LIVRO_ALMA_HERBALISMO && global.LIVRO_ALMA_HERBALISMO.HERB_RECIPES_BY_ID[recipeId]) {
+      return global.LIVRO_ALMA_HERBALISMO.HERB_RECIPES_BY_ID[recipeId].name;
+    }
+    return fallbackLabel || recipeId;
+  }
+
+  function forceLearnRecipeViaQr(domain, recipeId, label, prof, sourceNote) {
+    const store = getStore();
+    if (!prof || !prof.character || !domain || !recipeId) {
+      return { ok: false, alreadyKnown: false, label: label || recipeId };
+    }
+    const cleanDomain = String(domain).trim().toLowerCase();
+    const resolvedName = resolveFormulaName(cleanDomain, recipeId, label);
+
+    if (!prof.character.knownRecipes || typeof prof.character.knownRecipes !== "object") {
+      prof.character.knownRecipes = {};
+    }
+    if (!Array.isArray(prof.character.knownRecipes[cleanDomain])) {
+      prof.character.knownRecipes[cleanDomain] = [];
+    }
+
+    const alreadyInChar = prof.character.knownRecipes[cleanDomain].includes(recipeId);
+    if (!alreadyInChar) {
+      prof.character.knownRecipes[cleanDomain].push(recipeId);
+    }
+
+    if (cleanDomain === "venenos") {
+      if (!Array.isArray(prof.character.knownPoisonRecipes)) prof.character.knownPoisonRecipes = [];
+      if (!prof.character.knownPoisonRecipes.includes(recipeId)) {
+        prof.character.knownPoisonRecipes.push(recipeId);
+      }
+    }
+
+    if (prof.crafting && prof.crafting.knownRecipes) {
+      if (!Array.isArray(prof.crafting.knownRecipes[cleanDomain])) {
+        prof.crafting.knownRecipes[cleanDomain] = [];
+      }
+      if (!prof.crafting.knownRecipes[cleanDomain].includes(recipeId)) {
+        prof.crafting.knownRecipes[cleanDomain].push(recipeId);
+      }
+    }
+
+    if (store && typeof store.learnRecipe === "function") {
+      try { store.learnRecipe(cleanDomain, recipeId, resolvedName, prof); } catch (_) {}
+    }
+
+    if (!alreadyInChar && store && prof.chronicle && Array.isArray(prof.chronicle.timeline)) {
+      const camp = typeof store.getCampaign === "function" ? store.getCampaign() : null;
+      prof.chronicle.timeline.unshift({
+        id: typeof store.genId === "function" ? store.genId("ev") : `ev_${Date.now()}`,
+        day: (camp && camp.time && camp.time.day) || 1,
+        dateBr: typeof store.nowShortBr === "function" ? store.nowShortBr() : "",
+        kind: "recipe_learned",
+        title: `Fórmula QR Aprendida (${cleanDomain}): ${resolvedName}`,
+        text: sourceNote || "Recebida via Pergaminho QR do Mestre."
+      });
+    }
+
+    if (store) {
+      store.emit("recipe:learned", { domain: cleanDomain, recipe: { id: recipeId, name: resolvedName }, profileId: prof.id, viaQr: true });
+    }
+
+    return { ok: true, alreadyKnown: alreadyInChar, label: resolvedName };
+  }
+
+  function creditTypedOrbViaQr(tier, category, qty, prof, econ, store, summaryArr) {
+    const q = Math.max(1, parseInt(qty, 10) || 1);
+    const tKey = (econ && typeof econ.normalizeOrbTier === "function" ? econ.normalizeOrbTier(tier) : String(tier || "comum").toLowerCase()) || "comum";
+    const cKey = (econ && typeof econ.normalizeOrbCategory === "function")
+      ? econ.normalizeOrbCategory(category || "universal")
+      : ((store && typeof store.normalizeOrbCategoryId === "function") ? store.normalizeOrbCategoryId(category || "universal") : (category || "universal"));
+
+    if (econ && typeof econ.adjustOrbs === "function") {
+      econ.adjustOrbs(tKey, q, prof, `qr:orb:${tKey}:${cKey}`, cKey);
+    } else if (store && typeof store.adjustOrbs === "function") {
+      store.adjustOrbs(tKey, q, prof, cKey);
+    }
+
+    const lbl = econ && typeof econ.formatOrbLabel === "function"
+      ? econ.formatOrbLabel(tKey, cKey)
+      : `Orbe ${tKey} (${cKey})`;
+    if (Array.isArray(summaryArr)) summaryArr.push(`+${q}× ${lbl}`);
   }
 
   function buildAllyCardPacket(profile) {
@@ -590,9 +674,6 @@
     });
   }
 
-  /**
-   * Q30B (2): Constrói pacote de XP ou Marco de Nível (dispara Ritual de Ascensão!).
-   */
   function buildXpMilestonePacket(cfg) {
     const o = cfg || {};
     return encodePacket("XPML", {
@@ -602,10 +683,6 @@
     });
   }
 
-  /**
-   * Q30B (3): Constrói pacote de Desbloqueios do Mestre (Receitas, Materiais,
-   * Artesãos NPC, Capítulos do Códex, Companheiros e Liberações de Abas).
-   */
   function buildUnlockPacket(cfg) {
     const o = cfg || {};
     const payload = { note: String(o.note || "").trim() };
@@ -619,9 +696,18 @@
     return encodePacket("UNLK", payload);
   }
 
-  /**
-   * Despachante unificado de pacotes QR v4.3.
-   */
+  function buildFormulaPacket(domain, recipeId, label, note) {
+    const cleanDomain = String(domain || "pocoes").trim().toLowerCase();
+    const resolved = resolveFormulaName(cleanDomain, recipeId, label);
+    return buildUnlockPacket({
+      recipes: [{ domain: cleanDomain, id: recipeId, label: resolved }],
+      note: note || `Pergaminho de Fórmula (${cleanDomain}): ${resolved}`
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     5. DESPACHANTE UNIFICADO DE PACOTES QR v7.1
+     -------------------------------------------------------------------------- */
   function dispatchPacket(packet) {
     if (!packet || !packet.type) return { ok: false, message: "Pacote inválido." };
     const store = getStore();
@@ -635,7 +721,7 @@
 
     const d = packet.data || {};
 
-    /* ---------- 1. XP OU MARCO DE NÍVEL (`XPML` — Q30B) ---------- */
+    /* ---------- 1. XP OU MARCO DE NÍVEL (`XPML`) ---------- */
     if (packet.type === "XPML") {
       if (!prof || !store) return { ok: false, message: "Selecione um personagem antes de receber XP ou Marco." };
       const xpGain = Math.max(0, parseInt(d.xp, 10) || 0);
@@ -664,40 +750,37 @@
       };
     }
 
-    /* ---------- 2. DESBLOQUEIOS DO MESTRE (`UNLK` — Q30B) ---------- */
+    /* ---------- 2. DESBLOQUEIOS DO MESTRE (`UNLK` — INCL. FÓRMULAS) ---------- */
     if (packet.type === "UNLK") {
       if (!prof || !store) return { ok: false, message: "Selecione um personagem antes de aplicar um Desbloqueio." };
       const unlocked = [];
 
-      // Materiais raros descobertos (Tiers B–S)
       (Array.isArray(d.materials) ? d.materials : []).forEach((m) => {
         const mid = typeof m === "string" ? m : (m && m.id);
         const mName = typeof m === "string" ? m : (m && (m.name || m.id));
         if (mid && store.unlockMaterial(mid, prof)) unlocked.push(`💎 Material: ${mName}`);
       });
 
-      // Receitas / Fórmulas de Bancada
       (Array.isArray(d.recipes) ? d.recipes : []).forEach((r) => {
-        if (r && r.domain && r.id && store.learnRecipe(r.domain, r.id, r.label || r.id, prof)) {
-          unlocked.push(`📜 Receita: ${r.label || r.id}`);
+        if (!r || !r.domain || !r.id) return;
+        const resRec = forceLearnRecipeViaQr(r.domain, r.id, r.label || r.id, prof, d.note || "");
+        if (resRec.ok) {
+          unlocked.push(`📜 Fórmula (${r.domain}): ${resRec.label}${resRec.alreadyKnown ? " [já conhecida]" : ""}`);
         }
       });
 
-      // Artesãos NPC descobertos na Oficina
       (Array.isArray(d.artisans) ? d.artisans : []).forEach((a) => {
         const aid = typeof a === "string" ? a : (a && a.id);
         const aName = typeof a === "string" ? a : (a && (a.name || a.id));
         if (aid && store.discoverArtisan(aid, aName, prof)) unlocked.push(`🔨 Artesão: ${aName}`);
       });
 
-      // Capítulos do Códex do Jogador
       (Array.isArray(d.codex) ? d.codex : []).forEach((c) => {
         const cid = typeof c === "string" ? c : (c && c.id);
         const cTitle = typeof c === "string" ? c : (c && (c.title || c.id));
         if (cid && store.unlockCodexChapter(cid, cTitle, prof)) unlocked.push(`📚 Códex: ${cTitle}`);
       });
 
-      // Liberações diretas de abas / mecânicas autorizadas pelo Mestre via QR
       (Array.isArray(d.overrides) ? d.overrides : []).forEach((ov) => {
         const rid = typeof ov === "string" ? ov : (ov && (ov.ruleId || ov.id));
         if (!rid) return;
@@ -714,7 +797,6 @@
         unlocked.push(`🔓 ${title}`);
       });
 
-      // Companheiros concedidos pelo Mestre
       (Array.isArray(d.companions) ? d.companions : []).forEach((comp) => {
         if (!comp || !comp.name) return;
         if (!Array.isArray(prof.companions)) prof.companions = [];
@@ -730,7 +812,6 @@
         unlocked.push(`🐾 Companheiro: ${comp.name}`);
       });
 
-      // Título opcional incluso no pacote
       if (d.title && d.title.id) {
         const tRes = store.grantTitle(d.title.id, d.title, prof);
         if (tRes && tRes.ok) unlocked.push(`🏆 Título: ${d.title.name || d.title.id}`);
@@ -778,12 +859,28 @@
       };
     }
 
-    /* ---------- 4. CARTAS / PISTAS / CONTRATOS (`NOTE` / `CONT`) ---------- */
+    /* ---------- 4. CARTAS / PISTAS / CONTRATOS & PERGAMINHOS DE FÓRMULA (`NOTE` / `CONT`) ---------- */
     if (packet.type === "NOTE" || packet.type === "CONT") {
       if (!prof || !store) return { ok: false, message: "Crie ou selecione um personagem para arquivar este documento." };
+
+      let formulaUnlockedMsg = "";
+      if (d.kind === "receita_veneno" && d.poisonId) {
+        const r = forceLearnRecipeViaQr("venenos", d.poisonId, d.title, prof, d.author ? `Pergaminho QR (${d.author})` : "Pergaminho QR");
+        if (r.ok) formulaUnlockedMsg = ` • ☠️ Fórmula de Veneno "${r.label}" desbloqueada!`;
+      } else if (d.kind === "receita_pocao" && d.potionId) {
+        const r = forceLearnRecipeViaQr("pocoes", d.potionId, d.title, prof, d.author ? `Pergaminho QR (${d.author})` : "Pergaminho QR");
+        if (r.ok) formulaUnlockedMsg = ` • 🧪 Fórmula de Poção "${r.label}" desbloqueada!`;
+      } else if (d.kind === "receita_bebida" && d.drinkId) {
+        const r = forceLearnRecipeViaQr("cervejeiro", d.drinkId, d.title, prof, d.author ? `Pergaminho QR (${d.author})` : "Pergaminho QR");
+        if (r.ok) formulaUnlockedMsg = ` • 🍺 Receita de Cervejeiro "${r.label}" desbloqueada!`;
+      } else if (d.kind === "receita_herbalismo" && d.recipeId) {
+        const r = forceLearnRecipeViaQr("herbalismo", d.recipeId, d.title, prof, d.author ? `Pergaminho QR (${d.author})` : "Pergaminho QR");
+        if (r.ok) formulaUnlockedMsg = ` • 🌿 Receita de Herbalismo "${r.label}" desbloqueada!`;
+      }
+
       const docEntry = {
         id: store.genId("doc"),
-        kind: packet.type === "CONT" ? (d.kind || "contrato") : "carta",
+        kind: packet.type === "CONT" ? (d.kind || "contrato") : (d.kind || "carta"),
         title: d.title || (packet.type === "CONT" ? "Contrato da Guilda" : "Pergaminho Misterioso"),
         author: d.author || "Desconhecido",
         body: d.body || d.text || "",
@@ -792,7 +889,7 @@
         day: (store.getCampaign().time && store.getCampaign().time.day) || 1
       };
       prof.chronicle.documents.unshift(docEntry);
-      if (packet.type === "CONT" && d.addQuest !== false) {
+      if (packet.type === "CONT" && d.addQuest !== false && !formulaUnlockedMsg) {
         prof.chronicle.quests.unshift({
           id: store.genId("qst"),
           title: docEntry.title,
@@ -801,10 +898,10 @@
           day: docEntry.day
         });
       }
-      playSfx("page");
+      playSfx(formulaUnlockedMsg ? "bloom" : "page");
       store.save("qr:document-received");
-      store.emit("qr:document-received", { doc: docEntry });
-      return { ok: true, message: `📜 "${docEntry.title}" arquivado no seu Diário & Crônica!` };
+      store.emit("qr:document-received", { doc: docEntry, formulaUnlocked: Boolean(formulaUnlockedMsg) });
+      return { ok: true, message: `📜 "${docEntry.title}" arquivado na Crônica${formulaUnlockedMsg}!` };
     }
 
     /* ---------- 5. TRANSFERÊNCIA & BAÚ DE TESOURO (`XFER` / `LOOT`) ---------- */
@@ -831,13 +928,23 @@
         }
       }
 
-      // Orbes de Essência
-      if (d.orbs && typeof d.orbs === "object") {
+      // Orbes de Essência Tipados (Array, Mapa Aninhado ou Mapa Legado)
+      if (Array.isArray(d.orbs)) {
+        d.orbs.forEach((o) => {
+          if (!o || !o.tier) return;
+          creditTypedOrbViaQr(o.tier, o.category || o.orbCategory || "universal", o.qty || 1, prof, econ, store, summary);
+        });
+      } else if (d.orbs && typeof d.orbs === "object") {
         Object.keys(d.orbs).forEach((tier) => {
-          const qty = Math.max(0, parseInt(d.orbs[tier], 10) || 0);
-          if (qty > 0) {
-            store.adjustOrbs(tier, qty, prof);
-            summary.push(`+${qty} Orbe (${tier})`);
+          const val = d.orbs[tier];
+          if (typeof val === "number") {
+            const qty = Math.max(0, parseInt(val, 10) || 0);
+            if (qty > 0) creditTypedOrbViaQr(tier, "universal", qty, prof, econ, store, summary);
+          } else if (val && typeof val === "object") {
+            Object.keys(val).forEach((cat) => {
+              const qty = Math.max(0, parseInt(val[cat], 10) || 0);
+              if (qty > 0) creditTypedOrbViaQr(tier, cat, qty, prof, econ, store, summary);
+            });
           }
         });
       }
@@ -846,20 +953,37 @@
       if (d.herbs && typeof d.herbs === "object" && prof.inventory.herbs) {
         Object.keys(d.herbs).forEach((color) => {
           const qty = Math.max(0, parseInt(d.herbs[color], 10) || 0);
-          if (qty > 0 && color in prof.inventory.herbs) {
+          if (qty > 0) {
             prof.inventory.herbs[color] = (Number(prof.inventory.herbs[color]) || 0) + qty;
             summary.push(`+${qty} Ramo ${color}`);
           }
         });
       }
 
-      // Itens físicos (respeita contêiner e dispara recálculo de vitais/desabrochar)
+      // Itens físicos (redireciona Orbes e Ramos embutidos direto às bolsas especializadas!)
       if (Array.isArray(d.items) && d.items.length) {
         d.items.forEach((it) => {
           if (!it || !it.name) return;
+          const q = Math.max(1, parseInt(it.qty, 10) || 1);
+
+          if (it.subType === "essence_orb" || (it.orbTier && it.orbCategory)) {
+            creditTypedOrbViaQr(it.orbTier || "comum", it.orbCategory || "universal", q, prof, econ, store, summary);
+            return;
+          }
+
+          if (it.subType === "herb" && it.herbId && prof.inventory.herbs) {
+            prof.inventory.herbs[it.herbId] = (Number(prof.inventory.herbs[it.herbId]) || 0) + q;
+            summary.push(`+${q}× ${it.name}`);
+            return;
+          }
+
+          if (it.subType === "raw_material" && it.materialId && typeof store.unlockMaterial === "function") {
+            store.unlockMaterial(it.materialId, prof);
+          }
+
           const spec = Object.assign({
             category: "quest",
-            qty: 1,
+            qty: q,
             weightKg: 0,
             valuePo: 0,
             containerId: "cont_mochila",
@@ -870,6 +994,7 @@
         });
       }
 
+      store.evaluateBloomUnlocks(prof, { silent: false });
       playSfx("coin");
       store.save(`qr:${packet.type.toLowerCase()}-received`);
       store.emit("qr:loot-received", { type: packet.type, data: d, summary });
@@ -902,7 +1027,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. MODAIS REUTILIZÁVEIS (EXIBIR QR + COMPARTILHAR ANDROID & LEITOR CÂMERA)
+     6. MODAIS REUTILIZÁVEIS (EXIBIR QR + COMPARTILHAR ANDROID & LEITOR CÂMERA)
      -------------------------------------------------------------------------- */
   let activeVideoStream = null;
   let scanLoopRaf = null;
@@ -1036,7 +1161,7 @@
         <div class="modal-body">
           <div id="qr-cam-section" class="parchment-box" style="text-align:center;">
             <video id="qr-cam-video" playsinline muted style="width:100%; max-height:240px; border-radius:8px; background:#120c08; display:none;"></video>
-            <div id="qr-cam-status" class="muted-note">Aponte a câmera para qualquer QR do Mestre ou aliado (Tesouro, XP/Marco, Desbloqueio, Título, Carta ou Transferência).</div>
+            <div id="qr-cam-status" class="muted-note">Aponte a câmera para qualquer QR do Mestre ou aliado (Tesouro, Orbes, Fórmulas, XP/Marco, Desbloqueio, Título, Carta ou Transferência).</div>
             <div class="inline-controls wrap" style="justify-content:center; margin-top:0.45rem;">
               <button type="button" id="btn-qr-start-cam" class="btn btn-wax btn-sm">📷 Ativar Câmera</button>
               <button type="button" id="btn-qr-stop-cam" class="btn btn-ink btn-sm hidden">⏹️ Parar</button>
@@ -1183,31 +1308,30 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. EXPORTAÇÃO PÚBLICA DO MOTOR QR (LIVRO_ALMA_QR v4.3)
+     7. EXPORTAÇÃO PÚBLICA DO MOTOR QR (LIVRO_ALMA_QR v7.1)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_QR = {
+    VERSION: "7.1.0",
     PROTOCOL_PREFIX,
     PACKET_TYPES,
 
-    // Codificador ISO/IEC 18004 Offline
     encodeQrMatrix,
     renderQrToCanvas,
 
-    // Protocolo LA4
     encodePacket,
     decodePacket,
     registerPacketHandler,
     dispatchPacket,
+    forceLearnRecipeViaQr,
 
-    // Construtores Rápidos (Central QR Unificada v4.3)
     buildAllyCardPacket,
     buildTitlePacket,
     buildTransferPacket,
     buildLootPacket,
     buildXpMilestonePacket,
     buildUnlockPacket,
+    buildFormulaPacket,
 
-    // Modais Prontos
     showQrModal,
     openScannerModal,
     stopCameraStream

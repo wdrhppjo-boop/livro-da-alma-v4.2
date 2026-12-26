@@ -203,6 +203,7 @@
       if (target === "kit_herbalismo" && n.includes("herbal")) return true;
       if (target === "kit_venenos" && (n.includes("veneno") || n.includes("envenen"))) return true;
       if (target === "suprimentos_alquimista" && n.includes("alquim")) return true;
+      if (target === "suprimentos_cervejeiro" && (n.includes("cervejeir") || n.includes("brewer"))) return true;
       if (target === "utensilios_cozinheiro" && (n.includes("cozinheir") || n.includes("utensil"))) return true;
       if (target === "ferramentas_funileiro" && n.includes("funileir")) return true;
       if (target === "ferramentas_ferreiro" && n.includes("ferreir")) return true;
@@ -287,8 +288,8 @@
   function ensureKnownRecipesContainer(profile) {
     const p = getProfile(profile);
     if (!p || !p.character) return null;
-    if (!p.character.knownRecipes || typeof p.character.knownRecipes !== "object") {
-      p.character.knownRecipes = { herbalismo: [], venenos: [], bombas: [], cozinha: [], artifice: [] };
+       if (!p.character.knownRecipes || typeof p.character.knownRecipes !== "object") {
+      p.character.knownRecipes = { herbalismo: [], pocoes: [], venenos: [], bombas: [], cozinha: [], cervejeiro: [], artifice: [] };
     }
     Object.keys(RECIPE_DOMAINS).forEach((k) => {
       if (!Array.isArray(p.character.knownRecipes[k])) p.character.knownRecipes[k] = [];

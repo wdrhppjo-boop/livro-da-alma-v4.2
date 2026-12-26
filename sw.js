@@ -1,10 +1,11 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0.0 — SERVICE WORKER PWA (RELEASE FINAL OFFLINE)
+   LIVRO DA ALMA v7.0.0-b8 — SERVICE WORKER PWA (OFFLINE + LOTE 8 TREVAS/ARKANUM)
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "6.0.0";
-const CACHE_NAME = "livro-da-alma-v6.0.0";
+const SW_VERSION = "7.1.0-b1";
+const CACHE_NAME = "livro-da-alma-v7.1.0-b1";
+
 
 const CORE_ASSETS = [
   "./",
@@ -27,10 +28,28 @@ const CORE_ASSETS = [
   "./js/core/qr-engine.js",
   "./js/core/svg-tree-engine.js",
 
-  /* ==================== CÓDEX BASE & REGRAS ADICIONAIS ==================== */
+  /* ==================== CÓDEX BASE, ITENS MÁGICOS v7.0 & TREVAS/ARKANUM ==================== */
   "./data/codex/regras-maestrias.js",
   "./data/codex/dmg-regras-tesouros.js",
   "./data/codex/dmg-itens-magicos.js",
+  "./data/itens-magicos/registro-itens-magicos.js",
+  "./data/itens-magicos/pocoes-expandidas.js",
+  "./data/itens-magicos/trevas-lote-01.js",
+  "./data/itens-magicos/trevas-lote-02.js",
+  "./data/itens-magicos/trevas-lote-03.js",
+  "./data/itens-magicos/trevas-lote-04.js",
+  "./data/itens-magicos/trevas-lote-05.js",
+  "./data/itens-magicos/trevas-lote-06.js",
+  "./data/itens-magicos/trevas-lote-07.js",
+  "./data/itens-magicos/trevas-lote-08.js",
+  "./data/itens-magicos/trevas-lote-09.js",
+  "./data/itens-magicos/trevas-lote-10.js",
+  "./data/itens-magicos/trevas-lote-11.js",
+  "./data/itens-magicos/trevas-lote-12.js",
+  "./data/itens-magicos/trevas-lote-13.js",
+  "./data/itens-magicos/trevas-lote-14.js",
+  "./data/itens-magicos/trevas-lote-15.js",
+  "./data/itens-magicos/trevas-lote-16.js",
   "./data/codex/itens-mundanos-tesouros.js",
   "./data/codex/phb-regras-economia.js",
   "./data/codex/regras-adicionais.js",
@@ -189,14 +208,17 @@ const CORE_ASSETS = [
   "./data/monstros/nd-30.js",
   "./data/monstros/nd-campanha.js",
 
-  /* ==================== 6 BANCADAS, OFICINA NPC & 150 TÍTULOS ==================== */
+  /* ==================== 9 BANCADAS DO JOGADOR, OFICINA NPC & 150 TÍTULOS ==================== */
   "./data/bancadas/registro-bancadas.js",
   "./data/bancadas/forja-jogador.js",
   "./data/bancadas/herbalismo.js",
   "./data/bancadas/bombas.js",
   "./data/bancadas/venenos.js",
   "./data/bancadas/cozinha.js",
-  "./data/bancadas/artifice-xama.js",
+  "./data/bancadas/alquimia.js",
+  "./data/bancadas/cervejeiro.js",
+  "./data/bancadas/artifice.js",
+  "./data/bancadas/xama.js",
 
   "./data/oficina/registro-oficina.js",
   "./data/oficina/materiais.js",
@@ -212,7 +234,7 @@ const CORE_ASSETS = [
   "./data/titulos/leviata.js",
   "./data/titulos/marut.js",
 
-  /* ==================== UI ==================== */
+  /* ==================== UI & HUB DO MESTRE (7 GERADORES + DUNGEON 2.0) ==================== */
   "./js/ui/shell.js",
   "./js/ui/wizard.js",
   "./js/ui/personagem-status.js",
@@ -228,7 +250,10 @@ const CORE_ASSETS = [
   "./js/ui/bancadas/venenos-ui.js",
   "./js/ui/bancadas/bombas-ui.js",
   "./js/ui/bancadas/cozinha-ui.js",
-  "./js/ui/bancadas/artifice-xama-ui.js",
+  "./js/ui/bancadas/alquimia-ui.js",
+  "./js/ui/bancadas/cervejeiro-ui.js",
+  "./js/ui/bancadas/artifice-ui.js",
+  "./js/ui/bancadas/xama-ui.js",
   "./js/ui/oficina-npc-ui.js",
   "./js/ui/arena-meditacao.js",
   "./js/ui/codex-ui.js",
@@ -239,9 +264,22 @@ const CORE_ASSETS = [
   "./js/ui/mestre/geradores/gen-encontros.js",
   "./js/ui/mestre/geradores/gen-loot.js",
   "./js/ui/mestre/geradores/gen-lojas.js",
+  "./js/ui/mestre/geradores/gen-tavernas.js",
   "./data/mestre/armadilhas-100.js",
+  "./data/mestre/armadilhas/registro-armadilhas.js",
+  "./data/mestre/armadilhas/lote-02-biomas.js",
+  "./data/mestre/armadilhas/lote-03-taticas.js",
+  "./data/mestre/armadilhas/lote-04-complexas.js",
   "./js/ui/mestre/geradores/gen-armadilhas.js",
+  "./data/mestre/puzzles/registro-puzzles.js",
+  "./data/mestre/puzzles/lote-01-enigmas.js",
+  "./data/mestre/puzzles/lote-02-enigmas.js",
+  "./js/ui/mestre/geradores/gen-puzzles.js",
+  "./data/mestre/dungeon/temas-dungeon.js",
+  "./js/ui/mestre/geradores/dungeon-engine.js",
+  "./js/ui/mestre/geradores/dungeon-svg-renderer.js",
   "./js/ui/mestre/geradores/gen-dungeon-svg.js",
+  "./data/mestre/extracao-criaturas.js",
   "./js/ui/mestre/mestre-bestiario.js",
   "./js/ui/mestre/mestre-itens.js"
 ];

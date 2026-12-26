@@ -1,22 +1,26 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — STORE CENTRAL: MIGRAÇÃO SEGURA, AUTO-BACKUPS & NÚCLEO
+   LIVRO DA ALMA v7.1 — STORE CENTRAL (SCHEMA v8 • 65 ORBES DE ESSÊNCIA 12+1)
    Arquivo: js/core/store.js
-   Ajustes da Entrega Extra (Lote 6):
-     - Garantia de ativação padrão de Críticos Brutais (`optCriticosBrutais`) e
-       11 Condições Humanoides (`optCondicoesHumanoides`) tanto em campanhas
-       novas quanto em saves migrados, respeitando desativação manual do Mestre
-     - Fallback defensivo em `isRuleEnabled()` para valores undefined/null
-     - Build sincronizado (`6.0.0-b5`) mantendo 100% de retrocompatibilidade
-       com `localStorage` (`livro_da_alma_v43_state`) e `IndexedDB`
+   Exportações Globais:
+     - window.LIVRO_ALMA_VERSION
+     - window.LIVRO_ALMA_STORE
+   Novidades v7.1:
+     - Bump não destrutivo para `schemaVersion: 8` (`7.1.0-b1`), preservando
+       100% das fichas em `livro_da_alma_v43_state` e `LivroDaAlmaV43DB`
+     - Matriz `ORB_CATEGORIES` atualizada para as 12 categorias + Universal
+     - Migração automática sem perdas (`LEGACY_ORB_CATEGORY_MAP`) em
+       `normalizeOrbsMap()` convertendo orbes antigos (v4–v7.0 → v7.1)
+     - Preserva integralmente os acervos v7.0, Pacotes-Recipiente, Auto-Backups,
+       Críticos Brutais e 11 Condições Humanoides
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "6.0.0";
-  const APP_DISPLAY_VERSION = "v6.0";
-  const APP_BUILD_TAG = "6.0.0";
-  const SCHEMA_VERSION = 6;
+  const APP_VERSION = "7.1.0";
+  const APP_DISPLAY_VERSION = "v7.1";
+  const APP_BUILD_TAG = "7.1.0-b1";
+  const SCHEMA_VERSION = 8;
 
   const VERSION_INFO = Object.freeze({
     version: APP_VERSION,
@@ -41,6 +45,7 @@
   const AUTO_BACKUPS_LS_KEY = "livro_da_alma_v6_autobackups";
   const MAX_AUTO_BACKUPS = 3;
   const MAX_SNAPSHOTS = 25;
+  const MAX_LOOT_HISTORY = 50;
   const LS_QUOTA_ESTIMATE_BYTES = 5 * 1024 * 1024; // Estimativa conservadora de 5 MB
 
   const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
@@ -48,10 +53,82 @@
   const ORB_TIERS = ["comum", "incomum", "raro", "muito_raro", "lendario"];
   const ORB_CATEGORIES = [
     "universal",
-    "espadas", "sutis", "haste", "corporais", "colossais", "distancia",
-    "armaduras_leves", "armaduras_medias", "armaduras_pesadas",
-    "escudos", "focos", "roupas"
+    "orb_marcial",
+    "orb_bastiao",
+    "orb_tecelagem",
+    "orb_face",
+    "orb_joalheria",
+    "orb_arcana",
+    "orb_travessia",
+    "orb_recipientes",
+    "orb_sonora",
+    "orb_artifice",
+    "orb_saber",
+    "orb_dominio"
   ];
+
+  // Mapa canônico de migração sem perdas (Orbes v4–v7.0 → 12+1 categorias v7.1)
+  const LEGACY_ORB_CATEGORY_MAP = {
+    universal: "universal",
+    coringa: "universal",
+    pura: "universal",
+    qualquer: "universal",
+    // Antigas categorias de armas → Essência Marcial
+    espadas: "orb_marcial",
+    sutis: "orb_marcial",
+    haste: "orb_marcial",
+    hastes: "orb_marcial",
+    corporais: "orb_marcial",
+    colossais: "orb_marcial",
+    distancia: "orb_marcial",
+    fogo: "orb_marcial",
+    armas: "orb_marcial",
+    arma: "orb_marcial",
+    outras: "orb_marcial",
+    marcial: "orb_marcial",
+    // Antigas categorias de armaduras & escudos → Essência de Bastião
+    armaduras: "orb_bastiao",
+    armadura: "orb_bastiao",
+    armaduras_leves: "orb_bastiao",
+    armaduras_medias: "orb_bastiao",
+    armaduras_pesadas: "orb_bastiao",
+    armadura_leve: "orb_bastiao",
+    armadura_media: "orb_bastiao",
+    armadura_pesada: "orb_bastiao",
+    leve: "orb_bastiao",
+    media: "orb_bastiao",
+    pesada: "orb_bastiao",
+    escudos: "orb_bastiao",
+    escudo: "orb_bastiao",
+    bastiao: "orb_bastiao",
+    // Antigas categorias de vestes → Essência de Tecelagem
+    roupas: "orb_tecelagem",
+    roupa: "orb_tecelagem",
+    vestes: "orb_tecelagem",
+    veste: "orb_tecelagem",
+    vestimentas: "orb_tecelagem",
+    vestimenta: "orb_tecelagem",
+    clothing: "orb_tecelagem",
+    tecelagem: "orb_tecelagem",
+    // Antigas categorias de focos / joias / utilitários
+    focos: "orb_arcana",
+    foco: "orb_arcana",
+    arcana: "orb_arcana",
+    aneis: "orb_joalheria",
+    anel: "orb_joalheria",
+    amuletos: "orb_joalheria",
+    joias: "orb_joalheria",
+    joalheria: "orb_joalheria",
+    ferramentas: "orb_artifice",
+    artifice: "orb_artifice",
+    instrumentos: "orb_sonora",
+    sonora: "orb_sonora",
+    face: "orb_face",
+    travessia: "orb_travessia",
+    recipientes: "orb_recipientes",
+    saber: "orb_saber",
+    dominio: "orb_dominio"
+  };
 
   /* --------------------------------------------------------------------------
      BANCO CANÔNICO DOS 7 PACOTES DE EQUIPAMENTO (PHB 2024 → RECIPIENTES)
@@ -87,7 +164,7 @@
       capacityKg: 150,
       containerWeightKg: 12.5,
       contents: [
-        { name: "Roupas Finas (Nobreza)",        category: "clothing",   qty: 1, weightKg: 3,    valuePo: 15,   nonStackable: true, desc: "Vestimenta nobre adequada a cortes (encantável com Orbe de Roupas)." },
+        { name: "Roupas Finas (Nobreza)",        category: "clothing",   qty: 1, weightKg: 3,    valuePo: 15,   nonStackable: true, desc: "Vestimenta nobre adequada a cortes (encantável com Essência de Tecelagem)." },
         { name: "Tinta (Frasco)",                category: "quest",      qty: 1, weightKg: 0.05, valuePo: 10,   desc: "Frasco de 30 ml de tinta preta para documentos." },
         { name: "Pena de Escrita",               category: "quest",      qty: 5, weightKg: 0.01, valuePo: 0.02, desc: "Pena aparada para caligrafia." },
         { name: "Lâmpada",                       category: "quest",      qty: 1, weightKg: 0.5,  valuePo: 0.5,  desc: "4,5 m Luz Plena + 9 m Penumbra (6h por óleo)." },
@@ -169,7 +246,7 @@
         { name: "Água Benta (Frasco)",        category: "consumable", qty: 1, weightKg: 0.5, valuePo: 25,  desc: "Arremesso 6 m: 2d8 Radiante em Corruptores e Mortos-Vivos." },
         { name: "Lâmpada",                    category: "quest",      qty: 1, weightKg: 0.5, valuePo: 0.5, desc: "4,5 m Luz Plena + 9 m Penumbra." },
         { name: "Rações de Viagem (1 dia)",   category: "consumable", qty: 7, weightKg: 1,   valuePo: 0.5, desc: "Alimento seco suficiente para 1 dia." },
-        { name: "Vestes Cerimoniais",         category: "clothing",   qty: 1, weightKg: 2,   valuePo: 1,   nonStackable: true, desc: "Vestimenta religiosa (encantável com Orbe de Roupas)." },
+        { name: "Vestes Cerimoniais",         category: "clothing",   qty: 1, weightKg: 2,   valuePo: 1,   nonStackable: true, desc: "Vestimenta religiosa (encantável com Essência de Tecelagem)." },
         { name: "Pederneira (Caixa de Fogo)", category: "quest",      qty: 1, weightKg: 0.5, valuePo: 0.5, desc: "Acende lâmpadas e incensos." }
       ]
     },
@@ -312,7 +389,7 @@
 
   function estimateStringBytes(str) {
     if (!str) return 0;
-    return String(str).length * 2; // UTF-16 (padrão de cota do localStorage nos navegadores)
+    return String(str).length * 2; // UTF-16 (padrão de cota do localStorage)
   }
 
   function rollDie(sides) {
@@ -430,8 +507,24 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. ORBES TIPADOS (5×13) & MOTOR DE PACOTES-RECIPIENTE
+     3. ORBES TIPADOS (5×13 • MIGRAÇÃO AUTOMÁTICA) & PACOTES-RECIPIENTE
      -------------------------------------------------------------------------- */
+  function normalizeOrbCategoryId(rawCat) {
+    if (!rawCat) return "universal";
+    const raw = String(rawCat).trim().toLowerCase();
+    if (ORB_CATEGORIES.includes(raw)) return raw;
+    const clean = norm(raw).replace(/\s+/g, "_");
+    if (ORB_CATEGORIES.includes(clean)) return clean;
+    if (LEGACY_ORB_CATEGORY_MAP[clean]) return LEGACY_ORB_CATEGORY_MAP[clean];
+    if (LEGACY_ORB_CATEGORY_MAP[raw]) return LEGACY_ORB_CATEGORY_MAP[raw];
+    const eco = getEconomy();
+    if (eco && typeof eco.normalizeOrbCategory === "function") {
+      const res = eco.normalizeOrbCategory(rawCat);
+      if (ORB_CATEGORIES.includes(res)) return res;
+    }
+    return "universal";
+  }
+
   function createEmptyOrbTierBucket() {
     const b = {};
     ORB_CATEGORIES.forEach((cat) => { b[cat] = 0; });
@@ -452,8 +545,11 @@
       if (typeof val === "number") {
         out[tier].universal = Math.max(0, Math.floor(val) || 0);
       } else if (val && typeof val === "object") {
-        ORB_CATEGORIES.forEach((cat) => {
-          out[tier][cat] = Math.max(0, Math.floor(Number(val[cat]) || 0));
+        Object.keys(val).forEach((rawCat) => {
+          const qty = Math.max(0, Math.floor(Number(val[rawCat]) || 0));
+          if (qty <= 0) return;
+          const mapped = normalizeOrbCategoryId(rawCat);
+          out[tier][mapped] = (out[tier][mapped] || 0) + qty;
         });
       }
     });
@@ -566,7 +662,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. FÁBRICAS DE ESTADO (v6.0 RETROCOMPATÍVEL)
+     4. FÁBRICAS DE ESTADO (v7.1 RETROCOMPATÍVEL)
      -------------------------------------------------------------------------- */
   function createDefaultContainers() {
     return [
@@ -639,7 +735,8 @@
       monsters: [],
       spells: [],
       items: [],
-      rules: []
+      rules: [],
+      traps: []
     };
   }
 
@@ -660,6 +757,16 @@
     return [];
   }
 
+  function createDefaultCombatTracker() {
+    return {
+      round: 1,
+      turnIdx: 0,
+      active: false,
+      combatants: [],
+      log: []
+    };
+  }
+
   function createDefaultCampaign() {
     return {
       name: "Crônica do Livro da Alma",
@@ -671,6 +778,12 @@
       savedStores: [],
       savedDungeons: [],
       savedEncounters: [],
+      savedNpcs: [],
+      savedSettlements: [],
+      savedTraps: [],
+      savedFactions: [],
+      savedQuests: [],
+      lootHistory: [],
       sessionNotes: [],
       homebrew: createDefaultHomebrew(),
       audioPresets: [],
@@ -680,7 +793,7 @@
       workshopOrders: [],
       craftingOrders: [],
       workshopLog: [],
-      combatTracker: { round: 1, turnIdx: 0, active: false, combatants: [] }
+      combatTracker: createDefaultCombatTracker()
     };
   }
 
@@ -838,7 +951,7 @@
       },
 
       crafting: {
-        knownRecipes: { herbalismo: [], venenos: [], bombas: [], cozinha: [], artifice: [] },
+        knownRecipes: { herbalismo: [], pocoes: [], venenos: [], bombas: [], cozinha: [], cervejeiro: [], artifice: [] },
         log: []
       },
 
@@ -920,7 +1033,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. NORMALIZAÇÃO & MIGRAÇÃO NÃO DESTRUTIVA DE SCHEMA (v4.x / v5.0 → v6.0)
+     5. NORMALIZAÇÃO & MIGRAÇÃO NÃO DESTRUTIVA DE SCHEMA (v4.x–v7.0 → v7.1)
      -------------------------------------------------------------------------- */
   function normalizeProfile(raw) {
     const base = createProfileObject({ id: raw && raw.id, name: raw && raw.character && raw.character.name });
@@ -978,7 +1091,7 @@
 
     if (raw.favorites && typeof raw.favorites === "object") {
       base.favorites = Object.assign(createDefaultFavorites(), raw.favorites);
-      ["monsters", "spells", "items", "rules"].forEach((k) => {
+      ["monsters", "spells", "items", "rules", "traps"].forEach((k) => {
         if (!Array.isArray(base.favorites[k])) base.favorites[k] = [];
       });
     }
@@ -1020,9 +1133,12 @@
     if (raw.crafting) {
       Object.assign(base.crafting, raw.crafting);
       base.crafting.knownRecipes = Object.assign(
-        { herbalismo: [], venenos: [], bombas: [], cozinha: [], artifice: [] },
+        { herbalismo: [], pocoes: [], venenos: [], bombas: [], cozinha: [], cervejeiro: [], artifice: [] },
         raw.crafting.knownRecipes || {}
       );
+      ["herbalismo", "pocoes", "venenos", "bombas", "cozinha", "cervejeiro", "artifice"].forEach((k) => {
+        if (!Array.isArray(base.crafting.knownRecipes[k])) base.crafting.knownRecipes[k] = [];
+      });
       if (!Array.isArray(base.crafting.log)) base.crafting.log = [];
     }
 
@@ -1064,8 +1180,6 @@
       root.campaign.time = Object.assign({ day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" }, raw.campaign.time || {});
       root.campaign.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES, raw.campaign.rules || {});
 
-      // Ativação única de padrão v6.0: garante Críticos Brutais e 11 Condições ATIVOS em saves migrados;
-      // após marcado, respeita integralmente caso o Mestre opte por desativar na aba ⚙️ Mesa.
       if (!raw.campaign.v6DefaultCombatRulesApplied) {
         root.campaign.rules.optCriticosBrutais = true;
         root.campaign.rules.optCondicoesHumanoides = true;
@@ -1073,25 +1187,26 @@
       }
 
       if (!Array.isArray(root.campaign.artisans) || !root.campaign.artisans.length) root.campaign.artisans = createDefaultArtisans();
-      if (!Array.isArray(root.campaign.workshopOrders)) root.campaign.workshopOrders = [];
-      if (!Array.isArray(root.campaign.craftingOrders)) root.campaign.craftingOrders = [];
-      if (!Array.isArray(root.campaign.workshopLog)) root.campaign.workshopLog = [];
-      if (!Array.isArray(root.campaign.partyRoster)) root.campaign.partyRoster = [];
-      if (!Array.isArray(root.campaign.customTitles)) root.campaign.customTitles = [];
-      if (!Array.isArray(root.campaign.customCreatures)) root.campaign.customCreatures = [];
-      if (!Array.isArray(root.campaign.savedStores)) root.campaign.savedStores = [];
-      if (!Array.isArray(root.campaign.savedDungeons)) root.campaign.savedDungeons = [];
-      if (!Array.isArray(root.campaign.savedEncounters)) root.campaign.savedEncounters = [];
-      if (!Array.isArray(root.campaign.sessionNotes)) root.campaign.sessionNotes = [];
-      if (!Array.isArray(root.campaign.audioPresets)) root.campaign.audioPresets = [];
+
+      [
+        "workshopOrders", "craftingOrders", "workshopLog", "partyRoster",
+        "customTitles", "customCreatures", "savedStores", "savedDungeons",
+        "savedEncounters", "savedNpcs", "savedSettlements", "savedTraps",
+        "savedFactions", "savedQuests", "lootHistory", "sessionNotes", "audioPresets"
+      ].forEach((k) => {
+        if (!Array.isArray(root.campaign[k])) root.campaign[k] = [];
+      });
+
       root.campaign.homebrew = Object.assign(createDefaultHomebrew(), root.campaign.homebrew || {});
       ["items", "relics", "spells", "recipes", "titles"].forEach((k) => {
         if (!Array.isArray(root.campaign.homebrew[k])) root.campaign.homebrew[k] = [];
       });
+
       root.campaign.travelState = Object.assign({ terrain: "estrada", pace: "normal", weather: "Limpo" }, root.campaign.travelState || {});
-      if (!root.campaign.combatTracker || typeof root.campaign.combatTracker !== "object") {
-        root.campaign.combatTracker = { round: 1, turnIdx: 0, active: false, combatants: [] };
-      }
+
+      root.campaign.combatTracker = Object.assign(createDefaultCombatTracker(), root.campaign.combatTracker || {});
+      if (!Array.isArray(root.campaign.combatTracker.combatants)) root.campaign.combatTracker.combatants = [];
+      if (!Array.isArray(root.campaign.combatTracker.log)) root.campaign.combatTracker.log = [];
     }
 
     root.profiles = Array.isArray(raw.profiles) ? raw.profiles.map(normalizeProfile) : [];
@@ -1250,6 +1365,7 @@
 
   function getStorageDiagnostics() {
     const st = ensureState();
+    const camp = st.campaign || {};
     let totalLsBytes = 0;
     let mainStateBytes = 0;
     let autoBackupsBytes = 0;
@@ -1284,6 +1400,12 @@
       snapshotCount: Array.isArray(st.snapshots) ? st.snapshots.length : 0,
       autoBackupCount: autoList.length,
       maxAutoBackups: MAX_AUTO_BACKUPS,
+      homebrewItemCount: (camp.homebrew && Array.isArray(camp.homebrew.items)) ? camp.homebrew.items.length : 0,
+      savedEncounterCount: Array.isArray(camp.savedEncounters) ? camp.savedEncounters.length : 0,
+      savedNpcCount: Array.isArray(camp.savedNpcs) ? camp.savedNpcs.length : 0,
+      savedSettlementCount: Array.isArray(camp.savedSettlements) ? camp.savedSettlements.length : 0,
+      savedTrapCount: Array.isArray(camp.savedTraps) ? camp.savedTraps.length : 0,
+      sessionNoteCount: Array.isArray(camp.sessionNotes) ? camp.sessionNotes.length : 0,
       totalLsKeys: totalKeys,
       mainStateBytes,
       autoBackupsBytes,
@@ -1357,7 +1479,6 @@
     return true;
   }
 
-  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
      7. ACESSORES PRINCIPAIS: CAMPANHA, UI PREFS, PERFIS & MODO MESTRE
      -------------------------------------------------------------------------- */
@@ -2529,7 +2650,8 @@
     if (canStack) {
       const existing = p.inventory.items.find((it) =>
         it && it.containerId === containerId && it.name === itemSpec.name &&
-        it.category === itemSpec.category && (it.materialId || "") === (itemSpec.materialId || "") &&
+        it.category === itemSpec.category && (it.subType || "") === (itemSpec.subType || "") &&
+        (it.materialId || "") === (itemSpec.materialId || "") &&
         (it.expiresAtTotalHours || 0) === (itemSpec.expiresAtTotalHours || 0)
       );
       if (existing) {
@@ -2653,15 +2775,15 @@
   }
 
   function adjustOrbs(tier, delta, profile, category) {
+    const cKey = normalizeOrbCategoryId(category || "universal");
     const eco = getEconomy();
     if (eco && typeof eco.adjustOrbs === "function") {
-      return eco.adjustOrbs(tier, delta, profile, `economy:orb:${tier}:${category || "universal"}`, category || "universal");
+      return eco.adjustOrbs(tier, delta, profile, `economy:orb:${tier}:${cKey}`, cKey);
     }
     const p = profile || getActiveProfile();
     if (!p || !p.inventory) return { ok: false };
     p.inventory.orbs = normalizeOrbsMap(p.inventory.orbs);
     const tKey = ORB_TIERS.includes(tier) ? tier : "comum";
-    const cKey = ORB_CATEGORIES.includes(category) ? category : "universal";
     const next = (Number(p.inventory.orbs[tKey][cKey]) || 0) + (parseInt(delta, 10) || 0);
     if (next < 0) return { ok: false, reason: "Orbes insuficientes." };
     p.inventory.orbs[tKey][cKey] = next;
@@ -2788,7 +2910,173 @@
   }
 
   /* --------------------------------------------------------------------------
-     13. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v6.0)
+     13. CRUD DE ACERVOS DO MESTRE, HOMEBREW & RASTREADOR DE COMBATE
+     -------------------------------------------------------------------------- */
+  function invalidateOmnibox() {
+    if (global.LIVRO_ALMA_SEARCH && typeof global.LIVRO_ALMA_SEARCH.invalidateIndex === "function") {
+      global.LIVRO_ALMA_SEARCH.invalidateIndex();
+    }
+  }
+
+  function getCampaignList(collectionKey) {
+    const camp = getCampaign();
+    if (!Array.isArray(camp[collectionKey])) camp[collectionKey] = [];
+    return camp[collectionKey];
+  }
+
+  function upsertCampaignListItem(collectionKey, itemObj, idPrefix) {
+    if (!collectionKey || !itemObj) return null;
+    const list = getCampaignList(collectionKey);
+    const copy = Object.assign({
+      id: itemObj.id || genId(idPrefix || "rec"),
+      savedAt: itemObj.savedAt || nowShortBr(),
+      updatedAt: nowShortBr()
+    }, deepClone(itemObj), { updatedAt: nowShortBr() });
+    const idx = list.findIndex((x) => x && x.id === copy.id);
+    if (idx >= 0) list[idx] = copy;
+    else list.unshift(copy);
+    save(`campaign:${collectionKey}:saved`);
+    emit(`campaign:${collectionKey}-changed`, { item: copy, count: list.length });
+    return copy;
+  }
+
+  function deleteCampaignListItem(collectionKey, itemId) {
+    if (!collectionKey || !itemId) return false;
+    const camp = getCampaign();
+    const list = getCampaignList(collectionKey);
+    const before = list.length;
+    camp[collectionKey] = list.filter((x) => x && x.id !== itemId);
+    if (camp[collectionKey].length === before) return false;
+    save(`campaign:${collectionKey}:deleted`);
+    emit(`campaign:${collectionKey}-changed`, { removedId: itemId, count: camp[collectionKey].length });
+    return true;
+  }
+
+  // Itens Mágicos Homebrew
+  function getHomebrewItems() {
+    const camp = getCampaign();
+    if (!camp.homebrew || typeof camp.homebrew !== "object") camp.homebrew = createDefaultHomebrew();
+    if (!Array.isArray(camp.homebrew.items)) camp.homebrew.items = [];
+    return camp.homebrew.items;
+  }
+  function saveHomebrewItem(itemObj) {
+    if (!itemObj) return null;
+    const list = getHomebrewItems();
+    const copy = Object.assign({
+      id: itemObj.id || genId("hbi"),
+      source: "Homebrew",
+      isHomebrew: true,
+      savedAt: itemObj.savedAt || nowShortBr(),
+      updatedAt: nowShortBr()
+    }, deepClone(itemObj), { isHomebrew: true, updatedAt: nowShortBr() });
+    const idx = list.findIndex((x) => x && x.id === copy.id);
+    if (idx >= 0) list[idx] = copy;
+    else list.unshift(copy);
+    save("homebrew:item-saved");
+    invalidateOmnibox();
+    emit("campaign:homebrew-items-changed", { item: copy, count: list.length });
+    return copy;
+  }
+  function deleteHomebrewItem(itemId) {
+    const camp = getCampaign();
+    const list = getHomebrewItems();
+    const before = list.length;
+    camp.homebrew.items = list.filter((x) => x && x.id !== itemId);
+    if (camp.homebrew.items.length === before) return false;
+    save("homebrew:item-deleted");
+    invalidateOmnibox();
+    emit("campaign:homebrew-items-changed", { removedId: itemId, count: camp.homebrew.items.length });
+    return true;
+  }
+
+  // Encontros, NPCs, Assentamentos/Tavernas, Armadilhas, Facções, Missões & Notas
+  function getSavedEncounters()     { return getCampaignList("savedEncounters"); }
+  function saveEncounter(obj)       { return upsertCampaignListItem("savedEncounters", obj, "enc"); }
+  function deleteEncounter(id)      { return deleteCampaignListItem("savedEncounters", id); }
+
+  function getSavedNpcs()           { return getCampaignList("savedNpcs"); }
+  function saveNpc(obj)             { return upsertCampaignListItem("savedNpcs", obj, "npc"); }
+  function deleteNpc(id)            { return deleteCampaignListItem("savedNpcs", id); }
+
+  function getSavedSettlements()    { return getCampaignList("savedSettlements"); }
+  function saveSettlement(obj)      { return upsertCampaignListItem("savedSettlements", obj, "set"); }
+  function deleteSettlement(id)     { return deleteCampaignListItem("savedSettlements", id); }
+
+  function getSavedTraps()          { return getCampaignList("savedTraps"); }
+  function saveTrap(obj) {
+    const saved = upsertCampaignListItem("savedTraps", obj, "ctrap");
+    invalidateOmnibox();
+    return saved;
+  }
+  function deleteTrap(id) {
+    const ok = deleteCampaignListItem("savedTraps", id);
+    if (ok) invalidateOmnibox();
+    return ok;
+  }
+
+  function getSavedFactions()       { return getCampaignList("savedFactions"); }
+  function saveFaction(obj)         { return upsertCampaignListItem("savedFactions", obj, "fac"); }
+  function deleteFaction(id)        { return deleteCampaignListItem("savedFactions", id); }
+
+  function getSavedQuests()         { return getCampaignList("savedQuests"); }
+  function saveQuest(obj)           { return upsertCampaignListItem("savedQuests", obj, "qst"); }
+  function deleteQuest(id)          { return deleteCampaignListItem("savedQuests", id); }
+
+  function getSessionNotes()        { return getCampaignList("sessionNotes"); }
+  function saveSessionNote(obj)     { return upsertCampaignListItem("sessionNotes", obj, "snote"); }
+  function deleteSessionNote(id)    { return deleteCampaignListItem("sessionNotes", id); }
+
+  // Histórico de Loots da Sessão
+  function getLootHistory() { return getCampaignList("lootHistory"); }
+  function pushLootHistory(entryObj) {
+    if (!entryObj) return null;
+    const list = getLootHistory();
+    const rec = Object.assign({
+      id: genId("lhist"),
+      createdAt: nowShortBr()
+    }, deepClone(entryObj));
+    list.unshift(rec);
+    if (list.length > MAX_LOOT_HISTORY) list.length = MAX_LOOT_HISTORY;
+    save("campaign:loot-history");
+    emit("campaign:lootHistory-changed", { entry: rec, count: list.length });
+    return rec;
+  }
+  function clearLootHistory() {
+    getCampaign().lootHistory = [];
+    save("campaign:loot-history-cleared");
+    emit("campaign:lootHistory-changed", { count: 0 });
+    return true;
+  }
+
+  // Rastreador de Combate Persistente
+  function getCombatTracker() {
+    const camp = getCampaign();
+    if (!camp.combatTracker || typeof camp.combatTracker !== "object") {
+      camp.combatTracker = createDefaultCombatTracker();
+    }
+    if (!Array.isArray(camp.combatTracker.combatants)) camp.combatTracker.combatants = [];
+    if (!Array.isArray(camp.combatTracker.log)) camp.combatTracker.log = [];
+    return camp.combatTracker;
+  }
+  function saveCombatTracker(trackerObj) {
+    const camp = getCampaign();
+    camp.combatTracker = Object.assign(createDefaultCombatTracker(), deepClone(trackerObj || camp.combatTracker));
+    if (!Array.isArray(camp.combatTracker.combatants)) camp.combatTracker.combatants = [];
+    if (!Array.isArray(camp.combatTracker.log)) camp.combatTracker.log = [];
+    save("combat:tracker-saved");
+    emit("combat:tracker-changed", { tracker: camp.combatTracker });
+    return camp.combatTracker;
+  }
+  function resetCombatTracker() {
+    const camp = getCampaign();
+    camp.combatTracker = createDefaultCombatTracker();
+    save("combat:tracker-reset");
+    emit("combat:tracker-changed", { tracker: camp.combatTracker });
+    return camp.combatTracker;
+  }
+
+  /* --------------------------------------------------------------------------
+     14. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v7.1)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_STORE = {
     VERSION_INFO,
@@ -2805,6 +3093,7 @@
     EQUIPMENT_PACKS_DB,
     ORB_TIERS,
     ORB_CATEGORIES,
+    LEGACY_ORB_CATEGORY_MAP,
 
     init,
     save,
@@ -2834,10 +3123,11 @@
     deleteProfile,
     normalizeProfile,
 
-    // Pacotes-Recipiente & Orbes Tipados
+    // Pacotes-Recipiente & Orbes Tipados (12+1)
     resolveEquipmentPack,
     unpackEquipmentPack,
     unpackPendingPackItems,
+    normalizeOrbCategoryId,
     createDefaultOrbs,
     normalizeOrbsMap,
 
@@ -2910,6 +3200,41 @@
     spendMoney,
     adjustOrbs,
     getEncumbranceState,
+
+    // Acervos & Ferramentas do Mestre
+    getCampaignList,
+    upsertCampaignListItem,
+    deleteCampaignListItem,
+    getHomebrewItems,
+    saveHomebrewItem,
+    deleteHomebrewItem,
+    getSavedEncounters,
+    saveEncounter,
+    deleteEncounter,
+    getSavedNpcs,
+    saveNpc,
+    deleteNpc,
+    getSavedSettlements,
+    saveSettlement,
+    deleteSettlement,
+    getSavedTraps,
+    saveTrap,
+    deleteTrap,
+    getSavedFactions,
+    saveFaction,
+    deleteFaction,
+    getSavedQuests,
+    saveQuest,
+    deleteQuest,
+    getSessionNotes,
+    saveSessionNote,
+    deleteSessionNote,
+    getLootHistory,
+    pushLootHistory,
+    clearLootHistory,
+    getCombatTracker,
+    saveCombatTracker,
+    resetCombatTracker,
 
     // Auto-backups pré-importação (anel de 3)
     getAutoBackups,

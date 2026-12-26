@@ -1,34 +1,32 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.3B: GERADOR DE LOJAS PERSISTENTE
+   LIVRO DA ALMA v7.1 — GERADOR DE LOJAS PERSISTENTE (800+ ITENS & 65 ORBES)
    Arquivo: js/ui/mestre/geradores/gen-lojas.js
    Exportação Global: window.LIVRO_ALMA_GEN_LOJAS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
-     - js/ui/mestre/mestre-itens.js (LIVRO_ALMA_MESTRE_ITENS — Compêndio)
-     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — Moedas & Orbes 5×13)
+     - js/ui/mestre/mestre-itens.js (LIVRO_ALMA_MESTRE_ITENS — Compêndio v7.1)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — Moedas & 65 Orbes 12+1)
      - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
-   Novidades v6.0 (Lote 6):
-     - Entrega direta sem cobrança (🎁) além da venda com débito (💰), ambos
-       compatíveis com os 65 Orbes Tipados e baixa automática de estoque
-     - Registro de geração/trocas na Central de Rolagens 5.5e
-     - Botão "📋 Copiar Vitrine" pronto para enviar o estoque no chat do grupo
-     - Glossário Vivo clicável nas descrições dos itens da vitrine
+   Novidades v7.1:
+     - Integração nativa aos 65 Orbes de Essência (12 Categorias + 🌟 Universal)
+     - Migração transparente de orbes em lojas salvas de versões anteriores
+     - QR de Orbes da vitrine preservando `subType: "essence_orb"`
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
   const SHOP_TYPES = [
-    { id: "ferreiro",  icon: "⚒️", name: "Ferreiro & Forja",         defaultCats: ["arma", "material", "ferramenta", "defesa"], namesA: ["A Bigorna", "O Malho", "A Forja", "O Aço"],       namesB: ["Rubro", "do Anão", "Temperado", "da Montanha", "de Cinzas"] },
+    { id: "ferreiro",  icon: "⚒️", name: "Ferreiro & Forja",         defaultCats: ["arma", "material", "ferramenta", "defesa", "orbe"], namesA: ["A Bigorna", "O Malho", "A Forja", "O Aço"],       namesB: ["Rubro", "do Anão", "Temperado", "da Montanha", "de Cinzas"] },
     { id: "armeiro",   icon: "🛡️", name: "Armeiro & Arsenal",        defaultCats: ["arma", "defesa", "bomba", "orbe"],          namesA: ["O Baluarte", "O Escudo", "A Lâmina", "O Quartel"], namesB: ["de Ferro", "da Guarda", "Real", "do Campeão", "Imbatível"] },
     { id: "boticario", icon: "🌿", name: "Boticário & Alquimista",   defaultCats: ["herbalismo", "veneno", "aventura", "orbe"], namesA: ["O Caldeirão", "O Frasco", "A Essência", "O Ramo"], namesB: ["Esmeralda", "da Coruja", "Dourada", "Fumegante", "de Prata"] },
     { id: "arcano",    icon: "🔮", name: "Empório Arcano",           defaultCats: ["magico", "orbe", "roupa", "defesa"],        namesA: ["O Grimório", "A Torre", "O Orbe", "O Véu"],       namesB: ["Estelar", "do Arquimago", "Cintilante", "de Safira", "das Runas"] },
-    { id: "geral",     icon: "🎒", name: "Comerciante Geral",        defaultCats: ["aventura", "roupa", "ferramenta", "herbalismo"], namesA: ["Empório", "Bazar", "Armazém", "Cantina"],   namesB: ["do Viajante", "da Encruzilhada", "do Norte", "dos Mercadores", "do Trevo"] },
+    { id: "geral",     icon: "🎒", name: "Comerciante Geral",        defaultCats: ["aventura", "roupa", "ferramenta", "herbalismo", "cervejeiro"], namesA: ["Empório", "Bazar", "Armazém", "Cantina"],   namesB: ["do Viajante", "da Encruzilhada", "do Norte", "dos Mercadores", "do Trevo"] },
     { id: "joalheiro", icon: "💎", name: "Joalheiro & Antiguidades", defaultCats: ["tesouro", "roupa", "magico", "orbe"],       namesA: ["A Coroa", "O Rubi", "A Filigrana", "O Cofre"],    namesB: ["Imperial", "Lapidado", "de Platina", "da Aurora", "Antigo"] },
     { id: "negro",     icon: "🕶️", name: "Mercado Negro",            defaultCats: ["veneno", "bomba", "magico", "orbe", "tesouro"], namesA: ["O Beco", "A Sombra", "O Corvo", "A Fenda"], namesB: ["Silencioso", "Sem Lei", "do Contrabandista", "da Meia-Noite", "Oculto"] },
-    { id: "taverna",   icon: "🍺", name: "Taverna & Estalagem",      defaultCats: ["aventura", "herbalismo"],                   namesA: ["O Javali", "A Caneca", "O Grifo", "A Estrela"],   namesB: ["Bêbado", "Dourada", "Cansado", "da Estrada", "do Alvorecer"] }
+    { id: "taverna",   icon: "🍺", name: "Taverna & Estalagem",      defaultCats: ["cervejeiro", "aventura", "herbalismo"],     namesA: ["O Javali", "A Caneca", "O Grifo", "A Estrela"],   namesB: ["Bêbado", "Dourada", "Cansado", "da Estrada", "do Alvorecer"] }
   ];
 
   const SHOP_SIZES = [
@@ -41,11 +39,12 @@
     { id: "arma",       icon: "⚔️", label: "Armas" },
     { id: "defesa",     icon: "🛡️", label: "Armaduras/Esc./Focos" },
     { id: "roupa",      icon: "🧥", label: "Roupas & Vestes" },
-    { id: "magico",     icon: "✨", label: "Mágicos DMG" },
-    { id: "orbe",       icon: "🔮", label: "65 Orbes Tipados" },
+    { id: "magico",     icon: "✨", label: "Mágicos (800+)" },
+    { id: "orbe",       icon: "🔮", label: "65 Orbes (12+1)" },
     { id: "ferramenta", icon: "🛠️", label: "Ferram. & Inst." },
     { id: "material",   icon: "💎", label: "Materiais" },
     { id: "herbalismo", icon: "🌿", label: "Herbalismo" },
+    { id: "cervejeiro", icon: "🍺", label: "Bebidas (50) & Desp." },
     { id: "veneno",     icon: "☠️", label: "Venenos" },
     { id: "bomba",      icon: "💣", label: "Bombas/Pólv./Mun." },
     { id: "aventura",   icon: "🎒", label: "Aventura/Pacotes" },
@@ -72,17 +71,18 @@
     shopSize: "cidade",
     pricePreset: "normal",
     pricePct: 100,
-    influenceCats: ["aventura", "roupa", "ferramenta", "herbalismo"],
+    influenceCats: ["aventura", "roupa", "ferramenta", "herbalismo", "cervejeiro"],
     allowMagic: true,
     activeShop: null,
     stockSearch: ""
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, GLOSSÁRIO VIVO, CENTRAL 5.5e & GERAÇÃO DINÂMICA
+     1. ACESSORES, MIGRAÇÃO DE LOJAS SALVAS & GERAÇÃO DINÂMICA
      -------------------------------------------------------------------------- */
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
 
   function enhanceScope(el, hub) {
     if (hub && typeof hub.enhanceScope === "function") {
@@ -117,6 +117,29 @@
     return Math.round(val * 100) / 100;
   }
 
+  function migrateShopStockOrbs(shop) {
+    const econ = getEconomy();
+    if (!shop || !Array.isArray(shop.stock) || !econ || typeof econ.normalizeOrbCategory !== "function") return shop;
+    shop.stock.forEach((it) => {
+      if (!it || !it.orbTier) return;
+      const normalized = econ.normalizeOrbCategory(it.orbCategory || "universal");
+      it.orbCategory = normalized;
+      const tMeta = econ.ORB_META && econ.ORB_META[it.orbTier];
+      const cMeta = econ.ORB_CATEGORIES && econ.ORB_CATEGORIES[normalized];
+      if (tMeta && cMeta) {
+        it.name = `${tMeta.name} — ${cMeta.icon} ${cMeta.label}`;
+        it.subType = `Orbe de Essência • ${cMeta.short}`;
+      }
+      if (it.payload && typeof it.payload === "object") {
+        it.payload.subType = "essence_orb";
+        it.payload.orbTier = it.orbTier;
+        it.payload.orbCategory = normalized;
+        if (tMeta && cMeta) it.payload.name = `${tMeta.name} (${cMeta.label})`;
+      }
+    });
+    return shop;
+  }
+
   function getCatalogPool() {
     const itApi = global.LIVRO_ALMA_MESTRE_ITENS || null;
     if (itApi && typeof itApi.getUniversalCatalog === "function") {
@@ -144,9 +167,28 @@
   }
 
   function buildStockEntryFromCatalogItem(catItem, hub) {
+    const econ = getEconomy();
     const basePo = estimateBasePricePo(catItem, hub);
     const rarOrd = RARITY_ORDER[norm(catItem.rarity)] || 1;
     const qty = rarOrd >= 3 ? 1 : (rarOrd === 2 ? d(2, hub) : d(4, hub) + 1);
+    const orbCat = catItem.orbTier && catItem.orbCategory
+      ? (econ && typeof econ.normalizeOrbCategory === "function" ? econ.normalizeOrbCategory(catItem.orbCategory) : catItem.orbCategory)
+      : (catItem.orbCategory || null);
+
+    const payload = global.LIVRO_ALMA_MESTRE_ITENS && typeof global.LIVRO_ALMA_MESTRE_ITENS.buildInventoryPayload === "function"
+      ? global.LIVRO_ALMA_MESTRE_ITENS.buildInventoryPayload(catItem, false)
+      : {
+          name: catItem.name,
+          category: catItem.invCategory || "quest",
+          subType: catItem.orbTier ? "essence_orb" : undefined,
+          orbTier: catItem.orbTier || undefined,
+          orbCategory: orbCat || undefined,
+          qty: 1,
+          weightKg: catItem.weightKg || 0.5,
+          valuePo: basePo,
+          desc: catItem.desc || ""
+        };
+
     return {
       uid: `sk_${Date.now().toString(36)}_${d(99999, hub).toString(36)}`,
       catalogUid: catItem.uid,
@@ -160,12 +202,10 @@
       weightKg: Number(catItem.weightKg) || 0.5,
       desc: catItem.desc || "",
       orbTier: catItem.orbTier || null,
-      orbCategory: catItem.orbCategory || null,
+      orbCategory: orbCat,
       packId: catItem.packId || null,
       isMagicItem: Boolean(catItem.isMagicItem),
-      payload: global.LIVRO_ALMA_MESTRE_ITENS && typeof global.LIVRO_ALMA_MESTRE_ITENS.buildInventoryPayload === "function"
-        ? global.LIVRO_ALMA_MESTRE_ITENS.buildInventoryPayload(catItem, false)
-        : { name: catItem.name, category: catItem.invCategory || "quest", qty: 1, weightKg: catItem.weightKg || 0.5, valuePo: basePo, desc: catItem.desc || "" }
+      payload
     };
   }
 
@@ -248,14 +288,14 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. VENDA, ENTREGA DIRETA (INCL. ORBES 5×13) & CÓPIA DE VITRINE
+     2. VENDA, ENTREGA DIRETA (INCL. 65 ORBES 12+1) & CÓPIA DE VITRINE
      -------------------------------------------------------------------------- */
   function grantStockItemToHero(shop, itemIdx, prof, hub, rootRender, chargeGold) {
     const it = shop && shop.stock[itemIdx];
     if (!it || it.qty <= 0) return;
     if (!prof) { hub.toast("⚠️ Selecione um personagem ativo no Capítulo 0."); return; }
 
-    const econ = global.LIVRO_ALMA_ECONOMY || null;
+    const econ = getEconomy();
     const sh = global.LIVRO_ALMA_SHELL || null;
     const finalPo = roundPrice(it.basePo * ((Number(shop.pricePct) || 100) / 100));
 
@@ -264,8 +304,9 @@
       if (!paid.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(paid.reason)}`); return; }
     }
 
-    if (it.orbTier && it.orbCategory && econ && typeof econ.adjustOrbs === "function") {
-      econ.adjustOrbs(it.orbTier, 1, prof, chargeGold ? "mestre:shop-orb" : "mestre:shop-gift-orb", it.orbCategory);
+    if (it.orbTier && econ && typeof econ.adjustOrbs === "function") {
+      const cleanCat = econ.normalizeOrbCategory(it.orbCategory || "universal");
+      econ.adjustOrbs(it.orbTier, 1, prof, chargeGold ? "mestre:shop-orb" : "mestre:shop-gift-orb", cleanCat);
     } else {
       const payload = Object.assign({}, it.payload, { qty: 1, valuePo: it.basePo });
       hub.deliverItemToActiveHero(payload, prof);
@@ -311,7 +352,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RENDER PRINCIPAL DO GERADOR DE LOJAS (v6.0)
+     3. RENDER PRINCIPAL DO GERADOR DE LOJAS (v7.1)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
@@ -327,8 +368,8 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🏪 Gerador de Lojas &amp; Inventário Dinâmico</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Puxa itens do Compêndio Universal conforme o Tipo, Tamanho, Preço e as <strong>Categorias de Influência</strong> selecionadas.</div>
+            <h3>🏪 Gerador de Lojas &amp; Inventário Dinâmico v7.1</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Puxa itens do Compêndio Universal (800+ Mágicos &amp; <strong>65 Orbes 12+1</strong>) conforme Tipo, Tamanho, Preço e Categorias de Influência.</div>
           </div>
           <button type="button" id="btn-sh-gen" class="btn btn-gold">🎲 Gerar Nova Loja</button>
         </div>
@@ -433,7 +474,6 @@
         </div>`}
     `;
 
-    // Eventos de configuração
     container.querySelector("#sh-type").onchange = (e) => {
       ui.shopType = e.target.value;
       const meta = SHOP_TYPES.find((t) => t.id === ui.shopType);
@@ -482,7 +522,7 @@
       b.onclick = () => {
         const found = savedStores.find((s) => s.id === b.dataset.shLoad);
         if (found) {
-          ui.activeShop = JSON.parse(JSON.stringify(found));
+          ui.activeShop = migrateShopStockOrbs(JSON.parse(JSON.stringify(found)));
           ui.pricePct = ui.activeShop.pricePct || 100;
           hub.playSfx("page");
           rootRender();
@@ -571,6 +611,7 @@
   }
 
   const API = {
+    VERSION: "7.1.0",
     SHOP_TYPES,
     SHOP_SIZES,
     generateNewShop,

@@ -63,11 +63,17 @@
       forgesFamily: null, utilizeCD: 15, attr: "DES", spriteType: "needle",
       desc: "Gazuas, espelho pequeno e pinças para abrir fechaduras (CD 15) e desarmar armadilhas mecânicas."
     },
-    {
+        {
       id: "suprimentos_alquimista", name: "Kit de Alquimista", enName: "Alchemist's Supplies",
       costPo: 50, weightKg: 4, category: "Artesão", allowedMaterialFamilies: ["Metal"],
       forgesFamily: null, utilizeCD: 15, attr: "INT", spriteType: "focus_orb",
-      desc: "Habilita a Bancada de Bombas & Alquimia (18 Bombas e Bombinhas), identificação de substâncias e ácidos."
+      desc: "Habilita as Bancadas de Alquimia (Elixires, Resistências & Óleos) e Bombas (18 Bombas e Bombinhas)."
+    },
+    {
+      id: "suprimentos_cervejeiro", name: "Suprimentos de Cervejeiro", enName: "Brewer's Supplies",
+      costPo: 20, weightKg: 4.5, category: "Artesão", allowedMaterialFamilies: ["Metal"],
+      forgesFamily: null, utilizeCD: 15, attr: "SAB", spriteType: "focus_orb",
+      desc: "Habilita a Bancada de Cervejeiro (50 bebidas alcoólicas em lote, maturação pelo Relógio e análise de pureza de líquidos)."
     },
     {
       id: "utensilios_cozinheiro", name: "Utensílios de Cozinheiro", enName: "Cook's Utensils",

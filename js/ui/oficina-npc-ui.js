@@ -1,10 +1,10 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.7A: OFICINA NPC UNIFICADA AO RELÓGIO
+   LIVRO DA ALMA v7.1 — OFICINA NPC UNIFICADA AOS 65 ORBES DE ESSÊNCIA (12+1)
    Arquivo: js/ui/oficina-npc-ui.js
    Exportação Global: window.LIVRO_ALMA_OFICINA_UI (+ alias GRIMORIO_OFICINA)
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes 12+1)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/core/dice-engine.js (LIVRO_ALMA_DICE)
@@ -13,6 +13,7 @@
      - js/core/audio-ambiente.js (LIVRO_ALMA_AUDIO / GRIMORIO_VISUAL_AUDIO)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
+     - data/itens-magicos/registro-itens-magicos.js (LIVRO_ALMA_REGISTRO_ITENS_MAGICOS)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
      - data/oficina/registro-oficina.js (LIVRO_ALMA_OFICINA_DATA)
@@ -20,11 +21,12 @@
      - data/oficina/modificacoes.js (GRIMORIO_MODS)
      - data/oficina/artesaos-npc.js (GRIMORIO_NPCS_MONSTROS)
      - data/oficina/focos-municoes.js (GRIMORIO_FOCOS_MUNICOES)
-   Novidades v6.0 (Item 33):
-     - Fila de Encomendas unificada com `store.getWorkshopOrders()` / `time-engine.js`
-       com botão "✓ Retirar" direto na Oficina e atalho "+8h" de trabalho
-     - Registro de rolagens de Obra-Prima e rendimento de munições na Central 5.5e
-     - Glossário Vivo clicável no painel de serviços (Materiais, Modif. & Encantar)
+   Novidades v7.1:
+     - Suporte completo às 12 Categorias de Orbes + 🌟 Universal (65 Orbes)
+     - Seletor de alvo aceita qualquer item permanente (Tapetes, Vassouras,
+       Joias, Máscaras, Instrumentos, Espelhos, Recipientes, Estatuetas, etc.)
+     - Bloqueio rigoroso contra encantamento de Consumíveis e Artefatos
+     - Seletor de receitas do catálogo (800+ itens permanentes) na aba ✨ Encantar
    ============================================================================ */
 
 (function (global) {
@@ -57,6 +59,8 @@
     modBayonetId: "adaga",
 
     selectedEnchantId: "comum",
+    enchantCatalogSearch: "",
+    selectedEnchantRecipeId: "",
     enchantName: "",
     enchantDesc: "",
 
@@ -93,11 +97,20 @@
     "Garra", "Lentidão", "Raspar", "Sangramento", "Trespassar"
   ];
 
+  const ENCHANT_TIER_TO_RARITY = {
+    comum: "Comum",
+    incomum: "Incomum",
+    raro: "Raro",
+    muito_raro: "Muito Raro",
+    lendario: "Lendário"
+  };
+
   /* --------------------------------------------------------------------------
      1. ACESSORES SEGUROS & UTILITÁRIOS INTERNOS
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getMagicReg() { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || null; }
   function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
@@ -227,18 +240,37 @@
     return { ok: false };
   }
 
-  function resolveOrbCat(invItem, def) {
+  function checkTargetEnchantable(invItem, def) {
     const econ = getEconomy();
-    if (econ && typeof econ.resolveOrbCategoryForItem === "function") {
-      return econ.resolveOrbCategoryForItem(invItem, def);
+    if (econ && typeof econ.checkItemEnchantable === "function") {
+      return econ.checkItemEnchantable(invItem, def);
     }
-    return "universal";
+    const reg = getMagicReg();
+    if (reg && typeof reg.resolveEssenceOrbCategory === "function") {
+      const res = reg.resolveEssenceOrbCategory(Object.assign({}, def || {}, invItem || {}));
+      return {
+        ok: Boolean(res && res.eligible),
+        eligible: Boolean(res && res.eligible),
+        reason: res ? res.reason : "invalid",
+        categoryId: res && res.eligible ? res.categoryId : null,
+        category: res && res.eligible ? res.category : null,
+        message: (res && res.message) || ""
+      };
+    }
+    return { ok: true, eligible: true, reason: "ok", categoryId: "orb_artifice", category: getOrbCatMeta("orb_artifice"), message: "" };
+  }
+
+  function resolveOrbCat(invItem, def) {
+    const chk = checkTargetEnchantable(invItem, def);
+    return chk && chk.ok ? chk.categoryId : null;
   }
 
   function getOrbCatMeta(catId) {
     const econ = getEconomy();
-    if (econ && econ.ORB_CATEGORIES && econ.ORB_CATEGORIES[catId]) return econ.ORB_CATEGORIES[catId];
-    return { id: catId || "universal", label: catId || "Universal", short: catId || "Universal", icon: "🔮" };
+    if (catId && econ && econ.ORB_CATEGORIES && econ.ORB_CATEGORIES[catId]) return econ.ORB_CATEGORIES[catId];
+    const reg = getMagicReg();
+    if (catId && reg && reg.ESSENCE_ORB_CATEGORIES && reg.ESSENCE_ORB_CATEGORIES[catId]) return reg.ESSENCE_ORB_CATEGORIES[catId];
+    return { id: catId || "universal", label: catId ? String(catId) : "Inelegível", short: catId ? String(catId) : "Inelegível", icon: "🔮", requiresMetalTier: false, desc: "" };
   }
 
   /* --------------------------------------------------------------------------
@@ -288,7 +320,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. DESCOBERTA PROGRESSIVA & RESOLUÇÃO DE EQUIPAMENTO ALVO (INCLUI ROUPAS!)
+     3. DESCOBERTA PROGRESSIVA & RESOLUÇÃO DE TODOS OS ITENS PERMANENTES
      -------------------------------------------------------------------------- */
   function getDiscoveryState(prof) {
     const prereq = getPrereq();
@@ -317,15 +349,23 @@
     return discovered.length ? discovered : enabledOnly.slice(0, 2);
   }
 
+  /**
+   * Lista TODOS os itens permanentes do Inventário elegíveis para trabalho ou
+   * encantamento na Oficina NPC (Armas, Armaduras, Escudos, Focos, Roupas,
+   * Ferramentas, Instrumentos, Tapetes, Vassouras, Joias, Espelhos, Recipientes, etc.).
+   * Exclui automaticamente consumíveis, munições, pólvoras, ramos e matérias brutas.
+   */
   function getWorkableInventoryItems(prof) {
     if (!prof || !prof.inventory || !Array.isArray(prof.inventory.items)) return [];
     const econ = getEconomy();
     return prof.inventory.items.filter((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return false;
-      if (it.weaponId || it.armorId || it.shieldId || it.focusId) return true;
-      if (["weapon", "armor", "shield", "focus", "clothing"].includes(it.category)) return true;
-      if (econ && typeof econ.isClothingItem === "function" && econ.isClothingItem(it)) return true;
-      return false;
+      if (econ && typeof econ.isConsumableItem === "function" && econ.isConsumableItem(it)) return false;
+      if (it.category === "material" || it.category === "consumable" || it.category === "ammo" || it.category === "bomb") return false;
+      if (it.subType && ["raw_material", "essence_orb", "herb", "poison_ingredient", "poison_dose", "oil", "powder", "alcoholic_drink"].includes(it.subType)) {
+        return false;
+      }
+      return true;
     });
   }
 
@@ -345,15 +385,22 @@
     const kind = isCloth ? "clothing"
       : (invItem.armorId || invItem.category === "armor" ? "armor"
         : (invItem.shieldId || invItem.category === "shield" ? "shield"
-          : (invItem.focusId || invItem.category === "focus" ? "focus" : "weapon")));
+          : (invItem.focusId || invItem.category === "focus" ? "focus"
+            : (invItem.weaponId || invItem.category === "weapon" ? "weapon" : "wonder"))));
+
     return {
       id: refId || invItem.id,
       name: invItem.name,
       itemKind: kind,
-      group: kind === "clothing" ? "Roupas" : (kind === "armor" ? "Armaduras" : (kind === "shield" ? "Escudos" : (kind === "focus" ? "Focos" : "Outras"))),
+      itemType: invItem.itemType || (kind === "wonder" ? "Item Maravilhoso" : ""),
+      group: kind === "clothing" ? "Roupas"
+        : (kind === "armor" ? "Armaduras"
+          : (kind === "shield" ? "Escudos"
+            : (kind === "focus" ? "Focos"
+              : (kind === "weapon" ? "Outras" : "Itens Permanentes")))),
       costPo: Number(invItem.valuePo) || 10,
       weightKg: Number(invItem.weightKg) || 1,
-      defaultMaterial: (Array.isArray(invItem.materials) && invItem.materials[0]) || invItem.materialId || (kind === "clothing" ? "tecido" : "ferro"),
+      defaultMaterial: (Array.isArray(invItem.materials) && invItem.materials[0]) || invItem.materialId || (kind === "clothing" || kind === "wonder" ? "tecido" : "ferro"),
       armorCategory: invItem.armorCategory || "",
       properties: [],
       baseMastery: ""
@@ -367,6 +414,7 @@
     if (item.group === "Escudos") return "shield";
     if (item.group === "Armaduras") return "armor";
     if (item.group === "Focos") return "focus";
+    if (item.group === "Itens Permanentes") return "wonder";
     return "weapon";
   }
 
@@ -376,6 +424,7 @@
     if (k === "shield") return "Escudo";
     if (k === "armor") return "Armadura";
     if (k === "focus") return "Foco de Conjuração";
+    if (k === "wonder") return "Item Permanente";
     return "Arma";
   }
 
@@ -470,8 +519,12 @@
 
   function checkMaterialAllowedOnActiveItem(item, mat) {
     if (!item || !mat) return { ok: false, reason: "Equipamento ou material inválido." };
-    if (getItemKind(item) === "clothing") {
-      return { ok: false, reason: "Roupas e Vestes (Robes, Capas, Mantos) não são reforjadas em metal/pedra — use a aba ✨ Encantar com Orbe de Roupas!" };
+    const k = getItemKind(item);
+    if (k === "clothing" || k === "wonder") {
+      return {
+        ok: false,
+        reason: `${getItemKindLabel(item)} não é reforjado em liga de metal/pedra nesta aba — use a aba ✨ Encantar com o Orbe da Essência correspondente (ou 🛠️ Ferramentas/Inst. para forjar kits e instrumentos).`
+      };
     }
     const focApi = getFocAmmo();
     if (focApi && typeof focApi.checkMaterialAllowedForItem === "function") return focApi.checkMaterialAllowedForItem(item, mat);
@@ -501,7 +554,8 @@
   function getCurrentWeaponValuePo(item, rec, heroLvl) {
     const matApi = getMats();
     const matIds = Array.isArray(rec && rec.materials) && rec.materials.length ? rec.materials : [(item && item.defaultMaterial) || "ferro"];
-    const joined = matApi
+    const kind = getItemKind(item);
+    const joined = (matApi && kind !== "clothing" && kind !== "wonder")
       ? matApi.resolveJoinedMaterials(matIds, {
           heroLevel: heroLvl || 1, isMasterwork: Boolean(rec && rec.isMasterwork), isHaste: Boolean(rec && rec.isHaste),
           hasLightProp: isLightCraftItem(item), hasHeavyProp: isHeavyCraftItem(item)
@@ -517,9 +571,11 @@
     if (alreadyHas && mod.id !== "compartimento_secreto") return { ok: false, reason: "Modificação já aplicada." };
 
     const kind = getItemKind(item);
-    if (kind === "clothing") {
-      if (mod.id === "compartimento_secreto" || mod.id === "estrutura_ocultavel") return { ok: true, reason: "" };
-      return { ok: false, reason: "Roupas e Vestes aceitam apenas Compartimento Secreto / Estrutura Ocultável (ou Encantamento com Orbe de Roupas)." };
+    if (kind === "clothing" || kind === "wonder") {
+      if (mod.id === "compartimento_secreto" || mod.id === "estrutura_ocultavel" || mod.id === "estrutura_leve") {
+        return { ok: true, reason: "" };
+      }
+      return { ok: false, reason: `${getItemKindLabel(item)} aceita apenas Estrutura Leve, Ocultável ou Compartimento Secreto (ou Encantamento na aba ✨ Encantar).` };
     }
     if (kind === "focus") {
       const focApi = getFocAmmo();
@@ -561,10 +617,14 @@
     const econ = getEconomy();
     if (ui.activeService === "srv-encantar") {
       const ctx = prof ? getTargetContext(prof) : { invItem: null, def: null };
-      const reqCat = resolveOrbCat(ctx.invItem, ctx.def);
-      const catMeta = getOrbCatMeta(reqCat);
+      const chk = checkTargetEnchantable(ctx.invItem, ctx.def);
+      if (!chk.ok || !chk.categoryId) {
+        lbl.textContent = "🚫 Item inelegível para Orbe de Essência (consumíveis e artefatos bloqueados)";
+        return;
+      }
+      const catMeta = getOrbCatMeta(chk.categoryId);
       const info = econ && typeof econ.getUsableOrbInfo === "function"
-        ? econ.getUsableOrbInfo(ui.selectedEnchantId, reqCat, prof)
+        ? econ.getUsableOrbInfo(ui.selectedEnchantId, chk.categoryId, prof)
         : { exact: 0, universal: 0, totalUsable: 0 };
       lbl.textContent = `🔮 Consumir Orbe ${catMeta.icon} ${catMeta.short} (1× base • disp.: ${info.exact} exato + ${info.universal} Univ.)`;
     } else if (ui.activeService === "srv-forjar") {
@@ -582,7 +642,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. ORÇAMENTO EXATO (COM TRAVA ESTRITA DE SUBTIPO DE ORBE NA ABA ENCANTAR)
+     4. ORÇAMENTO EXATO (COM TRAVA DE 12+1 ORBES E ANTI-CONSUMÍVEIS/ARTEFATOS)
      -------------------------------------------------------------------------- */
   function computeCurrentOrder(profOverride) {
     const prof = getActiveProfile(profOverride);
@@ -597,6 +657,7 @@
     const origApi = getOrigApi();
     const inv = getInvApi();
     const econ = getEconomy();
+    const reg = getMagicReg();
     const disc = getDiscoveryState(prof);
 
     const supplied = Boolean(global.document.getElementById("chk-player-supplied")?.checked);
@@ -618,12 +679,13 @@
     const craftTable = rulesApi.CRAFT_TIME_TABLE || { D: 24, C: 24, B: 48, A: 96, S: 192 };
     const needsTarget = ui.activeService === "srv-forjar" || ui.activeService === "srv-modificar" || ui.activeService === "srv-encantar" || (ui.activeService === "srv-municao" && ui.shopCategory === "repair");
     if (needsTarget && (!item || !rec)) {
-      baseResult.reason = "Adicione pelo menos 1 Arma, Armadura, Escudo, Foco ou Roupa/Veste no Inventário.";
+      baseResult.reason = "Adicione pelo menos 1 equipamento ou item permanente (Arma, Armadura, Escudo, Foco, Veste, Tapete, Joia, etc.) no Inventário.";
       return baseResult;
     }
 
+    const kind = getItemKind(item);
     const currentMatIds = rec && Array.isArray(rec.materials) && rec.materials.length ? rec.materials : [(item && item.defaultMaterial) || "ferro"];
-    const joinedNow = (matApi && item && getItemKind(item) !== "clothing")
+    const joinedNow = (matApi && item && kind !== "clothing" && kind !== "wonder")
       ? matApi.resolveJoinedMaterials(currentMatIds, {
           heroLevel: heroLvl, isMasterwork: Boolean(rec && rec.isMasterwork), isHaste: Boolean(rec && rec.isHaste),
           hasLightProp: isLightCraftItem(item), hasHeavyProp: isHeavyCraftItem(item)
@@ -715,6 +777,13 @@
         baseResult.reason = "Rituais de Encantamento desabrocham no Nível 3+, ao obter um Orbe ou via Mestre.";
         return baseResult;
       }
+
+      const enchCheck = checkTargetEnchantable(ctx.invItem, item);
+      if (!enchCheck.ok || !enchCheck.categoryId) {
+        baseResult.reason = enchCheck.message || "Este item não pode ser encantado com Orbes de Essência.";
+        return baseResult;
+      }
+
       const encList = rulesApi.ENCHANTMENT_RULES || [];
       const enc = encList.find((e) => e.id === ui.selectedEnchantId);
       if (!enc) { baseResult.reason = "Selecione uma raridade de encantamento."; return baseResult; }
@@ -722,22 +791,31 @@
       const npcCheck = npcApi.canNpcEnchant(npc, enc.id);
       if (!npcCheck.ok) { baseResult.reason = npcCheck.reason; return baseResult; }
 
-      const isCloth = getItemKind(item) === "clothing";
-      if (!isCloth && Array.isArray(enc.reqMaterial) && enc.reqMaterial.length > 0) {
+      const reqOrbCat = enchCheck.categoryId;
+      const catMeta = getOrbCatMeta(reqOrbCat);
+      const needsMetalTier = Boolean(catMeta.requiresMetalTier);
+
+      if (needsMetalTier && Array.isArray(enc.reqMaterial) && enc.reqMaterial.length > 0) {
         if (!currentMatIds.some((mid) => enc.reqMaterial.includes(mid))) {
-          baseResult.reason = `Encantamento ${enc.name} exige que o equipamento contenha: ${enc.reqLabel}.`;
+          baseResult.reason = `Encantamento ${enc.name} em ${catMeta.label} exige que o equipamento contenha: ${enc.reqLabel}.`;
           return baseResult;
         }
       }
 
-      const reqOrbCat = resolveOrbCat(ctx.invItem, item);
-      const catMeta = getOrbCatMeta(reqOrbCat);
+      const selectedRecipe = ui.selectedEnchantRecipeId && reg && typeof reg.getById === "function"
+        ? reg.getById(ui.selectedEnchantRecipeId)
+        : null;
+      if (selectedRecipe && (selectedRecipe.isConsumable || selectedRecipe.rarity === "Artefato")) {
+        baseResult.reason = "Receitas consumíveis ou Artefatos não podem ser encantados com Orbes de Essência.";
+        return baseResult;
+      }
+
       const orbInfo = econ && typeof econ.getUsableOrbInfo === "function"
         ? econ.getUsableOrbInfo(enc.id, reqOrbCat, prof)
         : { exact: 0, universal: 0, totalUsable: 0, canUse: false };
 
       if (supplied && !orbInfo.canUse) {
-        baseResult.reason = `Orbe incompatível ou ausente: "${rec.customName || item.name}" exige 1× Orbe ${enc.name} de ${catMeta.label} (ou 🌟 Universal). Orbes de outras categorias não podem ser usados!`;
+        baseResult.reason = `Orbe incompatível ou ausente: "${rec.customName || item.name}" exige 1× Orbe ${enc.name} de ${catMeta.icon} ${catMeta.label} (ou 🌟 Universal).`;
         return baseResult;
       }
 
@@ -751,22 +829,27 @@
 
       const lines = [
         { label: `Custo Base (${enc.name})`, val: fmtPo(enc.costPo) },
-        { label: "Subtipo de Orbe Exigido", val: `${catMeta.icon} ${catMeta.label} (ou 🌟 Universal)` },
-        { label: "Material base", val: isCloth ? "Tecido / Veste (dispensa liga metálica)" : enc.reqLabel },
+        { label: "Essência Exigida", val: `${catMeta.icon} ${catMeta.label} (ou 🌟 Universal)` },
+        { label: "Requisito de Liga", val: needsMetalTier ? enc.reqLabel : "Dispensa liga metálica (não é arma/armadura)" },
         supplied ? { label: orbSourceLabel, val: "1× (sem multiplicador)" } : { label: "💰 Somente Moedas", val: `×${multGold}` }
       ];
       q.extraLines.forEach((l) => lines.push(l));
 
+      const finalEncName = (ui.enchantName || "").trim() || (selectedRecipe && selectedRecipe.name) || `Encantamento ${enc.name}`;
+      const finalEncDesc = (ui.enchantDesc || "").trim() || (selectedRecipe && selectedRecipe.effect) || `Propriedade mágica (${enc.name} • ${catMeta.label}) selada por ${npc.name}.`;
+
       return Object.assign({}, baseResult, {
-        valid: true, reason: "", title: `Ritual de Encantamento (${enc.name} • ${catMeta.short})`,
+        valid: true, reason: "", title: `Encantar: ${finalEncName} (${enc.name} • ${catMeta.short})`,
         formulaLines: lines, baseCostPo: q.baseCostPo, feePo: q.artisanFeePo, helperFeePo: q.helperFeePo, courierFeePo: q.courierFeePo,
         totalCostPo: q.totalCostPo, hours: q.hours, days: q.days, canAfford: canPlayerAfford(q.totalCostPo, prof),
         payload: {
-          type: "enchantment", enc,
+          type: "enchantment",
+          enc,
           consumeOrbId: supplied ? enc.id : null,
           consumeOrbCategory: supplied ? reqOrbCat : null,
-          name: (ui.enchantName || "").trim() || `Encantamento ${enc.name}`,
-          desc: (ui.enchantDesc || "").trim() || `Propriedade mágica (${enc.name} • ${catMeta.label}) selada por ${npc.name}.`
+          recipe: selectedRecipe || null,
+          name: finalEncName,
+          desc: finalEncDesc
         }
       });
     }
@@ -919,9 +1002,8 @@
     return baseResult;
   }
 
-  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     5. EXECUÇÃO DA ENCOMENDA (ORBE TIPADO, ROLAGENS AUDITADAS & FILA UNIFICADA)
+     5. EXECUÇÃO DA ENCOMENDA (ORBE 12+1, RECEITA DO CATÁLOGO & FILA UNIFICADA)
      -------------------------------------------------------------------------- */
   function executeOrder() {
     const order = computeCurrentOrder();
@@ -1022,11 +1104,39 @@
       syncItemFromRelicState(invItem, rec);
     } else if (p.type === "enchantment") {
       if (!Array.isArray(rec.enchantments)) rec.enchantments = [];
-      rec.enchantments.push({ id: "enc_" + Date.now(), rarityId: p.enc.id, rarityName: p.enc.name, name: p.name, desc: p.desc, artisan: npc.name });
-      if (getItemKind(itemDef) === "clothing" && p.name) {
+      rec.enchantments.push({
+        id: "enc_" + Date.now(),
+        rarityId: p.enc.id,
+        rarityName: p.enc.name,
+        magicItemId: p.recipe ? p.recipe.id : null,
+        name: p.name,
+        desc: p.desc,
+        artisan: npc.name
+      });
+      invItem.isMagic = true;
+      invItem.rarity = ENCHANT_TIER_TO_RARITY[p.enc.id] || p.enc.name;
+      if (p.recipe) {
+        invItem.magicItemId = p.recipe.id;
+        if (p.recipe.attunement) invItem.requiresAttunement = true;
+        if (Number(p.recipe.magicBonus) > (Number(invItem.magicBonus) || 0)) {
+          invItem.magicBonus = Number(p.recipe.magicBonus);
+        }
+        if (Number(p.recipe.valuePo) > (Number(invItem.valuePo) || 0)) {
+          invItem.valuePo = Number(p.recipe.valuePo);
+        }
+        if (!rec.customName || rec.customName === invItem.name) {
+          rec.customName = p.name;
+          invItem.name = p.name;
+        }
+      }
+      const kItem = getItemKind(itemDef);
+      if (kItem === "clothing" || kItem === "wonder" || p.recipe) {
         invItem.desc = `${invItem.desc ? `${invItem.desc} | ` : ""}✨ ${p.name}: ${p.desc}`;
       }
       syncItemFromRelicState(invItem, rec);
+      ui.selectedEnchantRecipeId = "";
+      ui.enchantName = "";
+      ui.enchantDesc = "";
       sfxToPlay = "unlock";
     } else if (p.type === "repair") {
       rec.durabilityPenalty = 0;
@@ -1292,7 +1402,6 @@
     const camp = getCampaign();
     const prof = getActiveProfile(profOverride);
 
-    // Migração suave de eventuais pedidos antigos em `camp.craftingOrders` para `camp.workshopOrders`
     if (Array.isArray(camp.craftingOrders) && camp.craftingOrders.length) {
       camp.craftingOrders.forEach((old) => {
         if (!old) return;
@@ -1382,7 +1491,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. RENDERIZAÇÃO: COLUNA DIREITA (ALVO, 5 SERVIÇOS & RESUMO DO PEDIDO)
+     7. RENDERIZAÇÃO: COLUNA DIREITA (ALVO, 5 SERVIÇOS & CATÁLOGO DE ENCANTAR)
      -------------------------------------------------------------------------- */
   function renderTargetSelector(prof, ctx) {
     const sel = global.document.getElementById("oficina-target-item-sel");
@@ -1390,23 +1499,35 @@
 
     if (sel) {
       if (!ctx.items.length) {
-        sel.innerHTML = `<option value="">— Nenhum equipamento no Inventário —</option>`;
+        sel.innerHTML = `<option value="">— Nenhum item permanente no Inventário —</option>`;
         sel.disabled = true;
       } else {
         sel.disabled = false;
         sel.innerHTML = ctx.items.map((it) => {
           const def = resolveCatalogDef(it);
-          const glyph = getItemKind(def) === "clothing" ? "🧥 " : (it.equipped ? "⚔️ " : "");
-          return `<option value="${esc(it.id)}" ${ctx.invItem && it.id === ctx.invItem.id ? "selected" : ""}>${glyph}${esc(it.name)}</option>`;
+          const catId = resolveOrbCat(it, def);
+          const meta = catId ? getOrbCatMeta(catId) : { icon: "🚫" };
+          const eqTag = it.equipped ? " [Eq.]" : "";
+          return `<option value="${esc(it.id)}" ${ctx.invItem && it.id === ctx.invItem.id ? "selected" : ""}>${meta.icon} ${esc(it.name)}${eqTag}</option>`;
         }).join("");
-        sel.onchange = () => { ui.selectedItemId = sel.value; playSfx("click"); render(prof); };
+        sel.onchange = () => {
+          ui.selectedItemId = sel.value;
+          ui.selectedEnchantRecipeId = "";
+          playSfx("click");
+          render(prof);
+        };
       }
     }
 
     if (badge) {
       if (ctx.def && ctx.state) {
-        const orbCat = getOrbCatMeta(resolveOrbCat(ctx.invItem, ctx.def));
-        badge.textContent = `${ctx.state.customName || ctx.def.name} • ${orbCat.icon} ${orbCat.short}`;
+        const chk = checkTargetEnchantable(ctx.invItem, ctx.def);
+        if (chk.ok && chk.categoryId) {
+          const orbCat = getOrbCatMeta(chk.categoryId);
+          badge.textContent = `${ctx.state.customName || ctx.def.name} • ${orbCat.icon} ${orbCat.short}`;
+        } else {
+          badge.textContent = `${ctx.state.customName || ctx.def.name} • 🚫 Sem Orbe`;
+        }
       } else {
         badge.textContent = "Sem equipamento selecionado";
       }
@@ -1431,6 +1552,7 @@
     const origApi = getOrigApi();
     const inv = getInvApi();
     const econ = getEconomy();
+    const reg = getMagicReg();
     const disc = getDiscoveryState(prof);
     const gm = isGmUnlocked();
 
@@ -1449,11 +1571,22 @@
 
     if (ui.activeService === "srv-forjar") {
       if (!item || !rec) { panel.innerHTML = `<div class="lock-notice">Adicione um equipamento no Inventário para forjar materiais.</div>`; return; }
-      if (kind === "clothing") {
-        panel.innerHTML = `<div class="feature-card" style="border-left-color:var(--arcane);"><strong>🧥 Roupas &amp; Vestes (${esc(item.name)})</strong><p style="font-size:0.8rem;">Robes, Capas e Mantos são encantados na aba <strong>✨ Encantar</strong> usando <strong>🧥 Orbe de Roupas</strong> (ou 🌟 Universal).</p></div>`;
+      if (kind === "clothing" || kind === "wonder") {
+        const orbCat = getOrbCatMeta(resolveOrbCat(ctx.invItem, item));
+        panel.innerHTML = `
+          <div class="feature-card" style="border-left-color:var(--arcane);">
+            <strong>${orbCat.icon} ${esc(getItemKindLabel(item))} (${esc(item.name)})</strong>
+            <p style="font-size:0.8rem; margin:0.25rem 0 0.45rem;">
+              Este item não é reforjado em liga metálica/pedra — ele é encantado na aba <strong>✨ Encantar</strong> usando <strong>${orbCat.icon} ${esc(orbCat.label)}</strong> (ou 🌟 Universal).
+            </p>
+            <button type="button" id="btn-of-jump-encantar" class="btn btn-arcane btn-sm">✨ Ir para Encantar este Item</button>
+          </div>`;
+        const jBtn = panel.querySelector("#btn-of-jump-encantar");
+        if (jBtn) jBtn.onclick = () => { ui.activeService = "srv-encantar"; playSfx("click"); renderServicePanel(prof); renderOrderSummary(prof); };
         enhanceScope(panel);
         return;
       }
+
       const curIds = rec.materials && rec.materials.length ? rec.materials : [item.defaultMaterial || "ferro"];
       const q = ui.matSearch.trim().toLowerCase();
       const visibleAll = matApi.LIST.filter((m) => isMaterialVisibleByDiscovery(m, prof, curIds));
@@ -1594,53 +1727,124 @@
     }
 
     if (ui.activeService === "srv-encantar") {
-      if (!item || !rec) { panel.innerHTML = `<div class="lock-notice">Selecione um equipamento (ou Roupa/Veste) no Inventário para encantar.</div>`; return; }
+      if (!item || !rec) { panel.innerHTML = `<div class="lock-notice">Selecione um item permanente no Inventário para encantar.</div>`; return; }
+
+      const enchCheck = checkTargetEnchantable(ctx.invItem, item);
+      if (!enchCheck.ok || !enchCheck.categoryId) {
+        panel.innerHTML = `<div class="lock-notice">🚫 <strong>Encantamento bloqueado:</strong> ${esc(enchCheck.message || "Consumíveis e Artefatos não podem ser encantados com Orbes de Essência.")}</div>`;
+        return;
+      }
+
       const curIds = rec.materials && rec.materials.length ? rec.materials : [item.defaultMaterial || "ferro"];
       const rules = rulesApi.ENCHANTMENT_RULES || [];
       const currentEnchs = Array.isArray(rec.enchantments) ? rec.enchantments : [];
-      const reqCat = resolveOrbCat(ctx.invItem, item);
+      const reqCat = enchCheck.categoryId;
       const catMeta = getOrbCatMeta(reqCat);
-      const isCloth = kind === "clothing";
+      const needsMetalTier = Boolean(catMeta.requiresMetalTier);
+      const wantedRarityName = ENCHANT_TIER_TO_RARITY[ui.selectedEnchantId] || "Comum";
+
+      // Catálogo de receitas permanentes compatíveis com esta categoria + raridade (zero consumíveis/artefatos!)
+      const matchingCatalog = (reg && typeof reg.getEnchantableItemsByOrb === "function")
+        ? reg.getEnchantableItemsByOrb(reqCat, wantedRarityName, { query: ui.enchantCatalogSearch })
+        : [];
+      if (ui.selectedEnchantRecipeId && !matchingCatalog.some((r) => r.id === ui.selectedEnchantRecipeId)) {
+        ui.selectedEnchantRecipeId = "";
+      }
 
       panel.innerHTML = `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.45rem;">
           <strong>${catMeta.icon} Orbe Exigido para "${esc(rec.customName || item.name)}": ${esc(catMeta.label)} (ou 🌟 Universal)</strong>
           <div class="muted-note" style="font-size:0.76rem; margin-top:0.15rem;">
-            ${isCloth
-              ? "Vestimentas (Robes, Capas, Mantos) usam Orbes de Roupas e dispensam StarWood/StarMetal."
-              : "Raro exige StarWood+, Muito Raro exige StarStone+ e Lendário exige StarMetal. Orbe da categoria correta reduz o custo de 3× para 1×."}
+            ${needsMetalTier
+              ? "Armas, Armaduras e Escudos exigem liga base para graus altos (Raro: StarWood+, Muito Raro: StarStone+, Lendário: StarMetal). Orbe compatível reduz o custo de 3× para 1×."
+              : `${esc(catMeta.desc)} Dispensa liga metálica (StarWood/StarMetal) — basta 1 Orbe da Essência (ou 3× moedas). Consumíveis e Artefatos nunca podem ser encantados.`}
           </div>
         </div>
 
         <div class="service-item-list">
           ${rules.map((e) => {
             const npcOk = npc ? npcApi.canNpcEnchant(npc, e.id) : { ok: false };
-            const matOk = isCloth || !e.reqMaterial || curIds.some((mid) => e.reqMaterial.includes(mid));
+            const matOk = !needsMetalTier || !e.reqMaterial || curIds.some((mid) => e.reqMaterial.includes(mid));
             const locked = !npcOk.ok || !matOk;
             const info = econ && typeof econ.getUsableOrbInfo === "function"
               ? econ.getUsableOrbInfo(e.id, reqCat, prof)
               : { exact: 0, universal: 0, totalUsable: 0 };
+            const countForRarity = (reg && typeof reg.getEnchantableItemsByOrb === "function")
+              ? reg.getEnchantableItemsByOrb(reqCat, ENCHANT_TIER_TO_RARITY[e.id] || e.name).length
+              : 0;
             return `
               <button type="button" class="service-card ${ui.selectedEnchantId === e.id ? "selected" : ""} ${locked ? "locked" : ""}" data-enc-id="${esc(e.id)}">
                 <div class="service-card-head"><strong>✨ ${esc(e.name)}</strong><span class="badge badge-arcane">${fmtPo(e.costPo)} (1×)</span></div>
-                <p style="font-size:0.76rem;">${isCloth ? "Tecido / Veste" : `Exige: ${esc(e.reqLabel)}`} • ⏱️ ${e.hours}h</p>
+                <p style="font-size:0.76rem;">${needsMetalTier ? `Exige: ${esc(e.reqLabel)}` : "Sem requisito de liga"} • ⏱️ ${e.hours}h${countForRarity > 0 ? ` • 📖 ${countForRarity} opções` : ""}</p>
                 <div class="inline-controls wrap" style="font-size:0.72rem;">
                   <span style="color:${info.totalUsable > 0 ? "var(--emerald-dark)" : "var(--ink-muted)"};">
                     ${catMeta.icon} ${info.exact} + 🌟 ${info.universal} Univ.
                   </span>
-                  ${!matOk ? `<span style="color:var(--wax);">🔒 Material</span>` : (!npcOk.ok ? `<span style="color:var(--wax);">🔒 NPC</span>` : "")}
+                  ${!matOk ? `<span style="color:var(--wax);">🔒 Liga</span>` : (!npcOk.ok ? `<span style="color:var(--wax);">🔒 NPC</span>` : "")}
                 </div>
               </button>`;
           }).join("")}
         </div>
-        <div class="field-pair" style="margin-top:0.5rem;">
-          <label for="inp-enc-name">Nome do Encantamento<input type="text" id="inp-enc-name" value="${esc(ui.enchantName)}" placeholder="${isCloth ? "Ex.: Robe do Arquimago / Capa Élfica" : "Ex.: Lâmina Flamejante"}"></label>
-          <label for="inp-enc-desc">Descrição do Efeito<input type="text" id="inp-enc-desc" value="${esc(ui.enchantDesc)}" placeholder="${isCloth ? "Ex.: Vantagem em Furtividade / +2 CD" : "Ex.: +1d6 Fogo ao comando"}"></label>
+
+        <div class="parchment-box" style="margin-top:0.5rem; padding:0.5rem;">
+          <div class="box-header" style="margin-bottom:0.3rem;">
+            <span class="mini-label">📖 Escolher Encantamento do Catálogo (${catMeta.icon} ${esc(catMeta.short)} • ${esc(wantedRarityName)} — ${matchingCatalog.length} permanentes)</span>
+          </div>
+          <div class="shelf-controls-row" style="margin-bottom:0.35rem;">
+            <input type="text" id="inp-enc-cat-search" placeholder="🔍 Filtrar por nome ou efeito..." value="${esc(ui.enchantCatalogSearch)}">
+            <select id="sel-enc-recipe" style="flex:1.4;">
+              <option value="">— Encantamento personalizado / livre —</option>
+              ${matchingCatalog.slice(0, 120).map((r) => `<option value="${esc(r.id)}" ${ui.selectedEnchantRecipeId === r.id ? "selected" : ""}>${esc(r.name)} (${esc(r.source || "DMG 2024")})</option>`).join("")}
+            </select>
+          </div>
+          <div class="field-pair">
+            <label for="inp-enc-name">Nome do Encantamento<input type="text" id="inp-enc-name" value="${esc(ui.enchantName)}" placeholder="Ex.: Tapete Voador, Lâmina Flamejante, Anel de Proteção"></label>
+            <label for="inp-enc-desc">Descrição do Efeito<input type="text" id="inp-enc-desc" value="${esc(ui.enchantDesc)}" placeholder="Efeito mágico selado no item..."></label>
+          </div>
         </div>
+
         ${currentEnchs.length ? `<div style="margin-top:0.4rem;"><div class="mini-label">Encantamentos selados:</div><div class="tag-list">${currentEnchs.map((en) => `<span class="badge badge-arcane" title="${esc(en.desc)}">✨ ${esc(en.name)}</span>`).join("")}</div></div>` : ""}`;
 
-      panel.querySelectorAll("[data-enc-id]").forEach((card) => { card.onclick = () => { ui.selectedEnchantId = card.dataset.encId; playSfx("click"); renderServicePanel(prof); renderOrderSummary(prof); }; });
-      panel.querySelector("#inp-enc-name").oninput = (e) => { ui.enchantName = e.target.value; };
+      panel.querySelectorAll("[data-enc-id]").forEach((card) => {
+        card.onclick = () => {
+          ui.selectedEnchantId = card.dataset.encId;
+          ui.selectedEnchantRecipeId = "";
+          playSfx("click");
+          renderServicePanel(prof);
+          renderOrderSummary(prof);
+        };
+      });
+
+      const encSearchInp = panel.querySelector("#inp-enc-cat-search");
+      if (encSearchInp) {
+        encSearchInp.oninput = (e) => {
+          const pos = e.target.selectionStart;
+          ui.enchantCatalogSearch = e.target.value;
+          renderServicePanel(prof);
+          const re = panel.querySelector("#inp-enc-cat-search");
+          if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+        };
+      }
+
+      const selRec = panel.querySelector("#sel-enc-recipe");
+      if (selRec) {
+        selRec.onchange = (e) => {
+          ui.selectedEnchantRecipeId = e.target.value;
+          const chosen = matchingCatalog.find((r) => r.id === ui.selectedEnchantRecipeId);
+          if (chosen) {
+            ui.enchantName = chosen.name;
+            ui.enchantDesc = chosen.effect || chosen.desc || "";
+            const nEl = panel.querySelector("#inp-enc-name");
+            const dEl = panel.querySelector("#inp-enc-desc");
+            if (nEl) nEl.value = ui.enchantName;
+            if (dEl) dEl.value = ui.enchantDesc;
+          }
+          playSfx("click");
+          renderOrderSummary(prof);
+        };
+      }
+
+      panel.querySelector("#inp-enc-name").oninput = (e) => { ui.enchantName = e.target.value; renderOrderSummary(prof); };
       panel.querySelector("#inp-enc-desc").oninput = (e) => { ui.enchantDesc = e.target.value; };
       enhanceScope(panel);
       return;
@@ -1846,7 +2050,7 @@
     if (byId("btn-gm-export-npcs")) byId("btn-gm-export-npcs").onclick = () => {
       const blob = new Blob([JSON.stringify(getCampaign().artisans, null, 2)], { type: "application/json" });
       const url = global.URL.createObjectURL(blob); const a = global.document.createElement("a");
-      a.href = url; a.download = "livro-alma-v60-npcs-artesaos.json"; a.click(); global.URL.revokeObjectURL(url);
+      a.href = url; a.download = "livro-alma-v71-npcs-artesaos.json"; a.click(); global.URL.revokeObjectURL(url);
     };
     if (byId("btn-gm-import-npcs") && byId("input-gm-import-npcs")) {
       byId("btn-gm-import-npcs").onclick = () => byId("input-gm-import-npcs").click();
@@ -1887,7 +2091,7 @@
     bindStaticEvents();
   }
 
-  const API = { init, render, getWeaponBasePdeWithMods, getCurrentWeaponValuePo, checkModCompat, computeCurrentOrder };
+  const API = { VERSION: "7.1.0", init, render, getWeaponBasePdeWithMods, getCurrentWeaponValuePo, checkModCompat, computeCurrentOrder };
   global.LIVRO_ALMA_OFICINA_UI = API;
   global.GRIMORIO_OFICINA = API;
 })(window);

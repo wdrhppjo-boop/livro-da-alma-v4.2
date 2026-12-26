@@ -1,16 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.2A: ORQUESTRADOR DOS 5 GERADORES
+   LIVRO DA ALMA v7.0 — LOTE 7, ENTREGA 7.9: ORQUESTRADOR DOS 7 GERADORES
    Arquivo: js/ui/mestre/mestre-geradores.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_GERADORES
    Geradores Modulares (js/ui/mestre/geradores/):
-     1. encontros  -> gen-encontros.js   (d100 × Terreno × XP 2024 / ND + SVG Biomas)
-     2. loot       -> gen-loot.js        (DMG + Campanha + Edição pré-entrega + QR)
-     3. lojas      -> gen-lojas.js       (Tipo × Tamanho × Preço + Categorias + Salvos)
-     4. dungeon    -> gen-dungeon-svg.js (Mapa SVG 1,5 m + Névoa + Modo Jogador + PNG)
-     5. armadilhas -> gen-armadilhas.js  (100 Armadilhas escaláveis por Patamar I–IV)
-   Novidades v6.0 (Lote 6):
-     - Contadores dinâmicos de Lojas e Dungeons salvas na barra de abas
-     - Proteção `no-glossary` nos seletores de geradores
+     1. encontros  -> gen-encontros.js   (d100 × Terreno × XP 2024 / ND + SVG)
+     2. loot       -> gen-loot.js        (DMG + 90 Poções + Homebrew + QR)
+     3. lojas      -> gen-lojas.js       (Tipo × Tamanho × Preço + Categorias)
+     4. tavernas   -> gen-tavernas.js    (50 Bebidas Cervejeiro + Hospedagem + QR)
+     5. dungeon    -> gen-dungeon-svg.js (Dungeon SVG 2.0: 12 Biomas • 1–5 Andares)
+     6. armadilhas -> gen-armadilhas.js  (400+ Armadilhas Simples/Complexas)
+     7. puzzles    -> gen-puzzles.js     (90 Puzzles + 24 Tabuleiros SVG + QR)
    ============================================================================ */
 
 (function (global) {
@@ -20,8 +19,10 @@
     { id: "encontros",  icon: "⚔️", label: "Encontros (d100)",  pendingNote: "Módulo js/ui/mestre/geradores/gen-encontros.js não carregado." },
     { id: "loot",       icon: "💰", label: "Loot & Tesouros",   pendingNote: "Módulo js/ui/mestre/geradores/gen-loot.js não carregado." },
     { id: "lojas",      icon: "🏪", label: "Lojas & Estoque",   pendingNote: "Módulo js/ui/mestre/geradores/gen-lojas.js não carregado." },
-    { id: "dungeon",    icon: "🗺️", label: "Dungeon SVG",       pendingNote: "Módulo js/ui/mestre/geradores/gen-dungeon-svg.js não carregado." },
-    { id: "armadilhas", icon: "🪤", label: "100 Armadilhas",    pendingNote: "Módulo js/ui/mestre/geradores/gen-armadilhas.js não carregado." }
+    { id: "tavernas",   icon: "🍺", label: "Tavernas & Menus",  pendingNote: "Módulo js/ui/mestre/geradores/gen-tavernas.js não carregado." },
+    { id: "dungeon",    icon: "🗺️", label: "Dungeon SVG 2.0",   pendingNote: "Módulo js/ui/mestre/geradores/gen-dungeon-svg.js não carregado." },
+    { id: "armadilhas", icon: "🪤", label: "400+ Armadilhas",   pendingNote: "Módulo js/ui/mestre/geradores/gen-armadilhas.js não carregado." },
+    { id: "puzzles",    icon: "🧩", label: "Puzzles & Enigmas", pendingNote: "Módulo js/ui/mestre/geradores/gen-puzzles.js não carregado." }
   ];
 
   const registry = {};
@@ -40,8 +41,10 @@
     if (key === "encontros"  && global.LIVRO_ALMA_GEN_ENCONTROS)  return global.LIVRO_ALMA_GEN_ENCONTROS;
     if (key === "loot"       && global.LIVRO_ALMA_GEN_LOOT)       return global.LIVRO_ALMA_GEN_LOOT;
     if (key === "lojas"      && global.LIVRO_ALMA_GEN_LOJAS)      return global.LIVRO_ALMA_GEN_LOJAS;
+    if (key === "tavernas"   && global.LIVRO_ALMA_GEN_TAVERNAS)   return global.LIVRO_ALMA_GEN_TAVERNAS;
     if (key === "dungeon"    && global.LIVRO_ALMA_GEN_DUNGEON)    return global.LIVRO_ALMA_GEN_DUNGEON;
     if (key === "armadilhas" && global.LIVRO_ALMA_GEN_ARMADILHAS) return global.LIVRO_ALMA_GEN_ARMADILHAS;
+    if (key === "puzzles"    && global.LIVRO_ALMA_GEN_PUZZLES)    return global.LIVRO_ALMA_GEN_PUZZLES;
     return null;
   }
 
@@ -57,10 +60,18 @@
     const { prof, bodyEl, rootRender, hub } = ctx;
     const savedStoresCount = hub && typeof hub.getSavedStores === "function" ? hub.getSavedStores().length : 0;
     const savedDungeonsCount = hub && typeof hub.getSavedDungeons === "function" ? hub.getSavedDungeons().length : 0;
+    const savedTavernsCount = global.LIVRO_ALMA_GEN_TAVERNAS && typeof global.LIVRO_ALMA_GEN_TAVERNAS.getSavedTaverns === "function"
+      ? global.LIVRO_ALMA_GEN_TAVERNAS.getSavedTaverns().length
+      : 0;
+    const savedPuzzlesCount = global.LIVRO_ALMA_PUZZLES && typeof global.LIVRO_ALMA_PUZZLES.getSavedPuzzles === "function"
+      ? global.LIVRO_ALMA_PUZZLES.getSavedPuzzles().length
+      : 0;
 
     const getTabSuffix = (id) => {
       if (id === "lojas" && savedStoresCount > 0) return ` (${savedStoresCount})`;
+      if (id === "tavernas" && savedTavernsCount > 0) return ` (${savedTavernsCount})`;
       if (id === "dungeon" && savedDungeonsCount > 0) return ` (${savedDungeonsCount})`;
+      if (id === "puzzles" && savedPuzzlesCount > 0) return ` (+${savedPuzzlesCount})`;
       return "";
     };
 
@@ -102,6 +113,7 @@
   }
 
   const API = {
+    VERSION: "7.0.0",
     GEN_TABS,
     registerGenerator,
     getGenerator: resolveGenerator,

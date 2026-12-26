@@ -1,16 +1,17 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.3: INVENTÁRIO, SINTONIZAÇÃO,
+   LIVRO DA ALMA v7.1 — INVENTÁRIO, SINTONIZAÇÃO, 65 ORBES DE ESSÊNCIA (12+1),
    LARGAR MOCHILA EM COMBATE & FAVORITOS
    Arquivo: js/ui/inventario.js
    Exportação Global: window.LIVRO_ALMA_INVENTARIO
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
-     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes 12+1)
      - js/core/encumbrance-engine.js (LIVRO_ALMA_ENCUMBRANCE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
+     - data/itens-magicos/registro-itens-magicos.js (LIVRO_ALMA_REGISTRO_ITENS_MAGICOS)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
@@ -18,11 +19,15 @@
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-   Novidades v6.0 (Itens 34 & 37):
-     - Interruptor tático "Largar Mochila em Combate" integrado à carga/velocidade
-     - Barra visual de Sintonização (3 slots; Artífice 4/5/6) & Relíquias equipadas
-     - Favoritos (⭐) na mochila com filtro dedicado e ordenação prioritária
-     - Sincronização dupla de Loadout (`armorId`/`armorItemId` e `shieldId`/`shieldItemId`)
+   Novidades v7.1:
+     - Painel completo dos 65 Orbes (5 raridades × 12 categorias + 🌟 Universal)
+       com descrição dinâmica da categoria selecionada e guia rápido 1d12
+     - Indicação automática da categoria de Orbe nos itens permanentes da mochila
+       (consumíveis e artefatos são excluídos do encantamento por Orbe)
+     - Fusão de peças-base mundanas (Tapete, Vassoura, Anel, Amuleto, Máscara,
+       Estatueta, Robes e Capas) no modal "+ Adicionar Item"
+     - Correção de classificação de consumíveis (preservando Caixa de Fogo e
+       Lanterna Furta-Fogo como itens permanentes)
    ============================================================================ */
 
 (function (global) {
@@ -60,25 +65,27 @@
     marketSearch: "",
     addOrbTier: "comum",
     addOrbCat: "universal",
+    showOrbGuide: false,
     addPackId: "pk_explorador"
   };
 
   /* --------------------------------------------------------------------------
      1. ACESSORES SEGUROS & NORMALIZAÇÃO DE ESTRUTURA
      -------------------------------------------------------------------------- */
-  function getStore()   { return global.LIVRO_ALMA_STORE || null; }
-  function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getEncumb()  { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
-  function getPrereq()  { return global.LIVRO_ALMA_PREREQ || null; }
-  function getQr()      { return global.LIVRO_ALMA_QR || null; }
-  function getShell()   { return global.LIVRO_ALMA_SHELL || null; }
-  function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
-  function getArmas()   { return global.GRIMORIO_ARMAS || null; }
-  function getOrigins() { return global.LIVRO_ALMA_ORIGENS || null; }
-  function getMats()    { return global.GRIMORIO_MATERIAIS || null; }
-  function getVenenos() { return global.LIVRO_ALMA_VENENOS || null; }
-  function getHubBan()  { return global.LIVRO_ALMA_BANCADAS || null; }
-  function getPhb()     { return global.LIVRO_ALMA_PHB_REGRAS || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getEncumb()   { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
+  function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
+  function getQr()       { return global.LIVRO_ALMA_QR || null; }
+  function getShell()    { return global.LIVRO_ALMA_SHELL || null; }
+  function getMagicReg() { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || null; }
+  function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getArmas()    { return global.GRIMORIO_ARMAS || null; }
+  function getOrigins()  { return global.LIVRO_ALMA_ORIGENS || null; }
+  function getMats()     { return global.GRIMORIO_MATERIAIS || null; }
+  function getVenenos()  { return global.LIVRO_ALMA_VENENOS || null; }
+  function getHubBan()   { return global.LIVRO_ALMA_BANCADAS || null; }
+  function getPhb()      { return global.LIVRO_ALMA_PHB_REGRAS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -140,15 +147,17 @@
       inv.herbs = { amarelo: 0, verde: 0, laranja: 0, roxo: 0, vermelho: 0, azul: 0, branco: 0, preto: 0, marrom: 0 };
     }
     const econ = getEconomy();
+    const st = getStore();
     if (econ && typeof econ.ensureOrbs === "function") {
       econ.ensureOrbs(p);
+    } else if (st && typeof st.normalizeOrbsMap === "function") {
+      inv.orbs = st.normalizeOrbsMap(inv.orbs);
     } else if (!inv.orbs || typeof inv.orbs !== "object") {
       inv.orbs = {};
     }
     if (!inv.rawMaterials || typeof inv.rawMaterials !== "object") {
       inv.rawMaterials = {};
     }
-    const st = getStore();
     if (st && typeof st.unpackPendingPackItems === "function") {
       st.unpackPendingPackItems(p);
     }
@@ -166,12 +175,28 @@
     if (it.toolId || it.instrumentId || it.category === "tool") return "tool";
     if (it.category === "ammo" || it.powderId || it.ammoTypeId) return "ammo";
     if (it.category === "material" || it.subType === "poison_ingredient" || it.subType === "raw_material") return "material";
-    if (it.category === "consumable" || it.category === "bomb" || it.poisonId) return "consumable";
+    if (it.category === "consumable" || it.category === "bomb" || it.poisonId || it.isConsumable) return "consumable";
     const econ = getEconomy();
     if (it.category === "clothing" || (econ && typeof econ.isClothingItem === "function" && econ.isClothingItem(it))) {
       return "clothing";
     }
     return "quest";
+  }
+
+  function getItemOrbHint(it) {
+    if (!it) return null;
+    const econ = getEconomy();
+    if (econ && typeof econ.checkItemEnchantable === "function") {
+      const chk = econ.checkItemEnchantable(it);
+      if (chk && chk.ok && chk.category) return chk.category;
+      return null;
+    }
+    const reg = getMagicReg();
+    if (reg && typeof reg.resolveEssenceOrbCategory === "function") {
+      const res = reg.resolveEssenceOrbCategory(it);
+      if (res && res.eligible && res.category) return res.category;
+    }
+    return null;
   }
 
   function isItemShield(it) {
@@ -203,7 +228,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. SINTONIZAÇÃO (3 SLOTS; ARTÍFICE 4/5/6) & RELÍQUIAS EQUIPADAS (ITEM 37)
+     2. SINTONIZAÇÃO (3 SLOTS; ARTÍFICE 4/5/6) & RELÍQUIAS EQUIPADAS
      -------------------------------------------------------------------------- */
   function getMaxAttunementSlots(prof) {
     const p = getActiveProfile(prof);
@@ -229,7 +254,9 @@
 
   function isItemAttunable(prof, item) {
     if (!item) return false;
-    if (item.requiresAttunement || item.isMagic) return true;
+    const econ = getEconomy();
+    if (econ && typeof econ.isConsumableItem === "function" && econ.isConsumableItem(item)) return false;
+    if (item.requiresAttunement || item.isMagic || item.magicItemId) return true;
     if (Array.isArray(item.enchantments) && item.enchantments.length > 0) return true;
     const rel = getItemRelicRecord(prof, item.id);
     if (rel && Number(rel.grau) > 0) return true;
@@ -382,7 +409,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. PONTE ECONÔMICA & ESTOQUE (ORBES TIPADOS v5.0+ & MATERIAIS)
+     4. PONTE ECONÔMICA & ESTOQUE (65 ORBES 12+1 & MATERIAIS)
      -------------------------------------------------------------------------- */
   function getTotalGoldPo(profOverride) {
     const p = getActiveProfile(profOverride);
@@ -681,8 +708,27 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. MODAL "+ ADICIONAR ITEM" (COM ABA DE 7 PACOTES-RECIPIENTE & ROUPAS)
+     6. MODAL "+ ADICIONAR ITEM" (COM PEÇAS-BASE DE ORBES & 7 PACOTES PHB)
      -------------------------------------------------------------------------- */
+  function mergeGearCatalog(phbApi, econ) {
+    const out = [];
+    const seen = new Set();
+    const pushList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((g) => {
+        if (!g || !g.name) return;
+        const key = norm(g.name);
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(g);
+      });
+    };
+    // Prioriza economy-engine.js (que contém as peças-base para Tapete, Vassoura, Anel, Máscara, Estatueta, Robes)
+    if (econ && Array.isArray(econ.ADVENTURING_GEAR_DB)) pushList(econ.ADVENTURING_GEAR_DB);
+    if (phbApi && Array.isArray(phbApi.ADVENTURING_GEAR_DB)) pushList(phbApi.ADVENTURING_GEAR_DB);
+    return out;
+  }
+
   function openAddItemModal(prof, container) {
     const sh = getShell();
     const st = getStore();
@@ -697,9 +743,7 @@
       (origApi && Array.isArray(origApi.TOOLS_DB)) ? origApi.TOOLS_DB : [],
       (origApi && Array.isArray(origApi.INSTRUMENTS_DB)) ? origApi.INSTRUMENTS_DB : []
     );
-    const gearAll = (phbApi && Array.isArray(phbApi.ADVENTURING_GEAR_DB))
-      ? phbApi.ADVENTURING_GEAR_DB
-      : ((econ && Array.isArray(econ.ADVENTURING_GEAR_DB)) ? econ.ADVENTURING_GEAR_DB : []);
+    const gearAll = mergeGearCatalog(phbApi, econ);
     const packsAll = Array.isArray(st.EQUIPMENT_PACKS_DB) ? st.EQUIPMENT_PACKS_DB : [];
 
     const body = sh.openDialog("🎒 Adicionar Item ou Pacote (Espólio / Livre)", `
@@ -707,7 +751,7 @@
         <button type="button" class="seg-btn active" data-add-mode="equip">⚔️ Armas/Arm./Focos (${weaponsAll.length})</button>
         <button type="button" class="seg-btn" data-add-mode="pack">🎒 Pacotes (${packsAll.length})</button>
         <button type="button" class="seg-btn" data-add-mode="tool">🛠️ Ferram./Inst. (${toolsAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="gear">⛺ Aventura &amp; Roupas (${gearAll.length})</button>
+        <button type="button" class="seg-btn" data-add-mode="gear">⛺ Aventura &amp; Bases (${gearAll.length})</button>
         <button type="button" class="seg-btn" data-add-mode="custom">✏️ Livre</button>
       </div>
       <div id="inv-add-body"></div>
@@ -806,24 +850,44 @@
         };
       } else if (mode === "gear") {
         box.innerHTML = `
-          <label for="inv-pick-gear" class="mini-label" style="display:block;">Equipamento de Aventura &amp; Vestimentas:
+          <label for="inv-pick-gear" class="mini-label" style="display:block;">Equipamento de Aventura, Roupas &amp; Bases para Orbes:
             <select id="inv-pick-gear" style="width:100%; margin-top:0.2rem;">
-              ${gearAll.map((g) => `<option value="${esc(g.id)}">${g.category === "clothing" ? "🧥 " : ""}${esc(g.name)} (${g.costPo} po • ${g.weightKg} kg)</option>`).join("")}
+              ${gearAll.map((g) => {
+                const orbCat = getItemOrbHint(g);
+                const prefix = orbCat ? `${orbCat.icon} ` : (g.category === "consumable" ? "🧪 " : "🎒 ");
+                return `<option value="${esc(g.id)}">${prefix}${esc(g.name)} (${g.costPo} po • ${g.weightKg} kg)</option>`;
+              }).join("")}
             </select>
           </label>
+          <div id="inv-gear-orb-hint" class="muted-note" style="font-size:0.76rem; margin-top:0.35rem;"></div>
           <div style="text-align:right; margin-top:0.75rem;">
             <button type="button" id="btn-inv-confirm-gear" class="btn btn-gold">+ Adicionar Item</button>
           </div>`;
+        const renderGearHint = () => {
+          const g = gearAll.find((x) => x.id === box.querySelector("#inv-pick-gear").value);
+          const hintEl = box.querySelector("#inv-gear-orb-hint");
+          if (!g || !hintEl) return;
+          const orbCat = getItemOrbHint(g);
+          hintEl.innerHTML = orbCat
+            ? `🔮 Elegível na Oficina NPC com <strong>${orbCat.icon} ${esc(orbCat.label)}</strong> (ou 🌟 Universal). ${esc(g.desc || "")}`
+            : `🧪 Item consumível (não encantável com Orbes). ${esc(g.desc || "")}`;
+        };
+        box.querySelector("#inv-pick-gear").onchange = renderGearHint;
+        renderGearHint();
+
         box.querySelector("#btn-inv-confirm-gear").onclick = () => {
           const gid = box.querySelector("#inv-pick-gear").value;
           const g = gearAll.find((x) => x.id === gid);
           if (!g) return;
           const isCloth = g.category === "clothing" || (econ && econ.isClothingItem(g));
+          const isCons = g.category === "consumable" ||
+            /\b(pocao|antitoxina|acido|fogo alquimico|agua benta|racao|racoes|tocha|estrepes|esferas de metal)\b/.test(norm(g.name));
           addItem({
             name: g.name,
-            category: isCloth ? "clothing" : (norm(g.name).includes("pocao") || norm(g.name).includes("antitoxina") || norm(g.name).includes("acido") || norm(g.name).includes("fogo") ? "consumable" : "quest"),
+            category: isCloth ? "clothing" : (isCons ? "consumable" : "quest"),
+            isConsumable: isCons,
             qty: 1, weightKg: Number(g.weightKg) || 0.5, valuePo: Number(g.costPo) || 1,
-            nonStackable: isCloth, desc: g.desc || ""
+            nonStackable: !isCons, desc: g.desc || ""
           }, prof);
           playSfx("coin"); sh.closeDialog(); render(prof, container);
           toast(`🎒 <strong>${esc(g.name)}</strong> adicionado!`);
@@ -831,17 +895,17 @@
       } else {
         box.innerHTML = `
           <div class="field-pair">
-            <label for="inv-c-name">Nome do Item *<input type="text" id="inv-c-name" placeholder="Ex.: Robe de Mago, Chave de Prata"></label>
+            <label for="inv-c-name">Nome do Item *<input type="text" id="inv-c-name" placeholder="Ex.: Tapete Persa, Anel de Prata, Máscara"></label>
             <label for="inv-c-cat">Categoria
               <select id="inv-c-cat">
-                <option value="quest">Geral / Missão</option>
-                <option value="clothing">🧥 Roupas &amp; Vestes (Robe/Capa/Manto)</option>
-                <option value="consumable">Consumível / Poção</option>
-                <option value="weapon">Arma</option>
-                <option value="armor">Armadura / Escudo</option>
-                <option value="focus">Foco de Conjuração</option>
-                <option value="tool">Ferramenta / Kit</option>
-                <option value="ammo">Munição / Pólvora</option>
+                <option value="quest">Geral / Maravilhoso (Encantável)</option>
+                <option value="clothing">🧥 Roupas &amp; Vestes (Robe/Capa/Bota)</option>
+                <option value="consumable">🧪 Consumível / Poção (Sem Orbe)</option>
+                <option value="weapon">⚔️ Arma</option>
+                <option value="armor">🛡️ Armadura / Escudo</option>
+                <option value="focus">🔮 Foco de Conjuração</option>
+                <option value="tool">🛠️ Ferramenta / Instrumento</option>
+                <option value="ammo">🏹 Munição / Pólvora (Sem Orbe)</option>
               </select>
             </label>
           </div>
@@ -860,8 +924,10 @@
           const name = box.querySelector("#inv-c-name").value.trim();
           if (!name) { toast("⚠️ Informe o nome do item."); return; }
           const cat = box.querySelector("#inv-c-cat").value;
+          const isCons = cat === "consumable" || cat === "ammo";
           addItem({
             name, category: cat,
+            isConsumable: isCons,
             qty: Math.max(1, parseInt(box.querySelector("#inv-c-qty").value, 10) || 1),
             weightKg: Math.max(0, Number(box.querySelector("#inv-c-kg").value) || 0),
             valuePo: Math.max(0, Number(box.querySelector("#inv-c-po").value) || 0),
@@ -880,7 +946,6 @@
     renderModalBody();
   }
 
-  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
      7. SUB-ABA: MERCADO DE VIAGEM (±50% FIXO)
      -------------------------------------------------------------------------- */
@@ -930,7 +995,7 @@
 
         ${ui.marketMode === "buy" ? `
           <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:420px; overflow-y:auto;">
-            ${filteredBuy.slice(0, 100).map((cat) => {
+            ${filteredBuy.slice(0, 120).map((cat) => {
               const tablePo = Number(cat.costPo) || 0;
               const buyPo = Math.round(tablePo * buyMult * 100) / 100;
               const canBuy = canAffordPo(buyPo, prof);
@@ -1030,7 +1095,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v6.0)
+     8. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v7.1)
      -------------------------------------------------------------------------- */
   function toggleDropPacksAction(prof) {
     const enc = getEncumb();
@@ -1053,7 +1118,6 @@
       return;
     }
 
-    // Fallback seguro caso encumbrance-engine não esteja presente
     const inv = ensureInventory(prof);
     if (inv.droppedPackIds.length > 0) {
       inv.droppedPackIds = [];
@@ -1188,7 +1252,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. SUB-ABA: ITENS (FAVORITOS, SINTONIZAÇÃO, RELÍQUIAS & CAPACIDADE RÍGIDA)
+     9. SUB-ABA: ITENS (FAVORITOS, SINTONIZAÇÃO, ESSÊNCIA DE ORBE & CARGA)
      -------------------------------------------------------------------------- */
   function renderItemsSub(prof, inv, body, rootContainer) {
     const st = getStore();
@@ -1209,7 +1273,9 @@
       if (ui.contFilter !== "all" && (it.containerId || "cont_mochila") !== ui.contFilter) return false;
       if (ui.search.trim()) {
         const q = norm(ui.search);
-        if (!norm(`${it.name} ${it.desc || ""} ${(it.materials || []).join(" ")}`).includes(q)) return false;
+        const orbCat = getItemOrbHint(it);
+        const orbTxt = orbCat ? `${orbCat.label} ${orbCat.short}` : "";
+        if (!norm(`${it.name} ${it.desc || ""} ${orbTxt} ${(it.materials || []).join(" ")}`).includes(q)) return false;
       }
       return true;
     }).sort((a, b) => {
@@ -1226,7 +1292,7 @@
     body.innerHTML = `
       <div class="parchment-box">
         <div class="shelf-controls-row">
-          <input type="text" id="inv-search-inp" placeholder="🔍 Filtrar itens por nome ou material..." value="${esc(ui.search)}">
+          <input type="text" id="inv-search-inp" placeholder="🔍 Filtrar itens por nome, material ou essência..." value="${esc(ui.search)}">
           <select id="inv-cat-sel">
             ${Object.keys(CATEGORY_META).map((k) => `<option value="${k}" ${ui.catFilter === k ? "selected" : ""}>${CATEGORY_META[k].icon} ${CATEGORY_META[k].label}</option>`).join("")}
           </select>
@@ -1248,6 +1314,7 @@
               const isAttuned = attunedSet.has(it.id);
               const rel = getItemRelicRecord(prof, it.id);
               const grau = Number((rel && rel.grau) || 0);
+              const orbCat = getItemOrbHint(it);
               const expRem = it.expiresAtTotalHours != null ? Math.round(it.expiresAtTotalHours - nowHrs) : null;
               const isExpired = expRem != null && expRem <= 0;
 
@@ -1274,7 +1341,9 @@
                   </div>
                   ${it.desc ? `<div style="font-size:0.79rem;">${esc(it.desc)}</div>` : ""}
                   <div class="inline-controls wrap" style="margin-top:0.2rem; justify-content:space-between;">
-                    <span class="muted-note" style="font-size:0.74rem;">Local: <strong>${esc(contMap[it.containerId] || "🎒 Mochila")}</strong>${it.valuePo ? ` • Tabela: ${fmtPo(it.valuePo)}` : ""}</span>
+                    <span class="muted-note" style="font-size:0.74rem;">
+                      Local: <strong>${esc(contMap[it.containerId] || "🎒 Mochila")}</strong>${it.valuePo ? ` • Tabela: ${fmtPo(it.valuePo)}` : ""}${orbCat ? ` • Orbe: <strong>${orbCat.icon} ${esc(orbCat.short)}</strong>` : ""}
+                    </span>
                     <select id="inv-mv-${esc(it.id)}" data-move-item="${esc(it.id)}" style="padding:0.15rem 0.35rem; font-size:0.74rem;">
                       ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${(it.containerId || "cont_mochila") === c.id ? "selected" : ""}>Mover p/ ${esc(c.name)}</option>`).join("")}
                     </select>
@@ -1365,7 +1434,7 @@
       b.onclick = () => {
         const id = b.dataset.delItem;
         inv.items = inv.items.filter((x) => x && x.id !== id);
-        inv.attunedIds = inv.attunedIds.filter((x) => x !== id);
+        inv.attunedIds = inv.attunedIds.filter((id) => id !== id);
         syncLoadoutFromEquipped(prof);
         st.save("inventory:del");
         st.notifyVitalsRecalc(prof, "inventory:del");
@@ -1405,7 +1474,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. SUB-ABAS: RAMOS, ORBES & MATÉRIAS, RECIPIENTES & PACOTES
+     10. SUB-ABAS: RAMOS, 65 ORBES (12+1) & MATÉRIAS, RECIPIENTES & PACOTES
      -------------------------------------------------------------------------- */
   function renderRamosSub(prof, inv, body, rootContainer, hubBan) {
     const st = getStore();
@@ -1468,36 +1537,57 @@
     const orbMeta = econ ? econ.ORB_META : {};
     const orbCats = econ ? econ.ORB_CATEGORY_ORDER : ["universal"];
     const orbCatMeta = econ ? econ.ORB_CATEGORIES : {};
+    if (!orbCats.includes(ui.addOrbCat)) ui.addOrbCat = "universal";
+    const selectedCatMeta = orbCatMeta[ui.addOrbCat] || { icon: "🔮", label: ui.addOrbCat, desc: "" };
     const ownedOrbs = econ && typeof econ.getOwnedOrbsList === "function" ? econ.getOwnedOrbsList(prof) : [];
 
     body.innerHTML = `
       <div class="two-col-layout">
         <div class="parchment-box">
           <div class="box-header">
-            <h3>🔮 Orbes de Essência Tipados (5 × 13)</h3>
-            <span class="badge badge-arcane">${ownedOrbs.reduce((s, o) => s + o.qty, 0)} na bolsa</span>
+            <h3>🔮 Orbes de Essência (12 Categorias + 🌟 Universal)</h3>
+            <div class="inline-controls">
+              <span class="badge badge-arcane">${ownedOrbs.reduce((s, o) => s + o.qty, 0)} na bolsa</span>
+              <button type="button" id="btn-inv-orb-guide" class="btn btn-ink btn-sm">${ui.showOrbGuide ? "▲ Ocultar Guia" : "📖 Guia 1d12"}</button>
+            </div>
           </div>
-          <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.5rem;">
-            Cada equipamento só aceita Orbe da <strong>própria categoria</strong> (ex.: Escudo → Escudos, Robe/Capa → Roupas) ou um <strong>🌟 Universal</strong>. Usar 1 Orbe na Oficina elimina o multiplicador 3× em ouro.
+          <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.45rem;">
+            As <strong>12 Essências</strong> cobrem todos os itens mágicos permanentes (incluindo Tapetes, Vassouras, Instrumentos, Espelhos, Máscaras e Estatuetas). <strong>Consumíveis e Artefatos não podem ser encantados com Orbes.</strong> Usar 1 Orbe na Oficina elimina o custo 3× em ouro.
           </p>
 
-          <div class="inline-controls wrap" style="margin-bottom:0.55rem; gap:0.35rem;">
+          ${ui.showOrbGuide ? `
+            <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem; max-height:220px; overflow-y:auto; font-size:0.75rem;">
+              <div style="display:flex; flex-direction:column; gap:0.25rem;">
+                ${orbCats.map((cId) => {
+                  const cm = orbCatMeta[cId];
+                  if (!cm) return "";
+                  const prefix = cm.d12 ? `<strong>[d12=${cm.d12}]</strong> ` : `<strong>[Coringa]</strong> `;
+                  return `<div>${prefix}${cm.icon} <strong>${esc(cm.label)}</strong>: ${esc(cm.desc)}</div>`;
+                }).join("")}
+              </div>
+            </div>` : ""}
+
+          <div class="inline-controls wrap" style="margin-bottom:0.35rem; gap:0.35rem;">
             <select id="inv-orb-tier-sel" style="flex:1; min-width:120px;">
               ${orbTiers.map((t) => `<option value="${t}" ${ui.addOrbTier === t ? "selected" : ""}>${esc((orbMeta[t] && orbMeta[t].name) || t)}</option>`).join("")}
             </select>
-            <select id="inv-orb-cat-sel" style="flex:1; min-width:140px;">
+            <select id="inv-orb-cat-sel" style="flex:1.4; min-width:165px;">
               ${orbCats.map((c) => {
                 const cm = orbCatMeta[c] || { icon: "🔮", label: c };
-                return `<option value="${c}" ${ui.addOrbCat === c ? "selected" : ""}>${cm.icon} ${esc(cm.label)}</option>`;
+                const tag = cm.d12 ? `${cm.d12}. ` : "";
+                return `<option value="${c}" ${ui.addOrbCat === c ? "selected" : ""}>${cm.icon} ${tag}${esc(cm.label)}</option>`;
               }).join("")}
             </select>
             <button type="button" id="btn-inv-orb-add" class="btn btn-emerald btn-sm">+1 Orbe</button>
+          </div>
+          <div id="inv-orb-cat-desc" class="muted-note" style="font-size:0.74rem; margin-bottom:0.5rem;">
+            ${selectedCatMeta.icon} <strong>${esc(selectedCatMeta.label)}:</strong> ${esc(selectedCatMeta.desc || "")}
           </div>
 
           ${ownedOrbs.length ? `
             <div style="display:flex; flex-direction:column; gap:0.3rem; max-height:360px; overflow-y:auto;">
               ${ownedOrbs.map((o) => `
-                <div class="vault-item" style="margin:0;">
+                <div class="vault-item" style="margin:0;" title="${esc(o.categoryMeta.desc || "")}">
                   <div class="inline-controls wrap" style="gap:0.3rem;">
                     <span class="badge ${o.tierMeta.badgeClass}">${esc(o.tierMeta.name)}</span>
                     <span class="tag-chip">${o.categoryMeta.icon} ${esc(o.categoryMeta.label)}</span>
@@ -1537,10 +1627,20 @@
         </div>
       </div>`;
 
+    const btnGuide = body.querySelector("#btn-inv-orb-guide");
+    if (btnGuide) btnGuide.onclick = () => { ui.showOrbGuide = !ui.showOrbGuide; playSfx("click"); renderEstoqueSub(prof, inv, body, rootContainer, matApi); };
+
     const selT = body.querySelector("#inv-orb-tier-sel");
     if (selT) selT.onchange = (e) => { ui.addOrbTier = e.target.value; };
     const selC = body.querySelector("#inv-orb-cat-sel");
-    if (selC) selC.onchange = (e) => { ui.addOrbCat = e.target.value; };
+    if (selC) {
+      selC.onchange = (e) => {
+        ui.addOrbCat = e.target.value;
+        const cm = orbCatMeta[ui.addOrbCat] || { icon: "🔮", label: ui.addOrbCat, desc: "" };
+        const descEl = body.querySelector("#inv-orb-cat-desc");
+        if (descEl) descEl.innerHTML = `${cm.icon} <strong>${esc(cm.label)}:</strong> ${esc(cm.desc || "")}`;
+      };
+    }
     const btnAddOrb = body.querySelector("#btn-inv-orb-add");
     if (btnAddOrb && econ) {
       btnAddOrb.onclick = () => {
@@ -1709,9 +1809,10 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v6.0)
+     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v7.1)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_INVENTARIO = {
+    VERSION: "7.1.0",
     render,
     ensureInventory,
     syncLoadoutFromEquipped,

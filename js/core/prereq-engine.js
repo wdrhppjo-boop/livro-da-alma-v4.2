@@ -87,6 +87,7 @@
   ];
 
   // Regras de acesso às 6 Bancadas do Jogador (trava dupla: proficiência + kit físico)
+    // Regras de acesso às 9 Bancadas do Jogador (trava dupla: proficiência + kit físico)
   const WORKBENCH_REQUIREMENTS = {
     forja: {
       id: "forja",
@@ -111,7 +112,7 @@
     },
     bombas: {
       id: "bombas",
-      name: "Bancada de Bombas & Alquimia",
+      name: "Bancada de Bombas",
       toolIds: ["suprimentos_alquimista", "ferramentas_funileiro"],
       toolKeywords: ["alquimista", "funileiro"],
       allowArtificerBypassProf: true
@@ -123,14 +124,36 @@
       toolKeywords: ["cozinheiro", "cozinha"],
       allowClassesProf: ["cozinheiro"]
     },
+    alquimia: {
+      id: "alquimia",
+      name: "Bancada de Alquimia",
+      toolIds: ["suprimentos_alquimista"],
+      toolKeywords: ["alquimista"],
+      allowArtificerBypassProf: false
+    },
+    cervejeiro: {
+      id: "cervejeiro",
+      name: "Bancada de Cervejeiro",
+      toolIds: ["suprimentos_cervejeiro"],
+      toolKeywords: ["cervejeiro", "cervejeira"],
+      allowClassesProf: []
+    },
     artifice: {
       id: "artifice",
-      name: "Bancada de Artífice / Xamã",
-      toolIds: ["ferramentas_funileiro", "ferramentas_ladrao", "kit_herbalismo"],
-      toolKeywords: ["funileiro", "ladrao", "herbalismo", "artifice"],
-      allowClassesOnly: ["artifice", "xama"]
+      name: "Bancada do Artífice",
+      toolIds: ["ferramentas_funileiro"],
+      toolKeywords: ["funileiro", "artifice"],
+      allowClassesOnly: ["artifice"]
+    },
+    xama: {
+      id: "xama",
+      name: "Bancada do Xamã",
+      toolIds: ["kit_herbalismo"],
+      toolKeywords: ["herbalismo", "ervas"],
+      allowClassesOnly: ["xama"]
     }
   };
+
 
   let boundReactive = false;
 

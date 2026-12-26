@@ -1,35 +1,83 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.4A: GERADOR DAS 100 ARMADILHAS
+   LIVRO DA ALMA v7.0 — LOTE 3, ENTREGA 3.4A: COMPÊNDIO DE 400+ ARMADILHAS &
+   COMBINADOR MODULAR
    Arquivo: js/ui/mestre/geradores/gen-armadilhas.js
    Exportação Global: window.LIVRO_ALMA_GEN_ARMADILHAS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
-     - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/store.js (LIVRO_ALMA_STORE — campaign.savedTraps & regras)
+     - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
      - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
-     - data/mestre/armadilhas-100.js (LIVRO_ALMA_ARMADILHAS_100)
-   Novidades v6.0 (Lote 6):
-     - Registro de ataques, danos, metades e sorteios na Central de Rolagens 5.5e
-     - Disparo automático do modal de Críticos Brutais no 20 natural (ativo por padrão)
-     - Glossário Vivo clicável nos detalhes e preservação do scroll na lista esquerda
+     - data/mestre/armadilhas/registro-armadilhas.js (LIVRO_ALMA_ARMADILHAS)
+   Novidades v7.0 (Lote 3):
+     - Suporte integral às 400 armadilhas únicas (300 Simples + 100 Complexas)
+       + armadilhas customizadas salvas na campanha
+     - Lista progressiva (lotes de 60) com filtros de 13 Biomas/Locais,
+       Complexidade (Simples/Complexas) e 11 Condições Humanoides
+     - Ficha tática de Armadilhas Complexas (Iniciativa, Elementos Ativos,
+       Dinâmicos, Constantes, Contramedidas e contador de rodadas)
+     - Aba "🧩 Combinador Modular" para gerar, testar e salvar variações
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
+  const PROGRESSIVE_BATCH = 60;
+
+  const COND_LABELS = {
+    hemorragia:     "🩸 Hemorragia",
+    queimando:      "🔥 Queimando",
+    ensopado:       "💧 Ensopado",
+    inflamavel:     "🛢️ Inflamável",
+    membro_inut:    "🦴 Membro Inut.",
+    ferimento_int:  "💔 Ferim. Interno",
+    manco:          "🦿 Manco",
+    mudo:           "🤐 Mudo",
+    visao_prej:     "👁️ Visão Prej.",
+    vulneravel:     "🎯 Vulnerável",
+    atordoado_leve: "💫 Abalado"
+  };
+
+  let activeListRenderer = null;
+
   const ui = {
+    subMode: "compendio", // "compendio" | "combinador"
     query: "",
     severity: "all",
     location: "all",
     type: "all",
+    complexity: "all",    // "all" | "simple" | "complex"
+    conditionId: "all",
+    onlySaved: false,
     tierNum: 1,
     selectedId: "trap_001",
-    rollLog: []
+    complexRound: 1,
+    rollLog: [],
+
+    // Estado do Combinador Modular
+    combTriggerId: "",
+    combMechanismId: "",
+    combElementId: "",
+    combCounterId: "",
+    combSeverity: "perigoso",
+    combLocation: "sala",
+    combIsComplex: false,
+    combPreview: null
   };
 
-  function getDb()       { return global.LIVRO_ALMA_ARMADILHAS_100 || null; }
+  function getDb()       { return global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100 || null; }
+  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function destroyProgressiveList() {
+    if (activeListRenderer && typeof activeListRenderer.destroy === "function") {
+      try { activeListRenderer.destroy(); } catch (_) {}
+    }
+    activeListRenderer = null;
+  }
 
   function enhanceScope(el, hub) {
     if (hub && typeof hub.enhanceScope === "function") {
@@ -50,7 +98,7 @@
   }
 
   function triggerBrutalCrit(dmgType, contextLabel) {
-    const st = global.LIVRO_ALMA_STORE || null;
+    const st = getStore();
     if (st && typeof st.isRuleEnabled === "function" && !st.isRuleEnabled("optCriticosBrutais")) return;
     const dice = getDice();
     if (dice && typeof dice.openBrutalCritModal === "function") {
@@ -67,22 +115,61 @@
       time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
       html
     });
-    if (ui.rollLog.length > 15) ui.rollLog.length = 15;
+    if (ui.rollLog.length > 20) ui.rollLog.length = 20;
   }
 
-  function buildTrapCardHtml(tr, scaled, db, hub, hideExpand) {
+  function saveCustomTrapToCampaign(trap) {
+    const st = getStore();
+    if (!st || !trap) return { ok: false, reason: "Armazenamento de campanha indisponível." };
+    const camp = typeof st.getCampaign === "function" ? st.getCampaign() : null;
+    if (!camp) return { ok: false, reason: "Campanha não carregada." };
+    if (!Array.isArray(camp.savedTraps)) camp.savedTraps = [];
+
+    const copy = Object.assign({}, trap, { isCustom: true, source: "Campanha (Combinador)" });
+    const idx = camp.savedTraps.findIndex((x) => x && x.id === copy.id);
+    if (idx >= 0) camp.savedTraps[idx] = copy;
+    else camp.savedTraps.unshift(copy);
+
+    st.save("armadilhas:save-custom");
+    return { ok: true, trap: copy };
+  }
+
+  function deleteCustomTrapFromCampaign(trapId) {
+    const st = getStore();
+    if (!st || !trapId) return false;
+    const camp = typeof st.getCampaign === "function" ? st.getCampaign() : null;
+    if (!camp || !Array.isArray(camp.savedTraps)) return false;
+    const before = camp.savedTraps.length;
+    camp.savedTraps = camp.savedTraps.filter((x) => x && x.id !== trapId);
+    if (camp.savedTraps.length !== before) {
+      st.save("armadilhas:delete-custom");
+      return true;
+    }
+    return false;
+  }
+
+  /* --------------------------------------------------------------------------
+     1. CARTÃO COMPLETO DE ARMADILHA (SIMPLES OU COMPLEXA COM INICIATIVA)
+     -------------------------------------------------------------------------- */
+  function buildTrapCardHtml(tr, scaled, db, hub, opts) {
+    const o = opts || {};
+    const hideExpand = Boolean(o.hideExpand);
     const sevM = db.SEVERITIES[tr.severity] || { label: tr.severity, icon: "⚠️", badge: "badge-gold" };
     const locM = db.LOCATIONS[tr.location] || { label: tr.location, icon: "🚪" };
     const typM = db.TYPES[tr.type] || { label: tr.type, icon: "⚙️" };
+    const condLbl = tr.conditionId ? (COND_LABELS[tr.conditionId] || tr.conditionId) : "";
 
     return `
       <div class="gm-stat-panel">
         <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
           <div>
-            <h3>#${String(tr.num).padStart(3, "0")} ${typM.icon} ${hub.esc(tr.name)}</h3>
-            <div class="muted-note" style="font-size:0.78rem;">${locM.icon} ${hub.esc(locM.label)} • ${hub.esc(typM.label)} • ${hub.esc(scaled.tierLabel)}</div>
+            <h3>#${String(tr.num).padStart(3, "0")} ${tr.isComplex ? "⏱️ " : ""}${typM.icon} ${hub.esc(tr.name)}</h3>
+            <div class="muted-note" style="font-size:0.78rem;">
+              ${locM.icon} ${hub.esc(locM.label)} • ${hub.esc(typM.label)} • ${hub.esc(scaled.tierLabel)}${tr.source ? ` • ${hub.esc(tr.source)}` : ""}
+            </div>
           </div>
           <div class="inline-controls wrap">
+            ${tr.isComplex ? `<span class="badge badge-arcane">⏱️ Complexa (Inic. ${tr.initiative || 20})</span>` : `<span class="badge badge-ink">Simples</span>`}
             <span class="badge ${sevM.badge}">${sevM.icon} ${hub.esc(sevM.label)}</span>
             ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-tr-exp="1">⛶ Expandir</button>` : ""}
           </div>
@@ -95,6 +182,8 @@
             ? `<span class="badge badge-wax">🎯 Ataque: +${scaled.atkBonus}</span>`
             : `<span class="badge badge-wax">🎯 ${hub.esc(tr.mode)} CD ${scaled.saveDC}</span>`}
           <span class="badge badge-gold">💥 Dano: ${hub.esc(scaled.dmgExpr)} (méd. ${scaled.avgDmg}) ${hub.esc(tr.dmgType)}</span>
+          ${condLbl ? `<span class="badge badge-wax">${hub.esc(condLbl)}</span>` : ""}
+          ${tr.isCustom ? `<span class="badge badge-gold">⭐ Salva na Campanha</span>` : ""}
         </div>
 
         <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.45rem; font-size:0.83rem;">
@@ -102,21 +191,91 @@
           <div style="margin-top:0.25rem;"><strong>💥 Efeito:</strong> ${hub.esc(tr.effect)}</div>
         </div>
 
+        ${tr.isComplex ? `
+          <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.45rem; font-size:0.81rem;">
+            <div class="box-header no-glossary" style="margin-bottom:0.25rem;">
+              <strong>⏱️ Estrutura de Armadilha Complexa — Iniciativa ${tr.initiative || 20}</strong>
+              <div class="inline-controls">
+                <span class="badge badge-arcane">Rodada ${ui.complexRound}</span>
+                <button type="button" class="btn btn-ink btn-sm" data-tr-round-reset="1" title="Zerar contador de rodadas">↺</button>
+              </div>
+            </div>
+            ${(tr.activeElements && tr.activeElements.length) ? `
+              <div style="margin-bottom:0.25rem;">
+                <strong>⚡ Elementos Ativos:</strong>
+                <ul style="margin:0.15rem 0 0 1.15rem;">${tr.activeElements.map((x) => `<li>${hub.esc(x)}</li>`).join("")}</ul>
+              </div>` : ""}
+            ${(tr.dynamicElements && tr.dynamicElements.length) ? `
+              <div style="margin-bottom:0.25rem;">
+                <strong>🔄 Elementos Dinâmicos:</strong>
+                <ul style="margin:0.15rem 0 0 1.15rem;">${tr.dynamicElements.map((x) => `<li>${hub.esc(x)}</li>`).join("")}</ul>
+              </div>` : ""}
+            ${(tr.constantElements && tr.constantElements.length) ? `
+              <div style="margin-bottom:0.25rem;">
+                <strong>🧱 Elementos Constantes:</strong>
+                <ul style="margin:0.15rem 0 0 1.15rem;">${tr.constantElements.map((x) => `<li>${hub.esc(x)}</li>`).join("")}</ul>
+              </div>` : ""}
+            ${(tr.countermeasures && tr.countermeasures.length) ? `
+              <div>
+                <strong>🛡️ Contramedidas de Desarme:</strong>
+                <ul style="margin:0.15rem 0 0 1.15rem;">${tr.countermeasures.map((x) => `<li>${hub.esc(x)}</li>`).join("")}</ul>
+              </div>` : ""}
+          </div>` : ""}
+
         <div class="feature-card" style="border-left-color:var(--emerald); margin-bottom:0.5rem; font-size:0.81rem;">
           <div><strong>🛠️ Como Desarmar:</strong> ${hub.esc(tr.disarm)}</div>
           <div style="margin-top:0.2rem;"><strong>🛡️ Contramedida / Dica:</strong> ${hub.esc(tr.counter)}</div>
         </div>
 
-        <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; padding-top:0.4rem; border-top:1px dashed var(--border);">
-          ${scaled.isAttack ? `<button type="button" class="btn btn-wax btn-sm" data-tr-roll-atk="1">🎲 Rolar Ataque (+${scaled.atkBonus})</button>` : ""}
-          <button type="button" class="btn btn-gold btn-sm" data-tr-roll-dmg="1">💥 Rolar Dano (${hub.esc(scaled.dmgExpr)})</button>
-          <button type="button" class="btn btn-ink btn-sm" data-tr-roll-half="1">½ Metade</button>
+        <div class="inline-controls wrap no-glossary" style="justify-content:space-between; padding-top:0.4rem; border-top:1px dashed var(--border);">
+          <div class="inline-controls wrap">
+            ${o.allowSaveButton ? `<button type="button" class="btn btn-emerald btn-sm" data-tr-save-custom="1">💾 Salvar na Campanha</button>` : ""}
+            ${(tr.isCustom && !o.allowSaveButton) ? `<button type="button" class="btn btn-wax btn-sm" data-tr-del-custom="${hub.esc(tr.id)}">🗑️ Apagar Salva</button>` : ""}
+          </div>
+          <div class="inline-controls wrap">
+            ${tr.isComplex ? `<button type="button" class="btn btn-arcane btn-sm" data-tr-roll-round="1">⏱️ Disparar Rodada ${ui.complexRound}</button>` : ""}
+            ${scaled.isAttack ? `<button type="button" class="btn btn-wax btn-sm" data-tr-roll-atk="1">🎲 Ataque (+${scaled.atkBonus})</button>` : ""}
+            <button type="button" class="btn btn-gold btn-sm" data-tr-roll-dmg="1">💥 Dano (${hub.esc(scaled.dmgExpr)})</button>
+            <button type="button" class="btn btn-ink btn-sm" data-tr-roll-half="1">½ Metade</button>
+          </div>
         </div>
       </div>`;
   }
 
-  function bindTrapCardActions(scope, tr, scaled, db, hub, refreshDetail) {
+  function bindTrapCardActions(scope, tr, scaled, db, hub, refreshDetail, rootRender) {
     if (!scope || !tr) return;
+
+    const bResetR = scope.querySelector("[data-tr-round-reset]");
+    if (bResetR) {
+      bResetR.onclick = () => {
+        ui.complexRound = 1;
+        hub.playSfx("click");
+        refreshDetail();
+      };
+    }
+
+    const bRound = scope.querySelector("[data-tr-roll-round]");
+    if (bRound) {
+      bRound.onclick = () => {
+        const curR = ui.complexRound;
+        const dmg = hub.rollFormula(scaled.dmgExpr, false);
+        const activeTxt = (tr.activeElements && tr.activeElements[0]) || tr.effect;
+        const msg = `⏱️ <strong>${hub.esc(tr.name)}</strong> — Rodada ${curR} (Inic. ${tr.initiative || 20} • ${hub.esc(tr.mode)} CD ${scaled.saveDC}): <strong>${dmg.total} ${hub.esc(tr.dmgType)}</strong> [${dmg.text}]`;
+        pushLog(`${msg}<div style="font-size:0.75rem; margin-top:0.12rem;">${hub.esc(activeTxt)}</div>`);
+        recordInDice({
+          label: `Complexa R${curR}: ${tr.name}`,
+          source: "400+ Armadilhas",
+          expression: scaled.dmgExpr,
+          total: dmg.total,
+          breakdown: `Rodada ${curR} (Inic. ${tr.initiative || 20}) • ${dmg.text} ${tr.dmgType}`,
+          damageType: tr.dmgType
+        });
+        ui.complexRound += 1;
+        hub.playSfx("bomb");
+        hub.toast(msg, 4800);
+        refreshDetail();
+      };
+    }
 
     const bAtk = scope.querySelector("[data-tr-roll-atk]");
     if (bAtk) {
@@ -130,7 +289,7 @@
         pushLog(msg);
         recordInDice({
           label: `Armadilha: ${tr.name} (Ataque)`,
-          source: "100 Armadilhas",
+          source: "400+ Armadilhas",
           expression: `1d20+${scaled.atkBonus}`,
           total,
           breakdown: `[${d20}] +${scaled.atkBonus} • Dano ${dmg.total} ${tr.dmgType} [${dmg.text}]`,
@@ -153,7 +312,7 @@
         pushLog(msg);
         recordInDice({
           label: `Armadilha: ${tr.name} (${tr.mode} CD ${scaled.saveDC})`,
-          source: "100 Armadilhas",
+          source: "400+ Armadilhas",
           expression: scaled.dmgExpr,
           total: dmg.total,
           breakdown: `${dmg.text} ${tr.dmgType}`,
@@ -174,7 +333,7 @@
         pushLog(msg);
         recordInDice({
           label: `Armadilha: ${tr.name} (½ Dano)`,
-          source: "100 Armadilhas",
+          source: "400+ Armadilhas",
           expression: `(${scaled.dmgExpr}) / 2`,
           total: half,
           breakdown: `Metade de ${dmg.total} [${dmg.text}] ${tr.dmgType}`,
@@ -186,99 +345,329 @@
       };
     }
 
+    const bSave = scope.querySelector("[data-tr-save-custom]");
+    if (bSave) {
+      bSave.onclick = () => {
+        const res = saveCustomTrapToCampaign(tr);
+        if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
+        ui.selectedId = res.trap.id;
+        hub.playSfx("unlock");
+        hub.toast(`💾 Armadilha <strong>${hub.esc(res.trap.name)}</strong> salva na Campanha!`);
+        if (typeof rootRender === "function") rootRender();
+      };
+    }
+
+    const bDel = scope.querySelector("[data-tr-del-custom]");
+    if (bDel) {
+      bDel.onclick = () => {
+        if (!global.confirm(`Remover a armadilha salva "${tr.name}" da campanha?`)) return;
+        deleteCustomTrapFromCampaign(bDel.dataset.trDelCustom);
+        ui.selectedId = "trap_001";
+        hub.playSfx("click");
+        hub.toast("🗑️ Armadilha salva removida.");
+        if (typeof rootRender === "function") rootRender();
+      };
+    }
+
     const bExp = scope.querySelector("[data-tr-exp]");
     if (bExp) {
       bExp.onclick = () => {
-        hub.openExpandedModal(`🪤 #${String(tr.num).padStart(3, "0")} ${tr.name}`, buildTrapCardHtml(tr, scaled, db, hub, true), (mBody) => {
-          bindTrapCardActions(mBody, tr, scaled, db, hub, refreshDetail);
+        hub.openExpandedModal(`🪤 #${String(tr.num).padStart(3, "0")} ${tr.name}`, buildTrapCardHtml(tr, scaled, db, hub, { hideExpand: true }), (mBody) => {
+          bindTrapCardActions(mBody, tr, scaled, db, hub, refreshDetail, rootRender);
           enhanceScope(mBody, hub);
         });
       };
     }
   }
 
+  /* --------------------------------------------------------------------------
+     2. SUB-ABA: COMBINADOR MODULAR (1.600+ VARIAÇÕES)
+     -------------------------------------------------------------------------- */
+  function renderCombinerView(bodyEl, db, hub, rootRender) {
+    const parts = db.COMBINER_PARTS || {};
+    const triggers = parts.triggers || [];
+    const mechanisms = parts.mechanisms || [];
+    const elements = parts.elements || [];
+    const countermeasures = parts.countermeasures || [];
+
+    if (!ui.combPreview && typeof db.generateCombinedTrap === "function") {
+      ui.combPreview = db.generateCombinedTrap({
+        triggerId: ui.combTriggerId || undefined,
+        mechanismId: ui.combMechanismId || undefined,
+        elementId: ui.combElementId || undefined,
+        counterId: ui.combCounterId || undefined,
+        severity: ui.combSeverity,
+        location: ui.combLocation,
+        isComplex: ui.combIsComplex,
+        tierNum: ui.tierNum
+      });
+    }
+
+    const prev = ui.combPreview;
+    const scaled = prev ? db.scaleTrapForTier(prev.trap, ui.tierNum) : null;
+
+    bodyEl.innerHTML = `
+      <div class="gm-split-layout">
+        <div class="parchment-box no-glossary">
+          <div class="box-header" style="margin-bottom:0.35rem;">
+            <div>
+              <h3>🧩 Combinador Modular de Armadilhas</h3>
+              <div class="muted-note" style="font-size:0.76rem;">Combine Gatilho × Mecanismo × Elemento/Condição × Contramedida × Bioma e salve direto na campanha.</div>
+            </div>
+            <button type="button" id="btn-comb-rand-all" class="btn btn-wax btn-sm">🎲 Sortear Tudo</button>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:0.45rem;">
+            <div class="field-pair">
+              <label for="comb-trig">⚡ Gatilho
+                <select id="comb-trig">
+                  <option value="">🎲 Aleatório</option>
+                  ${triggers.map((t) => `<option value="${hub.esc(t.id)}" ${ui.combTriggerId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+                </select>
+              </label>
+              <label for="comb-mech">⚙️ Mecanismo
+                <select id="comb-mech">
+                  <option value="">🎲 Aleatório</option>
+                  ${mechanisms.map((m) => `<option value="${hub.esc(m.id)}" ${ui.combMechanismId === m.id ? "selected" : ""}>${hub.esc(m.label)} (${m.mode})</option>`).join("")}
+                </select>
+              </label>
+            </div>
+
+            <div class="field-pair">
+              <label for="comb-elem">💥 Elemento &amp; Condição
+                <select id="comb-elem">
+                  <option value="">🎲 Aleatório</option>
+                  ${elements.map((e) => `<option value="${hub.esc(e.id)}" ${ui.combElementId === e.id ? "selected" : ""}>${hub.esc(e.dmgType)} (${hub.esc(e.tag)} • ${hub.esc(COND_LABELS[e.conditionId] || e.conditionId)})</option>`).join("")}
+                </select>
+              </label>
+              <label for="comb-cnt">🛡️ Contramedida
+                <select id="comb-cnt">
+                  <option value="">🎲 Aleatório</option>
+                  ${countermeasures.map((c) => `<option value="${hub.esc(c.id)}" ${ui.combCounterId === c.id ? "selected" : ""}>${hub.esc(c.disarm.slice(0, 42))}…</option>`).join("")}
+                </select>
+              </label>
+            </div>
+
+            <div class="field-pair">
+              <label for="comb-sev">⚠️ Teor de Dano
+                <select id="comb-sev">
+                  ${Object.values(db.SEVERITIES).map((s) => `<option value="${s.id}" ${ui.combSeverity === s.id ? "selected" : ""}>${s.icon} ${hub.esc(s.label)}</option>`).join("")}
+                </select>
+              </label>
+              <label for="comb-loc">🗺️ Localização / Bioma
+                <select id="comb-loc">
+                  ${Object.values(db.LOCATIONS).map((l) => `<option value="${l.id}" ${ui.combLocation === l.id ? "selected" : ""}>${l.icon} ${hub.esc(l.label)}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+
+            <div class="field-pair">
+              <label for="comb-tier">📈 Patamar
+                <select id="comb-tier">
+                  ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
+                </select>
+              </label>
+              <label class="check-pill" for="comb-complex" style="align-self:end; height:36px;">
+                <input type="checkbox" id="comb-complex" ${ui.combIsComplex ? "checked" : ""}>
+                <span>⏱️ Gerar como Armadilha Complexa (Iniciativa)</span>
+              </label>
+            </div>
+
+            <button type="button" id="btn-comb-build" class="btn btn-gold full-width">🔧 Gerar / Atualizar Combinação</button>
+          </div>
+        </div>
+
+        <div id="comb-preview-col" class="gm-detail-col">
+          ${prev && scaled ? buildTrapCardHtml(prev.trap, scaled, db, hub, { allowSaveButton: true }) : `<div class="muted-note">Clique em Gerar Combinação para montar sua armadilha.</div>`}
+        </div>
+      </div>`;
+
+    const rebuildPreview = (randomizeSelectors) => {
+      if (randomizeSelectors) {
+        ui.combTriggerId = "";
+        ui.combMechanismId = "";
+        ui.combElementId = "";
+        ui.combCounterId = "";
+      }
+      ui.complexRound = 1;
+      ui.combPreview = db.generateCombinedTrap({
+        triggerId: ui.combTriggerId || undefined,
+        mechanismId: ui.combMechanismId || undefined,
+        elementId: ui.combElementId || undefined,
+        counterId: ui.combCounterId || undefined,
+        severity: ui.combSeverity,
+        location: ui.combLocation,
+        isComplex: ui.combIsComplex,
+        tierNum: ui.tierNum
+      });
+      if (ui.combPreview && ui.combPreview.trap) {
+        recordInDice({
+          label: `Combinador: ${ui.combPreview.trap.name}`,
+          source: "400+ Armadilhas",
+          expression: ui.combPreview.scaled.dmgExpr,
+          total: `CD ${ui.combPreview.scaled.saveDC}`,
+          breakdown: `${ui.combPreview.trap.dmgType} • ${db.LOCATIONS[ui.combPreview.trap.location].label}`
+        });
+      }
+      hub.playSfx("dice");
+      rootRender();
+    };
+
+    bodyEl.querySelector("#comb-trig").onchange = (e) => { ui.combTriggerId = e.target.value; };
+    bodyEl.querySelector("#comb-mech").onchange = (e) => { ui.combMechanismId = e.target.value; };
+    bodyEl.querySelector("#comb-elem").onchange = (e) => { ui.combElementId = e.target.value; };
+    bodyEl.querySelector("#comb-cnt").onchange = (e) => { ui.combCounterId = e.target.value; };
+    bodyEl.querySelector("#comb-sev").onchange = (e) => { ui.combSeverity = e.target.value; };
+    bodyEl.querySelector("#comb-loc").onchange = (e) => { ui.combLocation = e.target.value; };
+    bodyEl.querySelector("#comb-tier").onchange = (e) => { ui.tierNum = parseInt(e.target.value, 10) || 1; rootRender(); };
+    bodyEl.querySelector("#comb-complex").onchange = (e) => { ui.combIsComplex = e.target.checked; };
+    bodyEl.querySelector("#btn-comb-build").onclick = () => rebuildPreview(false);
+    bodyEl.querySelector("#btn-comb-rand-all").onclick = () => rebuildPreview(true);
+
+    if (prev && scaled) {
+      const prevCol = bodyEl.querySelector("#comb-preview-col");
+      bindTrapCardActions(prevCol, prev.trap, scaled, db, hub, () => renderCombinerView(bodyEl, db, hub, rootRender), rootRender);
+      enhanceScope(prevCol, hub);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     3. RENDER PRINCIPAL (COMPÊNDIO 400+ COM LISTA PROGRESSIVA + COMBINADOR)
+     -------------------------------------------------------------------------- */
+  function renderRowHtml(tr, db, hub) {
+    const sevM = db.SEVERITIES[tr.severity] || { icon: "⚠️", label: tr.severity, badge: "badge-gold" };
+    const typM = db.TYPES[tr.type] || { icon: "⚙️" };
+    const locM = db.LOCATIONS[tr.location] || { label: tr.location };
+    return `
+      <button type="button" class="gm-list-item ${ui.selectedId === tr.id ? "active" : ""}" data-tr-pick="${hub.esc(tr.id)}">
+        <span style="min-width:0;">
+          <strong>#${String(tr.num).padStart(3, "0")} ${tr.isCustom ? "⭐ " : ""}${tr.isComplex ? "⏱️ " : ""}${typM.icon} ${hub.esc(tr.name)}</strong><br>
+          <small class="muted-note">${hub.esc(locM.label)} • ${hub.esc(tr.dmgType)}${tr.conditionId ? ` • ${hub.esc(COND_LABELS[tr.conditionId] || tr.conditionId)}` : ""}</small>
+        </span>
+        <span class="badge ${sevM.badge}">${sevM.icon} ${hub.esc(sevM.label)}</span>
+      </button>`;
+  }
+
   function render(ctx) {
     const { container, rootRender, hub } = ctx;
     const db = getDb();
+    destroyProgressiveList();
+
     if (!db) {
-      container.innerHTML = `<div class="muted-note">Catálogo <code>data/mestre/armadilhas-100.js</code> não carregado.</div>`;
+      container.innerHTML = `<div class="muted-note">Catálogo <code>data/mestre/armadilhas/registro-armadilhas.js</code> não carregado.</div>`;
       return;
     }
 
-    const filtered = db.filterTraps({
-      query: ui.query,
-      severity: ui.severity,
-      location: ui.location,
-      type: ui.type
-    });
-
-    if (filtered.length && (!ui.selectedId || !filtered.some((x) => x.id === ui.selectedId))) {
-      ui.selectedId = filtered[0].id;
-    }
-
-    const byId = new Map(filtered.map((t) => [t.id, t]));
+    const allTraps = typeof db.getAll === "function" ? db.getAll() : (db.LIST || []);
+    const savedTraps = typeof db.getSavedCampaignTraps === "function" ? db.getSavedCampaignTraps() : [];
+    const complexTotal = allTraps.filter((t) => t && t.isComplex).length;
 
     container.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🪤 Gerador &amp; Compêndio de 100 Armadilhas</h3>
-            <div class="muted-note" style="font-size:0.77rem;">${db.LIST.length} armadilhas únicas (#001–#100) com escalonamento automático de CDs e dados de dano por Patamar (I–IV).</div>
+            <h3>🪤 Compêndio de Armadilhas v7.0 (${allTraps.length} cadastradas)</h3>
+            <div class="muted-note" style="font-size:0.77rem;">
+              ${allTraps.length - complexTotal} Simples + <strong>${complexTotal} Complexas (Iniciativa)</strong> em 13 Localizações/Biomas • Escalonamento automático Patamar I–IV.
+            </div>
           </div>
-          <button type="button" id="btn-tr-random" class="btn btn-wax">🎲 Sortear Armadilha (${filtered.length})</button>
+          <div class="inline-controls wrap">
+            <div class="segmented">
+              <button type="button" class="seg-btn ${ui.subMode === "compendio" ? "active" : ""}" data-tr-sub="compendio">📚 Compêndio (${allTraps.length})</button>
+              <button type="button" class="seg-btn ${ui.subMode === "combinador" ? "active" : ""}" data-tr-sub="combinador">🧩 Combinador Modular</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="tr-submode-host"></div>`;
+
+    container.querySelectorAll("[data-tr-sub]").forEach((b) => {
+      b.onclick = () => { ui.subMode = b.dataset.trSub; hub.playSfx("click"); rootRender(); };
+    });
+
+    const hostEl = container.querySelector("#tr-submode-host");
+    if (ui.subMode === "combinador") {
+      renderCombinerView(hostEl, db, hub, rootRender);
+      return;
+    }
+
+    let filtered = db.filterTraps({
+      query: ui.query,
+      severity: ui.severity,
+      location: ui.location,
+      type: ui.type,
+      complexity: ui.complexity,
+      conditionId: ui.conditionId
+    });
+    if (ui.onlySaved) filtered = filtered.filter((t) => t && t.isCustom);
+
+    if (filtered.length && (!ui.selectedId || !filtered.some((x) => x.id === ui.selectedId))) {
+      ui.selectedId = filtered[0].id;
+      ui.complexRound = 1;
+    }
+
+    const byId = new Map(filtered.map((t) => [t.id, t]));
+    const sr = getSearch();
+
+    hostEl.innerHTML = `
+      <div class="parchment-box no-glossary" style="margin-bottom:0.6rem;">
+        <div class="shelf-controls-row" style="margin-bottom:0.38rem;">
+          <input type="text" id="tr-search" placeholder="🔍 Buscar #número, nome, dano, gatilho ou condição..." value="${hub.esc(ui.query)}">
+          <select id="tr-tier">
+            ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
+          </select>
+          <button type="button" id="btn-tr-random" class="btn btn-wax btn-sm">🎲 Sortear (${filtered.length})</button>
+          <button type="button" id="btn-tr-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺</button>
         </div>
 
         <div class="shelf-controls-row">
-          <input type="text" id="tr-search" placeholder="🔍 Buscar #número, nome, dano ou gatilho..." value="${hub.esc(ui.query)}">
           <select id="tr-sev">
-            <option value="all">Todos Teores de Dano</option>
+            <option value="all">Todos Teores</option>
             ${Object.values(db.SEVERITIES).map((s) => `<option value="${s.id}" ${ui.severity === s.id ? "selected" : ""}>${s.icon} ${hub.esc(s.label)}</option>`).join("")}
           </select>
           <select id="tr-loc">
-            <option value="all">Todas Localizações (7)</option>
+            <option value="all">Todas Localizações (${Object.keys(db.LOCATIONS).length})</option>
             ${Object.values(db.LOCATIONS).map((l) => `<option value="${l.id}" ${ui.location === l.id ? "selected" : ""}>${l.icon} ${hub.esc(l.label)}</option>`).join("")}
           </select>
           <select id="tr-type">
             <option value="all">Todos Tipos (4)</option>
             ${Object.values(db.TYPES).map((t) => `<option value="${t.id}" ${ui.type === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.label)}</option>`).join("")}
           </select>
-          <select id="tr-tier">
-            ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
+          <select id="tr-comp">
+            <option value="all" ${ui.complexity === "all" ? "selected" : ""}>Simples &amp; Complexas</option>
+            <option value="simple" ${ui.complexity === "simple" ? "selected" : ""}>Apenas Simples</option>
+            <option value="complex" ${ui.complexity === "complex" ? "selected" : ""}>⏱️ Apenas Complexas (${complexTotal})</option>
           </select>
+          <select id="tr-cond">
+            <option value="all">Condições (11)</option>
+            ${Object.keys(COND_LABELS).map((cid) => `<option value="${cid}" ${ui.conditionId === cid ? "selected" : ""}>${hub.esc(COND_LABELS[cid])}</option>`).join("")}
+          </select>
+          ${savedTraps.length ? `
+            <label class="check-pill" for="tr-only-saved">
+              <input type="checkbox" id="tr-only-saved" ${ui.onlySaved ? "checked" : ""}>
+              <span>⭐ Salvas (${savedTraps.length})</span>
+            </label>` : ""}
           <span class="badge badge-ink">${filtered.length}</span>
         </div>
       </div>
 
       <div class="gm-split-layout">
         <div class="gm-list-col no-glossary">
-          <div id="tr-list-scroll" class="gm-list-scroll">
-            ${filtered.map((tr) => {
-              const sevM = db.SEVERITIES[tr.severity];
-              const typM = db.TYPES[tr.type];
-              return `
-                <button type="button" class="gm-list-item ${ui.selectedId === tr.id ? "active" : ""}" data-tr-pick="${tr.id}">
-                  <span style="min-width:0;">
-                    <strong>#${String(tr.num).padStart(3, "0")} ${typM.icon} ${hub.esc(tr.name)}</strong><br>
-                    <small class="muted-note">${hub.esc(db.LOCATIONS[tr.location].label)} • ${hub.esc(tr.dmgType)}</small>
-                  </span>
-                  <span class="badge ${sevM.badge}">${sevM.icon} ${hub.esc(sevM.label)}</span>
-                </button>`;
-            }).join("") || `<div class="muted-note">Nenhuma armadilha encontrada para este filtro.</div>`}
-          </div>
+          <div id="tr-list-scroll" class="gm-list-scroll"></div>
         </div>
 
         <div id="tr-detail-col" class="gm-detail-col"></div>
       </div>`;
 
-    const listEl = container.querySelector("#tr-list-scroll");
-    const detailEl = container.querySelector("#tr-detail-col");
+    const listEl = hostEl.querySelector("#tr-list-scroll");
+    const detailEl = hostEl.querySelector("#tr-detail-col");
 
     const renderDetailCol = () => {
       const sel = byId.get(ui.selectedId) || null;
       const scaled = sel ? db.scaleTrapForTier(sel, ui.tierNum) : null;
 
       detailEl.innerHTML = `
-        ${sel && scaled ? buildTrapCardHtml(sel, scaled, db, hub, false) : `<div class="muted-note">Selecione ou sorteie uma armadilha.</div>`}
+        ${sel && scaled ? buildTrapCardHtml(sel, scaled, db, hub, {}) : `<div class="muted-note">Selecione ou sorteie uma armadilha.</div>`}
 
         ${ui.rollLog.length ? `
           <div class="parchment-box no-glossary">
@@ -295,15 +684,29 @@
       if (bClr) bClr.onclick = () => { ui.rollLog = []; renderDetailCol(); };
 
       if (sel && scaled) {
-        bindTrapCardActions(detailEl, sel, scaled, db, hub, renderDetailCol);
+        bindTrapCardActions(detailEl, sel, scaled, db, hub, renderDetailCol, rootRender);
         enhanceScope(detailEl, hub);
       }
     };
+
+    if (sr && typeof sr.createProgressiveRenderer === "function") {
+      activeListRenderer = sr.createProgressiveRenderer({
+        items: filtered,
+        container: listEl,
+        scrollRoot: listEl,
+        batchSize: PROGRESSIVE_BATCH,
+        emptyHtml: `<div class="muted-note">Nenhuma armadilha encontrada para este filtro.</div>`,
+        renderItemHtml: (tr) => renderRowHtml(tr, db, hub)
+      });
+    } else {
+      listEl.innerHTML = filtered.map((tr) => renderRowHtml(tr, db, hub)).join("") || `<div class="muted-note">Nenhuma armadilha encontrada.</div>`;
+    }
 
     listEl.onclick = (ev) => {
       const btn = ev.target && ev.target.closest ? ev.target.closest("[data-tr-pick]") : null;
       if (!btn) return;
       ui.selectedId = btn.dataset.trPick;
+      ui.complexRound = 1;
       listEl.querySelectorAll("[data-tr-pick].active").forEach((el) => el.classList.remove("active"));
       btn.classList.add("active");
       hub.playSfx("click");
@@ -311,22 +714,36 @@
     };
 
     hub.bindSearchKeepFocus("#tr-search", (v) => { ui.query = v; }, rootRender);
-    container.querySelector("#tr-sev").onchange = (e) => { ui.severity = e.target.value; rootRender(); };
-    container.querySelector("#tr-loc").onchange = (e) => { ui.location = e.target.value; rootRender(); };
-    container.querySelector("#tr-type").onchange = (e) => { ui.type = e.target.value; rootRender(); };
-    container.querySelector("#tr-tier").onchange = (e) => { ui.tierNum = parseInt(e.target.value, 10) || 1; renderDetailCol(); };
+    hostEl.querySelector("#tr-sev").onchange = (e) => { ui.severity = e.target.value; rootRender(); };
+    hostEl.querySelector("#tr-loc").onchange = (e) => { ui.location = e.target.value; rootRender(); };
+    hostEl.querySelector("#tr-type").onchange = (e) => { ui.type = e.target.value; rootRender(); };
+    hostEl.querySelector("#tr-comp").onchange = (e) => { ui.complexity = e.target.value; rootRender(); };
+    hostEl.querySelector("#tr-cond").onchange = (e) => { ui.conditionId = e.target.value; rootRender(); };
+    hostEl.querySelector("#tr-tier").onchange = (e) => { ui.tierNum = parseInt(e.target.value, 10) || 1; renderDetailCol(); };
 
-    container.querySelector("#btn-tr-random").onclick = () => {
-      const pool = filtered.length ? filtered : db.LIST;
+    const chkSaved = hostEl.querySelector("#tr-only-saved");
+    if (chkSaved) chkSaved.onchange = (e) => { ui.onlySaved = e.target.checked; rootRender(); };
+
+    hostEl.querySelector("#btn-tr-reset").onclick = () => {
+      ui.query = ""; ui.severity = "all"; ui.location = "all"; ui.type = "all";
+      ui.complexity = "all"; ui.conditionId = "all"; ui.onlySaved = false;
+      hub.playSfx("click");
+      rootRender();
+    };
+
+    hostEl.querySelector("#btn-tr-random").onclick = () => {
+      const pool = filtered.length ? filtered : allTraps;
+      if (!pool.length) return;
       const rollIdx = hub.rollDie(pool.length);
       const hit = pool[rollIdx - 1] || pool[0];
       ui.selectedId = hit.id;
+      ui.complexRound = 1;
       recordInDice({
         label: "Sorteio de Armadilha",
-        source: "100 Armadilhas",
+        source: "400+ Armadilhas",
         expression: `1d${pool.length}`,
         total: `#${String(hit.num).padStart(3, "0")}`,
-        breakdown: `${hit.name} (${db.SEVERITIES[hit.severity].label} • ${hit.dmgType})`
+        breakdown: `${hit.name} (${db.SEVERITIES[hit.severity].label} • ${hit.isComplex ? "Complexa" : "Simples"} • ${hit.dmgType})`
       });
       hub.playSfx("dice");
       hub.toast(`🪤 Sorteada: <strong>#${String(hit.num).padStart(3, "0")} ${hub.esc(hit.name)}</strong>!`);

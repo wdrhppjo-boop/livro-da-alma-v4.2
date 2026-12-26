@@ -887,12 +887,15 @@
             </div>` : ""}
         </div>
 
-        <!-- 3. CALCULADORA DE MULTA 10× (8 VENENOS ILEGAIS) -->
+                <!-- 3. CALCULADORA DE MULTA 10× (DINÂMICA — TODOS OS VENENOS ILEGAIS) -->
         <div class="gm-stat-panel no-glossary">
-          <h3>⚖️ Calculadora de Multa 10× (Venenos Ilegais)</h3>
+          <div class="box-header" style="margin-bottom:0.25rem;">
+            <h3>⚖️ Calculadora de Multa 10×</h3>
+            <span class="badge badge-wax">${illegalPoisons.length} Ilegais</span>
+          </div>
           <div class="field-pair" style="margin:0.45rem 0;">
             ${illegalPoisons.length ? `
-              <label for="gm-rl-ven">Veneno Ilegal
+              <label for="gm-rl-ven">Veneno Ilegal (${illegalPoisons.length})
                 <select id="gm-rl-ven">
                   ${illegalPoisons.map((v) => `<option value="${hub.esc(v.id)}" ${ui.finePoisonId === v.id ? "selected" : ""}>[G${v.illegalDegree}] ${hub.esc(v.name)} (${hub.fmtPo(v.pricePo)})</option>`).join("")}
                 </select>
@@ -903,10 +906,19 @@
           <div class="feature-card" style="border-left-color:var(--wax);">
             <strong>Multa Legal (10×): <span style="color:var(--wax);">${hub.fmtPo(fineTotalPo)}</span></strong>
             <div class="muted-note" style="font-size:0.76rem; margin-top:0.15rem;">
-              ${selPoison ? `Grau Ilegal ${selPoison.illegalDegree} • Confisco obrigatório + penalidade criminal conforme a cidade.` : "Confisco + multa de 10× o valor de mercado."}
+              ${selPoison ? `Grau Ilegal ${selPoison.illegalDegree} (${hub.esc(selPoison.type || "Veneno")}) • Confisco obrigatório + penalidade criminal conforme a cidade.` : "Confisco + multa de 10× o valor de mercado."}
             </div>
           </div>
+          ${global.LIVRO_ALMA_CERVEJEIRO ? `
+            <details style="margin-top:0.45rem;">
+              <summary style="cursor:pointer; font-size:0.78rem; font-weight:700;">🍺 Escala de Embriaguez &amp; Graus Etílicos (I–V)</summary>
+              <div style="margin-top:0.3rem; font-size:0.75rem; line-height:1.42;">
+                <div style="margin-bottom:0.25rem;"><strong>CD TR CON:</strong> I (10) • II (12) • III (14) • IV (16) • V (18) — <em>Anões e resist. a veneno têm Vantagem</em>.</div>
+                ${(global.LIVRO_ALMA_CERVEJEIRO.INTOXICATION_STAGES || []).map((st) => `<div><strong>${st.level}. ${st.icon} ${hub.esc(st.name)}:</strong> ${hub.esc(st.effect)}</div>`).join("")}
+              </div>
+            </details>` : ""}
         </div>
+
 
         <!-- 4. SORTEADOR DE TIPO SANGUÍNEO (1d8 • CURANDEIRO) -->
         <div class="gm-stat-panel no-glossary">

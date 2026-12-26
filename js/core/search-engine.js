@@ -1,25 +1,33 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 1, ENTREGA 1.1: ÍNDICE LEVE & OMNIBOX GLOBAL
+   LIVRO DA ALMA v7.0 — LOTE 7, ENTREGA 7.9: ÍNDICE GLOBAL & OMNIBOX (CTRL+K)
    Arquivo: js/core/search-engine.js
    Exportação Global: window.LIVRO_ALMA_SEARCH
-   Recursos:
-     - Índice de busca em memória normalizado (sem acentos, pontuação ou caixa)
-     - Cobertura unificada: Glossário/Regras, Magias, Bestiário (Zero-Spoiler),
-       Equipamentos/Materiais, Talentos, Espécies/Origens/Classes e Inventário
-     - Motor reutilizável de listas progressivas para fluidez em celulares
-     - Omnibox Flutuante acessível de qualquer tela (atalho Ctrl+K / Cmd+K)
-       com pré-visualização instantânea e navegação direta aos módulos
+   Recursos v7.0:
+     - Índice em memória normalizado (sem acentos, pontuação ou caixa)
+     - Cobertura unificada: Regras/Glossário, Magias, Bestiário (2.373),
+       Equipamentos/Materiais/Itens Mágicos Unificados (DMG + 90 Poções +
+       Homebrew), 60 Venenos, 50 Bebidas de Cervejeiro, 44 Herbalismo,
+       400+ Armadilhas (Simples & Complexas), 90+ Puzzles & Enigmas (incl.
+       24 Tabuleiros SVG e Homebrew), Talentos, Classes/Espécies/Origens
+       e Mochila do Personagem Ativo
+     - Filtro Zero-Spoiler automático (Jogadores veem apenas o que já
+       desbloquearam/conhecem; Modo Mestre vê o compêndio integral)
+     - Motor reutilizável de listas progressivas (`createProgressiveRenderer`)
+     - Navegação direta para Bestiário, Compêndio de Itens, Armadilhas,
+       Puzzles & Enigmas, Grimório, Inventário e Verbetes do Glossário
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const CATEGORIES = [
+  const BASE_CATEGORIES = [
     { id: "all",         label: "Tudo",         icon: "🔍" },
     { id: "glossario",   label: "Regras",       icon: "📘" },
     { id: "magia",       label: "Magias",       icon: "🔮" },
     { id: "monstro",     label: "Bestiário",    icon: "🐉" },
-    { id: "equipamento", label: "Equip.",       icon: "⚔️" },
+    { id: "equipamento", label: "Itens/Banc.",  icon: "⚔️" },
+    { id: "armadilha",   label: "Armadilhas",   icon: "🪤", gmOnly: true },
+    { id: "puzzle",      label: "Puzzles",      icon: "🧩", gmOnly: true },
     { id: "talento",     label: "Talentos",     icon: "🏆" },
     { id: "personagem",  label: "Classes/Esp.", icon: "🧙" },
     { id: "inventario",  label: "Mochila",      icon: "🎒" }
@@ -51,6 +59,7 @@
   function getShell()    { return global.LIVRO_ALMA_SHELL || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getEcon()     { return global.LIVRO_ALMA_ECONOMY || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -69,6 +78,13 @@
       .trim();
   }
 
+  function fmtPo(val) {
+    const econ = getEcon();
+    if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
+    const num = Math.round((Number(val) || 0) * 100) / 100;
+    return `${num.toLocaleString("pt-BR")} po`;
+  }
+
   function playSfx(name) {
     const sh = getShell();
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
@@ -82,6 +98,11 @@
   function getActiveProf() {
     const st = getStore();
     return st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+  }
+
+  function getVisibleCategories() {
+    const gm = isGm();
+    return BASE_CATEGORIES.filter((c) => !c.gmOnly || gm);
   }
 
   function readArrayCatalog(api, keys) {
@@ -101,13 +122,27 @@
     return [];
   }
 
+  function knowsRecipeSafe(domain, id, prof) {
+    if (!prof || !prof.character) return false;
+    const kr = prof.character.knownRecipes;
+    if (kr && Array.isArray(kr[domain]) && kr[domain].includes(id)) return true;
+    if (domain === "venenos" && Array.isArray(prof.character.knownPoisonRecipes) && prof.character.knownPoisonRecipes.includes(id)) return true;
+    return false;
+  }
+
   function computeContextSignature() {
     const prof = getActiveProf();
     const invCount = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items.length : 0;
     const matCount = (prof && prof.character && Array.isArray(prof.character.unlockedMaterialIds)) ? prof.character.unlockedMaterialIds.length : 0;
     const monApi = global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO;
     const monCount = monApi && typeof monApi.getAll === "function" ? monApi.getAll().length : 0;
-    return `${isGm() ? "GM" : "PL"}|${prof ? prof.id : "none"}|${invCount}|${matCount}|${monCount}`;
+    const trapApi = global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100;
+    const trapCount = trapApi && typeof trapApi.getAll === "function" ? trapApi.getAll().length : 0;
+    const magReg = global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS;
+    const magCount = magReg && typeof magReg.getAll === "function" ? magReg.getAll().length : (magReg && Array.isArray(magReg.LIST) ? magReg.LIST.length : 0);
+    const puzApi = global.LIVRO_ALMA_PUZZLES;
+    const puzCount = puzApi && typeof puzApi.getAll === "function" ? puzApi.getAll().length : 0;
+    return `${isGm() ? "GM" : "PL"}|${prof ? prof.id : "none"}|${invCount}|${matCount}|${monCount}|${trapCount}|${magCount}|${puzCount}`;
   }
 
   function invalidateIndex() {
@@ -116,7 +151,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. CONSTRUTOR DE ÍNDICE EM MEMÓRIA (NORMALIZADO SEM ACENTOS)
+     2. CONSTRUTOR DE ÍNDICE EM MEMÓRIA (NORMALIZADO SEM ACENTOS — v7.0)
      -------------------------------------------------------------------------- */
   function pushEntry(list, raw) {
     if (!raw || !raw.title) return;
@@ -262,20 +297,21 @@
       });
     });
 
-    // 4. Equipamentos, Armas, Materiais & Modificações
+    // 4. Equipamentos, Armas, Materiais, Itens Mágicos Unificados & Bancadas v7.0
     const weaponsApi = global.LIVRO_ALMA_ARMAS || global.GRIMORIO_ARMAS;
     const weapons = readArrayCatalog(weaponsApi, ["LIST", "WEAPONS", "ITEMS"]);
     weapons.forEach((w) => {
       if (!w || !w.name) return;
       const props = Array.isArray(w.properties) ? w.properties.join(", ") : (w.props || "");
+      const costVal = w.costPo != null ? w.costPo : w.pricePo;
       pushEntry(list, {
         id: `eq_${w.id || norm(w.name)}`,
         cat: "equipamento",
         icon: w.category === "Armaduras" ? "🛡️" : (w.category === "Focos" ? "🔮" : "⚔️"),
         title: w.name,
-        subtitle: `${w.group || w.category || "Equipamento"}${w.damage ? ` • ${w.damage} ${w.damageType || ""}` : ""}${w.mastery ? ` • Maestria: ${w.mastery}` : ""}`,
-        badge: w.pricePo != null ? `${w.pricePo} po` : (w.group || "Equip."),
-        meta: `${w.group || ""} ${w.category || ""} ${w.mastery || ""} ${props}`,
+        subtitle: `${w.group || w.category || "Equipamento"}${w.damageDie || w.damage ? ` • ${w.damageDie || w.damage} ${w.damageType || ""}` : ""}${w.baseMastery || w.mastery ? ` • Maestria: ${w.baseMastery || w.mastery}` : ""}`,
+        badge: costVal != null ? fmtPo(costVal) : (w.group || "Equip."),
+        meta: `${w.group || ""} ${w.category || ""} ${w.baseMastery || w.mastery || ""} ${props}`,
         body: `${w.desc || ""} ${props}`,
         refId: w.id || w.name,
         refKind: "equipment"
@@ -305,27 +341,156 @@
       });
     }
 
-    const dmgMagic = readArrayCatalog(global.LIVRO_ALMA_DMG_ITENS || global.GRIMORIO_ITENS_MAGICOS, ["LIST", "ITEMS", "MAGIC_ITEMS"]);
-    if (gmMode) {
-      dmgMagic.forEach((it) => {
-        if (!it || !it.name) return;
+    // Itens Mágicos Unificados (DMG 2024 + 90 Poções/Bálsamos/Óleos + Homebrew + futuros lotes)
+    const regMagic = global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS;
+    const allMagic = readArrayCatalog(regMagic, ["LIST", "ITEMS", "MAGIC_ITEMS"]);
+    allMagic.forEach((it) => {
+      if (!it || !it.name) return;
+      const isKnownPotion = Boolean(it.craftable && knowsRecipeSafe("pocoes", it.id, prof));
+      if (!gmMode && !isKnownPotion) return;
+      pushEntry(list, {
+        id: `magit_${it.id || norm(it.name)}`,
+        cat: "equipamento",
+        icon: it.isConsumable ? "🧪" : (it.isHomebrew ? "✨" : "🔮"),
+        title: it.name,
+        alt: it.enName || it.en || "",
+        subtitle: `${it.itemType || "Item Mágico"} • ${it.rarity || "Incomum"}${it.valuePo ? ` • ${fmtPo(it.valuePo)}` : ""}${it.attunement ? " • Sintonização" : ""}`,
+        badge: it.isHomebrew ? "Homebrew" : (it.rarity || "Mágico"),
+        meta: `item magico pocao alquimia ${it.rarity || ""} ${it.itemType || ""} ${it.source || ""} ${(it.treatsConditions || []).join(" ")}`,
+        body: it.effect || it.desc || it.summary || "",
+        refId: it.id,
+        refKind: "magic_item"
+      });
+    });
+
+    // 60 Venenos (v7.0 — Zero-Spoiler para jogadores)
+    const venApi = global.LIVRO_ALMA_VENENOS;
+    if (venApi && Array.isArray(venApi.LIST)) {
+      venApi.LIST.forEach((v) => {
+        if (!v || !v.name) return;
+        if (!gmMode && !knowsRecipeSafe("venenos", v.id, prof)) return;
         pushEntry(list, {
-          id: `magit_${it.id || norm(it.name)}`,
+          id: `ven_${v.id}`,
           cat: "equipamento",
-          icon: "✨",
-          title: it.name,
-          alt: it.en || "",
-          subtitle: `Item Mágico • ${it.rarity || "Raro"}${it.attunement ? " • Sintonização" : ""}`,
-          badge: it.rarity || "Mágico",
-          meta: `item magico ${it.rarity || ""} ${it.type || ""}`,
-          body: it.desc || it.summary || "",
-          refId: it.id || it.name,
-          refKind: "magic_item"
+          icon: v.isIllegal ? "⚠️" : "☠️",
+          title: v.name,
+          alt: v.enName || "",
+          subtitle: `Veneno (${v.type || "Ferimento"}) • ${fmtPo(v.pricePo)} • CD ${v.craftDC}${v.isIllegal ? ` • ILEGAL G${v.illegalDegree}` : ""}`,
+          badge: v.isIllegal ? `Ilegal G${v.illegalDegree}` : "Veneno",
+          meta: `veneno toxicologia ${v.type || ""} ${v.specialIngredientName || ""} ${v.isIllegal ? "ilegal" : "legal"}`,
+          body: v.effect || "",
+          refId: `ven:${v.id}`,
+          refKind: "compendium_item"
         });
       });
     }
 
-    // 5. Talentos
+    // 50 Bebidas de Cervejeiro (v7.0 — Zero-Spoiler para jogadores)
+    const cervApi = global.LIVRO_ALMA_CERVEJEIRO;
+    if (cervApi && Array.isArray(cervApi.LIST)) {
+      cervApi.LIST.forEach((dr) => {
+        if (!dr || !dr.name) return;
+        if (!gmMode && !dr.isStarterDefault && !knowsRecipeSafe("cervejeiro", dr.id, prof)) return;
+        pushEntry(list, {
+          id: `cerv_${dr.id}`,
+          cat: "equipamento",
+          icon: "🍺",
+          title: dr.name,
+          subtitle: `Cervejeiro • Grau ${dr.gradeRoman} (TR CON CD ${dr.saveDC}) • ${fmtPo(dr.pricePo)}`,
+          badge: `Grau ${dr.gradeRoman}`,
+          meta: `bebida cervejeiro alcool taverna ${dr.category || ""}`,
+          body: `Efeito (${dr.duration}): ${dr.effect} | Consequência: ${dr.consequence}`,
+          refId: `cerv:${dr.id}`,
+          refKind: "compendium_item"
+        });
+      });
+    }
+
+    // 44 Receitas de Herbalismo (v7.0)
+    const herbApi = global.LIVRO_ALMA_HERBALISMO;
+    const herbList = herbApi ? (herbApi.HERB_RECIPES || herbApi.LIST || []) : [];
+    herbList.forEach((hr) => {
+      if (!hr || !hr.name) return;
+      if (!gmMode && !hr.isStarterDefault && !knowsRecipeSafe("herbalismo", hr.id, prof)) return;
+      pushEntry(list, {
+        id: `herb_${hr.id}`,
+        cat: "equipamento",
+        icon: "🌿",
+        title: hr.name,
+        subtitle: `Herbalismo • ${hr.scope || "Preparo"} • ${fmtPo(hr.pricePo || 25)}`,
+        badge: "Herbalismo",
+        meta: `herbalismo pocao balsamo ramo ${hr.scope || ""}`,
+        body: hr.effect || "",
+        refId: `herb:${hr.id}`,
+        refKind: "compendium_item"
+      });
+    });
+
+    // 5. 400+ Armadilhas (Apenas Modo Mestre — Zero-Spoiler!)
+    if (gmMode) {
+      const trapApi = global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100;
+      const traps = readArrayCatalog(trapApi, ["LIST"]);
+      traps.forEach((tr) => {
+        if (!tr || !tr.name) return;
+        const locLabel = (trapApi && trapApi.LOCATIONS && trapApi.LOCATIONS[tr.location] && trapApi.LOCATIONS[tr.location].label) || tr.location || "Sala";
+        const sevLabel = (trapApi && trapApi.SEVERITIES && trapApi.SEVERITIES[tr.severity] && trapApi.SEVERITIES[tr.severity].label) || tr.severity || "Perigoso";
+        pushEntry(list, {
+          id: `trap_${tr.id}`,
+          cat: "armadilha",
+          icon: tr.isComplex ? "⏱️" : "🪤",
+          title: `#${String(tr.num).padStart(3, "0")} ${tr.name}`,
+          subtitle: `${tr.isComplex ? `Complexa (Inic. ${tr.initiative || 20})` : "Simples"} • ${sevLabel} • ${locLabel} • ${tr.dmgType}`,
+          badge: tr.isComplex ? "Complexa" : sevLabel,
+          meta: `armadilha #${tr.num} ${tr.isComplex ? "complexa iniciativa" : "simples"} ${sevLabel} ${locLabel} ${tr.dmgType} ${tr.conditionId || ""}`,
+          body: `${tr.trigger || ""} ${tr.effect || ""} ${tr.disarm || ""}`,
+          extraHtml: `
+            <div class="tag-list" style="margin:0.35rem 0;">
+              <span class="badge badge-wax">${esc(sevLabel)}</span>
+              <span class="badge badge-ink">${esc(locLabel)}</span>
+              <span class="badge badge-gold">💥 ${esc(tr.dmgType)} (${esc(tr.mode)})</span>
+              ${tr.isComplex ? `<span class="badge badge-arcane">⏱️ Inic. ${tr.initiative || 20}</span>` : ""}
+            </div>
+            <div style="font-size:0.81rem; margin-bottom:0.25rem;"><strong>⚡ Gatilho:</strong> ${esc(tr.trigger || "")}</div>
+            <div style="font-size:0.81rem; margin-bottom:0.25rem;"><strong>💥 Efeito:</strong> ${esc(tr.effect || "")}</div>
+            <div style="font-size:0.79rem;"><strong>🛠️ Desarmar:</strong> ${esc(tr.disarm || "")}</div>`,
+          refId: tr.id,
+          refKind: "trap"
+        });
+      });
+    }
+
+    // 5B. 90+ Puzzles & Enigmas (Apenas Modo Mestre — Zero-Spoiler!)
+    if (gmMode && global.LIVRO_ALMA_PUZZLES && typeof global.LIVRO_ALMA_PUZZLES.getAll === "function") {
+      const puzApi = global.LIVRO_ALMA_PUZZLES;
+      puzApi.getAll().forEach((p) => {
+        if (!p || !p.name) return;
+        const tMeta = (puzApi.TYPES && puzApi.TYPES[p.type]) || { icon: "🧩", label: p.type };
+        const dMeta = (puzApi.DIFFICULTIES && puzApi.DIFFICULTIES[p.difficulty]) || { label: p.difficulty };
+        pushEntry(list, {
+          id: `puz_${p.id}`,
+          cat: "puzzle",
+          icon: p.interactiveBoard ? "🎮" : "🧩",
+          title: `#${String(p.num).padStart(3, "0")} ${p.name}`,
+          subtitle: `${tMeta.label} • ${dMeta.label}${p.interactiveBoard ? " • Tabuleiro Interativo SVG" : ""}${p.isCustom ? " • Homebrew" : ""}`,
+          badge: p.interactiveBoard ? "SVG" : dMeta.label,
+          meta: `puzzle enigma #${p.num} ${tMeta.label} ${dMeta.label} ${(p.themes || []).join(" ")} ${p.failDmgType || ""}`,
+          body: `${p.readAloud || ""} ${p.solution || ""}`,
+          extraHtml: `
+            <div class="tag-list" style="margin:0.35rem 0;">
+              <span class="badge badge-gold">${esc(tMeta.label)}</span>
+              <span class="badge badge-ink">${esc(dMeta.label)}</span>
+              ${p.interactiveBoard ? `<span class="badge badge-arcane">🎮 Tabuleiro SVG</span>` : ""}
+              ${p.isCustom ? `<span class="badge badge-gold">⭐ Homebrew</span>` : ""}
+            </div>
+            <div style="font-size:0.81rem; font-style:italic; margin-bottom:0.25rem;">“${esc(p.readAloud || "")}”</div>
+            <div style="font-size:0.8rem;"><strong>✅ Solução (Mestre):</strong> ${esc(p.solution || "")}</div>`,
+          refId: p.id,
+          refKind: "puzzle"
+        });
+      });
+    }
+
+    // 6. Talentos
     const feats = readArrayCatalog(global.LIVRO_ALMA_TALENTOS, ["LIST", "FEATS"]);
     feats.forEach((ft) => {
       if (!ft || !ft.name) return;
@@ -334,7 +499,7 @@
         cat: "talento",
         icon: ft.category === "epica" ? "👑" : "🏆",
         title: ft.name,
-        alt: ft.en || "",
+        alt: ft.en || ft.enName || "",
         subtitle: `Talento (${ft.category || "geral"}) • ${ft.source || "PHB 2024"}`,
         badge: ft.category || "Talento",
         meta: `talento ${ft.category || ""} ${ft.prereqText || ""}`,
@@ -344,7 +509,7 @@
       });
     });
 
-    // 6. Espécies, Origens e Classes
+    // 7. Espécies, Origens e Classes
     readArrayCatalog(global.LIVRO_ALMA_CLASSES, ["LIST", "CLASSES"]).forEach((cl) => {
       if (!cl || !cl.name) return;
       pushEntry(list, {
@@ -377,7 +542,7 @@
       });
     });
 
-    readArrayCatalog(global.LIVRO_ALMA_ORIGENS, ["LIST", "BACKGROUNDS", "ORIGINS"]).forEach((bg) => {
+    readArrayCatalog(global.LIVRO_ALMA_ORIGENS, ["LIST", "BACKGROUNDS_DB", "BACKGROUNDS", "ORIGINS"]).forEach((bg) => {
       if (!bg || !bg.name) return;
       pushEntry(list, {
         id: `bg_${bg.id}`,
@@ -393,7 +558,7 @@
       });
     });
 
-    // 7. Mochila / Inventário do Personagem Ativo
+    // 8. Mochila / Inventário do Personagem Ativo
     if (prof && prof.inventory && Array.isArray(prof.inventory.items)) {
       prof.inventory.items.forEach((it) => {
         if (!it || !it.name) return;
@@ -448,7 +613,7 @@
     const limit = Number(o.limit) || 200;
 
     const countsByCat = { all: 0 };
-    CATEGORIES.forEach((c) => { countsByCat[c.id] = 0; });
+    BASE_CATEGORIES.forEach((c) => { countsByCat[c.id] = 0; });
 
     const scored = [];
     for (let i = 0; i < entries.length; i++) {
@@ -688,6 +853,48 @@
       return;
     }
 
+    if ((entry.refKind === "magic_item" || entry.refKind === "compendium_item") && isGm() && global.LIVRO_ALMA_MESTRE_HUB) {
+      if (sh) sh.switchView("view-mestre");
+      if (global.LIVRO_ALMA_MESTRE_ITENS && typeof global.LIVRO_ALMA_MESTRE_ITENS.applyFocus === "function") {
+        global.LIVRO_ALMA_MESTRE_ITENS.applyFocus(entry.refKind === "compendium_item" ? { itemUid: entry.refId } : { itemId: entry.refId });
+      }
+      if (typeof global.LIVRO_ALMA_MESTRE_HUB.switchTab === "function") {
+        global.LIVRO_ALMA_MESTRE_HUB.switchTab("itens");
+      } else if (sh) {
+        sh.renderAll();
+      }
+      return;
+    }
+
+    if (entry.refKind === "trap" && isGm() && global.LIVRO_ALMA_MESTRE_HUB) {
+      if (sh) sh.switchView("view-mestre");
+      if (global.LIVRO_ALMA_MESTRE_GERADORES && typeof global.LIVRO_ALMA_MESTRE_GERADORES.switchGenerator === "function") {
+        global.LIVRO_ALMA_MESTRE_GERADORES.switchGenerator("armadilhas");
+      }
+      if (typeof global.LIVRO_ALMA_MESTRE_HUB.switchTab === "function") {
+        global.LIVRO_ALMA_MESTRE_HUB.switchTab("geradores");
+      } else if (sh) {
+        sh.renderAll();
+      }
+      return;
+    }
+
+    if (entry.refKind === "puzzle" && isGm() && global.LIVRO_ALMA_MESTRE_HUB) {
+      if (sh) sh.switchView("view-mestre");
+      if (global.LIVRO_ALMA_GEN_PUZZLES && typeof global.LIVRO_ALMA_GEN_PUZZLES.applyFocus === "function") {
+        global.LIVRO_ALMA_GEN_PUZZLES.applyFocus({ puzzleId: entry.refId });
+      }
+      if (global.LIVRO_ALMA_MESTRE_GERADORES && typeof global.LIVRO_ALMA_MESTRE_GERADORES.switchGenerator === "function") {
+        global.LIVRO_ALMA_MESTRE_GERADORES.switchGenerator("puzzles");
+      }
+      if (typeof global.LIVRO_ALMA_MESTRE_HUB.switchTab === "function") {
+        global.LIVRO_ALMA_MESTRE_HUB.switchTab("geradores");
+      } else if (sh) {
+        sh.renderAll();
+      }
+      return;
+    }
+
     if (entry.refKind === "spell" && sh) {
       sh.switchView("view-ficha");
       sh.switchFichaSub("sub-ficha-grimorio");
@@ -710,6 +917,9 @@
 
   function renderOmniboxContent() {
     if (!overlayEl) return;
+    const visCats = getVisibleCategories();
+    if (!visCats.some((c) => c.id === ui.category)) ui.category = "all";
+
     const res = queryIndex(ui.query, { category: ui.category, limit: Math.max(ui.shownLimit, MAX_OMNIBOX_BATCH) });
     ui.lastResults = res.items;
 
@@ -723,7 +933,7 @@
 
     const catsBar = overlayEl.querySelector("#omni-cats-bar");
     if (catsBar) {
-      catsBar.innerHTML = CATEGORIES.map((c) => {
+      catsBar.innerHTML = visCats.map((c) => {
         const cnt = res.countsByCat[c.id] || 0;
         const active = ui.category === c.id;
         return `
@@ -796,16 +1006,24 @@
 
     const entry = ui.previewEntry;
     if (!entry) {
-      prevEl.innerHTML = `<div class="muted-note" style="padding:1rem; text-align:center;">Digite para pesquisar em todo o <strong>Livro da Alma</strong> (Regras, Magias, Talentos, Equipamentos, Mochila${isGm() ? " e 2.373 Criaturas" : ""}).</div>`;
+      prevEl.innerHTML = `<div class="muted-note" style="padding:1rem; text-align:center;">Digite para pesquisar em todo o <strong>Livro da Alma v7.0</strong> (Regras, Magias, Poções, Venenos, Bebidas, Talentos, Mochila${isGm() ? ", 400+ Armadilhas, 90+ Puzzles e 2.373 Criaturas" : ""}).</div>`;
       return;
     }
 
-    const canJump = ["monster", "spell", "inventory", "glossary", "codex"].includes(entry.refKind);
+    const canJump = ["monster", "spell", "inventory", "glossary", "codex"].includes(entry.refKind)
+      || (isGm() && ["magic_item", "compendium_item", "trap", "puzzle"].includes(entry.refKind));
+
     const jumpLabel = entry.refKind === "monster"
       ? "🐉 Abrir no Bestiário"
-      : (entry.refKind === "spell"
-        ? "🔮 Ir para o Grimório"
-        : (entry.refKind === "inventory" ? "🎒 Ir para o Inventário" : "📘 Abrir Verbete"));
+      : (entry.refKind === "trap"
+        ? "🪤 Abrir nas Armadilhas"
+        : (entry.refKind === "puzzle"
+          ? "🧩 Abrir nos Puzzles"
+          : ((entry.refKind === "magic_item" || entry.refKind === "compendium_item")
+            ? "📦 Abrir no Compêndio"
+            : (entry.refKind === "spell"
+              ? "🔮 Ir para o Grimório"
+              : (entry.refKind === "inventory" ? "🎒 Ir para o Inventário" : "📘 Abrir Verbete")))));
 
     prevEl.innerHTML = `
       <div class="box-header" style="margin-bottom:0.35rem;">
@@ -862,7 +1080,7 @@
     overlayEl.innerHTML = `
       <div class="omni-dialog">
         <div class="omni-top">
-          <input type="search" id="omni-search-input" class="omni-input" value="${esc(ui.query)}" placeholder="🔍 Buscar magia, regra, condição, equipamento${isGm() ? ", monstro (2.373)" : ""}..." autocomplete="off">
+          <input type="search" id="omni-search-input" class="omni-input" value="${esc(ui.query)}" placeholder="🔍 Buscar magia, regra, poção, veneno, bebida${isGm() ? ", armadilha (400+), puzzle (90+), monstro (2.373)" : ""}..." autocomplete="off">
           <button type="button" id="btn-omni-actions" class="btn btn-gold btn-sm" title="Guia Rápido de Ações 2024">📖 Ações 2024</button>
           <button type="button" id="btn-omni-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens 5.5e">🎲 Dados</button>
           <button type="button" id="btn-omni-close" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
@@ -947,7 +1165,11 @@
 
     const st = getStore();
     if (st && typeof st.on === "function") {
-      ["gm:changed", "profile:switched", "inventory:changed", "store:restored", "material:unlocked"].forEach((ev) => {
+      [
+        "gm:changed", "profile:switched", "inventory:changed",
+        "store:restored", "material:unlocked", "recipe:learned",
+        "mestre:homebrew-items-changed"
+      ].forEach((ev) => {
         st.on(ev, () => invalidateIndex());
       });
     }
@@ -967,6 +1189,7 @@
   }
 
   global.LIVRO_ALMA_SEARCH = {
+    VERSION: "7.0.0",
     init,
     buildIndex,
     invalidateIndex,

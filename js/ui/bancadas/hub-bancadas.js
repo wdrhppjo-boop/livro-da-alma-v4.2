@@ -1,5 +1,5 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.7B: HUB UI DAS 6 BANCADAS
+   LIVRO DA ALMA v7.0 — ADENDO 1.5E: HUB UI DAS BANCADAS DO JOGADOR (9 BANCADAS)
    Arquivo: js/ui/bancadas/hub-bancadas.js
    Exportação Global: window.LIVRO_ALMA_BANCADAS_UI
    Dependências (lidas dinamicamente):
@@ -13,12 +13,9 @@
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
-   Novidades v6.0 (Lote 3 — Item 33):
-     - Atalho direto "⏳ Relógio" e integração de tempo (`advanceCraftHours`)
-       para sincronizar preparos com validade 24h e Oficina NPC
-     - Glossário Vivo clicável automático nos painéis das 6 Bancadas
-     - Ponte `recordCraftRoll()` para auditar testes de ofício na Central 5.5e
-     - Atualização reativa ao receber kits/ramos/QR ou alterar Modo Mestre
+   Bancadas Suportadas (9):
+     forja | herbalismo | venenos | bombas | cozinha | alquimia | cervejeiro |
+     artifice | xama
    ============================================================================ */
 
 (function (global) {
@@ -340,7 +337,7 @@
     if (!prof || !prof.character) {
       if (svgStage) { svgStage.innerHTML = ""; svgStage.classList.add("hidden"); }
       if (twoColWrap) twoColWrap.classList.remove("hidden");
-      leftEl.innerHTML = `<div class="muted-note">Selecione ou crie um personagem no Capítulo 0 para operar as 6 Bancadas.</div>`;
+      leftEl.innerHTML = `<div class="muted-note">Selecione ou crie um personagem no Capítulo 0 para operar as Bancadas do Jogador.</div>`;
       rightEl.innerHTML = "";
       if (profBadge) { profBadge.className = "badge badge-ink"; profBadge.textContent = "Sem personagem"; }
       renderLogBox();
@@ -425,7 +422,7 @@
     const st = getStore();
     if (!storeListenersBound && st && typeof st.on === "function") {
       storeListenersBound = true;
-      ["gm:changed", "inventory:changed", "economy:changed", "time:changed"].forEach((evName) => {
+      ["gm:changed", "inventory:changed", "economy:changed", "time:changed", "recipe:learned"].forEach((evName) => {
         st.on(evName, () => {
           const sh = getShell();
           if (sh && sh.getActiveView && sh.getActiveView() === "view-arsenal" &&

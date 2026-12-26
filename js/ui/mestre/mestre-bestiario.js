@@ -1,6 +1,6 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 5, ENTREGA 5.3: BESTIÁRIO PROGRESSIVO, FAVORITOS,
-   TESTE NA ARENA 2D & SIMULADOR DE DANO CONTRA RESISTÊNCIAS
+   LIVRO DA ALMA v7.0 — LOTE 4, ENTREGA 4.2: BESTIÁRIO COMPLETO + EXTRAÇÃO &
+   COLHEITA DE CRIATURAS
    Arquivo: js/ui/mestre/mestre-bestiario.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_BESTIARIO
    Dependências (lidas dinamicamente):
@@ -10,13 +10,17 @@
      - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
      - js/core/damage-engine.js (LIVRO_ALMA_DAMAGE — Resist./Imun./Vuln.)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
+     - js/core/qr-engine.js (LIVRO_ALMA_QR — Pacote LA4:LOOT)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Fallback Críticos)
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
-   Novidades v6.0 (Lote 5):
-     - ⭐ Favoritos do Bestiário (persistidos em localStorage) com filtro e topo
-     - Botão "⚔️ Testar na Arena" enviando a criatura direto para a Arena 2D
-     - Simulador rápido de Dano & PV de mesa usando as defesas reais da criatura
+     - data/mestre/extracao-criaturas.js (LIVRO_ALMA_EXTRACAO)
+   Novidades v7.0 (Lote 4):
+     - Painel "🔪 Extração & Colheita da Criatura" em todo Statblock
+     - Rolagem de perícia na Central 5.5e (20 Nat = rendimento 2×)
+     - Entrega individual ou completa ao Inventário do Herói (com desbloqueio
+       Zero-Spoiler de materiais, validade 24h culinária e avanço de Relógio)
+     - Emissão de QR Code de Colheita (LA4:LOOT) com itens, orbes e ramos
    ============================================================================ */
 
 (function (global) {
@@ -58,6 +62,11 @@
     simDmgAmount: 15,
     simDmgType: "cortante",
     simOpen: false,
+    extOpen: false,
+    extBonus: 4,
+    extAdvantage: "normal",
+    extAdvanceTime: true,
+    extLastRollById: {},
     sessionHpById: {},
     rollLog: []
   };
@@ -68,11 +77,13 @@
   /* --------------------------------------------------------------------------
      1. ACESSORES SEGUROS, FAVORITOS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getMonApi()   { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
-  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getDamage()   { return global.LIVRO_ALMA_DAMAGE || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getMonApi()     { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
+  function getExtractApi() { return global.LIVRO_ALMA_EXTRACAO || null; }
+  function getSearch()     { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()       { return global.LIVRO_ALMA_DICE || null; }
+  function getDamage()     { return global.LIVRO_ALMA_DAMAGE || null; }
+  function getGlossary()   { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getQr()         { return global.LIVRO_ALMA_QR || null; }
 
   function loadFavoritesSet() {
     if (favoritesCache instanceof Set) return favoritesCache;
@@ -205,7 +216,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. CONCESSÃO DIRETA DE COMPANHEIRO AO HERÓI ATIVO
+     2. CONCESSÃO DIRETA DE COMPANHEIRO & EMISSÃO DE QR DE COLHEITA (LA4:LOOT)
      -------------------------------------------------------------------------- */
   function grantCompanionDirectly(mon, prof, hub) {
     const st = global.LIVRO_ALMA_STORE || null;
@@ -243,8 +254,68 @@
     hub.toast(`🐾 <strong>${hub.esc(mon.name)}</strong> vinculado aos Companheiros de <strong>${hub.esc(prof.character.name)}</strong>!`);
   }
 
+  function emitHarvestQr(mon, yieldMult, hub) {
+    const extApi = getExtractApi();
+    if (!extApi) return;
+    const ext = extApi.getExtractionProfile(mon);
+    if (!ext) return;
+
+    const bundle = extApi.buildHarvestBundle(mon, {
+      includeMaterials: true,
+      includePoisons: true,
+      includeMeat: ext.culinary.edible,
+      includeEssence: Boolean(ext.essence),
+      includeHerbs: Boolean(ext.herbs),
+      yieldMult: Math.max(1, yieldMult || 1)
+    });
+    if (!bundle) return;
+
+    const compactItems = (bundle.items || []).map((it) => {
+      const copy = {
+        name: it.name,
+        category: it.category,
+        subType: it.subType,
+        qty: it.qty,
+        weightKg: it.weightKg,
+        valuePo: it.valuePo,
+        desc: it.desc
+      };
+      if (it.materialId) copy.materialId = it.materialId;
+      if (it.ingredientId) copy.ingredientId = it.ingredientId;
+      if (it.creatureName) copy.creatureName = it.creatureName;
+      if (it.expiresAtTotalHours) copy.expiresAtTotalHours = it.expiresAtTotalHours;
+      return copy;
+    });
+
+    const orbsObj = {};
+    (bundle.orbs || []).forEach((o) => {
+      if (o && o.tier && o.qty > 0) orbsObj[o.tier] = (orbsObj[o.tier] || 0) + o.qty;
+    });
+
+    const qr = getQr();
+    if (qr && typeof qr.showQrModal === "function") {
+      qr.showQrModal({
+        type: "LOOT",
+        payload: {
+          title: bundle.title,
+          orbs: Object.keys(orbsObj).length ? orbsObj : null,
+          herbs: bundle.herbs || null,
+          items: compactItems,
+          note: `Colheita de ${mon.name} (ND ${ext.cr})`
+        },
+        title: `🔪 QR de Colheita — ${mon.name}`,
+        subtitle: "Escaneie no celular do jogador para transferir os materiais, ingredientes, cortes e essências extraídos."
+      });
+      return;
+    }
+
+    if (typeof hub.emitLootQr === "function") {
+      hub.emitLootQr({ items: compactItems, note: bundle.title });
+    }
+  }
+
   /* --------------------------------------------------------------------------
-     3. STATBLOCK COMPLETO & VIVO + SIMULADOR DE DANO CONTRA RESISTÊNCIAS
+     3. STATBLOCK COMPLETO & VIVO + SIMULADOR DE DANO + PAINEL DE EXTRAÇÃO v7.0
      -------------------------------------------------------------------------- */
   function renderActionRowHtml(a, sectionKey, idx, hub) {
     const hasAtk = a.atkBonus != null && Number.isFinite(Number(a.atkBonus));
@@ -304,6 +375,126 @@
               <button type="button" class="btn btn-emerald btn-sm" data-mb-sim-heal="1">+10 PV</button>
               <button type="button" class="btn btn-ink btn-sm" data-mb-sim-reset="1" title="Restaurar PV de mesa">↺</button>
             </div>
+          </div>
+        </div>
+      </details>`;
+  }
+
+  function buildExtractionPanelHtml(mon, prof, hub) {
+    const extApi = getExtractApi();
+    if (!extApi || typeof extApi.getExtractionProfile !== "function") return "";
+    const ext = extApi.getExtractionProfile(mon);
+    if (!ext) return "";
+
+    const lastRoll = ui.extLastRollById[mon.id] || null;
+    const yieldMult = lastRoll && lastRoll.isCrit ? 2 : 1;
+
+    return `
+      <details class="parchment-box no-glossary" data-mb-ext-box="1" style="margin-top:0.5rem; border-color:var(--emerald);" ${ui.extOpen ? "open" : ""}>
+        <summary style="cursor:pointer; font-weight:800; font-size:0.82rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.35rem;">
+          <span>🔪 Extração &amp; Colheita da Criatura</span>
+          <div class="inline-controls wrap" style="gap:0.25rem;">
+            <span class="badge badge-steel">CD ${ext.baseDC} (${hub.esc(ext.skill)})</span>
+            <span class="badge badge-ink">⏱️ ${ext.harvestMinutes} min</span>
+            ${ext.materials.length ? `<span class="badge badge-gold">💎 ${ext.materials.length}</span>` : ""}
+            ${ext.poisonIngredients.length ? `<span class="badge badge-wax">☠️ ${ext.poisonIngredients.length}</span>` : ""}
+            ${ext.culinary.edible ? `<span class="badge badge-emerald">🍲 ${hub.esc(ext.culinary.meals >= 9999 ? "∞" : `${ext.culinary.meals} ref.`)}</span>` : ""}
+          </div>
+        </summary>
+
+        <div style="margin-top:0.45rem; display:flex; flex-direction:column; gap:0.45rem;">
+          <div class="muted-note" style="font-size:0.75rem;">
+            <strong>Perícia:</strong> ${hub.esc(ext.skill)} ou ${hub.esc(ext.altSkill)} • <strong>Kit:</strong> ${hub.esc(ext.kitLabel)} • <strong>Tempo:</strong> ${ext.harvestMinutes} min (Porte ${hub.esc(ext.culinary.sizeLabel)}).
+          </div>
+
+          <!-- TESTE DE EXTRAÇÃO -->
+          <div class="inline-controls wrap" style="gap:0.35rem; padding:0.38rem 0.45rem; border-radius:6px; border:1px solid var(--border); background:rgba(16,185,129,0.06);">
+            <label class="inline-field" style="font-size:0.76rem;">Bônus:
+              <input type="number" data-mb-ext-bonus="1" min="-5" max="25" value="${ui.extBonus}" style="width:58px;">
+            </label>
+            <select data-mb-ext-adv="1" style="font-size:0.76rem;">
+              <option value="normal" ${ui.extAdvantage === "normal" ? "selected" : ""}>Normal</option>
+              <option value="adv" ${ui.extAdvantage === "adv" ? "selected" : ""}>Vantagem</option>
+              <option value="dis" ${ui.extAdvantage === "dis" ? "selected" : ""}>Desvantagem</option>
+            </select>
+            <label class="check-pill" style="font-size:0.74rem;">
+              <input type="checkbox" data-mb-ext-time="1" ${ui.extAdvanceTime ? "checked" : ""}>
+              <span>⏳ +${ext.harvestMinutes}m</span>
+            </label>
+            <button type="button" class="btn btn-emerald btn-sm" data-mb-ext-roll="1">🎲 Testar (CD ${ext.baseDC})</button>
+          </div>
+
+          ${lastRoll ? `
+            <div class="feature-card" style="border-left-color:${lastRoll.success ? "var(--emerald)" : "var(--wax)"}; font-size:0.78rem; margin:0;">
+              <div>${hub.esc(lastRoll.summary)}</div>
+              ${lastRoll.isCrit ? `<div style="color:var(--emerald); font-weight:700; margin-top:0.12rem;">🌟 Rendimento 2× ativo nos botões de entrega abaixo!</div>` : ""}
+            </div>` : ""}
+
+          <!-- 1. MATERIAIS DE FORJA -->
+          ${ext.materials.length ? `
+            <div class="feature-card" style="border-left-color:var(--gold); margin:0; font-size:0.78rem;">
+              <div class="mini-label" style="margin-bottom:0.2rem;">💎 Materiais de Forja (Oficina NPC −50% &amp; Desbloqueio Zero-Spoiler)</div>
+              ${ext.materials.map((m) => `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem;">
+                  <span>
+                    <strong>${m.qty * yieldMult}× ${hub.esc(m.mat.name)}</strong>
+                    <span class="badge badge-gold">T${hub.esc(m.mat.tier)}</span>
+                    <span class="muted-note">(CD ${m.dc} • ${hub.esc(m.mat.family)} • ~${hub.fmtPo(m.unitValuePo)})</span>
+                    <div class="muted-note" style="font-size:0.73rem;">${hub.esc(m.note)}</div>
+                  </span>
+                  ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-mat="${hub.esc(m.mat.id)}" title="Entregar e desbloquear ${hub.esc(m.mat.name)} para ${hub.esc(prof.character.name)}">🎁</button>` : ""}
+                </div>`).join("")}
+            </div>` : ""}
+
+          <!-- 2. INGREDIENTES TOXICOLÓGICOS -->
+          ${ext.poisonIngredients.length ? `
+            <div class="feature-card" style="border-left-color:var(--wax); margin:0; font-size:0.78rem;">
+              <div class="mini-label" style="margin-bottom:0.2rem;">☠️ Ingredientes de Venenos (Bancada de Venenos)</div>
+              ${ext.poisonIngredients.map((p) => `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem;">
+                  <span>
+                    <strong>${p.qty * yieldMult}× ${hub.esc(p.ingredient.name)}</strong>
+                    <span class="muted-note">(CD ${p.dc} • ${hub.fmtPo(p.ingredient.costPo)})</span>
+                    <div class="muted-note" style="font-size:0.73rem;">${hub.esc(p.ingredient.desc || "")}</div>
+                  </span>
+                  ${prof ? `<button type="button" class="btn btn-wax btn-sm" data-mb-ext-give-pois="${hub.esc(p.ingredient.id)}" title="Entregar ingrediente de veneno">🎁</button>` : ""}
+                </div>`).join("")}
+            </div>` : ""}
+
+          <!-- 3. COZINHA MONSTRUOSA -->
+          <div class="feature-card" style="border-left-color:${ext.culinary.edible ? "var(--emerald)" : "var(--border-strong)"}; margin:0; font-size:0.78rem;">
+            <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.15rem;">
+              <strong>🍲 Cozinha Monstruosa — ${hub.esc(ext.culinary.mealsLabel)} (${ext.culinary.meatKg} kg)</strong>
+              ${ext.culinary.edible && prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mb-ext-give-meat="1">🎁 Corte (24h)</button>` : ""}
+            </div>
+            <div class="muted-note" style="font-size:0.73rem;">${hub.esc(ext.culinary.note)}</div>
+            ${ext.culinary.edible && ext.culinary.suggestedMutations.length ? `
+              <div class="tag-list" style="margin-top:0.22rem;">
+                <span class="muted-note" style="font-size:0.72rem;">Mutações sugeridas:</span>
+                ${ext.culinary.suggestedMutations.map((mt) => `<span class="tag-chip">${hub.esc(mt.name)} (${hub.esc(mt.tier)})</span>`).join("")}
+              </div>` : ""}
+          </div>
+
+          <!-- 4. ESSÊNCIAS (ORBES) & RAMOS HERBAIS -->
+          ${(ext.essence || ext.herbs) ? `
+            <div class="feature-card" style="border-left-color:var(--arcane); margin:0; font-size:0.78rem;">
+              <div class="mini-label" style="margin-bottom:0.2rem;">🔮 Essência &amp; 🌿 Ramos Extraíveis</div>
+              ${ext.essence ? `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.15rem;">
+                  <span><strong>${ext.essence.qty * yieldMult}× ${hub.esc(ext.essence.label)}</strong> <span class="muted-note">(CD ${ext.essence.dc})</span></span>
+                  ${prof ? `<button type="button" class="btn btn-arcane btn-sm" data-mb-ext-give-orb="1">🎁 Orbe</button>` : ""}
+                </div>` : ""}
+              ${ext.herbs ? `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.18rem;">
+                  <span><strong>🌿 Ramos:</strong> ${ext.herbs.colors.map((c) => `${ext.herbs.qty * yieldMult}× ${c}`).join(" + ")} <span class="muted-note">(CD ${ext.herbs.dc})</span></span>
+                  ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mb-ext-give-herbs="1">🎁 Ramos</button>` : ""}
+                </div>` : ""}
+            </div>` : ""}
+
+          <!-- AÇÕES CONSOLIDADAS -->
+          <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.25rem; border-top:1px dashed var(--border);">
+            <button type="button" class="btn btn-ink btn-sm" data-mb-ext-qr="1">📷 QR Colheita (LA4:LOOT)</button>
+            ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-all="1">🎁 Entregar Tudo${yieldMult > 1 ? " (2×)" : ""} a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>
       </details>`;
@@ -430,6 +621,9 @@
         <!-- SIMULADOR RÁPIDO DE DANO & PV DE MESA -->
         ${buildDamageSimulatorHtml(mon, hub)}
 
+        <!-- EXTRAÇÃO & COLHEITA DA CRIATURA (v7.0 — LOTE 4) -->
+        ${buildExtractionPanelHtml(mon, prof, hub)}
+
         <!-- TRAÇOS & CONJURAÇÃO -->
         ${(mon.traits.length || mon.spellcasting) ? `
           ${divider}
@@ -501,6 +695,7 @@
   function bindStatblockEvents(scope, mon, prof, hub, monApi, rootRender, detailRefresh) {
     if (!scope || !mon) return;
     const st = global.LIVRO_ALMA_STORE || null;
+    const extApi = getExtractApi();
     const refreshAfterRoll = typeof detailRefresh === "function" ? detailRefresh : rootRender;
 
     const getActionByRef = (ref) => {
@@ -536,9 +731,7 @@
 
     // Simulador rápido de Dano & PV de Mesa
     const simBox = scope.querySelector("[data-mb-sim-box]");
-    if (simBox) {
-      simBox.ontoggle = () => { ui.simOpen = Boolean(simBox.open); };
-    }
+    if (simBox) simBox.ontoggle = () => { ui.simOpen = Boolean(simBox.open); };
     const simAmt = scope.querySelector("[data-mb-sim-amt]");
     if (simAmt) {
       simAmt.onchange = (e) => {
@@ -588,6 +781,91 @@
         hub.playSfx("click");
         refreshAfterRoll();
       };
+    }
+
+    // Painel de Extração & Colheita da Criatura (v7.0 — Lote 4)
+    const extBox = scope.querySelector("[data-mb-ext-box]");
+    if (extBox) extBox.ontoggle = () => { ui.extOpen = Boolean(extBox.open); };
+
+    if (extApi) {
+      const lastRoll = ui.extLastRollById[mon.id] || null;
+      const yieldMult = lastRoll && lastRoll.isCrit ? 2 : 1;
+
+      const extBonusInp = scope.querySelector("[data-mb-ext-bonus]");
+      if (extBonusInp) extBonusInp.onchange = (e) => { ui.extBonus = parseInt(e.target.value, 10) || 0; };
+      const extAdvSel = scope.querySelector("[data-mb-ext-adv]");
+      if (extAdvSel) extAdvSel.onchange = (e) => { ui.extAdvantage = e.target.value; };
+      const extTimeChk = scope.querySelector("[data-mb-ext-time]");
+      if (extTimeChk) extTimeChk.onchange = (e) => { ui.extAdvanceTime = e.target.checked; };
+
+      const doDeliverPart = (opts) => {
+        const res = extApi.deliverHarvestToHero(mon, prof, Object.assign({ yieldMult }, opts || {}));
+        if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
+        hub.playSfx("unlock");
+        pushRollLog(hub.esc(res.summary), "log-hit");
+        hub.toast(hub.esc(res.summary), 4500);
+        if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.renderHeaderAndChrome === "function") {
+          global.LIVRO_ALMA_SHELL.renderHeaderAndChrome();
+        }
+        ui.extOpen = true;
+        refreshAfterRoll();
+      };
+
+      const bExtRoll = scope.querySelector("[data-mb-ext-roll]");
+      if (bExtRoll) {
+        bExtRoll.onclick = () => {
+          const res = extApi.rollHarvestAttempt(mon, {
+            bonus: ui.extBonus,
+            advantage: ui.extAdvantage
+          });
+          if (!res.ok) { hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
+          ui.extLastRollById[mon.id] = res;
+          ui.extOpen = true;
+          hub.playSfx(res.isCrit ? "crit" : (res.success ? "herb" : "jam"));
+          pushRollLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn");
+          hub.toast(hub.esc(res.summary), 4800);
+          refreshAfterRoll();
+        };
+      }
+
+      scope.querySelectorAll("[data-mb-ext-give-mat]").forEach((b) => {
+        b.onclick = () => doDeliverPart({
+          includeMaterials: true, includePoisons: false, includeMeat: false,
+          includeEssence: false, includeHerbs: false, onlyMaterialId: b.dataset.mbExtGiveMat,
+          advanceTime: false
+        });
+      });
+      scope.querySelectorAll("[data-mb-ext-give-pois]").forEach((b) => {
+        b.onclick = () => doDeliverPart({
+          includeMaterials: false, includePoisons: true, includeMeat: false,
+          includeEssence: false, includeHerbs: false, onlyPoisonIngId: b.dataset.mbExtGivePois,
+          advanceTime: false
+        });
+      });
+      const bMeat = scope.querySelector("[data-mb-ext-give-meat]");
+      if (bMeat) bMeat.onclick = () => doDeliverPart({ includeMaterials: false, includePoisons: false, includeMeat: true, includeEssence: false, includeHerbs: false, advanceTime: false });
+      const bOrb = scope.querySelector("[data-mb-ext-give-orb]");
+      if (bOrb) bOrb.onclick = () => doDeliverPart({ includeMaterials: false, includePoisons: false, includeMeat: false, includeEssence: true, includeHerbs: false, advanceTime: false });
+      const bHerbs = scope.querySelector("[data-mb-ext-give-herbs]");
+      if (bHerbs) bHerbs.onclick = () => doDeliverPart({ includeMaterials: false, includePoisons: false, includeMeat: false, includeEssence: false, includeHerbs: true, advanceTime: false });
+
+      const bAll = scope.querySelector("[data-mb-ext-give-all]");
+      if (bAll) {
+        bAll.onclick = () => {
+          const ext = extApi.getExtractionProfile(mon);
+          doDeliverPart({
+            includeMaterials: true,
+            includePoisons: true,
+            includeMeat: Boolean(ext && ext.culinary.edible),
+            includeEssence: Boolean(ext && ext.essence),
+            includeHerbs: Boolean(ext && ext.herbs),
+            advanceTime: ui.extAdvanceTime
+          });
+        };
+      }
+
+      const bExtQr = scope.querySelector("[data-mb-ext-qr]");
+      if (bExtQr) bExtQr.onclick = () => emitHarvestQr(mon, yieldMult, hub);
     }
 
     const doRollD20 = (label, bonus, onCrit) => {
@@ -939,7 +1217,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DA ABA BESTIÁRIO v6.0 (LISTA PROGRESSIVA + FAVORITOS)
+     5. RENDER PRINCIPAL DA ABA BESTIÁRIO v7.0 (LISTA PROGRESSIVA + FAVORITOS)
      -------------------------------------------------------------------------- */
   function renderMonsterRowHtml(m, hub) {
     const isAct = ui.selectedId === m.id;
@@ -1001,7 +1279,7 @@
         <div class="box-header" style="margin-bottom:0.3rem;">
           <div>
             <strong>🐉 Bestiário Completo do Mestre (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Clique em qualquer bônus, ataque, dano, TR, perícia ou recarga para rolar via CSPRNG. Favorite chefes com ⭐ ou envie para a Arena 2D em 1 clique.</div>
+            <div class="muted-note" style="font-size:0.76rem;">Clique em ataques, danos, TRs ou perícias para rolar via CSPRNG. Abra <strong>🔪 Extração &amp; Colheita</strong> em qualquer ficha para colher materiais, venenos, cortes culinários e essências.</div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-mb-dice" class="btn btn-emerald btn-sm" title="Abrir Central de Rolagens & Histórico">🎲 Dados</button>
@@ -1096,7 +1374,6 @@
       if (bMore) bMore.onclick = () => { ui.limit += 120; rootRender(); };
     }
 
-    // Delegação única preserva o scroll da lista ao clicar em qualquer criatura carregada
     listEl.onclick = (ev) => {
       const btn = ev.target && ev.target.closest ? ev.target.closest("[data-mb-pick]") : null;
       if (!btn) return;
