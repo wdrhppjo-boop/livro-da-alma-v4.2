@@ -1,21 +1,20 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — ADENDO 1.5E: HUB UI DAS BANCADAS DO JOGADOR (9 BANCADAS)
+   LIVRO DA ALMA v7.2 — LOTE 3B, ENTREGA 3.6: HUB UI DAS 9 BANCADAS DO JOGADOR
    Arquivo: js/ui/bancadas/hub-bancadas.js
    Exportação Global: window.LIVRO_ALMA_BANCADAS_UI
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
-     - js/core/time-engine.js (LIVRO_ALMA_TIME)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
-     - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
-   Bancadas Suportadas (9):
-     forja | herbalismo | venenos | bombas | cozinha | alquimia | cervejeiro |
-     artifice | xama
+   Mudanças v7.2:
+     - Removidas árvores SVG individuais das bancadas (unificadas na Árvore da Alma)
+     - Removidos vínculos com Relógio complexo, Oficina do jogador e Dados digitais
+     - Adicionado padrão unificado "✅ Êxito / ❌ Fracasso" para dados físicos
+     - Mantido stub seguro `registerSvgRenderer` para retrocompatibilidade
    ============================================================================ */
 
 (function (global) {
@@ -26,16 +25,12 @@
   let storeListenersBound = false;
   let activeBenchId = "forja";
   const renderers = {};
-  const svgRenderers = {};
   const logs = [];
 
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getTime()     { return global.LIVRO_ALMA_TIME || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getQr()       { return global.LIVRO_ALMA_QR || null; }
-  function getSvgTree()  { return global.LIVRO_ALMA_SVG_TREE || null; }
   function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getHubData()  { return global.LIVRO_ALMA_BANCADAS || null; }
   function getVenApi()   { return global.LIVRO_ALMA_VENENOS || null; }
@@ -90,22 +85,6 @@
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
   }
 
-  function isSvgMode() {
-    const sh = getShell();
-    if (sh && typeof sh.getTreeLayout === "function") return sh.getTreeLayout() === "arvore";
-    return true;
-  }
-
-  function switchGlobalLayout(mode) {
-    const sh = getShell();
-    if (sh && typeof sh.setTreeLayout === "function") {
-      sh.setTreeLayout(mode, { silent: false });
-      return;
-    }
-    playSfx("click");
-    render();
-  }
-
   function hasFeat(prof, featIdOrName) {
     if (!prof || !prof.character || !Array.isArray(prof.character.feats)) return false;
     const target = norm(featIdOrName);
@@ -128,35 +107,15 @@
     return { ok: false, reason: "Motor econômico indisponível." };
   }
 
-  function advanceCraftHours(hours, reason) {
-    const timeApi = getTime();
-    const h = Math.max(0, Number(hours) || 0);
-    if (!timeApi || typeof timeApi.advanceHours !== "function" || h <= 0) return null;
-    const res = timeApi.advanceHours(h, { reason: reason || `bancada:${activeBenchId}`, isTravel: false });
-    const sh = getShell();
-    if (sh) sh.renderHeaderAndChrome();
-    return res;
-  }
-
-  function recordCraftRoll(payload) {
-    const dice = getDice();
-    if (dice && typeof dice.recordExternalRoll === "function" && payload) {
-      dice.recordExternalRoll(Object.assign({ source: `Bancada (${activeBenchId})` }, payload));
+  function addItem(itemSpec, prof) {
+    const inv = global.LIVRO_ALMA_INVENTARIO;
+    if (inv && typeof inv.addItem === "function") return inv.addItem(itemSpec, prof);
+    const st = getStore();
+    if (st && typeof st.addItemToInventory === "function") {
+      const r = st.addItemToInventory(itemSpec, prof);
+      return r && r.ok !== false ? (r.item || r) : null;
     }
-  }
-
-  function openTimeModal() {
-    const sh = getShell();
-    if (sh && typeof sh.openTimeModal === "function") {
-      playSfx("click");
-      sh.openTimeModal();
-      return;
-    }
-    const timeApi = getTime();
-    if (timeApi && typeof timeApi.openModal === "function") {
-      playSfx("click");
-      timeApi.openModal();
-    }
+    return null;
   }
 
   function bindSearchKeepFocus(container, selector, setterFn, prof) {
@@ -185,42 +144,26 @@
     }
   }
 
-  function ensureSvgStageEl() {
-    let stage = global.document.getElementById("bancada-svg-stage");
-    if (stage) return stage;
-    const leftEl = global.document.getElementById("bancada-left-panel");
-    const gridWrap = leftEl && leftEl.parentElement;
-    if (!gridWrap || !gridWrap.parentElement) return null;
-    stage = global.document.createElement("div");
-    stage.id = "bancada-svg-stage";
-    stage.style.marginTop = "0.55rem";
-    gridWrap.parentElement.insertBefore(stage, gridWrap);
-    return stage;
-  }
+  /**
+   * Helper padrão v7.2 para testes presenciais nas 9 Bancadas:
+   * Exibe a CD e os botões "✅ Êxito" e "❌ Fracasso" para o jogador clicar
+   * após rolar o dado físico na mesa.
+   */
+  function renderOutcomeButtons(cfg) {
+    const o = cfg || {};
+    const dis = o.disabled ? "disabled" : "";
+    const okLabel = o.successLabel || "✅ Êxito";
+    const failLabel = o.failLabel || "❌ Fracasso";
+    const okAttr = o.successAttr || "";
+    const failAttr = o.failAttr || "";
+    const dcBadge = o.dcText ? `<span class="badge badge-steel">${esc(o.dcText)}</span>` : "";
 
-  function ensureModeToggleInHeader() {
-    const badge = global.document.getElementById("bancada-prof-badge");
-    if (!badge || !badge.parentElement) return;
-    let wrap = global.document.getElementById("bancada-mode-switch-wrap");
-    if (!wrap) {
-      wrap = global.document.createElement("div");
-      wrap.id = "bancada-mode-switch-wrap";
-      wrap.className = "inline-controls wrap";
-      wrap.style.marginLeft = "auto";
-      badge.parentElement.insertBefore(wrap, badge);
-    }
-    const svgOn = isSvgMode();
-    wrap.innerHTML = `
-      <div class="segmented">
-        <button type="button" class="seg-btn ${svgOn ? "active" : ""}" data-ban-layout="arvore">🌳 Árvore SVG</button>
-        <button type="button" class="seg-btn ${!svgOn ? "active" : ""}" data-ban-layout="lista">📋 Blocos</button>
-      </div>
-      <button type="button" id="btn-ban-quick-time" class="btn btn-ink btn-sm" title="Abrir Relógio, Descansos & Fila da Oficina NPC">⏳ Relógio</button>`;
-    wrap.querySelectorAll("[data-ban-layout]").forEach((b) => {
-      b.onclick = () => switchGlobalLayout(b.dataset.banLayout);
-    });
-    const bTime = wrap.querySelector("#btn-ban-quick-time");
-    if (bTime) bTime.onclick = () => openTimeModal();
+    return `
+      <div class="inline-controls wrap" style="gap:0.35rem; align-items:center;">
+        ${dcBadge}
+        <button type="button" class="btn btn-emerald btn-sm" ${okAttr} ${dis}>${esc(okLabel)}</button>
+        <button type="button" class="btn btn-wax btn-sm" ${failAttr} ${dis}>${esc(failLabel)}</button>
+      </div>`;
   }
 
   function renderLogBox() {
@@ -255,7 +198,7 @@
     if (!access || access.ok) return "";
     const msg = Array.isArray(access.reasons) && access.reasons.length
       ? access.reasons.join(" • ")
-      : "Requer proficiência e posse física da ferramenta no Inventário.";
+      : "Requer proficiência e posse física acessível da ferramenta no Inventário.";
 
     return `
       <div class="lock-notice" style="margin-bottom:0.55rem;">
@@ -263,7 +206,6 @@
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
           ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">🎒 Abrir Inventário / Mercado</button>` : ""}
           ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">🛠️ Ver Proficiências</button>` : ""}
-          <button type="button" class="btn btn-ink btn-sm" data-bench-nav="oficina">🔨 Oficina NPC</button>
         </div>
       </div>`;
   }
@@ -275,9 +217,7 @@
         const dest = btn.dataset.benchNav;
         const sh = getShell();
         if (!sh) return;
-        if (dest === "oficina") {
-          sh.switchView("view-oficina");
-        } else if (dest === "inv") {
+        if (dest === "inv") {
           sh.switchView("view-ficha");
           sh.switchFichaSub("sub-ficha-inventario");
         } else if (dest === "jornada") {
@@ -285,8 +225,6 @@
           sh.switchFichaSub("sub-ficha-jornada");
         } else if (dest === "qr") {
           openQrScanner();
-        } else if (dest === "time") {
-          openTimeModal();
         }
       };
     });
@@ -297,10 +235,8 @@
     renderers[String(benchId).trim().toLowerCase()] = renderFn;
   }
 
-  function registerSvgRenderer(benchId, svgRenderFn) {
-    if (!benchId || typeof svgRenderFn !== "function") return;
-    svgRenderers[String(benchId).trim().toLowerCase()] = svgRenderFn;
-  }
+  // Stub de compatibilidade para módulos de bancada ainda em transição
+  function registerSvgRenderer() {}
 
   function setActiveBench(benchId) {
     activeBenchId = String(benchId || "forja").trim().toLowerCase();
@@ -330,13 +266,14 @@
     const btnVen = global.document.getElementById("btn-ban-venenos");
     if (!leftEl || !rightEl) return;
 
-    const twoColWrap = leftEl.parentElement;
-    const svgStage = ensureSvgStageEl();
-    ensureModeToggleInHeader();
+    // Remove eventual resquício de palco SVG antigo
+    const oldSvg = global.document.getElementById("bancada-svg-stage");
+    if (oldSvg) oldSvg.remove();
+    const oldSwitch = global.document.getElementById("bancada-mode-switch-wrap");
+    if (oldSwitch) oldSwitch.remove();
+    if (leftEl.parentElement) leftEl.parentElement.classList.remove("hidden");
 
     if (!prof || !prof.character) {
-      if (svgStage) { svgStage.innerHTML = ""; svgStage.classList.add("hidden"); }
-      if (twoColWrap) twoColWrap.classList.remove("hidden");
       leftEl.innerHTML = `<div class="muted-note">Selecione ou crie um personagem no Capítulo 0 para operar as Bancadas do Jogador.</div>`;
       rightEl.innerHTML = "";
       if (profBadge) { profBadge.className = "badge badge-ink"; profBadge.textContent = "Sem personagem"; }
@@ -369,35 +306,16 @@
         : "🔒 Trava Dupla Pendente";
     }
 
-    const svgFn = svgRenderers[activeBenchId];
-    const useSvg = isSvgMode() && Boolean(getSvgTree()) && typeof svgFn === "function" && Boolean(svgStage);
-
-    if (useSvg) {
-      if (twoColWrap) twoColWrap.classList.add("hidden");
-      svgStage.classList.remove("hidden");
-      svgFn({
-        prof,
-        access,
-        stageEl: svgStage,
-        svgEngine: getSvgTree(),
-        hub: API
-      });
-      bindShortcuts(svgStage);
-      enhanceScope(svgStage);
+    const fn = renderers[activeBenchId];
+    if (typeof fn === "function") {
+      fn({ prof, access, leftEl, rightEl, rightTitleEl, hub: API });
+      bindShortcuts(leftEl);
+      bindShortcuts(rightEl);
+      enhanceScope(leftEl);
+      enhanceScope(rightEl);
     } else {
-      if (svgStage) { svgStage.innerHTML = ""; svgStage.classList.add("hidden"); }
-      if (twoColWrap) twoColWrap.classList.remove("hidden");
-      const fn = renderers[activeBenchId];
-      if (typeof fn === "function") {
-        fn({ prof, access, leftEl, rightEl, rightTitleEl, hub: API });
-        bindShortcuts(leftEl);
-        bindShortcuts(rightEl);
-        enhanceScope(leftEl);
-        enhanceScope(rightEl);
-      } else {
-        leftEl.innerHTML = `<div class="muted-note">Módulo de interface da bancada <strong>${esc(activeBenchId)}</strong> ainda não carregado.</div>`;
-        rightEl.innerHTML = "";
-      }
+      leftEl.innerHTML = `<div class="muted-note">Módulo de interface da bancada <strong>${esc(activeBenchId)}</strong> ainda não carregado.</div>`;
+      rightEl.innerHTML = "";
     }
 
     renderLogBox();
@@ -422,7 +340,7 @@
     const st = getStore();
     if (!storeListenersBound && st && typeof st.on === "function") {
       storeListenersBound = true;
-      ["gm:changed", "inventory:changed", "economy:changed", "time:changed", "recipe:learned"].forEach((evName) => {
+      ["gm:changed", "inventory:changed", "economy:changed", "recipe:learned"].forEach((evName) => {
         st.on(evName, () => {
           const sh = getShell();
           if (sh && sh.getActiveView && sh.getActiveView() === "view-arsenal" &&
@@ -441,21 +359,22 @@
     registerSvgRenderer,
     setActiveBench,
     getActiveBench: () => activeBenchId,
-    isSvgMode,
-    switchGlobalLayout,
+    isSvgMode: () => false,
+    switchGlobalLayout: () => {},
+    renderOutcomeButtons,
     appendLog,
     clearLog,
     renderLockNotice,
     bindShortcuts,
     bindSearchKeepFocus,
     openQrScanner,
-    openTimeModal,
-    advanceCraftHours,
-    recordCraftRoll,
+    advanceCraftHours: () => null,
+    recordCraftRoll: () => {},
     enhanceScope,
     refreshAll,
     hasFeat,
     spendGold,
+    addItem,
     esc,
     norm,
     trunc,

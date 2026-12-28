@@ -1,16 +1,17 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — LOTE 1, ENTREGA 1.4A: BANCADA 3 — VENENOS (60 FÓRMULAS)
+   LIVRO DA ALMA v7.2 — LOTE 3B, ENTREGA 3.9: BANCADA 3 — VENENOS (60 FÓRMULAS)
    Arquivo: js/ui/bancadas/venenos-ui.js
    Dependências (lidas dinamicamente):
      - js/ui/bancadas/hub-bancadas.js (LIVRO_ALMA_BANCADAS_UI)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS — 60 Venenos / 60 Ingred.)
-   Novidades v7.0 (Lote 1):
-     - Adaptado para 60 Venenos (44 Legais + 16 Ilegais) e 60 Ingredientes
-     - Filtros por Patamar (I–IV) e Legalidade nos modos Árvore SVG e Blocos
-     - Zero-Spoiler rigoroso em fórmulas desconhecidas na Árvore SVG
-     - Selos das 11 Condições Humanoides + dicas de criaturas do Bestiário
-       com ajuste automático de ND na Extração pós-combate
+     - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
+     - js/core/store.js (LIVRO_ALMA_STORE)
+   Mudanças v7.2:
+     - Removida a árvore SVG individual e o vínculo com o Relógio complexo
+     - Destilação, Engenharia Reversa e Extração pós-combate convertidas para o
+       padrão presencial "✅ Êxito / ❌ Fracasso" (+ "🌟 20 Nat." na destilação)
+     - Respeito estrito à trava de mochila largada para ingredientes e doses
    ============================================================================ */
 
 (function (global) {
@@ -49,19 +50,16 @@
 
   let useBrownWildcard = false;
   let onlyCraftable = false;
-  let critMode = "doses";
-  let advanceTime = true;
+  let critMode = "doses"; // "doses" | "dc"
   let searchQuery = "";
   let groupFilter = "all";
   let appFilter = "all";
   let tierFilter = "all";
   let legalityFilter = "all";
-  let svgAppFilter = "all";
-  let svgTierFilter = "all";
-  let svgShowLocked = true;
   let selectedLearnId = "";
   let selectedExtractIngId = "ing_vesicula_peconha";
   let extractCr = 1;
+  let extractQty = 1;
   let ingFilterQuery = "";
   let selectedToxItemId = "";
   let toxNewAppType = "ferimento";
@@ -84,390 +82,214 @@
     return (obj && obj.name) || poisonId;
   }
 
-  /* --------------------------------------------------------------------------
-     1. MODO ÁRVORE SVG COMPLETA (TODOS OS 60 VENENOS + BLOQUEADOS 🔒)
-     -------------------------------------------------------------------------- */
-  function renderVenenosSVG(ctx) {
-    const { prof, access, stageEl, svgEngine, hub } = ctx;
-    const hubData = global.LIVRO_ALMA_BANCADAS;
-    const venApi = global.LIVRO_ALMA_VENENOS;
-    const st = global.LIVRO_ALMA_STORE;
-    if (!hubData || !venApi) { stageEl.innerHTML = `<div class="muted-note">Motor de Venenos não carregado.</div>`; return; }
-
-    venApi.ensureKnownRecipes(prof);
-    const canBrown = venApi.canUseBrownWildcard(prof);
-    if (!canBrown) useBrownWildcard = false;
-
-    const totalPoisons = venApi.LIST.length;
-    const totalIllegalAll = venApi.ILLEGAL_POISONS ? venApi.ILLEGAL_POISONS.length : venApi.LIST.filter((v) => v.isIllegal).length;
-    const knownIds = new Set(venApi.getKnownRecipes(prof));
-    const allowance = venApi.getRecipeAllowanceSummary(prof);
-    const checkBonus = venApi.getDistillCheckBonus(prof);
-    const audit = venApi.auditIllegalPossession(prof);
-    const curLvl = hubData.getClassLevel(prof, "curandeiro");
-    const hasAprendizTox = hub.hasFeat(prof, "aprendiz_toxicologo");
-
-    const allFiltered = venApi.LIST.filter((v) => {
-      if (svgAppFilter !== "all" && v.appType !== svgAppFilter) return false;
-      if (svgTierFilter !== "all" && String(v.tier || 1) !== String(svgTierFilter)) return false;
-      return true;
-    });
-
-    const legalList = allFiltered
-      .filter((v) => !v.isIllegal && (knownIds.has(v.id) || svgShowLocked))
-      .sort((a, b) => (knownIds.has(b.id) ? 1 : 0) - (knownIds.has(a.id) ? 1 : 0) || a.craftDC - b.craftDC || a.num - b.num);
-
-    const illegalList = allFiltered
-      .filter((v) => v.isIllegal && (knownIds.has(v.id) || svgShowLocked))
-      .sort((a, b) => (knownIds.has(b.id) ? 1 : 0) - (knownIds.has(a.id) ? 1 : 0) || a.illegalDegree - b.illegalDegree || a.craftDC - b.craftDC);
-
-    const doseItems = ((prof.inventory && prof.inventory.items) || []).filter((it) => it && it.subType === "poison_dose" && (Number(it.qty) || 0) > 0);
-    if (doseItems.length && !doseItems.some((it) => it.id === selectedToxItemId)) selectedToxItemId = doseItems[0].id;
-
-    // Ingredientes especiais relevantes para o filtro ativo (prioriza fórmulas conhecidas e estoque atual)
-    const filteredIngIds = new Set(allFiltered.map((v) => v.specialIngredientId));
-    const knownIngIds = new Set(venApi.LIST.filter((v) => knownIds.has(v.id)).map((v) => v.specialIngredientId));
-    const ingNodesList = (venApi.SPECIAL_INGREDIENTS || [])
-      .filter((ing) => {
-        const hasStock = venApi.getSpecialIngredientStockCount(ing.id, prof) > 0;
-        if (hasStock || knownIngIds.has(ing.id)) return true;
-        return svgShowLocked && filteredIngIds.has(ing.id);
-      })
-      .sort((a, b) => {
-        const sa = (venApi.getSpecialIngredientStockCount(a.id, prof) > 0 ? 2 : 0) + (knownIngIds.has(a.id) ? 1 : 0);
-        const sb = (venApi.getSpecialIngredientStockCount(b.id, prof) > 0 ? 2 : 0) + (knownIngIds.has(b.id) ? 1 : 0);
-        return (sb - sa) || (a.costPo - b.costPo);
-      });
-
-    const visibleIngNodes = ingNodesList.slice(0, 24);
-
-    const leftRows = Math.max(2, Math.ceil(legalList.length / 2));
-    const rightRows = Math.max(2, Math.ceil(illegalList.length / 2));
-    const centerIngRows = Math.max(2, Math.ceil(visibleIngNodes.length / 2));
-    const maxRows = Math.max(leftRows, rightRows, centerIngRows + 3);
-
-    const W = 1680;
-    const H = Math.max(1240, 440 + maxRows * 90);
-    const rootY = H - 105;
-    const hubY = H - 245;
-
-    const nodes = [];
-    const edges = [];
-    const addNode = (n) => { nodes.push(n); return n; };
-    const addEdge = (a, b, bough, state, curve) => edges.push({ fromId: a.id, toId: b.id, bough, state, curve: curve || "organic" });
-
-    // RAIZ DO LABORATÓRIO
-    addNode({
-      id: "ven_root",
-      x: 840, y: rootY, r: 30,
-      bough: "root", alwaysVisible: true, status: access.ok ? "reached" : "pending",
-      icon: "☠️", badge: `${knownIds.size}/${totalPoisons}`,
-      shortLabel: "Laboratório",
-      title: `Laboratório Toxicológico (${totalPoisons} Venenos)`,
-      subtitle: `Teste: ${checkBonus.attr} +${checkBonus.bonus}${checkBonus.reliableFloor ? " (Mão Firme)" : ""} • Escolhas livres: ${allowance.remainingFreePicks}`,
-      desc: audit.hasIllegal
-        ? `${audit.verdict} — ${audit.cautionHint}`
-        : "Fórmulas conhecidas brilham nos ramos Esmeralda (Legais) e Carmesim (Ilegais); fórmulas não aprendidas ficam em Modo Zero-Spoiler (🔒) até estudo, escolha livre ou Pergaminho QR.",
-      details: [
-        hasAprendizTox ? "☠️ Talento Aprendiz Toxicólogo ativo." : "20 Natural na destilação: " + (critMode === "doses" ? "produz 2 doses." : "produz 1 dose com +1 na CD."),
-        `${doseItems.length} dose(s) destilada(s) na mochila • ${venApi.SPECIAL_INGREDIENTS.length} ingredientes catalogados.`
-      ],
-      actionsHtml: `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>`
-    });
-
-    const buildPoisonNode = (ps, boughId, x, y) => {
-      const isKnown = knownIds.has(ps.id);
-      const isGmView = hub.isGm();
-      const chk = isKnown ? venApi.canCraftPoison(ps.id, prof, { useBrownWildcard }) : { ok: false, reasons: ["Fórmula ainda não aprendida."] };
-      const ingStock = venApi.getSpecialIngredientStockCount(ps.specialIngredientId, prof);
-      const ingObj = venApi.getIngredientById(ps.specialIngredientId);
-      const appMeta = venApi.APPLICATION_TYPES[ps.appType] || { icon: "🧪", label: ps.appType };
-      const tierLbl = TIER_LABELS[String(ps.tier || 1)] || "Patamar I";
-      const condTags = (isKnown || isGmView)
-        ? getConditionBadges(ps.conditions).map((lbl) => ({ cls: "badge-steel", label: lbl }))
-        : [];
-
-      const status = isKnown ? (chk.ok ? "reached" : "pending") : "future";
-      const statusLabel = isKnown
-        ? (chk.ok ? "✓ Pronta p/ Destilar" : "⏳ Faltam Materiais")
-        : "🔒 Fórmula Desconhecida";
-
-      return addNode({
-        id: `vps_${ps.id}`,
-        x, y,
-        r: isKnown ? (chk.ok ? 17 : 15) : 13,
-        bough: boughId,
-        status,
-        statusLabel,
-        icon: isKnown ? (ps.isIllegal ? "⚠️" : appMeta.icon) : "🔒",
-        badge: ps.isIllegal ? `G${ps.illegalDegree}` : `P${ps.tier || 1}`,
-        shortLabel: hub.trunc(ps.name, 14),
-        title: `${ps.isIllegal ? "⚠️ [ILEGAL] " : ""}${ps.name}`,
-        subtitle: `${appMeta.label} • ${tierLbl} • CD ${ps.craftDC} • ${ps.craftTimeLabel} • ${hub.fmtPo(ps.pricePo)}`,
-        tags: [
-          ps.isIllegal
-            ? { cls: "badge-wax", label: `Ilegal G${ps.illegalDegree} (Multa ${ps.finePo.toLocaleString("pt-BR")} po)` }
-            : { cls: "badge-emerald", label: "Legal" },
-          ...(isKnown || isGmView ? [
-            { cls: "badge-ink", label: `🌿 ${venApi.formatHerbsText(ps.herbs)}` },
-            { cls: ingStock > 0 ? "badge-emerald" : "badge-ink", label: `🩸 ${ps.specialIngredientName} (×${ingStock})` }
-          ] : [
-            { cls: "badge-ink", label: "👁️ Zero-Spoiler" }
-          ])
-        ].concat(condTags),
-        desc: (isKnown || isGmView)
-          ? `${!isKnown && isGmView ? "[Visão Mestre] " : ""}${ps.effect || ""}`
-          : "🔒 Modo Zero-Spoiler: aprenda esta fórmula (Escolha Livre, Engenharia Reversa de 1 amostra física ou Pergaminho QR do Mestre) para revelar os insumos e o efeito mecânico.",
-        details: !isKnown
-          ? ["Registre com Escolha Livre, analise 1 dose na mochila ou escaneie um Pergaminho QR do Mestre."]
-          : (!chk.ok ? chk.reasons : []),
-        actionsHtml: isKnown ? `
-          <button type="button" class="btn btn-sm ${chk.ok ? "btn-wax" : "btn-ink"}" data-svg-distill="${hub.esc(ps.id)}" ${!chk.ok ? "disabled" : ""}>🧪 Destilar</button>
-          ${ingObj ? `<button type="button" class="btn btn-gold btn-sm" data-svg-vbuy="${hub.esc(ingObj.id)}">💰 Comprar Ing. (${hub.fmtPo(ingObj.costPo)})</button>` : ""}` : `
-          ${(allowance.remainingFreePicks > 0 || isGmView) ? `<button type="button" class="btn btn-gold btn-sm" data-svg-vlearn="${hub.esc(ps.id)}">+ Registrar Livre</button>` : ""}
-          <button type="button" class="btn btn-arcane btn-sm" data-svg-vanalyze="${hub.esc(ps.id)}" ${!access.ok ? "disabled" : ""}>🔬 Analisar Amostra</button>
-          ${(isGmView && ingObj) ? `<button type="button" class="btn btn-ink btn-sm" data-svg-vbuy="${hub.esc(ingObj.id)}">💰 Comprar Ing.</button>` : ""}`
-      });
-    };
-
-    // ---- RAMO ESQUERDO: VENENOS LEGAIS (CONHECIDOS + BLOQUEADOS 🔒) ----
-    const legKnownCount = legalList.filter((v) => knownIds.has(v.id)).length;
-    const legHub = addNode({
-      id: "ven_leg_hub",
-      x: 420, y: hubY, r: 24, bough: "legal", status: legKnownCount ? "reached" : "future",
-      icon: "🧪", badge: `${legKnownCount}/${legalList.length}`,
-      shortLabel: `Legais (${legalList.length})`,
-      title: `Venenos Legais (${legKnownCount} conhecidos / ${legalList.length} exibidos)`,
-      subtitle: "Permitidos sem risco de multa nas cidades",
-      desc: "Filtre por Aplicação ou Patamar (I–IV) na barra superior para navegar rapidamente pelas fórmulas legais."
-    });
-    edges.push({
-      fromId: "ven_root",
-      toId: legHub.id,
-      d: `M 822 ${H - 18} L 822 ${rootY} C 822 ${rootY - 75}, 590 ${hubY + 65}, ${legHub.x} ${legHub.y}`,
-      bough: "legal",
-      state: legKnownCount ? "active" : "future"
-    });
-
-    legalList.forEach((ps, idx) => {
-      const lx = Math.max(95, 455 - (idx % 2) * 185 - (Math.floor(idx / 2) % 2) * 24);
-      const ly = Math.max(95, hubY - 115 - Math.floor(idx / 2) * 86);
-      const ln = buildPoisonNode(ps, "legal", lx, ly);
-      addEdge(legHub, ln, "legal", ln.status === "reached" ? "active" : (ln.status === "pending" ? "pending" : "future"), "organic");
-    });
-
-    // ---- TRONCO CENTRAL: BOTICÁRIO, EXTRAÇÃO & TOXICOLOGIA DO CURANDEIRO ----
-    const midHub = addNode({
-      id: "ven_mid_hub",
-      x: 840, y: hubY, r: 24, bough: "extract", status: "reached",
-      icon: "🩸", badge: `${visibleIngNodes.length}/${venApi.SPECIAL_INGREDIENTS.length}`,
-      shortLabel: "Extração & Tox.",
-      title: `Extração Pós-Combate, Boticário & Toxicologia (${venApi.SPECIAL_INGREDIENTS.length} ingredientes)`,
-      subtitle: "Ingredientes Especiais ligados ao Bestiário + Técnicas do Curandeiro",
-      desc: "Extraia ingredientes de criaturas abatidas (1d4), compre no boticário ou aplique Toxicologia nas doses da mochila. Para navegar todos os 60 ingredientes com busca instantânea, use também o modo Blocos."
-    });
-    edges.push({
-      fromId: "ven_root",
-      toId: midHub.id,
-      d: `M 840 ${H - 18} L 840 ${midHub.y}`,
-      bough: "extract",
-      state: "active"
-    });
-
-    const toxSpecs = [
-      { id: "tox_retype", minLvl: 1,  icon: "🔄", name: "Alterar Aplicação",    desc: "Gasta 1 Ramo para mudar o modo de aplicação de uma dose (Ferimento/Ingestão/Contato/Inalação)." },
-      { id: "tox_dilute", minLvl: 1,  icon: "💧", name: "Diluir ×2 Doses",      desc: "Gasta 1 Ramo para dividir 1 dose em 2 doses prontas (metade do dano)." },
-      { id: "tox_synth",  minLvl: 8,  icon: "🩸", name: "Síntese Criatura",     desc: "Adapta uma dose para vencer resistências de um tipo específico de criatura (Curandeiro Nv. 8+)." },
-      { id: "tox_sat",    minLvl: 15, icon: "⚗️", name: "Reagente Saturado 2×", desc: "Dobra os dados de dano da dose usando 5 Ramos Pretos + 5 Ramos Azuis (Curandeiro Nv. 15+)." }
-    ];
-
-    toxSpecs.forEach((tx, idx) => {
-      const unlocked = curLvl >= tx.minLvl || hub.isGm();
-      if (!unlocked && !svgShowLocked) return;
-      const tX = 755 + (idx % 2) * 170;
-      const tY = hubY - 125 - Math.floor(idx / 2) * 95;
-      const tn = addNode({
-        id: `v_${tx.id}`,
-        x: tX, y: tY, r: unlocked ? 17 : 14, bough: "extract",
-        status: unlocked ? (doseItems.length ? "reached" : "pending") : "future",
-        statusLabel: unlocked ? (doseItems.length ? "✓ Disponível" : "Sem doses na mochila") : `🔒 Curandeiro Nv.${tx.minLvl}+`,
-        icon: unlocked ? tx.icon : "🔒",
-        badge: `Nv.${tx.minLvl}`,
-        shortLabel: hub.trunc(tx.name, 14),
-        title: `Toxicologia: ${tx.name}`,
-        subtitle: unlocked ? `${doseItems.length} dose(s) na mochila` : `Bloqueado — Exige Curandeiro Nível ${tx.minLvl}+`,
-        desc: tx.desc,
-        actionsHtml: unlocked && doseItems.length
-          ? `<button type="button" class="btn btn-arcane btn-sm" data-svg-tox-exec="${tx.id}">🧪 Aplicar em ${hub.esc(doseItems[0].name)}</button>`
-          : (unlocked ? `<span class="muted-note">Destile uma dose primeiro para aplicar.</span>` : "")
-      });
-      addEdge(midHub, tn, "extract", unlocked ? "active" : "future", "organic");
-    });
-
-    const ingBaseY = hubY - 320;
-    visibleIngNodes.forEach((ing, idx) => {
-      const stock = venApi.getSpecialIngredientStockCount(ing.id, prof);
-      const crHint = ing.crHint != null ? ing.crHint : 2;
-      const extDc = Math.max(12, 10 + Math.floor(crHint / 2));
-      const ix = 748 + (idx % 2) * 184;
-      const iy = Math.max(95, ingBaseY - Math.floor(idx / 2) * 86);
-      const n = addNode({
-        id: `ving_${ing.id}`,
-        x: ix, y: iy, r: stock > 0 ? 16 : 13, bough: "extract",
-        status: stock > 0 ? "reached" : "future",
-        statusLabel: stock > 0 ? `×${stock} na bolsa` : "Sem estoque",
-        icon: stock > 0 ? "🩸" : "○",
-        badge: stock > 0 ? `×${stock}` : `${ing.costPo}po`,
-        shortLabel: hub.trunc(ing.name, 14),
-        title: ing.name,
-        subtitle: `Em estoque: ×${stock} • Boticário: ${hub.fmtPo(ing.costPo)} • Extração CD ${extDc} (ND ${crHint})`,
-        tags: [{ cls: "badge-ink", label: `🐉 ${formatCreatureHint(ing)}` }],
-        desc: ing.desc || "Ingrediente especial obtido por extração pós-combate ou compra no boticário.",
-        actionsHtml: `
-          <button type="button" class="btn btn-wax btn-sm" data-svg-vextract="${hub.esc(ing.id)}" data-svg-vcr="${crHint}" ${!access.ok ? "disabled" : ""}>🩸 Extrair (CD ${extDc})</button>
-          <button type="button" class="btn btn-gold btn-sm" data-svg-vbuy="${hub.esc(ing.id)}">💰 Comprar (${hub.fmtPo(ing.costPo)})</button>`
-      });
-      addEdge(midHub, n, "extract", stock > 0 ? "active" : "future", "organic");
-    });
-
-    // ---- RAMO DIREITO: TODOS OS 16 VENENOS ILEGAIS (CONHECIDOS + BLOQUEADOS 🔒) ----
-    const illKnownCount = illegalList.filter((v) => knownIds.has(v.id)).length;
-    const illHub = addNode({
-      id: "ven_ill_hub",
-      x: 1260, y: hubY, r: 24, bough: "illegal", status: illKnownCount ? "reached" : "future",
-      icon: "⚠️", badge: `${illKnownCount}/${illegalList.length}`,
-      shortLabel: `Ilegais (${totalIllegalAll})`,
-      title: `Venenos Ilegais (${illKnownCount} conhecidos / ${illegalList.length} exibidos de ${totalIllegalAll})`,
-      subtitle: "Posse em cidades sujeita a confisco + multa de 10× o valor",
-      desc: `Os ${totalIllegalAll} venenos proibidos da campanha (Graus I e II). Clique em qualquer nó para destilar ou aprender.`
-    });
-    edges.push({
-      fromId: "ven_root",
-      toId: illHub.id,
-      d: `M 858 ${H - 18} L 858 ${rootY} C 858 ${rootY - 75}, 1090 ${hubY + 65}, ${illHub.x} ${illHub.y}`,
-      bough: "illegal",
-      state: illKnownCount ? "active" : "future"
-    });
-
-    illegalList.forEach((ps, idx) => {
-      const ix = Math.min(W - 95, 1245 + (idx % 2) * 185 + (Math.floor(idx / 2) % 2) * 20);
-      const iy = Math.max(95, hubY - 120 - Math.floor(idx / 2) * 90);
-      const n = buildPoisonNode(ps, "illegal", ix, iy);
-      addEdge(illHub, n, "illegal", n.status === "reached" ? "active" : (n.status === "pending" ? "pending" : "future"), "organic");
-    });
-
-    const subBarHtml = `
-      <div style="display:flex; gap:0.32rem; flex-wrap:wrap; padding:0.38rem 0.72rem; background:rgba(8,12,22,0.75); border-bottom:1px solid rgba(255,255,255,0.08);">
-        <span style="font-size:0.71rem; color:#94a3b8; align-self:center; font-weight:700;">APLICAÇÃO:</span>
-        <button type="button" class="st-hud-btn ${svgAppFilter === "all" ? "active" : ""}" data-svg-vapp="all">Todos (${totalPoisons})</button>
-        ${Object.keys(venApi.APPLICATION_TYPES).map((k) => {
-          const meta = venApi.APPLICATION_TYPES[k];
-          return `<button type="button" class="st-hud-btn ${svgAppFilter === k ? "active" : ""}" data-svg-vapp="${hub.esc(k)}">${meta.icon} ${hub.esc(meta.label)}</button>`;
-        }).join("")}
-        <span style="font-size:0.71rem; color:#94a3b8; align-self:center; font-weight:700; margin-left:0.45rem;">PATAMAR:</span>
-        <button type="button" class="st-hud-btn ${svgTierFilter === "all" ? "active" : ""}" data-svg-vtier="all">I–IV</button>
-        ${["1", "2", "3", "4"].map((t) => `<button type="button" class="st-hud-btn ${svgTierFilter === t ? "active" : ""}" data-svg-vtier="${t}">P${t}</button>`).join("")}
-      </div>`;
-
-    svgEngine.mount(stageEl, {
-      treeId: `bancada_ven_${prof.id || "hero"}_${svgAppFilter}_${svgTierFilter}`,
-      width: W, height: H, heightPx: 570,
-      boughs: [
-        { id: "legal",   label: "Venenos Legais",  shortLabel: "Legais",   icon: "🧪", color: "#22d37a", glow: "#4ade80", dark: "#0a2a1a", text: "#042111", count: legKnownCount, labelPos: { x: 350, y: H - 150 }, focusCam: { x: 260, y: -120, scale: 1.42 } },
-        { id: "extract", label: "Extração & Tox.", shortLabel: "Extração", icon: "🩸", color: "#facc15", glow: "#fde047", dark: "#2b2006", text: "#1c1304", count: visibleIngNodes.length, labelPos: { x: 840, y: H - 172 }, focusCam: { x: -330, y: -120, scale: 1.32 } },
-        { id: "illegal", label: "Venenos Ilegais", shortLabel: "Ilegais",  icon: "⚠️", color: "#f43f5e", glow: "#fb7185", dark: "#2d0b14", text: "#fff1f2", count: illKnownCount, labelPos: { x: 1330, y: H - 150 }, focusCam: { x: -950, y: -120, scale: 1.42 } }
-      ],
-      nodes, edges,
-      subBarHtml,
-      legendExtraHtml: `<span class="st-leg-item"><span class="st-dot" style="background:#334155; border:1px solid #94a3b8;"></span> 🔒 Não Aprendida / Zero-Spoiler</span>`,
-      extraTopControlsHtml: `
-        <button type="button" class="st-hud-btn" data-bench-nav="qr">📷 Ler Fórmula QR</button>
-        <button type="button" class="st-hud-btn ${svgShowLocked ? "active" : ""}" data-svg-vlocked="1">🔒 Bloqueados</button>
-        <button type="button" class="st-hud-btn ${critMode === "doses" ? "active" : ""}" data-svg-vcrit="1">20 Nat: ${critMode === "doses" ? "2 Doses" : "+1 CD"}</button>`,
-      onBindExtraHud: (shellEl) => {
-        hub.bindShortcuts(shellEl);
-        const bc = shellEl.querySelector("[data-svg-vcrit]");
-        if (bc) bc.onclick = () => { critMode = critMode === "doses" ? "dc" : "doses"; hub.playSfx("click"); hub.render(prof); };
-        const bl = shellEl.querySelector("[data-svg-vlocked]");
-        if (bl) bl.onclick = () => { svgShowLocked = !svgShowLocked; hub.playSfx("click"); hub.render(prof); };
-        shellEl.querySelectorAll("[data-svg-vapp]").forEach((b) => {
-          b.onclick = () => { svgAppFilter = b.dataset.svgVapp; hub.playSfx("click"); hub.render(prof); };
-        });
-        shellEl.querySelectorAll("[data-svg-vtier]").forEach((b) => {
-          b.onclick = () => { svgTierFilter = b.dataset.svgVtier; hub.playSfx("click"); hub.render(prof); };
-        });
-      },
-      bindInspector: (inspEl) => {
-        hub.bindShortcuts(inspEl);
-        inspEl.querySelectorAll("[data-svg-distill]").forEach((b) => {
-          b.onclick = () => {
-            const res = venApi.rollDistillPoison(b.dataset.svgDistill, prof, { useBrownWildcard, critMode, advanceTime });
-            if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-            hub.playSfx(res.isCrit ? "crit" : (res.success ? "herb" : "jam"));
-            hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn");
-            hub.toast(hub.esc(res.summary));
-            hub.refreshAll(prof);
-          };
-        });
-        inspEl.querySelectorAll("[data-svg-vlearn]").forEach((b) => {
-          b.onclick = () => {
-            const pid = b.dataset.svgVlearn;
-            const res = venApi.learnRecipe(pid, "Escolha no Kit de Venenos", prof);
-            if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-            const nm = getLearnedName(res, pid, venApi);
-            hub.playSfx("unlock"); hub.appendLog(`📖 Fórmula: <strong>${hub.esc(nm)}</strong>.`, "log-hit"); hub.toast(`📖 Fórmula <strong>${hub.esc(nm)}</strong> registrada!`); hub.refreshAll(prof);
-          };
-        });
-        inspEl.querySelectorAll("[data-svg-vanalyze]").forEach((b) => {
-          b.onclick = () => {
-            const res = venApi.rollReverseEngineer(b.dataset.svgVanalyze, prof, { ignoreSample: hub.isGm() });
-            if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-            hub.playSfx(res.success ? "unlock" : "jam"); hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof);
-          };
-        });
-        inspEl.querySelectorAll("[data-svg-vextract]").forEach((b) => {
-          b.onclick = () => {
-            const crVal = parseInt(b.dataset.svgVcr, 10) || 2;
-            const res = venApi.rollExtractIngredient(b.dataset.svgVextract, crVal, prof);
-            if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-            hub.playSfx(res.success ? "herb" : "jam"); hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof);
-          };
-        });
-        inspEl.querySelectorAll("[data-svg-vbuy]").forEach((b) => {
-          b.onclick = () => {
-            const ing = venApi.getIngredientById(b.dataset.svgVbuy);
-            if (!ing || !st) return;
-            const pay = hub.spendGold(ing.costPo, prof, "venenos:buy-ingredient", `Ingrediente: ${ing.name}`);
-            if (!pay.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(pay.reason)}`); return; }
-            venApi.addSpecialIngredientToInventory(prof, ing.id, 1);
-            st.save("venenos:buy-ing");
-            hub.playSfx("coin");
-            hub.appendLog(`💰 Comprou 1× <strong>${hub.esc(ing.name)}</strong> por ${hub.fmtPo(ing.costPo)}.`, "log-hit");
-            hub.toast(`💰 1× <strong>${hub.esc(ing.name)}</strong> adicionado!`);
-            hub.refreshAll(prof);
-          };
-        });
-        inspEl.querySelectorAll("[data-svg-tox-exec]").forEach((b) => {
-          b.onclick = () => {
-            if (!doseItems.length) return;
-            const targetId = doseItems[0].id;
-            const mode = b.dataset.svgToxExec;
-            let res = { ok: false, reason: "Ação indisponível." };
-            if (mode === "tox_retype") res = venApi.applyToxicologyRetype(targetId, toxNewAppType, prof, { useBrownWildcard });
-            else if (mode === "tox_dilute") res = venApi.applyToxicologyDilute(targetId, prof, { useBrownWildcard });
-            else if (mode === "tox_synth") res = venApi.applyVenomSynthesis(targetId, toxCreatureName || "Monstruosidade", prof);
-            else if (mode === "tox_sat") res = venApi.applySaturatedVenom(targetId, prof, { useBrownWildcard });
-            if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-            hub.playSfx("herb"); hub.appendLog(hub.esc(res.summary), "log-hit"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof);
-          };
-        });
-      }
-    });
+  function isDroppedItem(prof, it) {
+    const inv = global.LIVRO_ALMA_INVENTARIO;
+    return Boolean(inv && typeof inv.isItemInDroppedPack === "function" && inv.isItemInDroppedPack(prof, it));
   }
 
-  /* --------------------------------------------------------------------------
-     2. MODO BLOCOS & LISTAS (60 VENENOS, 60 INGREDIENTES & FILTROS v7.0)
-     -------------------------------------------------------------------------- */
+  function consumeHerbsSafe(prof, herbsReq, allowBrown) {
+    if (!herbsReq || !Object.keys(herbsReq).length) return true;
+    if (!prof || !prof.inventory || !prof.inventory.herbs) return false;
+    const bag = prof.inventory.herbs;
+    let brownAvail = allowBrown ? Math.max(0, parseInt(bag.marrom, 10) || 0) : 0;
+    const plan = {};
+
+    const keys = Object.keys(herbsReq);
+    for (let i = 0; i < keys.length; i++) {
+      const color = keys[i];
+      const need = Math.max(0, parseInt(herbsReq[color], 10) || 0);
+      if (need <= 0) continue;
+      const have = Math.max(0, parseInt(bag[color], 10) || 0);
+      const useExact = Math.min(have, need);
+      const missing = need - useExact;
+      if (missing > 0) {
+        if (!allowBrown || brownAvail < missing) return false;
+        brownAvail -= missing;
+        plan.marrom = (plan.marrom || 0) + missing;
+      }
+      if (useExact > 0) plan[color] = (plan[color] || 0) + useExact;
+    }
+
+    Object.keys(plan).forEach((k) => {
+      bag[k] = Math.max(0, (parseInt(bag[k], 10) || 0) - plan[k]);
+    });
+    return true;
+  }
+
+  function consumeSpecialIngredientSafe(prof, ingId, qty, venApi) {
+    if (!ingId) return true;
+    if (venApi && typeof venApi.consumeSpecialIngredient === "function") {
+      return Boolean(venApi.consumeSpecialIngredient(prof, ingId, qty));
+    }
+    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    let rem = Math.max(1, parseInt(qty, 10) || 1);
+    const matching = items.filter((it) =>
+      it && (Number(it.qty) || 0) > 0 && !isDroppedItem(prof, it) &&
+      (it.ingredientId === ingId || it.specialIngredientId === ingId || (it.subType === "poison_ingredient" && it.materialId === ingId))
+    );
+    const totalAvail = matching.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+    if (totalAvail < rem) return false;
+
+    for (let i = 0; i < matching.length && rem > 0; i++) {
+      const take = Math.min(Number(matching[i].qty) || 0, rem);
+      matching[i].qty = (Number(matching[i].qty) || 0) - take;
+      rem -= take;
+    }
+    prof.inventory.items = items.filter((x) => x && (Number(x.qty) || 0) > 0);
+    return true;
+  }
+
+  function handleAnalyzeOutcome(outcome, poisonId, prof, venApi, hub) {
+    const st = global.LIVRO_ALMA_STORE;
+    const ps = venApi.getById(poisonId);
+    if (!ps) return;
+
+    const items = (prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    const sampleItem = items.find((it) =>
+      it && it.subType === "poison_dose" && (Number(it.qty) || 0) > 0 && !isDroppedItem(prof, it) &&
+      (it.poisonId === ps.id || hub.norm(it.name).includes(hub.norm(ps.name)))
+    );
+
+    if (!sampleItem && !hub.isGm()) {
+      hub.playSfx("jam");
+      hub.toast(`⚠️ Engenharia Reversa exige 1 dose física acessível de <strong>${hub.esc(ps.name)}</strong> na mochila.`);
+      return;
+    }
+
+    if (sampleItem && !hub.isGm()) {
+      sampleItem.qty = (Number(sampleItem.qty) || 1) - 1;
+      if (sampleItem.qty <= 0) prof.inventory.items = items.filter((x) => x && x.id !== sampleItem.id);
+    }
+
+    if (outcome === "fail") {
+      if (st) st.save("venenos:analyze-fail");
+      const msg = `❌ <strong>Engenharia Reversa falhou:</strong> a amostra de <strong>${hub.esc(ps.name)}</strong> (CD ${ps.craftDC}) foi consumida sem revelar a fórmula.`;
+      hub.playSfx("craft_fail");
+      hub.appendLog(msg, "log-warn");
+      hub.toast(msg);
+      hub.refreshAll(prof);
+      return;
+    }
+
+    if (st && typeof st.learnRecipe === "function") {
+      st.learnRecipe("venenos", ps.id, ps.name, prof);
+    } else if (typeof venApi.learnRecipe === "function") {
+      venApi.learnRecipe(ps.id, "Engenharia Reversa (Êxito)", prof);
+    }
+
+    const msg = `✅ <strong>Engenharia Reversa concluída!</strong> Aprendeu a fórmula de <strong>${hub.esc(ps.name)}</strong>!`;
+    hub.playSfx("unlock");
+    hub.appendLog(msg, "log-hit");
+    hub.toast(msg);
+    hub.refreshAll(prof);
+  }
+
+  function handleExtractOutcome(outcome, ingId, prof, venApi, hub) {
+    const st = global.LIVRO_ALMA_STORE;
+    const ing = venApi.getIngredientById(ingId);
+    if (!ing) return;
+
+    const extDc = Math.max(12, 10 + Math.floor(extractCr / 2));
+    if (outcome === "fail") {
+      const msg = `❌ <strong>Falha na Extração (CD ${extDc}):</strong> não conseguiu extrair <strong>${hub.esc(ing.name)}</strong> da criatura.`;
+      hub.playSfx("craft_fail");
+      hub.appendLog(msg, "log-warn");
+      hub.toast(msg);
+      return;
+    }
+
+    const qty = Math.max(1, Math.min(10, parseInt(extractQty, 10) || 1));
+    if (typeof venApi.addSpecialIngredientToInventory === "function") {
+      venApi.addSpecialIngredientToInventory(prof, ing.id, qty);
+    } else {
+      hub.addItem({
+        name: ing.name,
+        category: "material",
+        subType: "poison_ingredient",
+        ingredientId: ing.id,
+        qty,
+        weightKg: 0.1,
+        valuePo: Number(ing.costPo) || 5,
+        desc: ing.desc || "Ingrediente especial de veneno."
+      }, prof);
+    }
+
+    if (st) st.save("venenos:extract-ok");
+    const msg = `✅ <strong>Extração bem-sucedida (CD ${extDc}):</strong> colheu <strong>+${qty}× ${hub.esc(ing.name)}</strong>!`;
+    hub.playSfx("craft_success");
+    hub.appendLog(msg, "log-hit");
+    hub.toast(msg);
+    hub.refreshAll(prof);
+  }
+
+  function handleDistillOutcome(outcome, poisonId, prof, venApi, hub) {
+    const st = global.LIVRO_ALMA_STORE;
+    const ps = venApi.getById(poisonId);
+    if (!ps) return;
+
+    const canBrown = venApi.canUseBrownWildcard(prof);
+    const allowBrown = Boolean(useBrownWildcard && canBrown);
+    const chk = venApi.canCraftPoison(ps.id, prof, { useBrownWildcard: allowBrown });
+    if (!chk.ok) {
+      hub.playSfx("jam");
+      hub.toast(`⚠️ ${hub.esc((chk.reasons || ["Insumos ou requisitos insuficientes."]).join(" • "))}`);
+      return;
+    }
+
+    if (!consumeSpecialIngredientSafe(prof, ps.specialIngredientId, 1, venApi)) {
+      hub.playSfx("jam");
+      hub.toast(`⚠️ Ingrediente especial inacessível ou ausente: <strong>${hub.esc(ps.specialIngredientName)}</strong>.`);
+      return;
+    }
+
+    if (!consumeHerbsSafe(prof, ps.herbs, allowBrown)) {
+      if (typeof venApi.addSpecialIngredientToInventory === "function") {
+        venApi.addSpecialIngredientToInventory(prof, ps.specialIngredientId, 1);
+      }
+      hub.playSfx("jam");
+      hub.toast("⚠️ Ramos insuficientes na bolsa.");
+      return;
+    }
+
+    if (outcome === "fail") {
+      if (st) st.save("venenos:distill-fail");
+      const msg = `❌ <strong>Fracasso na Destilação:</strong> os insumos de <strong>${hub.esc(ps.name)}</strong> foram perdidos.`;
+      hub.playSfx("craft_fail");
+      hub.appendLog(msg, "log-warn");
+      hub.toast(msg);
+      hub.refreshAll(prof);
+      return;
+    }
+
+    const isCrit = outcome === "crit";
+    const qtyProduced = (isCrit && critMode === "doses") ? 2 : 1;
+    const bonusDc = (isCrit && critMode === "dc") ? 1 : 0;
+    const appMeta = (venApi.APPLICATION_TYPES && venApi.APPLICATION_TYPES[ps.appType]) || { label: ps.appType || "Ferimento" };
+
+    hub.addItem({
+      name: `${ps.name}${bonusDc > 0 ? " (+1 CD)" : ""}`,
+      category: "consumable",
+      subType: "poison_dose",
+      poisonId: ps.id,
+      appType: ps.appType,
+      isIllegal: Boolean(ps.isIllegal),
+      isConsumable: true,
+      qty: qtyProduced,
+      weightKg: 0.1,
+      valuePo: Number(ps.pricePo) || 50,
+      desc: `[${appMeta.label}${bonusDc > 0 ? " • +1 CD (20 Nat.)" : ""}] ${ps.effect || ""}`
+    }, prof);
+
+    if (st) st.save("venenos:distill-ok");
+    const msg = isCrit
+      ? `🌟 <strong>20 Natural na Destilação!</strong> Produziu <strong>${qtyProduced}× ${hub.esc(ps.name)}${bonusDc > 0 ? " (+1 CD)" : ""}</strong>!`
+      : `✅ <strong>Destilação concluída:</strong> <strong>1× ${hub.esc(ps.name)}</strong> adicionado ao Inventário!`;
+    hub.playSfx(isCrit ? "crit" : "craft_success");
+    hub.appendLog(msg, "log-hit");
+    hub.toast(msg);
+    hub.refreshAll(prof);
+  }
+
   function renderVenenosUI(ctx) {
     const { prof, access, leftEl, rightEl, rightTitleEl, hub } = ctx;
     const hubData = global.LIVRO_ALMA_BANCADAS;
@@ -475,7 +297,11 @@
     const st = global.LIVRO_ALMA_STORE;
 
     if (rightTitleEl) rightTitleEl.textContent = "☠️ Fórmulas de Venenos Conhecidas (Destilação • 60 Catálogo)";
-    if (!hubData || !venApi) { leftEl.innerHTML = `<div class="muted-note">Motor de Venenos não carregado.</div>`; rightEl.innerHTML = ""; return; }
+    if (!hubData || !venApi) {
+      leftEl.innerHTML = `<div class="muted-note">Motor de Venenos não carregado.</div>`;
+      rightEl.innerHTML = "";
+      return;
+    }
 
     venApi.ensureKnownRecipes(prof);
     const canBrown = venApi.canUseBrownWildcard(prof);
@@ -490,8 +316,8 @@
     const knownList = venApi.LIST.filter((v) => knownIds.has(v.id));
     const unknownList = venApi.LIST.filter((v) => !knownIds.has(v.id));
     if (unknownList.length && !unknownList.some((v) => v.id === selectedLearnId)) selectedLearnId = unknownList[0].id;
+    const selUnknown = unknownList.find((v) => v.id === selectedLearnId) || null;
 
-    // Filtro de ingredientes especiais (60 ingredientes)
     const iq = hubData.norm(ingFilterQuery);
     const visibleIngredients = venApi.SPECIAL_INGREDIENTS.filter((ing) =>
       !iq || hubData.norm(`${ing.name} ${ing.desc} ${(ing.creatures || []).join(" ")}`).includes(iq)
@@ -501,8 +327,11 @@
       extractCr = visibleIngredients[0].crHint != null ? visibleIngredients[0].crHint : 1;
     }
     const selIngObj = venApi.getIngredientById(selectedExtractIngId) || venApi.SPECIAL_INGREDIENTS[0];
+    const extDc = Math.max(12, 10 + Math.floor(extractCr / 2));
 
-    const doseItems = ((prof.inventory && prof.inventory.items) || []).filter((it) => it && it.subType === "poison_dose" && (Number(it.qty) || 0) > 0);
+    const doseItems = ((prof.inventory && prof.inventory.items) || []).filter((it) =>
+      it && it.subType === "poison_dose" && (Number(it.qty) || 0) > 0 && !isDroppedItem(prof, it)
+    );
     if (doseItems.length && !doseItems.some((it) => it.id === selectedToxItemId)) selectedToxItemId = doseItems[0].id;
 
     leftEl.innerHTML = `
@@ -524,7 +353,6 @@
             <option value="dc" ${critMode === "dc" ? "selected" : ""}>1 Dose (+1 CD)</option>
           </select>
         </label>
-        <label class="check-pill" for="ven-adv-time"><input type="checkbox" id="ven-adv-time" name="venenoAdvanceTime" ${advanceTime ? "checked" : ""}><span>⏳ Relógio</span></label>
         ${canBrown ? `<label class="check-pill" for="ven-brown-wild"><input type="checkbox" id="ven-brown-wild" name="venenoUseBrownWildcard" ${useBrownWildcard ? "checked" : ""}><span>🌟 Marrom</span></label>` : ""}
         <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>
       </div>
@@ -535,36 +363,48 @@
           <select id="ven-learn-sel" name="venenoLearnSelect" style="width:100%; margin-top:0.2rem;">
             ${unknownList.map((v) => `<option value="${hub.esc(v.id)}" ${v.id === selectedLearnId ? "selected" : ""}>[P${v.tier || 1}] ${v.isIllegal ? "⚠️ " : ""}${hub.esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
           </select>
-          <div class="inline-controls wrap" style="margin-top:0.35rem;">
-            ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-ven-learn-free" class="btn btn-gold btn-sm">+ Registrar</button>` : ""}
-            <button type="button" id="btn-ven-analyze" class="btn btn-arcane btn-sm" ${!access.ok ? "disabled" : ""}>🔬 Analisar Amostra</button>
+          <div class="inline-controls wrap" style="margin-top:0.4rem;">
+            ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-ven-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
+            ${selUnknown ? hub.renderOutcomeButtons({
+              dcText: `Amostra CD ${selUnknown.craftDC}`,
+              successAttr: `id="btn-ven-an-ok"`,
+              failAttr: `id="btn-ven-an-fail"`,
+              disabled: !access.ok
+            }) : ""}
           </div>
         </div>` : ""}
 
       <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
-          <strong>🩸 Extração &amp; Boticário (${venApi.SPECIAL_INGREDIENTS.length})</strong>
+          <strong>🩸 Extração Pós-Combate &amp; Boticário (${venApi.SPECIAL_INGREDIENTS.length})</strong>
           <span class="badge badge-ink">×${venApi.getSpecialIngredientStockCount(selectedExtractIngId, prof)}</span>
         </div>
-        <input type="text" id="ven-ing-filter" name="venenoIngFilter" placeholder="🔍 Filtrar por ingrediente ou criatura (ex.: wyvern, lich, troll)..." value="${hub.esc(ingFilterQuery)}" style="width:100%; margin-bottom:0.35rem;">
-        <div class="field-pair">
-          <label for="ven-ing-sel">Ingrediente (${visibleIngredients.length})
+        <input type="text" id="ven-ing-filter" name="venenoIngFilter" placeholder="🔍 Filtrar ingrediente ou criatura (ex.: wyvern, lich, troll)..." value="${hub.esc(ingFilterQuery)}" style="width:100%; margin-bottom:0.35rem;">
+        <div class="three-col-layout" style="gap:0.35rem;">
+          <label for="ven-ing-sel" style="grid-column:span 2;">Ingrediente (${visibleIngredients.length})
             <select id="ven-ing-sel" name="venenoIngredientSelect">
               ${visibleIngredients.map((ing) => `<option value="${hub.esc(ing.id)}" ${ing.id === selectedExtractIngId ? "selected" : ""}>${hub.esc(ing.name)} (${hub.fmtPo(ing.costPo)})</option>`).join("") || `<option value="">Nenhum encontrado</option>`}
             </select>
           </label>
-          <label for="ven-ing-cr">ND<input type="number" id="ven-ing-cr" name="venenoExtractCr" min="0" max="30" value="${extractCr}"></label>
+          <label for="ven-ing-cr">ND
+            <input type="number" id="ven-ing-cr" name="venenoExtractCr" min="0" max="30" value="${extractCr}">
+          </label>
         </div>
         ${selIngObj ? `<div class="muted-note" style="font-size:0.73rem; margin-top:0.25rem;">🐉 <strong>Origem:</strong> ${hub.esc(formatCreatureHint(selIngObj))} — ${hub.esc(selIngObj.desc)}</div>` : ""}
-        <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          <button type="button" id="btn-ven-extract" class="btn btn-wax btn-sm" ${!access.ok || !visibleIngredients.length ? "disabled" : ""}>🩸 Extrair (CD ${Math.max(12, 10 + Math.floor(extractCr / 2))})</button>
-          <button type="button" id="btn-ven-buy-ing" class="btn btn-gold btn-sm" ${!visibleIngredients.length ? "disabled" : ""}>💰 Comprar 1× (${selIngObj ? hub.fmtPo(selIngObj.costPo) : "—"})</button>
+        <div class="inline-controls wrap" style="margin-top:0.4rem; align-items:center;">
+          <span class="badge badge-steel">🎯 Extração CD ${extDc}</span>
+          <label for="ven-ext-qty" class="inline-field" style="font-size:0.76rem;">1d4 obtido:
+            <input type="number" id="ven-ext-qty" min="1" max="10" value="${extractQty}" style="width:52px; text-align:center;">
+          </label>
+          <button type="button" id="btn-ven-ext-ok" class="btn btn-emerald btn-sm" ${!access.ok || !visibleIngredients.length ? "disabled" : ""}>✅ Êxito</button>
+          <button type="button" id="btn-ven-ext-fail" class="btn btn-wax btn-sm" ${!access.ok || !visibleIngredients.length ? "disabled" : ""}>❌ Fracasso</button>
+          <button type="button" id="btn-ven-buy-ing" class="btn btn-gold btn-sm" ${!visibleIngredients.length ? "disabled" : ""}>💰 Comprar (${selIngObj ? hub.fmtPo(selIngObj.costPo) : "—"})</button>
         </div>
       </div>
 
       ${(curLvl >= 1 || hub.isGm()) ? `
         <details class="feature-card" style="border-left-color:var(--arcane);">
-          <summary style="cursor:pointer; font-weight:700; font-size:0.82rem;">🧪 Toxicologia do Curandeiro (${doseItems.length} dose[s])</summary>
+          <summary style="cursor:pointer; font-weight:700; font-size:0.82rem;">🧪 Toxicologia do Curandeiro (${doseItems.length} dose[s] acessível[is])</summary>
           <div style="margin-top:0.4rem;">
             ${doseItems.length ? `
               <select id="ven-tox-item" name="venenoToxDose" style="width:100%;">${doseItems.map((it) => `<option value="${hub.esc(it.id)}" ${it.id === selectedToxItemId ? "selected" : ""}>${hub.esc(it.name)} (×${it.qty})</option>`).join("")}</select>
@@ -575,17 +415,16 @@
               </div>
               ${(curLvl >= 8 || hub.isGm()) ? `<div class="inline-controls wrap" style="margin-top:0.35rem;"><input type="text" id="ven-tox-creature" value="${hub.esc(toxCreatureName)}" placeholder="Criatura (Nv.8)..." style="flex:1;"><button type="button" id="btn-ven-tox-synth" class="btn btn-arcane btn-sm">🩸 Síntese</button></div>` : ""}
               ${(curLvl >= 15 || hub.isGm()) ? `<div style="margin-top:0.35rem;"><button type="button" id="btn-ven-tox-sat" class="btn btn-wax btn-sm">⚗️ Reagente Saturado (Nv.15)</button></div>` : ""}
-            ` : `<div class="muted-note">Destile uma dose para aplicar técnicas de Toxicologia.</div>`}
+            ` : `<div class="muted-note">Destile uma dose acessível para aplicar técnicas de Toxicologia.</div>`}
           </div>
         </details>` : ""}`;
 
     leftEl.querySelector("#ven-crit-mode").onchange = (e) => { critMode = e.target.value; };
-    leftEl.querySelector("#ven-adv-time").onchange = (e) => { advanceTime = e.target.checked; };
     const brChk = leftEl.querySelector("#ven-brown-wild");
     if (brChk) brChk.onchange = (e) => { useBrownWildcard = e.target.checked; hub.render(prof); };
 
     const selL = leftEl.querySelector("#ven-learn-sel");
-    if (selL) selL.onchange = (e) => { selectedLearnId = e.target.value; };
+    if (selL) selL.onchange = (e) => { selectedLearnId = e.target.value; hub.render(prof); };
     const btnLf = leftEl.querySelector("#btn-ven-learn-free");
     if (btnLf) btnLf.onclick = () => {
       const res = venApi.learnRecipe(selectedLearnId, "Escolha no Kit", prof);
@@ -593,12 +432,10 @@
       const nm = getLearnedName(res, selectedLearnId, venApi);
       hub.playSfx("unlock"); hub.appendLog(`📖 Fórmula: <strong>${hub.esc(nm)}</strong>.`, "log-hit"); hub.toast(`📖 Fórmula <strong>${hub.esc(nm)}</strong> aprendida!`); hub.refreshAll(prof);
     };
-    const btnAn = leftEl.querySelector("#btn-ven-analyze");
-    if (btnAn) btnAn.onclick = () => {
-      const res = venApi.rollReverseEngineer(selectedLearnId, prof, { ignoreSample: hub.isGm() });
-      if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-      hub.playSfx(res.success ? "unlock" : "jam"); hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof);
-    };
+    const btnAnOk = leftEl.querySelector("#btn-ven-an-ok");
+    if (btnAnOk) btnAnOk.onclick = () => handleAnalyzeOutcome("success", selectedLearnId, prof, venApi, hub);
+    const btnAnFail = leftEl.querySelector("#btn-ven-an-fail");
+    if (btnAnFail) btnAnFail.onclick = () => handleAnalyzeOutcome("fail", selectedLearnId, prof, venApi, hub);
 
     hub.bindSearchKeepFocus(leftEl, "#ven-ing-filter", (v) => { ingFilterQuery = v; }, prof);
     leftEl.querySelector("#ven-ing-sel").onchange = (e) => {
@@ -608,11 +445,10 @@
       hub.render(prof);
     };
     leftEl.querySelector("#ven-ing-cr").onchange = (e) => { extractCr = Math.max(0, Math.min(30, parseInt(e.target.value, 10) || 0)); hub.render(prof); };
-    leftEl.querySelector("#btn-ven-extract").onclick = () => {
-      const res = venApi.rollExtractIngredient(selectedExtractIngId, extractCr, prof);
-      if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-      hub.playSfx(res.success ? "herb" : "jam"); hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof);
-    };
+    leftEl.querySelector("#ven-ext-qty").onchange = (e) => { extractQty = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)); };
+    leftEl.querySelector("#btn-ven-ext-ok").onclick = () => handleExtractOutcome("success", selectedExtractIngId, prof, venApi, hub);
+    leftEl.querySelector("#btn-ven-ext-fail").onclick = () => handleExtractOutcome("fail", selectedExtractIngId, prof, venApi, hub);
+
     leftEl.querySelector("#btn-ven-buy-ing").onclick = () => {
       const ing = venApi.getIngredientById(selectedExtractIngId);
       if (!ing || !st) return;
@@ -629,7 +465,7 @@
     if (toxTypeSel) toxTypeSel.onchange = (e) => { toxNewAppType = e.target.value; };
     const toxCrInp = leftEl.querySelector("#ven-tox-creature");
     if (toxCrInp) toxCrInp.oninput = (e) => { toxCreatureName = e.target.value; };
-    const handleTox = (res) => { if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; } hub.playSfx("herb"); hub.appendLog(hub.esc(res.summary), "log-hit"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof); };
+    const handleTox = (res) => { if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; } hub.playSfx("craft_success"); hub.appendLog(hub.esc(res.summary), "log-hit"); hub.toast(hub.esc(res.summary)); hub.refreshAll(prof); };
     const bR = leftEl.querySelector("#btn-ven-tox-retype"); if (bR) bR.onclick = () => handleTox(venApi.applyToxicologyRetype(selectedToxItemId, toxNewAppType, prof, { useBrownWildcard }));
     const bD = leftEl.querySelector("#btn-ven-tox-dilute"); if (bD) bD.onclick = () => handleTox(venApi.applyToxicologyDilute(selectedToxItemId, prof, { useBrownWildcard }));
     const bS = leftEl.querySelector("#btn-ven-tox-synth");  if (bS) bS.onclick = () => handleTox(venApi.applyVenomSynthesis(selectedToxItemId, toxCreatureName, prof));
@@ -665,12 +501,13 @@
           ${filteredKnown.map((ps) => {
             const appMeta = venApi.APPLICATION_TYPES[ps.appType] || venApi.APPLICATION_TYPES.ferimento;
             const craftChk = venApi.canCraftPoison(ps.id, prof, { useBrownWildcard });
+            const canDistill = access.ok && craftChk.ok;
             const condBadges = getConditionBadges(ps.conditions);
             return `
               <div class="feature-card" style="border-left-color:${ps.isIllegal ? "var(--wax)" : "var(--arcane)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${appMeta.icon} ${hub.esc(ps.name)} <small class="muted-note">(CD ${ps.craftDC} • ${hub.esc(ps.craftTimeLabel)})</small></strong>
-                  <button type="button" class="btn btn-sm ${craftChk.ok ? "btn-wax" : "btn-ink"}" data-ven-distill="${hub.esc(ps.id)}" ${!craftChk.ok ? "disabled" : ""}>🧪 Destilar</button>
+                  <strong>${appMeta.icon} ${hub.esc(ps.name)} <small class="muted-note">(${hub.esc(ps.craftTimeLabel)})</small></strong>
+                  <span class="badge badge-steel">🎯 CD ${ps.craftDC}</span>
                 </div>
                 <div class="tag-list">
                   <span class="badge badge-ink">P${ps.tier || 1}</span>
@@ -680,7 +517,13 @@
                   <span class="badge badge-gold">${hub.fmtPo(ps.pricePo)}</span>
                   ${condBadges.map((c) => `<span class="badge badge-steel">${hub.esc(c)}</span>`).join("")}
                 </div>
-                <p style="font-size:0.79rem; margin-top:0.15rem;">${hub.esc(ps.effect)}</p>
+                <p style="font-size:0.79rem; margin:0.2rem 0;">${hub.esc(ps.effect)}</p>
+                ${!craftChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">${hub.esc(craftChk.reasons.join(" • "))}</div>` : ""}
+                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                  <button type="button" class="btn btn-emerald btn-sm" data-ven-ok="${hub.esc(ps.id)}" ${!canDistill ? "disabled" : ""}>✅ Êxito</button>
+                  <button type="button" class="btn btn-gold btn-sm" data-ven-crit="${hub.esc(ps.id)}" ${!canDistill ? "disabled" : ""}>🌟 20 Nat.</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-ven-fail="${hub.esc(ps.id)}" ${!canDistill ? "disabled" : ""}>❌ Fracasso</button>
+                </div>
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhuma fórmula conhecida corresponde aos filtros atuais.</div>`}`;
@@ -692,18 +535,11 @@
     rightEl.querySelector("#ven-leg-sel").onchange = (e) => { legalityFilter = e.target.value; hub.render(prof); };
     const chkCraft = rightEl.querySelector("#ven-only-craft");
     if (chkCraft) chkCraft.onchange = (e) => { onlyCraftable = e.target.checked; hub.render(prof); };
-    rightEl.querySelectorAll("[data-ven-distill]").forEach((btn) => {
-      btn.onclick = () => {
-        const res = venApi.rollDistillPoison(btn.dataset.venDistill, prof, { useBrownWildcard, critMode, advanceTime });
-        if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-        hub.playSfx(res.isCrit ? "crit" : (res.success ? "herb" : "jam"));
-        hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn");
-        hub.toast(hub.esc(res.summary));
-        hub.refreshAll(prof);
-      };
-    });
+
+    rightEl.querySelectorAll("[data-ven-ok]").forEach((btn) => { btn.onclick = () => handleDistillOutcome("success", btn.dataset.venOk, prof, venApi, hub); });
+    rightEl.querySelectorAll("[data-ven-crit]").forEach((btn) => { btn.onclick = () => handleDistillOutcome("crit", btn.dataset.venCrit, prof, venApi, hub); });
+    rightEl.querySelectorAll("[data-ven-fail]").forEach((btn) => { btn.onclick = () => handleDistillOutcome("fail", btn.dataset.venFail, prof, venApi, hub); });
   }
 
   hubUi.registerRenderer("venenos", renderVenenosUI);
-  hubUi.registerSvgRenderer("venenos", renderVenenosSVG);
 })(window);

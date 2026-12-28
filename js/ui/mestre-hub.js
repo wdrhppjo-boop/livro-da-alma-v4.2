@@ -1,21 +1,21 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — ENTREGA EXTRA: ESCUDO DO MESTRE (CRÍTICOS BRUTAIS &
-   11 CONDIÇÕES ATIVOS POR PADRÃO + OPÇÃO PARA DESATIVAR)
+   LIVRO DA ALMA v7.2 — LOTE 2, ENTREGA 2.4a: ESCUDO DO MESTRE MODULAR
    Arquivo: js/ui/mestre-hub.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_HUB
-   Arquitetura Modular (7 Sub-abas • Exclusivo PIN do Mestre):
+   Arquitetura Modular (8 Sub-abas • Exclusivo PIN do Mestre):
      1. 🐉 Bestiário      -> delega p/ LIVRO_ALMA_MESTRE_BESTIARIO
      2. 📦 Itens          -> delega p/ LIVRO_ALMA_MESTRE_ITENS
-     3. 📘 Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS
-     4. 🎲 Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES
-     5. 👑 150 Títulos    -> nativo (Lista Progressiva & Glossário Vivo)
-     6. 📲 Emissor QR     -> nativo + integrado em 1 clique a todas as abas
-     7. ⚙️ Mesa & Regras  -> nativo (regras, PIN, ações rápidas e salvos)
-   Ajustes da Entrega Extra:
-     - `optCriticosBrutais` e `optCondicoesHumanoides` ativados por padrão
-       automaticamente no carregamento (`ensureDefaultActiveRules`)
-     - Checkboxes na aba ⚙️ Mesa invertidos para "🚫 Desativar..." com selo
-       visual imediato ("ATIVO (Padrão)" / "Desativada")
+     3. 🔨 Oficina        -> delega p/ LIVRO_ALMA_MESTRE_OFICINA (novo v7.2)
+     4. 📘 Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS
+     5. 🎲 Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES
+     6. 👑 150 Títulos    -> nativo (Lista Progressiva & Glossário Vivo)
+     7. 📲 Emissor QR     -> nativo + integrado em 1 clique a todas as abas
+     8. ⚙️ Mesa & Regras  -> nativo (regras, PIN, descansos, dia e acervos)
+   Mudanças v7.2:
+     - Nova aba 🔨 Oficina integrada (Calculadora de Encomendas do Mestre)
+     - Botão rápido 💥 Críticos Brutais (tabelas informativas d100 + 5 Neutros)
+     - Removidos vínculos com Arena 2D, Oficina do jogador e Relógio complexo
+     - Helpers CSPRNG sem viés (LIVRO_ALMA_DICE) expostos para todos os módulos
    ============================================================================ */
 
 (function (global) {
@@ -35,14 +35,14 @@
       defaultVal: true,
       invertToggle: true,
       label: "🚫 Desativar Críticos Brutais (5 Neutros + 13 Tabelas d100)",
-      desc: "Vem ATIVO por padrão na Ficha, Grimório, Companheiros, Bestiário e Arena 2D. Marque apenas se quiser desativar na mesa."
+      desc: "Vem ATIVO por padrão como tabelas informativas de consulta rápida na mesa. Marque apenas se quiser desativar."
     },
     {
       key: "optCondicoesHumanoides",
       defaultVal: true,
       invertToggle: true,
       label: "🚫 Desativar as 11 Condições Humanoides",
-      desc: "Vem ATIVO por padrão (Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno, Manco, Mudo, Visão Prejudicada e Vulnerável). Marque apenas para ocultar."
+      desc: "Vem ATIVO por padrão na Ficha (Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno, Manco, Mudo, Visão Prejudicada e Vulnerável). Marque apenas para ocultar."
     },
     {
       key: "allowMulticlass",
@@ -76,7 +76,6 @@
     }
   ];
 
-  // Faixas de preço sugeridas por raridade
   const RARITY_PRICE_RANGES = {
     "comum":      { label: "50 – 100 po",          consumable: "25 – 50 po",          badge: "badge-ink" },
     "incomum":    { label: "101 – 500 po",         consumable: "50 – 250 po",         badge: "badge-emerald" },
@@ -87,7 +86,7 @@
   };
 
   const ui = {
-    activeTab: "bestiario", // bestiario | itens | regras | geradores | titulos | emissor_qr | campanha
+    activeTab: "bestiario", // bestiario | itens | oficina | regras | geradores | titulos | emissor_qr | campanha
     titleQuery: "",
     titleTier: "all",
     titleNature: "all",
@@ -210,14 +209,14 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. ACESSORES, CSPRNG, GARANTIA DE REGRAS PADRÃO & UTILITÁRIOS
+     2. ACESSORES, CSPRNG SEM VIÉS, GARANTIA DE REGRAS PADRÃO & UTILITÁRIOS
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
   function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getTime()     { return global.LIVRO_ALMA_TIME || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getArena()    { return global.LIVRO_ALMA_ARENA || null; }
   function getInvApi()   { return global.LIVRO_ALMA_INVENTARIO || null; }
   function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
   function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
@@ -282,17 +281,62 @@
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
   }
 
+  // Ponte CSPRNG sem viés (Rejection Sampling + Fisher-Yates + Anti-Repetição)
   function rollDie(sides) {
     const s = Math.max(2, parseInt(sides, 10) || 20);
     const dice = getDice();
     if (dice && typeof dice.rollDie === "function") return dice.rollDie(s);
     const st = getStore();
     if (st && typeof st.rollDie === "function") return st.rollDie(s);
-    if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") return global.GRIMORIO_RNG.rollDie(s);
     return Math.floor(Math.random() * s) + 1;
   }
 
+  function randomInt(min, max) {
+    const dice = getDice();
+    if (dice && typeof dice.randomInt === "function") return dice.randomInt(min, max);
+    const lo = Math.trunc(Number(min) || 0);
+    const hi = Math.trunc(Number(max) || lo);
+    return lo + Math.floor(Math.random() * (Math.max(1, hi - lo + 1)));
+  }
+
+  function shuffle(list) {
+    const dice = getDice();
+    if (dice && typeof dice.shuffle === "function") return dice.shuffle(list);
+    return Array.isArray(list) ? list.slice() : [];
+  }
+
+  function pick(list) {
+    const dice = getDice();
+    if (dice && typeof dice.pick === "function") return dice.pick(list);
+    if (!Array.isArray(list) || !list.length) return undefined;
+    return list[randomInt(0, list.length - 1)];
+  }
+
+  function pickWeighted(list, weightFn) {
+    const dice = getDice();
+    if (dice && typeof dice.pickWeighted === "function") return dice.pickWeighted(list, weightFn);
+    return pick(list);
+  }
+
+  function pickNoRepeat(bucketKey, list, memorySize) {
+    const dice = getDice();
+    if (dice && typeof dice.pickNoRepeat === "function") return dice.pickNoRepeat(bucketKey, list, memorySize);
+    return pick(list);
+  }
+
   function rollFormula(expr, doubleDice) {
+    const dice = getDice();
+    if (dice && typeof dice.rollFormula === "function") {
+      const res = dice.rollFormula(String(expr || "1d6"), {
+        doubleDice: Boolean(doubleDice),
+        silent: true,
+        silentToast: true,
+        source: "Hub do Mestre"
+      });
+      if (res) {
+        return { total: Math.max(0, Number(res.total) || 0), text: res.breakdown || String(expr || "") };
+      }
+    }
     const raw = String(expr || "1d6").trim().replace(/\s+/g, "");
     const tokens = raw.match(/[+-]?[^+-]+/g) || [];
     let total = 0;
@@ -317,6 +361,17 @@
       }
     });
     return { total: Math.max(0, total), text: parts.join(" ") };
+  }
+
+  function openBrutalCritTables(initialType, contextLabel) {
+    const dice = getDice();
+    if (dice && typeof dice.openBrutalCritModal === "function") {
+      playSfx("page");
+      dice.openBrutalCritModal(initialType || "cortante", contextLabel || "Escudo do Mestre");
+      return true;
+    }
+    toast("⚠️ Tabelas de Críticos Brutais indisponíveis.");
+    return false;
   }
 
   /**
@@ -382,7 +437,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. MODAL EXPANDIDO, PERSISTÊNCIA DE CAMPANHA, ARENA & ENTREGA/QR
+     3. MODAL EXPANDIDO, PERSISTÊNCIA DE CAMPANHA & ENTREGA/QR
      -------------------------------------------------------------------------- */
   function openExpandedModal(titleText, bodyHtml, onBindFn) {
     const sh = getShell();
@@ -396,13 +451,9 @@
     return body;
   }
 
-  function sendMonsterToArena(monsterId) {
-    const arena = getArena();
-    if (arena && typeof arena.openWithMonster === "function") {
-      playSfx("click");
-      return arena.openWithMonster(monsterId);
-    }
-    toast("⚠️ Módulo da Arena 2D não carregado.");
+  // Stub de compatibilidade caso algum módulo secundário ainda chame antes do Lote 8
+  function sendMonsterToArena() {
+    toast("ℹ️ A Arena 2D foi descontinuada na v7.2 — use o Rastreador de Combate em 🎲 Geradores → Encontros.");
     return false;
   }
 
@@ -557,7 +608,7 @@
           if (econ && typeof econ.adjustOrbs === "function") {
             econ.adjustOrbs(entry.tier, n, prof, "mestre:loot-orb", entry.category || "universal");
           } else if (st && typeof st.adjustOrbs === "function") {
-            st.adjustOrbs(entry.tier, n, prof);
+            st.adjustOrbs(entry.tier, n, prof, entry.category || "universal");
           }
         });
       } else if (typeof bundle.orbs === "object") {
@@ -570,7 +621,7 @@
           if (econ && typeof econ.adjustOrbs === "function") {
             econ.adjustOrbs(tier, n, prof, "mestre:loot-orb", cat);
           } else if (st && typeof st.adjustOrbs === "function") {
-            st.adjustOrbs(tier, n, prof);
+            st.adjustOrbs(tier, n, prof, cat);
           }
         });
       }
@@ -866,8 +917,12 @@
     const st = getStore();
     const sh = getShell();
     const inv = getInvApi();
-    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v6.0";
+    const timeApi = getTime();
+    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v7.2";
     const xpProg = (prof && typeof st.getXpProgress === "function") ? (st.getXpProgress(prof) || null) : null;
+    const curDay = timeApi && typeof timeApi.getCurrentDay === "function"
+      ? timeApi.getCurrentDay()
+      : Math.max(1, parseInt((st && st.getCampaign && st.getCampaign().time && st.getCampaign().time.day) || 1, 10));
 
     const heroLvl = prof
       ? (Number(xpProg && (xpProg.level != null ? xpProg.level : xpProg.currentLevel)) ||
@@ -880,6 +935,8 @@
         ) || 0))
       : 0;
     const heroCanAsc = Boolean(xpProg && (xpProg.canLevelUp || xpProg.readyToLevelUp || Number(xpProg.pendingLevels) > 0));
+    const hbItemsCount = st && typeof st.getHomebrewItems === "function" ? st.getHomebrewItems().length : 0;
+    const encCount = st && typeof st.getSavedEncounters === "function" ? st.getSavedEncounters().length : 0;
 
     bodyEl.innerHTML = `
       <div class="two-col-layout no-glossary">
@@ -911,9 +968,9 @@
           </div>
 
           <div class="inline-controls wrap" style="margin-top:0.6rem;">
-            <button type="button" id="btn-gm-goto-oficina" class="btn btn-ink btn-sm">🔨 Editor de NPCs (Oficina)</button>
-            <button type="button" id="btn-gm-goto-time" class="btn btn-ink btn-sm">⏳ Relógio da Campanha</button>
-            <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">📲 Abrir Emissor QR</button>
+            <button type="button" id="btn-gm-goto-oficina" class="btn btn-gold btn-sm">🔨 Calculadora de Oficina</button>
+            <button type="button" id="btn-gm-open-crits" class="btn btn-wax btn-sm">💥 Tabelas Críticos Brutais</button>
+            <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">📲 Emissor QR</button>
           </div>
         </div>
 
@@ -939,16 +996,34 @@
                 <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">⭐ Dar Inspiração</button>
               </div>
 
+              <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
+                <button type="button" id="btn-gm-short-rest" class="btn btn-emerald btn-sm">⛺ Descanso Curto</button>
+                <button type="button" id="btn-gm-long-rest" class="btn btn-gold btn-sm">🌙 Descanso Longo</button>
+              </div>
+
               <div class="inline-controls wrap">
                 <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">💚 Curar 100% PV &amp; Limpar Condições</button>
                 <button type="button" id="btn-gm-recalc-bloom" class="btn btn-ink btn-sm">🌸 Reavaliar Desabrochar</button>
               </div>` : `<p class="muted-note">Nenhum personagem selecionado no Capítulo 0.</p>`}
           </div>
 
+          <div class="feature-card" style="border-left-color:var(--steel);">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>📅 Contador da Crônica: Dia ${curDay}</strong>
+              <div class="inline-controls">
+                <button type="button" id="btn-gm-day-sub" class="btn btn-ink btn-sm" ${curDay <= 1 ? "disabled" : ""}>−1 Dia</button>
+                <button type="button" id="btn-gm-day-add" class="btn btn-gold btn-sm">+1 Dia</button>
+              </div>
+            </div>
+            <p class="muted-note" style="font-size:0.75rem; margin:0;">Usado para datar marcos na linha do tempo da Crônica e registros de descanso.</p>
+          </div>
+
           <div class="feature-card" style="border-left-color:var(--arcane);">
             <h4 style="margin-bottom:0.35rem;">💾 Acervo Salvo da Campanha (${esc(verShort)} • Incluído no Backup .json)</h4>
             <div class="tag-list">
               <span class="badge badge-wax">🐉 Criaturas Homebrew: ${getCustomCreatures().length}</span>
+              <span class="badge badge-emerald">✨ Itens Homebrew: ${hbItemsCount}</span>
+              <span class="badge badge-steel">⚔️ Encontros Salvos: ${encCount}</span>
               <span class="badge badge-gold">🏪 Lojas Salvas: ${getSavedStores().length}</span>
               <span class="badge badge-arcane">🗺️ Dungeons Salvas: ${getSavedDungeons().length}</span>
             </div>
@@ -978,9 +1053,21 @@
       toast("🔐 PIN do Mestre atualizado com sucesso!");
     };
 
-    bodyEl.querySelector("#btn-gm-goto-oficina").onclick = () => { if (sh) sh.switchView("view-oficina"); };
-    bodyEl.querySelector("#btn-gm-goto-time").onclick = () => { if (sh) sh.openTimeModal(); };
+    bodyEl.querySelector("#btn-gm-goto-oficina").onclick = () => { ui.activeTab = "oficina"; playSfx("click"); rootRender(); };
+    bodyEl.querySelector("#btn-gm-open-crits").onclick = () => openBrutalCritTables("cortante", "Escudo do Mestre");
     bodyEl.querySelector("#btn-gm-goto-qr").onclick = () => { ui.activeTab = "emissor_qr"; playSfx("click"); rootRender(); };
+
+    const adjustDay = (delta) => {
+      const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
+      if (!camp) return;
+      if (!camp.time) camp.time = { day: 1 };
+      camp.time.day = Math.max(1, (parseInt(camp.time.day, 10) || 1) + delta);
+      st.save("mestre:day-adjusted");
+      playSfx("click");
+      rootRender();
+    };
+    bodyEl.querySelector("#btn-gm-day-sub").onclick = () => adjustDay(-1);
+    bodyEl.querySelector("#btn-gm-day-add").onclick = () => adjustDay(1);
 
     if (prof) {
       bodyEl.querySelector("#btn-gm-give-xp").onclick = () => {
@@ -1002,10 +1089,17 @@
       };
       bodyEl.querySelector("#btn-gm-give-po").onclick = () => {
         const amt = Math.max(1, parseInt(bodyEl.querySelector("#gm-po-amt").value, 10) || 50);
-        if (inv) inv.addCurrency({ po: amt }, prof);
+        if (inv && typeof inv.addCurrency === "function") inv.addCurrency({ po: amt }, prof);
+        else if (st && typeof st.addMoney === "function") st.addMoney(amt, "po", { profile: prof, reason: "mestre:grant-po" });
         playSfx("coin");
         if (sh) sh.renderHeaderAndChrome();
         toast(`💰 <strong>+${amt} PO</strong> entregues a ${esc(prof.character.name)}!`);
+      };
+      bodyEl.querySelector("#btn-gm-short-rest").onclick = () => {
+        if (sh && typeof sh.openShortRestModal === "function") sh.openShortRestModal(prof);
+      };
+      bodyEl.querySelector("#btn-gm-long-rest").onclick = () => {
+        if (sh && typeof sh.openLongRestModal === "function") sh.openLongRestModal(prof);
       };
       bodyEl.querySelector("#btn-gm-heal-full").onclick = () => {
         const ch = prof.character;
@@ -1143,7 +1237,7 @@
             <label for="qr-ul-codex">Capítulo do Códex
               <select id="qr-ul-codex">
                 <option value="reliquias">✨ Capítulo: Relíquias Evoluíveis</option>
-                <option value="bancadas">🌿 Capítulo: As 6 Bancadas &amp; Venenos</option>
+                <option value="bancadas">🌿 Capítulo: As 9 Bancadas &amp; Venenos</option>
                 <option value="titulos">👑 Capítulo: Sistema de Títulos</option>
                 <option value="combate">⚔️ Capítulo: Combate Tático &amp; Críticos</option>
               </select>
@@ -1428,7 +1522,6 @@
               ${(sel.traits || []).map((tr) => `<div style="font-size:0.8rem; margin-top:0.15rem;"><strong>${esc(tr.name)}:</strong> ${esc(tr.desc)}</div>`).join("")}
               ${(sel.actions || []).map((a) => `<div style="font-size:0.8rem; margin-top:0.2rem;"><strong>⚔️ ${esc(a.name)}:</strong> ${esc(a.desc)}</div>`).join("")}
               <div class="inline-controls wrap" style="margin-top:0.5rem; justify-content:flex-end;">
-                <button type="button" id="btn-gm-mon-arena" class="btn btn-wax btn-sm">⚔️ Testar na Arena</button>
                 <button type="button" id="btn-gm-mon-qr-comp" class="btn btn-gold btn-sm">📲 Conceder Companheiro (QR)</button>
               </div>
             </div>` : ""}
@@ -1441,8 +1534,6 @@
     bodyEl.querySelectorAll("[data-gm-mon]").forEach((b) => {
       b.onclick = () => { ui.selectedMonId = b.dataset.gmMon; playSfx("click"); rootRender(); };
     });
-    const btnArena = bodyEl.querySelector("#btn-gm-mon-arena");
-    if (btnArena && sel) btnArena.onclick = () => sendMonsterToArena(sel.id);
     const btnQrComp = bodyEl.querySelector("#btn-gm-mon-qr-comp");
     if (btnQrComp && sel) btnQrComp.onclick = () => emitUnlockQr("companion", sel.id, sel.name);
   }
@@ -1456,7 +1547,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. REGISTRO DE MÓDULOS EXTERNOS & RENDER PRINCIPAL DO HUB v6.0
+     7. REGISTRO DE MÓDULOS EXTERNOS & RENDER PRINCIPAL DO HUB v7.2
      -------------------------------------------------------------------------- */
   function registerTabModule(tabId, modObj) {
     if (!tabId || !modObj) return;
@@ -1467,6 +1558,7 @@
     if (externalModules[tabId]) return externalModules[tabId];
     if (tabId === "bestiario" && global.LIVRO_ALMA_MESTRE_BESTIARIO) return global.LIVRO_ALMA_MESTRE_BESTIARIO;
     if (tabId === "itens"     && global.LIVRO_ALMA_MESTRE_ITENS)     return global.LIVRO_ALMA_MESTRE_ITENS;
+    if (tabId === "oficina"   && global.LIVRO_ALMA_MESTRE_OFICINA)   return global.LIVRO_ALMA_MESTRE_OFICINA;
     if (tabId === "regras"    && global.LIVRO_ALMA_MESTRE_REGRAS)    return global.LIVRO_ALMA_MESTRE_REGRAS;
     if (tabId === "geradores" && global.LIVRO_ALMA_MESTRE_GERADORES) return global.LIVRO_ALMA_MESTRE_GERADORES;
     return null;
@@ -1496,17 +1588,18 @@
       root.innerHTML = `
         <div class="no-glossary" style="text-align:center; padding:1.5rem;">
           <h2>🔒 Escudo Exclusivo do Mestre</h2>
-          <p class="muted-note">Protege o Bestiário Completo, Compêndio Universal de Itens, Enciclopédia de Regras, 5 Geradores, 150 Títulos e Emissor QR contra spoilers.</p>
+          <p class="muted-note">Protege o Bestiário Completo, Compêndio Universal de Itens, Calculadora de Oficina, Enciclopédia de Regras, 7 Geradores, 150 Títulos e Emissor QR contra spoilers.</p>
           <button type="button" id="btn-gm-hub-unlock" class="btn btn-gold" style="margin-top:0.6rem;">👑 Desbloquear com PIN do Mestre</button>
         </div>`;
       root.querySelector("#btn-gm-hub-unlock").onclick = () => { if (sh) sh.openGmPinModal(); };
       return;
     }
 
-    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v6.0";
+    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v7.2";
     const tabs = [
       { id: "bestiario",  label: "🐉 Bestiário" },
       { id: "itens",      label: "📦 Itens" },
+      { id: "oficina",    label: "🔨 Oficina" },
       { id: "regras",     label: "📘 Regras" },
       { id: "geradores",  label: "🎲 Geradores" },
       { id: "titulos",    label: "👑 150 Títulos" },
@@ -1522,7 +1615,8 @@
         </div>
         <div class="inline-controls wrap">
           <button type="button" id="btn-gm-hub-omni" class="btn btn-gold btn-sm" title="Busca Global Omnibox (Ctrl+K)">🔍 Omnibox</button>
-          <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens 5.5e (Alt+D)">🎲 Dados</button>
+          <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Dados do Mestre (CSPRNG • Alt+D)">🎲 Dados</button>
+          <button type="button" id="btn-gm-hub-crits" class="btn btn-ink btn-sm" title="Consultar 5 Neutros + 13 Tabelas d100 de Críticos Brutais">💥 Críticos</button>
           <button type="button" id="btn-gm-hub-lock" class="btn btn-wax btn-sm" title="Travar Hub do Mestre em 1 clique">🔒 Travar</button>
         </div>
       </div>
@@ -1546,6 +1640,7 @@
       if (sh && typeof sh.openDiceDrawer === "function") sh.openDiceDrawer();
       else if (getDice() && typeof getDice().toggleDrawer === "function") getDice().toggleDrawer();
     };
+    root.querySelector("#btn-gm-hub-crits").onclick = () => openBrutalCritTables("cortante", "Escudo do Mestre");
     root.querySelector("#btn-gm-hub-lock").onclick = () => {
       if (sh && typeof sh.quickLockGm === "function") sh.quickLockGm();
       else if (sh && typeof sh.openGmPinModal === "function") sh.openGmPinModal();
@@ -1565,8 +1660,9 @@
     else if (ui.activeTab === "campanha")   renderCampanhaTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "itens")      renderFallbackItensDmgTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "bestiario")  renderFallbackBestiarioTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "oficina")    renderPendingLoteBox("🔨 Calculadora de Encomendas da Oficina", "Módulo js/ui/mestre/mestre-oficina.js não carregado.", bodyEl);
     else if (ui.activeTab === "regras")     renderPendingLoteBox("📘 Enciclopédia Única (PHB 5.5e + Regras Adicionais)", "Módulo js/ui/mestre/mestre-regras.js não carregado.", bodyEl);
-    else if (ui.activeTab === "geradores")  renderPendingLoteBox("🎲 Central dos 5 Geradores", "Módulo js/ui/mestre/mestre-geradores.js não carregado.", bodyEl);
+    else if (ui.activeTab === "geradores")  renderPendingLoteBox("🎲 Central dos 7 Geradores", "Módulo js/ui/mestre/mestre-geradores.js não carregado.", bodyEl);
   }
 
   function init(shell) {
@@ -1587,6 +1683,7 @@
     switchTab,
     registerTabModule,
     openExpandedModal,
+    openBrutalCritTables,
     sendMonsterToArena,
     ensureDefaultActiveRules,
 
@@ -1611,10 +1708,15 @@
     saveCustomCreature,
     deleteCustomCreature,
 
-    // Helpers & CSPRNG
+    // Helpers & CSPRNG sem viés
     getRarityPriceRange,
     getRarityBadgeClass,
     rollDie,
+    randomInt,
+    shuffle,
+    pick,
+    pickWeighted,
+    pickNoRepeat,
     rollFormula,
     bindSearchKeepFocus,
     enhanceScope,

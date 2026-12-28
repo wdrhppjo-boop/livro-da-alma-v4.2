@@ -1,0 +1,563 @@
+/* ============================================================================
+   LIVRO DA ALMA v8.1.1 — CORREÇÃO TÁTIL (TEXTURAS VISÍVEIS + ZERO 404)
+   Arquivo: css/tokens-grimoire-v8.css
+   ============================================================================ */
+
+:root {
+  /* ---------------- VARIÁVEIS DE TEXTURA (material-engine.js) ---------------- */
+  --la-tex-parchment: none;
+  --la-tex-leather: none;
+  --la-tex-wood: none;
+  --la-tex-stone: none;
+  --la-tex-metal: none;
+  --la-tex-gouache: none;
+
+  /* ---------------- PALETA DE COURO (SIDEBAR DESKTOP) ---------------- */
+  --la-leather-top: #3c281a;
+  --la-leather-mid: #2b1c12;
+  --la-leather-bot: #1d120b;
+  --la-leather-border: #c49b4f;
+  --la-leather-border-dim: rgba(206, 166, 88, 0.45);
+  --la-leather-text: #eadbc0;
+  --la-leather-muted: #c4b08a;
+  --la-leather-hover: rgba(217, 180, 101, 0.16);
+  --la-leather-active-bg: linear-gradient(90deg, rgba(176, 142, 88, 0.36), rgba(124, 94, 52, 0.18));
+  --la-leather-active-ink: #fff9ec;
+
+  /* ---------------- PALETA DE PERGAMINHO (TINTAS TRANSLÚCIDAS P/ NÃO TAPAR TEXTURA) ---------------- */
+  --la-parch-light: #f6eedb;
+  --la-parch-base: #eadcc0;
+  --la-parch-warm: #e0cea8;
+  --la-parch-edge: #ccb688;
+  --la-parch-recess: #d4bf94;
+  --la-card-tint: linear-gradient(180deg, rgba(255, 250, 238, 0.24) 0%, rgba(210, 184, 134, 0.22) 100%);
+  --la-card-sub-tint: linear-gradient(180deg, rgba(255, 252, 244, 0.32) 0%, rgba(218, 194, 148, 0.24) 100%);
+  --la-scroll-tint: linear-gradient(180deg, rgba(255, 248, 232, 0.22) 0%, rgba(196, 166, 110, 0.28) 100%);
+  --la-vital-bg: rgba(255, 250, 236, 0.36);
+  --la-disk-bg: radial-gradient(circle at 34% 28%, rgba(255, 253, 246, 0.85) 0%, rgba(235, 218, 180, 0.72) 60%, rgba(186, 156, 100, 0.78) 100%);
+
+  /* ---------------- TINTAS & ACENTOS HERÁLDICOS ---------------- */
+  --la-ink: #26170d;
+  --la-ink-soft: #483220;
+  --la-ink-muted: #6e563d;
+  --la-gold: #b88e3d;
+  --la-gold-bright: #dfc074;
+  --la-gold-dark: #7a581c;
+  --la-gold-hairline: #a8874b;
+  --la-wax: #85181d;
+  --la-wax-bright: #ad2a30;
+  --la-wax-dark: #4c0a0e;
+  --la-blush-bg: rgba(154, 34, 40, 0.13);
+  --la-emerald: #2a5d40;
+  --la-steel: #4a5560;
+
+  /* ---------------- TIPOGRAFIA & MÉTRICAS ---------------- */
+  --la-font-display: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --la-font-body: "Crimson Pro", "Palatino Linotype", Georgia, serif;
+  --la-font-ui: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --la-radius-xs: 4px;
+  --la-radius-sm: 6px;
+  --la-radius-md: 9px;
+  --la-radius-lg: 14px;
+  --la-radius-pill: 999px;
+
+  --la-sidebar-w: 234px;
+  --la-sidebar-collapsed-w: 74px;
+  --la-mobile-header-h: 64px;
+  --la-mobile-nav-h: 64px;
+
+  --la-shadow-card: 0 3px 10px rgba(38, 24, 12, 0.16), 0 1px 2px rgba(38, 24, 12, 0.12), inset 0 1px 0 rgba(255, 250, 236, 0.55);
+  --la-shadow-raised: 0 4px 10px rgba(38, 24, 12, 0.22), inset 0 1px 0 rgba(255, 250, 236, 0.65);
+  --la-shadow-gold-ring: 0 4px 12px rgba(0, 0, 0, 0.48);
+
+  /* ---------------- ORNAMENTOS BARROCOS SVG INLINE (4 CANTOS) ---------------- */
+  --la-svg-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/svg%3E");
+  --la-svg-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(36,0) scale(-1,1)'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/g%3E%3C/svg%3E");
+  --la-svg-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(0,36) scale(1,-1)'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/g%3E%3C/svg%3E");
+  --la-svg-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(36,36) scale(-1,-1)'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/g%3E%3C/svg%3E");
+
+  --la-svg-rosette: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cdefs%3E%3CradialGradient id='r' cx='38%25' cy='32%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23c4363b'/%3E%3Cstop offset='65%25' stop-color='%2385181d'/%3E%3Cstop offset='100%25' stop-color='%2347090d'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='14' cy='14' r='11.2' fill='%237a581c'/%3E%3Ccircle cx='14' cy='14' r='9.8' fill='url(%23r)' stroke='%23dfc074' stroke-width='1.1'/%3E%3Cpath d='M14 5.5l1.7 5.2 5.3-1.2-3.5 4.5 3.5 4.5-5.3-1.2-1.7 5.2-1.7-5.2-5.3 1.2 3.5-4.5-3.5-4.5 5.3 1.2z' fill='%23dfc074' opacity='0.85'/%3E%3Ccircle cx='14' cy='14' r='2.6' fill='%23f7e2a8' stroke='%236d4d18' stroke-width='0.8'/%3E%3C/svg%3E");
+
+  --la-svg-attr-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 98' preserveAspectRatio='none'%3E%3Cpath d='M9 4h74l5 5v55L46 94 4 64V9l5-5z' fill='rgba(255,250,236,0.46)' stroke='%238c6729' stroke-width='2.3'/%3E%3Cpath d='M12 8h68l3 3v50L46 88 9 61V11l3-3z' fill='none' stroke='%23c29947' stroke-width='1.1'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%238c6729'/%3E%3Ccircle cx='78' cy='14' r='1.7' fill='%238c6729'/%3E%3C/svg%3E");
+
+  --la-svg-attr-shield-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 98' preserveAspectRatio='none'%3E%3Cpath d='M9 4h74l5 5v55L46 94 4 64V9l5-5z' fill='%2327201a' stroke='%23b89149' stroke-width='2.2'/%3E%3Cpath d='M12 8h68l3 3v50L46 88 9 61V11l3-3z' fill='none' stroke='%23785f32' stroke-width='1.1'/%3E%3C/svg%3E");
+
+  /* Alias p/ harmonizar com classes legadas */
+  --gold: var(--la-gold);
+  --gold-dark: var(--la-gold-dark);
+  --gold-bright: var(--la-gold-bright);
+  --wax: var(--la-wax);
+  --wax-dark: var(--la-wax-dark);
+  --emerald: var(--la-emerald);
+  --steel: var(--la-steel);
+  --parchment-light: var(--la-parch-light);
+  --parchment-base: var(--la-parch-base);
+  --parchment-warm: var(--la-parch-warm);
+  --parchment-card: rgba(252, 246, 232, 0.62);
+  --parchment-card-strong: var(--la-parch-light);
+  --ink: var(--la-ink);
+  --ink-soft: var(--la-ink-soft);
+  --ink-muted: var(--la-ink-muted);
+  --border: rgba(146, 112, 56, 0.5);
+  --border-strong: rgba(122, 88, 28, 0.72);
+  --font-serif: var(--la-font-display);
+  --font-sans: var(--la-font-ui);
+}
+
+html[data-theme-mode="class-dark"] {
+  --la-parch-light: #26201a;
+  --la-parch-base: #1b1612;
+  --la-parch-warm: #221c17;
+  --la-parch-edge: #130f0c;
+  --la-parch-recess: #14100d;
+  --la-card-tint: linear-gradient(180deg, rgba(39, 32, 26, 0.90) 0%, rgba(28, 22, 18, 0.94) 100%);
+  --la-card-sub-tint: linear-gradient(180deg, rgba(46, 38, 30, 0.90) 0%, rgba(34, 27, 21, 0.94) 100%);
+  --la-scroll-tint: linear-gradient(180deg, rgba(44, 35, 28, 0.94) 0%, rgba(24, 19, 14, 0.96) 100%);
+  --la-vital-bg: rgba(45, 37, 30, 0.78);
+  --la-disk-bg: radial-gradient(circle at 34% 28%, #3c3126 0%, #271f18 70%, #1b1510 100%);
+  --la-ink: #f0e6d2;
+  --la-ink-soft: #d5c4a3;
+  --la-ink-muted: #a69170;
+  --la-gold-hairline: rgba(202, 168, 99, 0.45);
+}
+
+html[data-theme-mode="class-dark"] .la-attr-shield { background-image: var(--la-svg-attr-shield-dark); }
+html[data-theme-mode="class-dark"] .la-attr-mod { background: linear-gradient(180deg, #342a20 0%, #221b14 100%); color: var(--la-ink); }
+
+html, body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: rgba(184, 142, 61, 0.18);
+}
+
+.tabular-nums, .la-attr-score, .la-attr-mod, .la-skill-val, .la-vital-val, .la-atk-bonus, .la-hp-huge, .la-hp-disk {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+   1. CARTÃO EDITORIAL DE GRIMÓRIO (PERGAMINHO REAL VISÍVEL + 4 CANTOS BARROCOS)
+   ---------------------------------------------------------------------------- */
+.la-grimoire-card {
+  position: relative;
+  background-color: var(--la-parch-base);
+  background-image:
+    var(--la-card-tint),
+    var(--la-tex-parchment);
+  background-size: 100% 100%, 420px 420px;
+  background-repeat: no-repeat, repeat;
+  border: 1.5px solid var(--la-gold-hairline);
+  border-radius: var(--la-radius-md);
+  padding: 0.95rem 1.05rem;
+  box-shadow:
+    var(--la-shadow-card),
+    inset 0 0 0 3px rgba(246, 238, 219, 0.45),
+    inset 0 0 0 4px rgba(140, 103, 41, 0.36);
+  color: var(--la-ink);
+}
+
+.la-grimoire-card::before,
+.la-grimoire-card::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 28px 28px;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+}
+
+.la-grimoire-card::before {
+  background-image: var(--la-svg-corner-tl), var(--la-svg-corner-tr);
+  background-position: left top, right top;
+}
+
+.la-grimoire-card::after {
+  background-image: var(--la-svg-corner-bl), var(--la-svg-corner-br);
+  background-position: left bottom, right bottom;
+}
+
+.la-card-title {
+  font-family: var(--la-font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--la-ink-soft);
+  margin: 0 0 0.58rem;
+  padding-bottom: 0.34rem;
+  border-bottom: 1px solid rgba(140, 103, 41, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+/* Variante com 4 Rosetas Carmesim Esculpidas (Card PONTOS DE VIDA Mobile) */
+.la-card-rosette {
+  border-width: 1.8px;
+  border-color: var(--la-gold-dark);
+  box-shadow:
+    0 6px 18px rgba(42, 26, 14, 0.22),
+    inset 0 0 0 3px rgba(252, 248, 238, 0.55),
+    inset 0 0 0 4.5px rgba(133, 24, 29, 0.38);
+}
+
+.la-card-rosette::before {
+  inset: -6px;
+  mix-blend-mode: normal;
+  background-size: 24px 24px, 24px 24px;
+  background-image: var(--la-svg-rosette), var(--la-svg-rosette);
+  background-position: left top, right top;
+  opacity: 1;
+  filter: drop-shadow(0 2px 3px rgba(34, 14, 10, 0.4));
+}
+
+.la-card-rosette::after {
+  inset: -6px;
+  mix-blend-mode: normal;
+  background-size: 24px 24px, 24px 24px;
+  background-image: var(--la-svg-rosette), var(--la-svg-rosette);
+  background-position: left bottom, right bottom;
+  opacity: 1;
+  filter: drop-shadow(0 2px 3px rgba(34, 14, 10, 0.4));
+}
+
+/* ----------------------------------------------------------------------------
+   2. FAIXA DE PERGAMINHO ENROLADA + LACRE DE CERA REAL EM RELEVO (DESKTOP)
+   ---------------------------------------------------------------------------- */
+.la-scroll-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.5rem 0.65rem 0.95rem;
+  padding: 0.95rem 1.45rem;
+  background-color: var(--la-parch-warm);
+  background-image:
+    var(--la-scroll-tint),
+    var(--la-tex-parchment);
+  background-size: 100% 100%, 420px 420px;
+  border: 1.5px solid var(--la-gold-hairline);
+  border-radius: 5px;
+  box-shadow:
+    0 6px 16px rgba(40, 25, 14, 0.20),
+    inset 0 1px 0 rgba(255, 250, 236, 0.55),
+    inset 0 -4px 10px rgba(112, 82, 34, 0.22);
+}
+
+.la-scroll-banner::before,
+.la-scroll-banner::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 20px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #9d7b42 0%, #ead8b2 35%, #d0b47c 70%, #7a5824 100%);
+  border: 1.3px solid #6b4c1c;
+  box-shadow: 0 4px 10px rgba(38, 22, 10, 0.35), inset 0 2px 4px rgba(255, 250, 236, 0.45);
+}
+
+.la-scroll-banner::before { left: -11px; }
+.la-scroll-banner::after  { right: -11px; }
+
+/* Lacre de cera artesanal com aro interno e selo estampado (sem cara de bola lisa) */
+.la-wax-seal-top {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 44% 56% 49% 51% / 53% 45% 55% 47%;
+  background-color: var(--la-wax);
+  background-image:
+    radial-gradient(circle at 35% 30%, rgba(255, 178, 165, 0.34) 0%, rgba(255, 178, 165, 0) 32%),
+    radial-gradient(circle at 50% 50%, #9b1d22 0%, #781318 60%, #44080b 100%);
+  border: 1.5px solid #44080b;
+  box-shadow:
+    0 4px 8px rgba(24, 6, 6, 0.48),
+    inset 0 0 0 4px rgba(68, 8, 11, 0.62),
+    inset 0 0 0 5.5px rgba(226, 152, 138, 0.28);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.la-wax-seal-top::after {
+  content: "✦";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: rgba(255, 212, 196, 0.48);
+  text-shadow: 0 1px 1px rgba(42, 4, 6, 0.85);
+}
+
+.la-scroll-center { flex: 1; min-width: 0; text-align: center; }
+
+.la-scroll-title {
+  font-family: var(--la-font-display);
+  font-size: clamp(1.15rem, 1.85vw, 1.58rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--la-ink);
+  margin: 0;
+  line-height: 1.15;
+}
+
+.la-scroll-sub {
+  font-family: var(--la-font-body);
+  font-size: 0.94rem;
+  color: var(--la-ink-soft);
+  margin: 0.18rem 0 0;
+}
+
+.la-scroll-crest {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 5px rgba(42, 26, 14, 0.3));
+}
+
+/* ----------------------------------------------------------------------------
+   3. RETRATO CIRCULAR COM ARO DUPLO DOURADO METÁLICO + BOTÃO LÁPIS
+   ---------------------------------------------------------------------------- */
+.la-avatar-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+.la-avatar-ring {
+  width: 100%; height: 100%; border-radius: 50%; padding: 3.5px;
+  background: linear-gradient(145deg, #f2d58b 0%, #b88e3d 45%, #6e4e16 86%, #d4b062 100%);
+  box-shadow: var(--la-shadow-gold-ring), inset 0 1px 1px rgba(255, 250, 232, 0.65);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+
+.la-avatar-inner {
+  width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+  border: 2px solid #26170e; background: #1d140e;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.la-avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.la-avatar-inner > img:not(.la-avatar-img) { width: 100% !important; height: 100% !important; border-radius: 50%; object-fit: cover; }
+.la-avatar-placeholder { font-size: 1.8rem; line-height: 1; }
+
+.la-avatar-edit-btn {
+  position: absolute; right: -2px; bottom: -2px; border-radius: 50%;
+  border: 1.5px solid #f0d797; background: linear-gradient(145deg, #8e6a32, #463014);
+  color: #fff6dc; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0; line-height: 1; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48); z-index: 3;
+}
+
+/* Modal de Importação & Recorte Circular de Foto */
+.la-photo-modal { display: flex; flex-direction: column; gap: 0.75rem; }
+.la-photo-hint { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--la-ink-soft); }
+.la-photo-stage-wrap { display: flex; justify-content: center; }
+.la-photo-dropzone { position: relative; width: 264px; height: 264px; border-radius: 16px; overflow: hidden; border: 2px dashed var(--la-gold); background: #231810; cursor: grab; user-select: none; touch-action: none; }
+.la-photo-dropzone:active { cursor: grabbing; }
+.la-photo-crop-cv { width: 100%; height: 100%; display: block; }
+.la-photo-ring-overlay { position: absolute; inset: 0; pointer-events: none; border-radius: 50%; margin: 12px; border: 3px solid var(--la-gold-bright); box-shadow: 0 0 0 999px rgba(24, 16, 10, 0.54), inset 0 0 0 2px rgba(44, 30, 20, 0.65); }
+.la-photo-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; background: rgba(244, 235, 216, 0.94); color: var(--la-ink); text-align: center; cursor: pointer; padding: 1rem; }
+.la-photo-empty.hidden { display: none; }
+.la-photo-controls { display: flex; flex-direction: column; gap: 0.45rem; }
+.la-photo-zoom-row { display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--la-ink-soft); }
+.la-photo-zoom-row input[type="range"] { flex: 1; accent-color: var(--la-gold-dark); }
+.la-photo-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.5rem; border-top: 1px dashed var(--la-gold-hairline); }
+
+/* ----------------------------------------------------------------------------
+   4. ESCUDOS DE ATRIBUTO, PIPS, PERÍCIAS, ATAQUES & DISCOS CUNHADOS
+   ---------------------------------------------------------------------------- */
+.la-attr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.68rem 0.48rem; margin-bottom: 0.68rem; }
+
+.la-attr-shield {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  padding: 0.44rem 0.2rem 1.08rem;
+  background: var(--la-svg-attr-shield) center / 100% 100% no-repeat;
+  min-height: 90px;
+}
+
+.la-attr-label { font-family: var(--la-font-display); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.09em; color: var(--la-ink-soft); }
+.la-attr-score { font-family: var(--la-font-display); font-size: 1.58rem; font-weight: 700; line-height: 1.1; color: var(--la-ink); margin-top: 0.08rem; }
+
+.la-attr-mod {
+  position: absolute; bottom: -6px; min-width: 35px; height: 24px; padding: 0 0.35rem;
+  border-radius: var(--la-radius-pill); border: 1.5px solid var(--la-gold-dark);
+  background: linear-gradient(180deg, #faf2df 0%, #dfca9e 100%);
+  color: var(--la-ink); font-size: 0.8rem; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 4px rgba(44, 30, 20, 0.24);
+}
+
+.la-attr-pips { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 0.62rem; }
+.la-pip { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--la-gold-dark); background: rgba(255, 250, 236, 0.45); display: inline-block; padding: 0; cursor: pointer; }
+.la-pip.filled { background: radial-gradient(circle at 35% 30%, #8a6c44 0%, #4e3720 68%, #2a1c0e 100%); border-color: #362312; }
+
+.la-skill-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.32rem 0.1rem; border-bottom: 1px solid rgba(146, 114, 62, 0.34); font-size: 0.84rem; }
+.la-skill-row:last-child { border-bottom: none; }
+.la-skill-val { font-weight: 800; color: var(--la-ink); display: inline-flex; align-items: center; gap: 0.25rem; }
+.la-star-exp { color: var(--la-gold); font-size: 0.84rem; }
+
+.la-vital-cell { background: var(--la-vital-bg); box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.55); }
+
+.la-atk-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  padding: 0.62rem 0.78rem; border-radius: var(--la-radius-sm);
+  border: 1.3px solid var(--la-gold-hairline);
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 340px 340px;
+  box-shadow: var(--la-shadow-raised);
+}
+
+.la-atk-name { font-family: var(--la-font-display); font-weight: 700; font-size: 0.96rem; color: var(--la-ink); line-height: 1.15; }
+.la-atk-sub { font-size: 0.76rem; color: var(--la-ink-muted); margin-top: 0.12rem; }
+.la-atk-bonus { font-family: var(--la-font-display); font-size: 1.3rem; font-weight: 700; color: var(--la-ink); flex-shrink: 0; }
+
+.la-hp-huge { font-family: var(--la-font-display); font-size: 2.4rem; font-weight: 700; line-height: 1.05; color: var(--la-ink); text-align: center; }
+.la-hp-huge small { font-size: 1.25rem; font-weight: 600; color: var(--la-ink-muted); }
+
+.la-hp-track { height: 12px; border-radius: var(--la-radius-pill); background: var(--la-parch-recess); border: 1.2px solid #9e814a; box-shadow: inset 0 2px 5px rgba(44, 28, 14, 0.3); overflow: hidden; margin: 0.6rem 0 0.82rem; }
+.la-hp-fill { height: 100%; border-radius: var(--la-radius-pill); background: linear-gradient(90deg, #7d591e 0%, #b88e3d 55%, #d6b260 100%); transition: width 0.25s ease; }
+.la-hp-fill.bloodied { background: linear-gradient(90deg, #5d0f13 0%, #961d22 65%, #bd3338 100%); }
+
+.la-hp-disks { display: flex; justify-content: center; align-items: center; gap: 0.74rem; }
+.la-hp-disk {
+  width: 52px; height: 52px; border-radius: 50%; border: 1.8px solid var(--la-gold-dark);
+  background-color: #ead8b2;
+  background-image: var(--la-disk-bg), var(--la-tex-metal);
+  background-size: 100% 100%, 160px 160px;
+  color: var(--la-ink); font-family: var(--la-font-ui); font-size: 0.98rem; font-weight: 800;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 8px rgba(42, 26, 14, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.75), inset 0 -2px 4px rgba(110, 78, 24, 0.32);
+}
+.la-hp-disk:active { transform: translateY(1px) scale(0.95); }
+
+/* ----------------------------------------------------------------------------
+   5. HARMONIZAÇÃO EDITORIAL GLOBAL (FIM DOS BOTÕES & BADGES "PLÁSTICOS")
+   ---------------------------------------------------------------------------- */
+html:not([data-high-contrast="true"]) .parchment-box,
+html:not([data-high-contrast="true"]) .gm-stat-panel {
+  background-color: var(--la-parch-base);
+  background-image: var(--la-card-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 420px 420px;
+  border-color: var(--la-gold-hairline);
+  box-shadow: var(--la-shadow-card);
+}
+
+html:not([data-high-contrast="true"]) .feature-card,
+html:not([data-high-contrast="true"]) .spell-card,
+html:not([data-high-contrast="true"]) .feat-card,
+html:not([data-high-contrast="true"]) .profile-card,
+html:not([data-high-contrast="true"]) .service-card,
+html:not([data-high-contrast="true"]) .shelf-item,
+html:not([data-high-contrast="true"]) .npc-tile,
+html:not([data-high-contrast="true"]) .vault-item {
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 340px 340px;
+  border-color: var(--la-gold-hairline);
+  box-shadow: var(--la-shadow-card);
+}
+
+html:not([data-high-contrast="true"]) .gm-stat-panel { padding: 0.85rem 0.95rem; border: 1.5px solid var(--la-gold-hairline); border-radius: var(--la-radius-md); }
+html:not([data-high-contrast="true"]) .profile-card.active-profile { border-color: var(--la-wax); box-shadow: 0 0 0 2px rgba(133, 24, 29, 0.24), var(--la-shadow-raised); }
+html:not([data-high-contrast="true"]) .box-header { border-bottom-color: rgba(154, 120, 62, 0.45); }
+
+/* Botões e Badges em paleta de tinta/latão/cera envelhecida (sem cara de app web chapado) */
+html:not([data-high-contrast="true"]) .btn-ink {
+  background: linear-gradient(180deg, rgba(252, 246, 232, 0.78), rgba(226, 206, 168, 0.78));
+  border-color: var(--la-gold-hairline);
+  color: var(--la-ink);
+}
+html:not([data-high-contrast="true"]) .btn-gold {
+  background: linear-gradient(180deg, #d8b568 0%, #ae8332 100%);
+  border-color: #705018;
+  color: #211408;
+}
+html:not([data-high-contrast="true"]) .btn-wax {
+  background: linear-gradient(180deg, #982429 0%, #6e1418 100%);
+  border-color: #4a0a0d;
+  color: #f9eed9;
+}
+html:not([data-high-contrast="true"]) .btn-emerald {
+  background: linear-gradient(180deg, #35684a 0%, #224a33 100%);
+  border-color: #163322;
+  color: #f4efe2;
+}
+html:not([data-high-contrast="true"]) .badge-arcane {
+  background: #4e2d5e;
+  color: #f4ead8;
+  border: 1px solid #351b42;
+}
+html:not([data-high-contrast="true"]) .badge-ink {
+  background: rgba(224, 206, 168, 0.65);
+  color: var(--la-ink-soft);
+  border: 1px solid var(--la-gold-hairline);
+}
+
+html:not([data-high-contrast="true"]) .segmented { background: rgba(214, 194, 154, 0.55); border-color: var(--la-gold-hairline); }
+html:not([data-high-contrast="true"]) .seg-btn { font-family: var(--la-font-display); color: var(--la-ink-soft); }
+html:not([data-high-contrast="true"]) .seg-btn.active { background: linear-gradient(180deg, #8e2025 0%, #681216 100%); border-color: var(--la-gold-bright); color: #fbf2df; }
+
+html:not([data-high-contrast="true"]) input[type="text"],
+html:not([data-high-contrast="true"]) input[type="number"],
+html:not([data-high-contrast="true"]) input[type="password"],
+html:not([data-high-contrast="true"]) input[type="search"],
+html:not([data-high-contrast="true"]) select,
+html:not([data-high-contrast="true"]) textarea {
+  background: rgba(254, 250, 240, 0.78);
+  border-color: var(--la-gold-hairline);
+  color: var(--la-ink);
+}
+
+/* Bestiário & Hub do Mestre — Split-View */
+.gm-split-layout { display: grid; grid-template-columns: minmax(260px, 0.92fr) minmax(0, 1.48fr); gap: 0.8rem; align-items: start; }
+.gm-list-col { min-width: 0; }
+.gm-list-scroll { display: flex; flex-direction: column; gap: 0.32rem; max-height: 70vh; overflow-y: auto; padding-right: 0.2rem; }
+.gm-list-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: 0.48rem 0.6rem; border-radius: var(--la-radius-sm); border: 1.2px solid var(--la-gold-hairline); background: rgba(252, 246, 232, 0.68); color: var(--la-ink); text-align: left; cursor: pointer; }
+.gm-list-item.active { border-color: var(--la-wax); background: rgba(224, 206, 168, 0.72); box-shadow: inset 3px 0 0 var(--la-wax); }
+.gm-detail-col { display: flex; flex-direction: column; gap: 0.65rem; min-width: 0; }
+.gm-roll-chip { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.14rem 0.48rem; border-radius: var(--la-radius-pill); border: 1.2px solid var(--la-gold-dark); background: rgba(252, 246, 232, 0.75); color: var(--la-ink); font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+html[data-layout-resolved="mobile"] .gm-split-layout { grid-template-columns: minmax(0, 1fr); }
+html[data-layout-resolved="mobile"] .gm-list-scroll { max-height: 40vh; }
+
+/* Modal & Toasts com Couro Real visível */
+html:not([data-high-contrast="true"]) .modal-dialog {
+  background-color: var(--la-parch-base);
+  background-image: var(--la-card-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 400px 400px;
+  border: 2px solid var(--la-gold);
+}
+html:not([data-high-contrast="true"]) .modal-header {
+  background-color: var(--la-leather-mid);
+  background-image: linear-gradient(180deg, rgba(40, 24, 14, 0.35), rgba(18, 10, 5, 0.55)), var(--la-tex-leather);
+  background-size: 100% 100%, 280px 280px;
+  border-bottom: 1.5px solid var(--la-gold);
+}
+html:not([data-high-contrast="true"]) .toast-msg {
+  background-color: var(--la-leather-mid);
+  background-image: linear-gradient(180deg, rgba(40, 24, 14, 0.45), rgba(16, 9, 4, 0.65)), var(--la-tex-leather);
+  background-size: 100% 100%, 240px 240px;
+  border: 1.5px solid var(--la-gold-bright);
+  color: #fff8e8;
+}
+
+/* Alto Contraste */
+html[data-high-contrast="true"] .la-grimoire-card,
+html[data-high-contrast="true"] .la-scroll-banner,
+html[data-high-contrast="true"] .la-atk-card,
+html[data-high-contrast="true"] .la-vital-cell,
+html[data-high-contrast="true"] .la-hp-disk,
+html[data-high-contrast="true"] .la-desktop-sidebar {
+  background: #000000 !important; color: #ffffff !important; border-color: #ffd700 !important; box-shadow: none !important;
+}
+html[data-high-contrast="true"] .la-attr-mod,
+html[data-high-contrast="true"] .la-pip.filled { background: #ffd700 !important; color: #000000 !important; }

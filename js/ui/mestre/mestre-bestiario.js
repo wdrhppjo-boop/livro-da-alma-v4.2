@@ -1,11 +1,14 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — LOTE 4, ENTREGA 4.2: BESTIÁRIO COMPLETO + EXTRAÇÃO &
-   COLHEITA DE CRIATURAS
+   LIVRO DA ALMA v7.4.0 — LOTE 4: BESTIÁRIO COMPLETO + 180 ARQUÉTIPOS
+   SEMÂNTICOS HiDPI (256×256) + ZOOM DE RETRATO + EXTRAÇÃO & COLHEITA
    Arquivo: js/ui/mestre/mestre-bestiario.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_BESTIARIO
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/creature-art-engine.js (LIVRO_ALMA_CREATURE_ART v7.4.0 + 8 Packs)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — ponte opcional)
      - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
      - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
      - js/core/damage-engine.js (LIVRO_ALMA_DAMAGE — Resist./Imun./Vuln.)
@@ -15,12 +18,11 @@
      - js/ui/personagem-status.js (LIVRO_ALMA_STATUS — Fallback Críticos)
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
      - data/mestre/extracao-criaturas.js (LIVRO_ALMA_EXTRACAO)
-   Novidades v7.0 (Lote 4):
-     - Painel "🔪 Extração & Colheita da Criatura" em todo Statblock
-     - Rolagem de perícia na Central 5.5e (20 Nat = rendimento 2×)
-     - Entrega individual ou completa ao Inventário do Herói (com desbloqueio
-       Zero-Spoiler de materiais, validade 24h culinária e avanço de Relógio)
-     - Emissão de QR Code de Colheita (LA4:LOOT) com itens, orbes e ramos
+   Novidades v7.4.0:
+     - Suporte completo aos 180 arquétipos anatômicos (20 base + 8 Packs)
+     - Retrato clicável no Statblock para exibição ampliada (256×256) na mesa
+     - Rótulo em português do arquétipo detectado no Zoom e no Editor Homebrew
+     - Preview HiDPI 256×256 ao vivo no Editor de Criaturas Homebrew
    ============================================================================ */
 
 (function (global) {
@@ -75,15 +77,94 @@
   let favoritesCache = null;
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS, FAVORITOS & UTILITÁRIOS
+     1. ACESSORES SEGUROS, SUÍTE DE CRIATURAS v7.4, FAVORITOS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getMonApi()     { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
-  function getExtractApi() { return global.LIVRO_ALMA_EXTRACAO || null; }
-  function getSearch()     { return global.LIVRO_ALMA_SEARCH || null; }
-  function getDice()       { return global.LIVRO_ALMA_DICE || null; }
-  function getDamage()     { return global.LIVRO_ALMA_DAMAGE || null; }
-  function getGlossary()   { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getQr()         { return global.LIVRO_ALMA_QR || null; }
+  function getMonApi()      { return global.LIVRO_ALMA_MONSTROS || global.GRIMORIO_BESTIARIO || null; }
+  function getExtractApi()  { return global.LIVRO_ALMA_EXTRACAO || null; }
+  function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
+  function getGeradores()   { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getSearch()      { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()        { return global.LIVRO_ALMA_DICE || null; }
+  function getDamage()      { return global.LIVRO_ALMA_DAMAGE || null; }
+  function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getQr()          { return global.LIVRO_ALMA_QR || null; }
+
+  function getArchetypeMeta(mon) {
+    const cApi = getCreatureArt();
+    if (!cApi || !mon || typeof cApi.extractCreatureTraits !== "function") return null;
+    const tr = cApi.extractCreatureTraits(mon);
+    if (!tr) return null;
+    const labelMap = cApi.ARCHETYPE_LABELS || {};
+    const label = (typeof cApi.getArchetypeLabel === "function" ? cApi.getArchetypeLabel(tr.archetype) : labelMap[tr.archetype])
+      || String(tr.archetype || "").replace(/_/g, " ");
+    return { traits: tr, key: tr.archetype, label };
+  }
+
+  function getLoadedArchetypeCount() {
+    const cApi = getCreatureArt();
+    if (!cApi) return 0;
+    if (typeof cApi.getStats === "function") {
+      const st = cApi.getStats();
+      if (st && Number.isFinite(st.archetypeCount)) return st.archetypeCount;
+    }
+    return 0;
+  }
+
+  function renderCreatureThumb(mon, sizePx) {
+    if (!mon) return "";
+    const cApi = getCreatureArt();
+    if (cApi && typeof cApi.renderThumbHtml === "function") {
+      return cApi.renderThumbHtml(mon, { size: sizePx || 40 });
+    }
+    const art = global.LIVRO_ALMA_ART || null;
+    if (art && typeof art.renderCreatureThumbHtml === "function") {
+      return art.renderCreatureThumbHtml(mon, { size: sizePx || 40 });
+    }
+    return "";
+  }
+
+  function openPortraitLightbox(mon, hub) {
+    const cApi = getCreatureArt();
+    if (!mon || !hub || !cApi || typeof cApi.renderToCanvas !== "function") return;
+    const meta = getArchetypeMeta(mon);
+    const tr = meta ? meta.traits : null;
+    const tags = [];
+    if (meta && meta.label) tags.push(`🎨 ${meta.label}`);
+    if (tr && tr.element) tags.push(`✨ Aura: ${tr.element}`);
+    if (tr && tr.isWinged) tags.push("🪽 Alado");
+    if (tr && tr.isLegendary) tags.push("👑 Lendário");
+    if (tr && tr.isMultiHead) tags.push("🐍 Multi-Cabeças");
+
+    const html = `
+      <div class="no-glossary" style="display:flex; flex-direction:column; align-items:center; gap:0.65rem; text-align:center; padding:0.35rem 0;">
+        <canvas id="mb-lightbox-cv" width="256" height="256" style="width:240px; height:240px; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,0.45); background:#18100c;"></canvas>
+        <div>
+          <h3 style="margin:0; font-size:1.2rem;">${hub.esc(mon.name)}</h3>
+          <div class="muted-note" style="font-size:0.82rem; margin-top:0.15rem;">
+            ${mon.en ? `<em>${hub.esc(mon.en)}</em> • ` : ""}${hub.esc(mon.size || "Médio")} ${hub.esc(mon.type || "Criatura")}
+          </div>
+        </div>
+        ${tags.length ? `
+          <div class="tag-list" style="justify-content:center;">
+            ${tags.map((t) => `<span class="badge badge-ink">${hub.esc(t)}</span>`).join("")}
+          </div>` : ""}
+        <div class="muted-note" style="font-size:0.75rem;">Modo Visualização de Mesa (sem exibir PV, CA ou atributos secretos aos jogadores).</div>
+      </div>`;
+
+    hub.openExpandedModal(`🖼️ Retrato — ${mon.name}`, html, (mBody) => {
+      const cv = mBody.querySelector("#mb-lightbox-cv");
+      if (cv) cApi.renderToCanvas(cv, mon);
+    });
+  }
+
+  function parseCrNum(cr) {
+    const s = String(cr == null ? "0" : cr).trim();
+    if (s === "1/8") return 0.125;
+    if (s === "1/4") return 0.25;
+    if (s === "1/2") return 0.5;
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? n : 0;
+  }
 
   function loadFavoritesSet() {
     if (favoritesCache instanceof Set) return favoritesCache;
@@ -314,8 +395,27 @@
     }
   }
 
+  function generateLootForMonster(mon, hub) {
+    const ger = getGeradores();
+    if (!mon || !ger || typeof ger.sendEncounterToLoot !== "function") {
+      if (hub) hub.toast("⚠️ Gerador de Loot indisponível.");
+      return;
+    }
+    const cr = parseCrNum(mon.cr);
+    const estLevel = Math.max(1, Math.min(20, Math.round(cr || 1)));
+    if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.closeDialog === "function") {
+      global.LIVRO_ALMA_SHELL.closeDialog();
+    }
+    ger.sendEncounterToLoot({
+      title: `${mon.name} (ND ${mon.cr})`,
+      totalXp: Number(mon.xp) || 200,
+      partyLevel: estLevel,
+      scale: mon.isLegendary || cr >= 8 ? "hoard" : "individual"
+    }, hub);
+  }
+
   /* --------------------------------------------------------------------------
-     3. STATBLOCK COMPLETO & VIVO + SIMULADOR DE DANO + PAINEL DE EXTRAÇÃO v7.0
+     3. STATBLOCK COMPLETO & VIVO + RETRATO HiDPI CLICÁVEL + SIMULADOR + EXTRAÇÃO
      -------------------------------------------------------------------------- */
   function renderActionRowHtml(a, sectionKey, idx, hub) {
     const hasAtk = a.atkBonus != null && Number.isFinite(Number(a.atkBonus));
@@ -407,7 +507,6 @@
             <strong>Perícia:</strong> ${hub.esc(ext.skill)} ou ${hub.esc(ext.altSkill)} • <strong>Kit:</strong> ${hub.esc(ext.kitLabel)} • <strong>Tempo:</strong> ${ext.harvestMinutes} min (Porte ${hub.esc(ext.culinary.sizeLabel)}).
           </div>
 
-          <!-- TESTE DE EXTRAÇÃO -->
           <div class="inline-controls wrap" style="gap:0.35rem; padding:0.38rem 0.45rem; border-radius:6px; border:1px solid var(--border); background:rgba(16,185,129,0.06);">
             <label class="inline-field" style="font-size:0.76rem;">Bônus:
               <input type="number" data-mb-ext-bonus="1" min="-5" max="25" value="${ui.extBonus}" style="width:58px;">
@@ -430,10 +529,9 @@
               ${lastRoll.isCrit ? `<div style="color:var(--emerald); font-weight:700; margin-top:0.12rem;">🌟 Rendimento 2× ativo nos botões de entrega abaixo!</div>` : ""}
             </div>` : ""}
 
-          <!-- 1. MATERIAIS DE FORJA -->
           ${ext.materials.length ? `
             <div class="feature-card" style="border-left-color:var(--gold); margin:0; font-size:0.78rem;">
-              <div class="mini-label" style="margin-bottom:0.2rem;">💎 Materiais de Forja (Oficina NPC −50% &amp; Desbloqueio Zero-Spoiler)</div>
+              <div class="mini-label" style="margin-bottom:0.2rem;">💎 Materiais de Forja (Oficina −50% &amp; Desbloqueio Zero-Spoiler)</div>
               ${ext.materials.map((m) => `
                 <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem;">
                   <span>
@@ -446,7 +544,6 @@
                 </div>`).join("")}
             </div>` : ""}
 
-          <!-- 2. INGREDIENTES TOXICOLÓGICOS -->
           ${ext.poisonIngredients.length ? `
             <div class="feature-card" style="border-left-color:var(--wax); margin:0; font-size:0.78rem;">
               <div class="mini-label" style="margin-bottom:0.2rem;">☠️ Ingredientes de Venenos (Bancada de Venenos)</div>
@@ -461,7 +558,6 @@
                 </div>`).join("")}
             </div>` : ""}
 
-          <!-- 3. COZINHA MONSTRUOSA -->
           <div class="feature-card" style="border-left-color:${ext.culinary.edible ? "var(--emerald)" : "var(--border-strong)"}; margin:0; font-size:0.78rem;">
             <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.15rem;">
               <strong>🍲 Cozinha Monstruosa — ${hub.esc(ext.culinary.mealsLabel)} (${ext.culinary.meatKg} kg)</strong>
@@ -475,7 +571,6 @@
               </div>` : ""}
           </div>
 
-          <!-- 4. ESSÊNCIAS (ORBES) & RAMOS HERBAIS -->
           ${(ext.essence || ext.herbs) ? `
             <div class="feature-card" style="border-left-color:var(--arcane); margin:0; font-size:0.78rem;">
               <div class="mini-label" style="margin-bottom:0.2rem;">🔮 Essência &amp; 🌿 Ramos Extraíveis</div>
@@ -491,7 +586,6 @@
                 </div>` : ""}
             </div>` : ""}
 
-          <!-- AÇÕES CONSOLIDADAS -->
           <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.25rem; border-top:1px dashed var(--border);">
             <button type="button" class="btn btn-ink btn-sm" data-mb-ext-qr="1">📷 QR Colheita (LA4:LOOT)</button>
             ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-all="1">🎁 Entregar Tudo${yieldMult > 1 ? " (2×)" : ""} a ${hub.esc(prof.character.name)}</button>` : ""}
@@ -506,6 +600,8 @@
     const skills = mon.skills || {};
     const skillKeys = Object.keys(skills);
     const isFav = isFavoriteMonster(mon.id);
+    const portraitHtml = renderCreatureThumb(mon, 72);
+    const archMeta = getArchetypeMeta(mon);
 
     const divider = `<hr style="border:none; border-top:2px solid var(--wax); margin:0.55rem 0; opacity:0.65;">`;
 
@@ -539,9 +635,13 @@
 
     return `
       <div class="gm-stat-panel">
-        <!-- CABEÇALHO DO STATBLOCK -->
+        <!-- CABEÇALHO DO STATBLOCK COM RETRATO SEMÂNTICO HiDPI (CLICÁVEL P/ ZOOM) -->
         <div class="box-header" style="margin-bottom:0.25rem;">
-          <div class="inline-controls" style="gap:0.35rem; align-items:flex-start;">
+          <div class="inline-controls" style="gap:0.55rem; align-items:flex-start;">
+            ${portraitHtml ? `
+              <button type="button" class="no-glossary" data-mb-zoom-art="1" title="Ampliar retrato HiDPI 256×256 para mostrar aos jogadores${archMeta ? ` • Arquétipo: ${hub.esc(archMeta.label)}` : ""}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
+                ${portraitHtml}
+              </button>` : ""}
             <button type="button" class="btn btn-ink btn-sm no-glossary" style="padding:0.12rem 0.38rem; min-height:30px;" data-mb-fav="${hub.esc(mon.id)}" title="${isFav ? "Remover dos Favoritos do Bestiário" : "Favoritar criatura"}">${isFav ? "⭐" : "☆"}</button>
             <div>
               <h3 style="font-size:1.15rem; margin:0;">🐉 ${hub.esc(mon.name)}</h3>
@@ -549,6 +649,7 @@
                 ${mon.en ? `<em>${hub.esc(mon.en)}</em> • ` : ""}
                 ${hub.esc(mon.size)} ${hub.esc(mon.type)}${mon.tag ? ` (${hub.esc(mon.tag)})` : ""}, ${hub.esc(mon.alignment)}
               </div>
+              ${archMeta && archMeta.label ? `<div class="muted-note no-glossary" style="font-size:0.71rem; opacity:0.82; margin-top:0.1rem;">🎨 ${hub.esc(archMeta.label)}</div>` : ""}
             </div>
           </div>
           <div class="inline-controls wrap no-glossary">
@@ -621,7 +722,7 @@
         <!-- SIMULADOR RÁPIDO DE DANO & PV DE MESA -->
         ${buildDamageSimulatorHtml(mon, hub)}
 
-        <!-- EXTRAÇÃO & COLHEITA DA CRIATURA (v7.0 — LOTE 4) -->
+        <!-- EXTRAÇÃO & COLHEITA DA CRIATURA -->
         ${buildExtractionPanelHtml(mon, prof, hub)}
 
         <!-- TRAÇOS & CONJURAÇÃO -->
@@ -675,10 +776,10 @@
           ${divider}
           <div style="font-size:0.8rem; font-style:italic; opacity:0.9;">📖 ${hub.esc(mon.lore)}</div>` : ""}
 
-        <!-- BARRA DE AÇÕES DO MESTRE (ARENA 2D, COMPANHEIRO, QR & HOMEBREW) -->
+        <!-- BARRA DE AÇÕES DO MESTRE (LOOT, COMPANHEIRO, QR & HOMEBREW) -->
         <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-top:0.65rem; padding-top:0.5rem; border-top:1px dashed var(--border);">
           <div class="inline-controls wrap">
-            <button type="button" class="btn btn-wax btn-sm" data-mb-arena="1" title="Enviar esta criatura direto para a Arena Tática 2D">⚔️ Testar na Arena</button>
+            <button type="button" class="btn btn-gold btn-sm" data-mb-gen-loot="1" title="Gerar espólio compatível com o ND desta criatura no Gerador de Loot">💰 Gerar Loot</button>
             <button type="button" class="btn btn-ink btn-sm" data-mb-clone="1">📄 Clonar p/ Editar</button>
             ${mon.isCustom ? `
               <button type="button" class="btn btn-gold btn-sm" data-mb-edit="1">✏️ Editar Homebrew</button>
@@ -705,6 +806,14 @@
       return Array.isArray(mon[sec]) ? mon[sec][idx] : null;
     };
 
+    const bZoomArt = scope.querySelector("[data-mb-zoom-art]");
+    if (bZoomArt) {
+      bZoomArt.onclick = () => {
+        hub.playSfx("page");
+        openPortraitLightbox(mon, hub);
+      };
+    }
+
     const bFav = scope.querySelector("[data-mb-fav]");
     if (bFav) {
       bFav.onclick = () => {
@@ -715,18 +824,9 @@
       };
     }
 
-    const bArena = scope.querySelector("[data-mb-arena]");
-    if (bArena) {
-      bArena.onclick = () => {
-        if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.closeDialog === "function") {
-          global.LIVRO_ALMA_SHELL.closeDialog();
-        }
-        if (typeof hub.sendMonsterToArena === "function") {
-          hub.sendMonsterToArena(mon.id);
-        } else if (global.LIVRO_ALMA_ARENA && typeof global.LIVRO_ALMA_ARENA.openWithMonster === "function") {
-          global.LIVRO_ALMA_ARENA.openWithMonster(mon.id);
-        }
-      };
+    const bGenLoot = scope.querySelector("[data-mb-gen-loot]");
+    if (bGenLoot) {
+      bGenLoot.onclick = () => generateLootForMonster(mon, hub);
     }
 
     // Simulador rápido de Dano & PV de Mesa
@@ -783,7 +883,7 @@
       };
     }
 
-    // Painel de Extração & Colheita da Criatura (v7.0 — Lote 4)
+    // Painel de Extração & Colheita da Criatura
     const extBox = scope.querySelector("[data-mb-ext-box]");
     if (extBox) extBox.ontoggle = () => { ui.extOpen = Boolean(extBox.open); };
 
@@ -1045,7 +1145,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. EDITOR / CLONADOR DE CRIATURAS HOMEBREW
+     4. EDITOR / CLONADOR DE CRIATURAS HOMEBREW (PREVIEW HiDPI 256×256 AO VIVO)
      -------------------------------------------------------------------------- */
   function parseLinesToEntries(txt) {
     return String(txt || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
@@ -1086,6 +1186,15 @@
 
     const formHtml = `
       <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.55rem;">
+        <!-- PREVIEW DE RETRATO SEMÂNTICO HiDPI 256×256 AO VIVO (v7.4.0) -->
+        <div class="feature-card" style="border-left-color:var(--wax); display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
+          <canvas id="mb-ed-art-preview" width="256" height="256" style="width:92px; height:92px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.34); background:#18100c;"></canvas>
+          <div style="flex:1; min-width:190px;">
+            <div class="mini-label">🎨 Retrato Semântico Procedural v7.4 (Ao Vivo)</div>
+            <div id="mb-ed-art-info" class="muted-note" style="font-size:0.76rem; margin-top:0.15rem;">O retrato seleciona entre 180 arquétipos anatômicos e adapta pelagem/escamas, asas, coroa e aura elemental conforme Nome, Tipo, ND, CA, Deslocamento e Habilidades.</div>
+          </div>
+        </div>
+
         <div class="field-pair">
           <label for="mb-ed-name">Nome (PT) *<input type="text" id="mb-ed-name" value="${hub.esc(isClone ? `${src.name} (Variante)` : src.name)}" placeholder="Ex.: Guardião da Cripta"></label>
           <label for="mb-ed-en">Nome Original (EN)<input type="text" id="mb-ed-en" value="${hub.esc(src.en || "")}" placeholder="Opcional"></label>
@@ -1166,6 +1275,49 @@
       </div>`;
 
     hub.openExpandedModal(isEdit ? `✏️ Editar Criatura: ${src.name}` : (isClone ? `📄 Clonar: ${src.name}` : "✨ Nova Criatura Homebrew"), formHtml, (mBody) => {
+      const cApi = getCreatureArt();
+      const previewCv = mBody.querySelector("#mb-ed-art-preview");
+      const infoEl = mBody.querySelector("#mb-ed-art-info");
+
+      const refreshPreview = () => {
+        if (!cApi || !previewCv || typeof cApi.renderToCanvas !== "function") return;
+        const draft = {
+          id: isEdit ? src.id : "cmon_preview",
+          name: mBody.querySelector("#mb-ed-name").value.trim() || "Criatura",
+          en: mBody.querySelector("#mb-ed-en").value.trim(),
+          size: mBody.querySelector("#mb-ed-size").value,
+          type: mBody.querySelector("#mb-ed-type").value,
+          cr: mBody.querySelector("#mb-ed-cr").value,
+          ac: parseInt(mBody.querySelector("#mb-ed-ac").value, 10) || 12,
+          speed: mBody.querySelector("#mb-ed-spd").value.trim(),
+          traits: parseLinesToEntries(mBody.querySelector("#mb-ed-traits").value),
+          actions: parseLinesToEntries(mBody.querySelector("#mb-ed-actions").value)
+        };
+        cApi.renderToCanvas(previewCv, draft);
+        if (infoEl) {
+          const meta = getArchetypeMeta(draft);
+          if (meta && meta.traits) {
+            const tr = meta.traits;
+            const tags = [meta.label || tr.archetype.replace(/_/g, " "), tr.typeKey];
+            if (tr.element) tags.push(`aura ${tr.element}`);
+            if (tr.isWinged) tags.push("alado");
+            if (tr.isMultiHead) tags.push("multi-cabeças");
+            if (tr.isLegendary) tags.push("👑 chefe");
+            infoEl.textContent = `Arquétipo detectado: ${tags.join(" • ")}`;
+          }
+        }
+      };
+
+      ["#mb-ed-name", "#mb-ed-en", "#mb-ed-spd", "#mb-ed-traits", "#mb-ed-actions"].forEach((s) => {
+        const el = mBody.querySelector(s);
+        if (el) el.addEventListener("input", refreshPreview);
+      });
+      ["#mb-ed-size", "#mb-ed-type", "#mb-ed-cr", "#mb-ed-ac"].forEach((s) => {
+        const el = mBody.querySelector(s);
+        if (el) el.addEventListener("change", refreshPreview);
+      });
+      refreshPreview();
+
       mBody.querySelector("#btn-mb-ed-save").onclick = () => {
         const name = mBody.querySelector("#mb-ed-name").value.trim();
         if (!name) { hub.toast("⚠️ Informe o nome da criatura."); return; }
@@ -1205,6 +1357,7 @@
 
         const saved = hub.saveCustomCreature(payload);
         if (saved) {
+          if (cApi && typeof cApi.clearCache === "function") cApi.clearCache();
           invalidateGlobalSearch();
           ui.selectedId = saved.id;
           hub.playSfx("unlock");
@@ -1217,16 +1370,20 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DA ABA BESTIÁRIO v7.0 (LISTA PROGRESSIVA + FAVORITOS)
+     5. RENDER PRINCIPAL DA ABA BESTIÁRIO v7.4 (LISTA PROGRESSIVA + 180 ARQ.)
      -------------------------------------------------------------------------- */
   function renderMonsterRowHtml(m, hub) {
     const isAct = ui.selectedId === m.id;
     const fav = isFavoriteMonster(m.id);
+    const thumb = renderCreatureThumb(m, 40);
     return `
       <button type="button" class="gm-list-item ${isAct ? "active" : ""}" data-mb-pick="${hub.esc(m.id)}">
-        <span style="min-width:0;">
-          <strong>${fav ? "⭐ " : ""}${m.isLegendary ? "👑 " : ""}${m.isCampaign || m.isCustom ? "✦ " : ""}${hub.esc(m.name)}</strong><br>
-          <small class="muted-note">${m.en ? `${hub.esc(m.en)} • ` : ""}${hub.esc(m.type)} (${hub.esc(m.size)})</small>
+        <span style="display:flex; align-items:center; gap:0.45rem; min-width:0; flex:1;">
+          ${thumb}
+          <span style="min-width:0;">
+            <strong>${fav ? "⭐ " : ""}${m.isLegendary ? "👑 " : ""}${m.isCampaign || m.isCustom ? "✦ " : ""}${hub.esc(m.name)}</strong><br>
+            <small class="muted-note">${m.en ? `${hub.esc(m.en)} • ` : ""}${hub.esc(m.type)} (${hub.esc(m.size)})</small>
+          </span>
         </span>
         <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
       </button>`;
@@ -1243,6 +1400,7 @@
     }
 
     const totalAll = monApi.getAll().length;
+    const archCount = getLoadedArchetypeCount();
     const favSet = loadFavoritesSet();
     let filtered = monApi.filter({
       query: ui.query,
@@ -1278,8 +1436,8 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.3rem;">
           <div>
-            <strong>🐉 Bestiário Completo do Mestre (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Clique em ataques, danos, TRs ou perícias para rolar via CSPRNG. Abra <strong>🔪 Extração &amp; Colheita</strong> em qualquer ficha para colher materiais, venenos, cortes culinários e essências.</div>
+            <strong>🐉 Bestiário Completo do Mestre v7.4 (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
+            <div class="muted-note" style="font-size:0.76rem;">Retratos semânticos HiDPI 256×256 (${archCount || 180} arquétipos — clique no retrato para ampliar aos jogadores), rolagens via CSPRNG, <strong>🔪 Extração &amp; Colheita</strong> e envio direto ao <strong>Gerador de Loot</strong>.</div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-mb-dice" class="btn btn-emerald btn-sm" title="Abrir Central de Rolagens & Histórico">🎲 Dados</button>
@@ -1416,9 +1574,11 @@
   }
 
   const API = {
+    VERSION: "7.4.0",
     applyFocus,
     toggleFavoriteMonster,
     isFavoriteMonster,
+    openPortraitLightbox,
     render
   };
 

@@ -1,5 +1,5 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.1: MOTOR DE CARGA & LARGAR MOCHILA
+   LIVRO DA ALMA v7.2 — LOTE 3, ENTREGA 3.1: MOTOR DE CARGA & TRAVA DE MOCHILA
    Arquivo: js/core/encumbrance-engine.js
    Exportação Global: window.LIVRO_ALMA_ENCUMBRANCE
    Dependências (lidas dinamicamente):
@@ -9,13 +9,14 @@
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/codex/phb-regras-economia.js (LIVRO_ALMA_CODEX_PHB)
-   Novidades v6.0 (Item 37):
-     - Interruptor tático "Largar Mochila em Combate" (`toggleDropPacksInCombat`):
-       desconta na hora o peso das mochilas/pacotes ao iniciar o combate para
-       liberar deslocamento em metros, mantendo itens equipados e cinto no corpo
-     - Compatibilidade total entre `ownWeightKg`/`weightKg`, `weightless`/
-       `extradimensional`, itens `equipped: true` e a regra `optPesoMoedas`
-     - Adaptador `computeProfileEncumbrance()` consumido pelo `inventario.js`
+   Blindagens v7.2:
+     - Trava estrita de "Largar Mochila em Combate": todos os itens dentro de
+       recipientes largados ficam estritamente inacessíveis (bloqueando mover,
+       alterar quantidade, equipar, sintonizar ou usar como ferramenta)
+     - Ao largar a mochila, qualquer item guardado nela que estivesse equipado
+       no loadout é desequipado automaticamente com relatório claro
+     - APIs puras de acessibilidade: `isContainerDropped()`,
+       `isItemInDroppedContainer()`, `isItemAccessible()` e `getAccessibleItems()`
    ============================================================================ */
 
 (function (global) {
@@ -49,9 +50,7 @@
       speedPenaltyMeters: 0,
       hasDisadvantagePhysical: false,
       blocksDash: false,
-      travelSaveDC: 0,
-      summary: "Dentro do limite confortável.",
-      travelPenaltyNote: ""
+      summary: "Dentro do limite confortável."
     },
     {
       level: 1,
@@ -61,9 +60,7 @@
       speedPenaltyMeters: 3,
       hasDisadvantagePhysical: false,
       blocksDash: false,
-      travelSaveDC: 10,
-      summary: "Sobrecarregado: −3 m de deslocamento.",
-      travelPenaltyNote: "Viajar assim exige TR de CON CD 10 ao avançar horas de estrada ou sofre +1 Exaustão."
+      summary: "Sobrecarregado: −3 m de deslocamento."
     },
     {
       level: 2,
@@ -73,9 +70,7 @@
       speedPenaltyMeters: 6,
       hasDisadvantagePhysical: true,
       blocksDash: false,
-      travelSaveDC: 13,
-      summary: "Sobrecarga Pesada: −6 m de deslocamento e Desvantagem em ataques, testes e TR de FOR/DES/CON.",
-      travelPenaltyNote: "Viagem forçada: TR de CON CD 13 ao avançar horas de estrada ou sofre +1 Exaustão."
+      summary: "Sobrecarga Pesada: −6 m de deslocamento e Desvantagem em ataques, testes e TR de FOR/DES/CON."
     },
     {
       level: 3,
@@ -85,9 +80,7 @@
       speedPenaltyMeters: 9,
       hasDisadvantagePhysical: true,
       blocksDash: true,
-      travelSaveDC: 16,
-      summary: "Peso Excessivo (>150%): deslocamento reduzido ao mínimo (1,5 m), sem Disparada e Desvantagem física.",
-      travelPenaltyNote: "Carga extrema: TR de CON CD 16 com Desvantagem ao viajar ou sofre +1 Exaustão."
+      summary: "Peso Excessivo (>150%): deslocamento reduzido ao mínimo (1,5 m), sem Disparada e Desvantagem física."
     }
   ];
 
@@ -166,17 +159,73 @@
     return new Set(list);
   }
 
+  function resolveItemContainerId(item, containers) {
+    const fallbackId = containers.length ? containers[0].id : "cont_mochila";
+    if (!item || !item.containerId) return fallbackId;
+    return containers.some((c) => c && c.id === item.containerId) ? item.containerId : fallbackId;
+  }
+
+  function isContainerDropped(containerId, profile) {
+    const prof = resolveProfile(profile);
+    if (!prof || !containerId) return false;
+    return getDroppedSet(prof).has(containerId);
+  }
+
+  function isItemInDroppedContainer(itemOrId, profile) {
+    const prof = resolveProfile(profile);
+    if (!prof || !prof.inventory || !itemOrId) return false;
+    const containers = ensureContainers(prof);
+    const item = typeof itemOrId === "string"
+      ? (prof.inventory.items || []).find((it) => it && it.id === itemOrId)
+      : itemOrId;
+    if (!item) return false;
+    const cid = resolveItemContainerId(item, containers);
+    return getDroppedSet(prof).has(cid);
+  }
+
+  function isItemAccessible(itemOrId, profile) {
+    const prof = resolveProfile(profile);
+    if (!prof || !prof.inventory || !itemOrId) return false;
+    const item = typeof itemOrId === "string"
+      ? (prof.inventory.items || []).find((it) => it && it.id === itemOrId)
+      : itemOrId;
+    if (!item || (Number(item.qty) || 0) <= 0) return false;
+    return !isItemInDroppedContainer(item, prof);
+  }
+
+  function getAccessibleItems(profile) {
+    const prof = resolveProfile(profile);
+    if (!prof || !prof.inventory || !Array.isArray(prof.inventory.items)) return [];
+    const containers = ensureContainers(prof);
+    const droppedSet = getDroppedSet(prof);
+    return prof.inventory.items.filter((it) => {
+      if (!it || (Number(it.qty) || 0) <= 0) return false;
+      const cid = resolveItemContainerId(it, containers);
+      return !droppedSet.has(cid);
+    });
+  }
+
   function getEquippedItemIdsSet(prof) {
     const set = new Set();
+    const droppedSet = getDroppedSet(prof);
+    const containers = ensureContainers(prof);
+    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    const byId = {};
+    items.forEach((it) => { if (it && it.id) byId[it.id] = it; });
+
     const lo = prof && prof.inventory && prof.inventory.loadout;
     if (lo && typeof lo === "object") {
       Object.keys(lo).forEach((slot) => {
-        if (lo[slot]) set.add(lo[slot]);
+        const id = lo[slot];
+        if (!id || !byId[id]) return;
+        const cid = resolveItemContainerId(byId[id], containers);
+        if (!droppedSet.has(cid)) set.add(id);
       });
     }
-    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
     items.forEach((it) => {
-      if (it && it.equipped) set.add(it.id);
+      if (!it || !it.equipped) return;
+      const cid = resolveItemContainerId(it, containers);
+      if (!droppedSet.has(cid)) set.add(it.id);
     });
     return set;
   }
@@ -270,7 +319,7 @@
     }
 
     const armorId = prof.inventory && prof.inventory.loadout && (prof.inventory.loadout.armorId || prof.inventory.loadout.armorItemId);
-    if (armorId && prof.relics && prof.relics.byItemId && prof.relics.byItemId[armorId]) {
+    if (armorId && isItemAccessible(armorId, prof) && prof.relics && prof.relics.byItemId && prof.relics.byItemId[armorId]) {
       const rec = prof.relics.byItemId[armorId];
       if (Number(rec.grau) >= 3 && (rec.trilhaId === "malha_colosso" || rec.trilhaId === "gibao_urso")) {
         mult *= 2;
@@ -309,7 +358,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. CONTROLE TÁTICO: "LARGAR MOCHILA EM COMBATE" (ITEM 37)
+     4. CONTROLE TÁTICO: "LARGAR MOCHILA EM COMBATE" (TRAVA REAL DE ACESSO)
      -------------------------------------------------------------------------- */
   function getDroppablePackContainers(profile) {
     const prof = resolveProfile(profile);
@@ -333,7 +382,7 @@
     const store = getStore();
     if (!prof || !prof.inventory || !store) return { ok: false, reason: "Nenhum perfil ativo." };
 
-    ensureContainers(prof);
+    const containers = ensureContainers(prof);
 
     if (!shouldDrop) {
       const prevIds = Array.from(getDroppedSet(prof));
@@ -341,7 +390,7 @@
       store.save("encumbrance:packs-retrieved");
       store.emit("inventory:changed", { profileId: prof.id, packsDropped: false, count: prevIds.length });
       store.notifyVitalsRecalc(prof, "encumbrance:packs-retrieved");
-      return { ok: true, dropped: false, count: prevIds.length, freedKg: 0, containerNames: [] };
+      return { ok: true, dropped: false, count: prevIds.length, freedKg: 0, containerNames: [], lockedItemCount: 0, unequippedNames: [] };
     }
 
     const droppable = getDroppablePackContainers(prof);
@@ -362,9 +411,29 @@
       }
     });
 
+    // Trava real: qualquer item que esteja dentro dos recipientes largados fica inacessível e sai do loadout
+    const lo = prof.inventory.loadout || {};
+    const unequippedNames = [];
+    let lockedItemCount = 0;
+
+    (prof.inventory.items || []).forEach((it) => {
+      if (!it || (Number(it.qty) || 0) <= 0) return;
+      const cid = resolveItemContainerId(it, containers);
+      if (!dropSet.has(cid)) return;
+      lockedItemCount++;
+      if (it.equipped) {
+        it.equipped = false;
+        unequippedNames.push(it.name);
+      }
+      Object.keys(lo).forEach((slot) => {
+        if (lo[slot] === it.id) lo[slot] = null;
+      });
+    });
+
     prof.inventory.droppedPackIds = dropIds;
     store.save("encumbrance:packs-dropped");
-    store.emit("inventory:changed", { profileId: prof.id, packsDropped: true, droppedPackIds: dropIds, freedKg });
+    store.emit("inventory:changed", { profileId: prof.id, packsDropped: true, droppedPackIds: dropIds, freedKg, lockedItemCount });
+    if (unequippedNames.length) store.emit("loadout:changed", { profileId: prof.id });
     store.notifyVitalsRecalc(prof, "encumbrance:packs-dropped");
 
     return {
@@ -372,7 +441,9 @@
       dropped: true,
       count: dropIds.length,
       freedKg,
-      containerNames
+      containerNames,
+      lockedItemCount,
+      unequippedNames
     };
   }
 
@@ -385,12 +456,6 @@
   /* --------------------------------------------------------------------------
      5. ESTATÍSTICAS DE CONTÊINERES & VALIDAÇÃO RÍGIDA DE CAPACIDADE
      -------------------------------------------------------------------------- */
-  function resolveItemContainerId(item, containers) {
-    const fallbackId = containers.length ? containers[0].id : "cont_mochila";
-    if (!item || !item.containerId) return fallbackId;
-    return containers.some((c) => c && c.id === item.containerId) ? item.containerId : fallbackId;
-  }
-
   function getAllContainersStats(profile) {
     const prof = resolveProfile(profile);
     if (!prof || !prof.inventory) return [];
@@ -471,6 +536,13 @@
     if (o.bypassLimit) return { ok: true };
     if (!prof || !prof.inventory) return { ok: true };
 
+    if (!o.allowDropped && isContainerDropped(containerId, prof)) {
+      return {
+        ok: false,
+        reason: "Esta mochila está largada no chão e inacessível no momento. Recolha a mochila antes de guardar itens nela."
+      };
+    }
+
     const addKg = Math.max(0, roundKg(extraWeightKg));
     if (addKg <= 0) return { ok: true };
 
@@ -511,6 +583,10 @@
     const item = (prof.inventory.items || []).find((i) => i && i.id === itemId);
     if (!item) return { ok: false, reason: "Item não encontrado." };
 
+    if (isItemInDroppedContainer(item, prof)) {
+      return { ok: false, reason: "Este item está dentro de uma mochila largada e está inacessível. Recolha a mochila primeiro." };
+    }
+
     const nextQ = Math.max(0, Number(newQty) || 0);
     const curQ = Math.max(1, Number(item.qty) || 1);
     if (nextQ <= curQ) return { ok: true };
@@ -521,7 +597,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. OPERAÇÕES DE CONTÊINERES (CRIAR, EDITAR, MOVER ITEM, ALTERNAR CORPO)
+     6. OPERAÇÕES DE CONTÊINERES (CRIAR, MOVER ITEM, ALTERNAR CORPO)
      -------------------------------------------------------------------------- */
   function createContainer(spec, profile) {
     const prof = resolveProfile(profile);
@@ -615,6 +691,13 @@
     if (!item) return { ok: false, reason: "Item não encontrado." };
     if (item.containerId === targetContainerId) return { ok: true, unchanged: true };
 
+    if (isItemInDroppedContainer(item, prof)) {
+      return { ok: false, reason: "Este item está dentro de uma mochila largada e está inacessível. Recolha a mochila primeiro." };
+    }
+    if (isContainerDropped(targetContainerId, prof)) {
+      return { ok: false, reason: "A mochila de destino está largada no chão e inacessível. Recolha-a primeiro." };
+    }
+
     const isEquipped = getEquippedItemIdsSet(prof).has(item.id);
     if (!isEquipped) {
       const fit = canFitInContainer(prof, targetContainerId, getItemTotalWeightKg(item), { excludeItemId: item.id });
@@ -629,7 +712,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. ESTADO COMPLETO DE CARGA & SOBRECARGA (ALIMENTA FICHA, TEMPO & MESTRE)
+     7. ESTADO COMPLETO DE CARGA & SOBRECARGA (ALIMENTA FICHA & INVENTÁRIO)
      -------------------------------------------------------------------------- */
   function computeCoinsWeightSafe(prof) {
     const store = getStore();
@@ -665,6 +748,7 @@
         droppedInCombat: false,
         droppedKg: 0,
         droppedNames: [],
+        lockedItemCount: 0,
         maxCarryKg: capInfo.maxCarryKg,
         baseCarryKg: capInfo.baseCarryKg,
         sizeMultiplier: capInfo.sizeMultiplier,
@@ -693,11 +777,13 @@
     let storedCarriedKg = 0;
     let containersOwnKg = 0;
     let droppedKg = 0;
+    let lockedItemCount = 0;
     const droppedNames = [];
 
     containerStats.forEach((c) => {
       if (c.droppedInCombat) {
         droppedKg = roundKg(droppedKg + c.rawWeightContributionKg);
+        lockedItemCount += c.itemCount;
         droppedNames.push(c.name);
         return;
       }
@@ -731,6 +817,7 @@
       droppedInCombat: droppedNames.length > 0,
       droppedKg,
       droppedNames,
+      lockedItemCount,
       maxCarryKg,
       baseCarryKg: capInfo.baseCarryKg,
       sizeMultiplier: capInfo.sizeMultiplier,
@@ -747,16 +834,11 @@
       speedPenaltyMeters: tier.speedPenaltyMeters,
       hasDisadvantagePhysical: tier.hasDisadvantagePhysical,
       blocksDash: tier.blocksDash,
-      travelSaveDC: tier.travelSaveDC,
       summary: tier.summary,
-      travelPenaltyNote: tier.travelPenaltyNote,
       containers: containerStats
     };
   }
 
-  /**
-   * Adaptador unificado consumido pelo `inventario.js`.
-   */
   function computeProfileEncumbrance(profile) {
     const s = getEncumbranceState(profile);
     return {
@@ -773,7 +855,8 @@
       summary: s.summary,
       droppedInCombat: s.droppedInCombat,
       droppedKg: s.droppedKg,
-      droppedNames: s.droppedNames
+      droppedNames: s.droppedNames,
+      lockedItemCount: s.lockedItemCount
     };
   }
 
@@ -796,7 +879,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_ENCUMBRANCE` v6.0)
+     8. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_ENCUMBRANCE` v7.2)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_ENCUMBRANCE = {
     SIZE_MULTIPLIERS,
@@ -809,7 +892,11 @@
     getItemTotalWeightKg,
     fmtKg,
 
-    // Controle tático: Largar Mochila em Combate (Item 37)
+    // Acessibilidade estrita & Largar Mochila em Combate
+    isContainerDropped,
+    isItemInDroppedContainer,
+    isItemAccessible,
+    getAccessibleItems,
     getDroppablePackContainers,
     arePacksDroppedInCombat,
     setPacksDroppedInCombat,

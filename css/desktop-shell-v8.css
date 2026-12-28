@@ -1,0 +1,412 @@
+/* ============================================================================
+   LIVRO DA ALMA v8.1.0 — LOTE 2, ENTREGA 2.2: ARQUITETURA DESKTOP TÁTIL
+   Estética: Proposta 1 — Couro Real na Sidebar + Página de Pergaminho Aberta
+   Arquivo: css/desktop-shell-v8.css
+   Ativado quando: html[data-layout-resolved="desktop"]
+   ============================================================================ */
+
+.la-desktop-sidebar,
+.la-desktop-topbar-scroll {
+  display: none;
+}
+
+/* ==========================================================================
+   1. PÁGINA DE PERGAMINHO REAL COM SOMBRA DE DOBRA DE LIVRO ABERTO
+   ========================================================================== */
+html[data-layout-resolved="desktop"] body {
+  background-color: var(--la-parch-base);
+  background-image:
+    linear-gradient(90deg, rgba(40, 24, 12, 0.22) 0px, rgba(40, 24, 12, 0.08) 18px, rgba(40, 24, 12, 0) 48px),
+    radial-gradient(ellipse at 58% 22%, rgba(255, 250, 238, 0.30) 0%, rgba(212, 186, 138, 0.14) 68%, rgba(128, 94, 48, 0.22) 100%),
+    var(--la-tex-parchment);
+  background-size: calc(100% - var(--la-sidebar-w)) 100%, 100% 100%, 420px 420px;
+  background-position: var(--la-sidebar-w) 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-attachment: fixed, fixed, scroll;
+  color: var(--la-ink);
+  min-height: 100vh;
+}
+
+html[data-layout-resolved="desktop"][data-theme-mode="class-dark"] body {
+    background-image:
+    linear-gradient(90deg, rgba(12, 6, 3, 0.32) 0%, rgba(12, 6, 3, 0) 20%, rgba(255, 224, 172, 0.04) 55%, rgba(10, 5, 2, 0.42) 100%),
+    var(--la-tex-leather);
+  background-size: 100% 100%, 260px 260px;
+  background-repeat: no-repeat, repeat;
+
+}
+
+html[data-layout-resolved="desktop"] .app-header,
+html[data-layout-resolved="desktop"] .main-nav {
+  display: none !important;
+}
+
+html[data-layout-resolved="desktop"] .pwa-update-banner {
+  margin-left: var(--la-sidebar-w);
+  transition: margin-left 0.2s ease;
+}
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .pwa-update-banner {
+  margin-left: var(--la-sidebar-collapsed-w);
+}
+
+/* ==========================================================================
+   2. SIDEBAR LATERAL EM COURO GRANULADO REAL + FILETE DUPLO DOURADO
+   ========================================================================== */
+html[data-layout-resolved="desktop"] .la-desktop-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--la-sidebar-w);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--la-leather-mid);
+  background-image:
+    linear-gradient(90deg, rgba(16, 9, 4, 0.45) 0%, rgba(16, 9, 4, 0.08) 18%, rgba(255, 224, 172, 0.06) 52%, rgba(12, 7, 3, 0.52) 100%),
+    linear-gradient(180deg, rgba(64, 42, 26, 0.42) 0%, rgba(28, 17, 10, 0.52) 100%),
+    var(--la-tex-leather);
+  background-size: 100% 100%, 100% 100%, 280px 280px;
+  background-repeat: no-repeat, no-repeat, repeat;
+  color: var(--la-leather-text);
+  border-right: 2px solid var(--la-leather-border);
+  box-shadow:
+    5px 0 22px rgba(20, 11, 6, 0.52),
+    inset -4px 0 0 rgba(18, 10, 5, 0.65),
+    inset -5px 0 0 rgba(206, 166, 88, 0.48);
+  padding: 0.9rem 0.72rem 0.75rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(194, 155, 77, 0.35) transparent;
+  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+/* Moldura interna fina dourada entalhada na capa de couro */
+html[data-layout-resolved="desktop"] .la-desktop-sidebar::before {
+  content: "";
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  bottom: 8px;
+  width: calc(var(--la-sidebar-w) - 18px);
+  border: 1px solid rgba(212, 174, 98, 0.34);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(15, 8, 4, 0.55);
+  pointer-events: none;
+  z-index: 0;
+  transition: width 0.2s ease;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-sidebar {
+  width: var(--la-sidebar-collapsed-w);
+  padding: 0.75rem 0.42rem;
+}
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-sidebar::before {
+  width: calc(var(--la-sidebar-collapsed-w) - 18px);
+}
+
+.la-sb-hero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0.35rem 0.25rem 0.75rem;
+  margin-bottom: 0.55rem;
+  border-bottom: 1px solid var(--la-leather-border-dim);
+}
+
+.la-sb-hero-name {
+  font-family: var(--la-font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f6e6c2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  margin: 0.58rem 0 0.12rem;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.la-sb-hero-sub {
+  font-size: 0.71rem;
+  color: var(--la-leather-muted);
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.la-sb-collapse-btn {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--la-leather-border-dim);
+  background: rgba(20, 12, 7, 0.65);
+  color: var(--la-leather-muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.la-sb-collapse-btn:hover {
+  border-color: var(--la-gold-bright);
+  color: #fff6e0;
+}
+
+.la-sb-nav {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  flex: 1;
+}
+
+.la-sb-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  width: 100%;
+  padding: 0.54rem 0.68rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--la-leather-text);
+  font-family: var(--la-font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.la-sb-item:hover {
+  background: var(--la-leather-hover);
+  border-color: rgba(206, 166, 88, 0.34);
+  color: #fff8e8;
+}
+
+.la-sb-item.active {
+  background: var(--la-leather-active-bg);
+  border-color: rgba(227, 196, 122, 0.62);
+  color: var(--la-leather-active-ink);
+  box-shadow: inset 3px 0 0 var(--la-gold-bright), 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.la-sb-ico {
+  width: 22px;
+  text-align: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+
+.la-sb-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.la-sb-divider {
+  height: 1px;
+  margin: 0.45rem 0.2rem;
+  background: var(--la-leather-border-dim);
+}
+
+.la-sb-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.6rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--la-leather-border-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.la-sb-util-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.28rem;
+}
+
+.la-sb-util-btn {
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--la-leather-border-dim);
+  background: rgba(16, 10, 5, 0.52);
+  color: var(--la-leather-text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.la-sb-util-btn:hover {
+  border-color: var(--la-gold-bright);
+  background: var(--la-leather-hover);
+}
+.la-sb-util-btn.active {
+  background: var(--la-wax);
+  border-color: var(--la-gold-bright);
+  color: #ffffff;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-hero-name,
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-hero-sub,
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-label,
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-badge-new {
+  display: none !important;
+}
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-item {
+  justify-content: center;
+  padding: 0.54rem 0.25rem;
+}
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ==========================================================================
+   3. WORKSPACE PRINCIPAL DESKTOP (À DIREITA DA SIDEBAR)
+   ========================================================================== */
+html[data-layout-resolved="desktop"] .la-desktop-topbar-scroll {
+  display: block;
+  margin-left: var(--la-sidebar-w);
+  padding: 0.8rem 1.35rem 0;
+  max-width: calc(1460px + var(--la-sidebar-w));
+  transition: margin-left 0.2s ease;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-topbar-scroll {
+  margin-left: var(--la-sidebar-collapsed-w);
+  max-width: calc(1460px + var(--la-sidebar-collapsed-w));
+}
+
+html[data-layout-resolved="desktop"] .app-main {
+  margin-left: var(--la-sidebar-w);
+  margin-right: auto;
+  max-width: 1440px;
+  padding: 0.55rem 1.35rem 1.6rem;
+  transition: margin-left 0.2s ease;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .app-main {
+  margin-left: var(--la-sidebar-collapsed-w);
+}
+
+html[data-layout-resolved="desktop"] .char-subtabs {
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--la-gold-hairline);
+}
+
+html[data-layout-resolved="desktop"] .char-subtab {
+  font-family: var(--la-font-display);
+  background: var(--la-card-sub);
+  border: 1.2px solid var(--la-gold-hairline);
+  color: var(--la-ink-soft);
+  padding: 0.4rem 0.82rem;
+  border-radius: 6px;
+}
+
+html[data-layout-resolved="desktop"] .char-subtab.active {
+  background: linear-gradient(180deg, #9d242a 0%, #76151a 100%);
+  border-color: var(--la-gold-bright);
+  color: #fff9ec;
+  box-shadow: 0 2px 6px rgba(87, 15, 19, 0.3);
+}
+
+/* ==========================================================================
+   4. GRADE DE 3 COLUNAS DA FICHA NO COMPUTADOR (PROPOSTA 1)
+   ========================================================================== */
+.la-sheet-3col {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(280px, 1.12fr) minmax(240px, 0.95fr);
+  gap: 0.88rem;
+  align-items: start;
+}
+
+.la-sheet-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+  min-width: 0;
+}
+
+.la-vitals-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.la-vital-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.46rem 0.56rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(182, 146, 78, 0.44);
+}
+
+.la-vital-ico {
+  font-size: 1.2rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.la-vital-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--la-ink-muted);
+  display: block;
+}
+
+.la-vital-val {
+  font-family: var(--la-font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--la-ink);
+  line-height: 1.15;
+}
+
+.la-slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid rgba(168, 136, 82, 0.32);
+  font-size: 0.84rem;
+}
+.la-slot-row:last-child { border-bottom: none; }
+
+.la-slot-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1120px) {
+  html[data-layout-resolved="desktop"] .la-sheet-3col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

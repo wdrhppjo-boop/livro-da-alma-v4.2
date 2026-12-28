@@ -1,13 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 2, ENTREGA 23: FERRAMENTAS & INSTRUMENTOS MUSICAIS
+   LIVRO DA ALMA v7.2 — LOTE 3C, ENTREGA 3.12: FERRAMENTAS & INSTRUMENTOS (21+10)
    Arquivo: data/origens/ferramentas-instrumentos.js
    Dependência: data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
-   Regras da Campanha (Guia de Xyleff Pág. 162 + Oficina NPC v3.0):
-     - 19 Ferramentas (Artesão & Especiais): aceitam SOMENTE Metais na Oficina
+   Regras da Campanha:
+     - 21 Ferramentas (Artesão & Especiais): aceitam SOMENTE Metais na Oficina
        (exceto Conjunto de Jogos), sem Graus I–V e sem Títulos.
+     - Novo kit especializado v7.2: Suplementos de Detonação (`suplementos_detonacao`)
+       para a Bancada de Bombas e produção de munições de armas de fogo.
      - 10 Instrumentos Musicais: PDE base de 75 po, aceitam QUALQUER família de
-       material, somam bônus do Material nos testes e podem entrar fisicamente
-       no Inventário (Fix B2.5 & B8).
+       material, somam bônus do Material nos testes e entram fisicamente no
+       Inventário.
    ============================================================================ */
 
 (function (global) {
@@ -55,7 +57,7 @@
       id: "ferramentas_funileiro", name: "Ferramentas de Funileiro", enName: "Tinker's Tools",
       costPo: 50, weightKg: 5, category: "Artesão", allowedMaterialFamilies: ["Metal"],
       forgesFamily: null, utilizeCD: 20, attr: "DES", spriteType: "hammer",
-      desc: "Essencial para Artífices: reparo de mecanismos finos, criação de engenhocas e suporte a Bombas/Forja."
+      desc: "Essencial para Artífices: reparo de mecanismos finos, criação de engenhocas e suporte à Forja do Jogador."
     },
     {
       id: "ferramentas_ladrao", name: "Ferramentas de Ladrão", enName: "Thieves' Tools",
@@ -63,17 +65,23 @@
       forgesFamily: null, utilizeCD: 15, attr: "DES", spriteType: "needle",
       desc: "Gazuas, espelho pequeno e pinças para abrir fechaduras (CD 15) e desarmar armadilhas mecânicas."
     },
-        {
+    {
       id: "suprimentos_alquimista", name: "Kit de Alquimista", enName: "Alchemist's Supplies",
       costPo: 50, weightKg: 4, category: "Artesão", allowedMaterialFamilies: ["Metal"],
       forgesFamily: null, utilizeCD: 15, attr: "INT", spriteType: "focus_orb",
-      desc: "Habilita as Bancadas de Alquimia (Elixires, Resistências & Óleos) e Bombas (18 Bombas e Bombinhas)."
+      desc: "Habilita a Bancada de Alquimia (Elixires, Resistências & Óleos) e identificação de substâncias alquímicas."
+    },
+    {
+      id: "suplementos_detonacao", name: "Suplementos de Detonação", enName: "Demolition & Munitions Supplies",
+      costPo: 50, weightKg: 4, category: "Artesão", allowedMaterialFamilies: ["Metal"],
+      forgesFamily: null, utilizeCD: 15, attr: "INT", spriteType: "hammer",
+      desc: "Moldes de chumbo, medidores de pólvora, pavios tratados e prensas manuais. Habilita exclusivamente a Bancada de Bombas e a produção de munições para armas de fogo."
     },
     {
       id: "suprimentos_cervejeiro", name: "Suprimentos de Cervejeiro", enName: "Brewer's Supplies",
       costPo: 20, weightKg: 4.5, category: "Artesão", allowedMaterialFamilies: ["Metal"],
       forgesFamily: null, utilizeCD: 15, attr: "SAB", spriteType: "focus_orb",
-      desc: "Habilita a Bancada de Cervejeiro (50 bebidas alcoólicas em lote, maturação pelo Relógio e análise de pureza de líquidos)."
+      desc: "Habilita a Bancada de Cervejeiro (50 bebidas alcoólicas em lote, maturação e análise de pureza de líquidos)."
     },
     {
       id: "utensilios_cozinheiro", name: "Utensílios de Cozinheiro", enName: "Cook's Utensils",
@@ -85,13 +93,13 @@
       id: "kit_herbalismo", name: "Kit de Herbalismo", enName: "Herbalism Kit",
       costPo: 5, weightKg: 1.5, category: "Especial", allowedMaterialFamilies: ["Metal"],
       forgesFamily: null, utilizeCD: 10, attr: "INT", spriteType: "focus_mistletoe",
-      desc: "Habilita a Bancada de Herbalismo (Poções Não Mágicas com Ramos e Poção de Cura 5.5e)."
+      desc: "Habilita a Bancada de Herbalismo (Poções Não Mágicas com Ramos, Bálsamos Médicos e Poção de Cura 5.5e)."
     },
     {
       id: "kit_venenos", name: "Kit de Venenos", enName: "Poisoner's Kit",
       costPo: 50, weightKg: 1, category: "Especial", allowedMaterialFamilies: ["Metal"],
       forgesFamily: null, utilizeCD: 20, attr: "INT", spriteType: "focus_orb",
-      desc: "Habilita a Bancada de Venenos (30 Venenos do sistema, incl. destilação e extração segura de toxinas)."
+      desc: "Habilita a Bancada de Venenos (60 Venenos do sistema, incl. destilação e extração segura de toxinas)."
     },
     {
       id: "ferramentas_cartografo", name: "Ferramentas de Cartógrafo", enName: "Cartographer's Tools",

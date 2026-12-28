@@ -1,24 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.1 — COMPÊNDIO UNIVERSAL DE ITENS (800+ MÁGICOS & 65 ORBES)
-   + EDITOR DE ITENS MÁGICOS HOMEBREW
+   LIVRO DA ALMA v7.3 — LOTE 8, ENTREGA 8.3: COMPÊNDIO UNIVERSAL DE ITENS (#40)
+   (ARTE SEMÂNTICA 256×256 + EDITOR HOMEBREW COM PREVIEW EM TEMPO REAL)
    Arquivo: js/ui/mestre/mestre-itens.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_ITENS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES — Ponte Cruzada)
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/art-engine.js (LIVRO_ALMA_ART v7.3 — Arte Semântica 256×256)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes 12+1)
      - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - js/core/qr-engine.js (LIVRO_ALMA_QR — Fórmulas & Itens LA4)
-     - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
      - data/itens-magicos/registro-itens-magicos.js (LIVRO_ALMA_REGISTRO_ITENS_MAGICOS)
-   Novidades v7.1:
-     - Geração canônica dos 65 Orbes de Essência (5 raridades × 12 categorias +
-       🌟 Universal) diretamente de `LIVRO_ALMA_ECONOMY` (elimina orbes legados)
-     - Novo filtro por Essência de Orbe (incluindo "Encantáveis c/ Orbe" e
-       "Bloqueados: Consumíveis/Artefatos")
-     - Selo da Essência compatível nos detalhes e opção de categoria no Editor HB
-     - Emissão de QR de Orbes com `subType: "essence_orb"` para crédito direto
+   Novidades v7.3 (Lote 8):
+     - Envio completo de `desc`, `enName`, `surfaceDesc` e `cursed` ao motor
+       semântico `LIVRO_ALMA_ART` para artes únicas fiéis ao texto de cada item
+     - Editor Homebrew com pré-visualização em tempo real e controles opcionais
+       de Silhueta (`artSprite`), Motivo (`artMotif`), Efeito (`artEffect`) e Cor (`artColor`)
+     - Preservação dos overrides visuais em Backup JSON, Inventário, Loot e QR
    ============================================================================ */
 
 (function (global) {
@@ -29,21 +29,21 @@
   const HOMEBREW_STORAGE_KEY = "livro_alma_v7_homebrew_magic_items";
 
   const CATEGORIES = {
-    all:         { id: "all",         label: "Todas Categorias",             icon: "📦", bough: "center" },
-    magico:      { id: "magico",      label: "Itens Mágicos & Poções",       icon: "✨", bough: "center" },
-    orbe:        { id: "orbe",        label: "Orbes de Essência (65)",       icon: "🔮", bough: "center" },
-    arma:        { id: "arma",        label: "Armas",                        icon: "⚔️", bough: "left" },
-    defesa:      { id: "defesa",      label: "Armaduras, Esc. & Focos",      icon: "🛡️", bough: "left" },
-    roupa:       { id: "roupa",       label: "Roupas & Vestes",              icon: "🧥", bough: "right" },
-    ferramenta:  { id: "ferramenta",  label: "Ferram. & Instrumentos",       icon: "🛠️", bough: "left" },
-    material:    { id: "material",    label: "Materiais (68)",               icon: "💎", bough: "left" },
-    modificacao: { id: "modificacao", label: "Modificações (25)",            icon: "⚙️", bough: "left" },
-    veneno:      { id: "veneno",      label: "Venenos (60) & Ingred. (60)",  icon: "☠️", bough: "right" },
-    herbalismo:  { id: "herbalismo",  label: "Herbalismo (44) & Ramos",      icon: "🌿", bough: "right" },
-    cervejeiro:  { id: "cervejeiro",  label: "Cervejeiro (50 Bebidas)",      icon: "🍺", bough: "right" },
-    bomba:       { id: "bomba",       label: "Bombas, Pólvoras & Mun.",      icon: "💣", bough: "right" },
-    aventura:    { id: "aventura",    label: "Aventura, Pacotes & Serv.",    icon: "🎒", bough: "right" },
-    tesouro:     { id: "tesouro",     label: "Gemas, Arte & Mercad.",        icon: "👑", bough: "center" }
+    all:         { id: "all",         label: "Todas Categorias",             icon: "📦" },
+    magico:      { id: "magico",      label: "Itens Mágicos & Poções",       icon: "✨" },
+    orbe:        { id: "orbe",        label: "Orbes de Essência (65)",       icon: "🔮" },
+    arma:        { id: "arma",        label: "Armas & Fogo",                 icon: "⚔️" },
+    defesa:      { id: "defesa",      label: "Armaduras, Esc. & Focos",      icon: "🛡️" },
+    roupa:       { id: "roupa",       label: "Roupas & Vestes",              icon: "🧥" },
+    ferramenta:  { id: "ferramenta",  label: "Ferram. & Instrumentos",       icon: "🛠️" },
+    material:    { id: "material",    label: "Materiais (68)",               icon: "💎" },
+    modificacao: { id: "modificacao", label: "Modificações (25)",            icon: "⚙️" },
+    veneno:      { id: "veneno",      label: "Venenos (60) & Ingred. (60)",  icon: "☠️" },
+    herbalismo:  { id: "herbalismo",  label: "Herbalismo (44) & Ramos",      icon: "🌿" },
+    cervejeiro:  { id: "cervejeiro",  label: "Cervejeiro (50 Bebidas)",      icon: "🍺" },
+    bomba:       { id: "bomba",       label: "Bombas, Pólvoras & Mun.",      icon: "💣" },
+    aventura:    { id: "aventura",    label: "Aventura, Pacotes & Serv.",    icon: "🎒" },
+    tesouro:     { id: "tesouro",     label: "Gemas, Arte & Mercad.",        icon: "👑" }
   };
 
   const CATEGORY_ORDER = [
@@ -77,7 +77,6 @@
   ];
 
   const ui = {
-    viewMode: "split", // "split" | "svg"
     query: "",
     category: "all",
     rarity: "all",
@@ -96,12 +95,14 @@
   let homebrewCache = null;
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS, FAVORITOS, HOMEBREW & GLOSSÁRIO VIVO
+     1. ACESSORES SEGUROS, ARTE SEMÂNTICA 256×256, FAVORITOS & GLOSSÁRIO VIVO
      -------------------------------------------------------------------------- */
-  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getMagicReg() { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || null; }
+  function getSearch()     { return global.LIVRO_ALMA_SEARCH || null; }
+  function getArt()        { return global.LIVRO_ALMA_ART || null; }
+  function getGlossary()   { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getEconomy()    { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getGeradores()  { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getMagicReg()   { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || null; }
 
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -120,6 +121,48 @@
     if (gl && el && typeof gl.enhanceContainer === "function") {
       gl.enhanceContainer(el);
     }
+  }
+
+  function buildArtDescriptor(it) {
+    if (!it) return null;
+    const raw = it.raw || {};
+    if (it.raw && (it.weaponId || it.armorId || it.shieldId || it.focusId)) {
+      return Object.assign({}, it.raw, {
+        desc: it.desc || it.raw.desc || "",
+        enName: it.enName || it.raw.enName || ""
+      });
+    }
+    return {
+      id: it.id || it.uid || "",
+      magicItemId: it.isMagicItem ? it.id : undefined,
+      name: it.name,
+      enName: it.enName || "",
+      desc: it.desc || raw.effect || raw.desc || "",
+      surfaceDesc: it.surfaceDesc || raw.surfaceDesc || "",
+      category: it.invCategory || it.category || "quest",
+      subType: it.orbTier ? "essence_orb" : (it.isMaterial ? "raw_material" : (it.isPoison ? "poison_dose" : (it.isAlcoholicDrink ? "alcoholic_drink" : (it.subTypeInv || it.subType || "")))),
+      rarity: it.rarity || "Comum",
+      isMagic: Boolean(it.isMagicItem),
+      cursed: Boolean(it.cursed || raw.cursed),
+      materialId: it.materialId || null,
+      toolId: it.toolId || null,
+      instrumentId: it.instrumentId || null,
+      drinkId: it.drinkId || null,
+      poisonId: it.poisonId || null,
+      orbTier: it.orbTier || null,
+      orbCategory: it.orbCategory || null,
+      artSprite: it.artSprite || raw.artSprite || "auto",
+      artMotif: it.artMotif || raw.artMotif || "auto",
+      artEffect: it.artEffect || raw.artEffect || "auto",
+      artColor: it.artColor || raw.artColor || ""
+    };
+  }
+
+  function renderItemThumb(it, sizePx) {
+    const art = getArt();
+    if (!art || typeof art.renderThumbHtml !== "function" || !it) return "";
+    const desc = buildArtDescriptor(it);
+    return art.renderThumbHtml(desc, { size: sizePx || 36, def: it.raw || null });
   }
 
   function getOrbCatMeta(catId) {
@@ -171,7 +214,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. ARMAZENAMENTO & SINCRONIZAÇÃO DE ITENS MÁGICOS HOMEBREW (v7.1)
+     2. ARMAZENAMENTO & SINCRONIZAÇÃO DE ITENS MÁGICOS HOMEBREW (COM ARTE v7.3)
      -------------------------------------------------------------------------- */
   function normalizeHomebrewItem(raw) {
     if (!raw || !raw.name) return null;
@@ -184,6 +227,12 @@
     const themes = Array.isArray(raw.themes) && raw.themes.length ? raw.themes.slice() : ["implements"];
     const shopTypes = Array.isArray(raw.shopTypes) && raw.shopTypes.length ? raw.shopTypes.slice() : ["arcano", "negro"];
     const explicitOrb = raw.orbCategory && raw.orbCategory !== "auto" ? String(raw.orbCategory).trim() : "";
+
+    const artSprite = String(raw.artSprite || "auto").trim() || "auto";
+    const artMotif = String(raw.artMotif || "auto").trim() || "auto";
+    const artEffect = String(raw.artEffect || "auto").trim() || "auto";
+    const rawCol = String(raw.artColor || "").trim();
+    const artColor = /^#[0-9a-f]{3,6}$/i.test(rawCol) ? rawCol : "";
 
     return {
       id,
@@ -208,6 +257,10 @@
       effect: String(raw.effect || raw.desc || "").trim(),
       themes,
       shopTypes,
+      artSprite,
+      artMotif,
+      artEffect,
+      artColor,
       updatedAt: raw.updatedAt || new Date().toISOString()
     };
   }
@@ -277,6 +330,9 @@
     saveHomebrewStorage();
     syncHomebrewWithRegistry();
 
+    const art = getArt();
+    if (art && typeof art.clearCache === "function") art.clearCache();
+
     const st = global.LIVRO_ALMA_STORE;
     if (st && typeof st.emit === "function") st.emit("mestre:homebrew-items-changed", { item, action: idx >= 0 ? "edit" : "create" });
     return { ok: true, item, isEdit: idx >= 0 };
@@ -345,8 +401,7 @@
 
   function applyFocus(opts) {
     if (!opts) return;
-    ui.viewMode = "split";
-    ui.query = "";
+    ui.query = opts.query || "";
     ui.rarity = "all";
     ui.source = "all";
     ui.orbCategory = "all";
@@ -400,7 +455,6 @@
       const isHb = Boolean(it.isHomebrew || it.packId === "homebrew_mestre");
       const uidPrefix = isHb ? "hb" : "dmg";
 
-      // Classificação automática para o sistema de 65 Orbes (12 Essências + Universal)
       let orbCatId = it.orbCategory || null;
       let enchantableWithOrb = it.enchantableWithOrb != null ? Boolean(it.enchantableWithOrb) : (!isCons && rar !== "Artefato");
       if (regApi && typeof regApi.resolveEssenceOrbCategory === "function") {
@@ -455,6 +509,10 @@
         isConsumable: isCons,
         enchantableWithOrb,
         orbCategory: orbCatId,
+        artSprite: it.artSprite || "auto",
+        artMotif: it.artMotif || "auto",
+        artEffect: it.artEffect || "auto",
+        artColor: it.artColor || "",
         craftable: Boolean(it.craftable),
         benchId: it.benchId || null,
         formulaDomain: it.craftable ? "pocoes" : null,
@@ -485,7 +543,7 @@
             priceMode: "fixed",
             valuePo: Number(tMeta.refPo) || 50,
             weightKg: 0.1,
-            desc: `Orbe de Essência ${tMeta.rarity} (${cMeta.label}). ${cMeta.desc} Ao usar 1 Orbe na Oficina NPC, o ritual de encantamento custa 1× (em vez de 3× em moedas). Consumíveis e Artefatos não podem ser encantados.`,
+            desc: `Orbe de Essência ${tMeta.rarity} (${cMeta.label}). ${cMeta.desc} Ao usar 1 Orbe na Oficina do Mestre, o ritual de encantamento custa 1× (em vez de 3× em moedas). Consumíveis e Artefatos não podem ser encantados.`,
             details: [
               `🎲 ${d12Txt}`,
               cMeta.requiresMetalTier
@@ -503,7 +561,7 @@
       });
     }
 
-    // 2. Mundanos, Pacotes, Montarias, Bens, Serviços, Gemas & Obras de Arte (ignora orbes antigos!)
+    // 2. Mundanos, Pacotes, Montarias, Bens, Serviços, Gemas & Obras de Arte
     const mundApi = global.LIVRO_ALMA_ITENS_MUNDANOS || null;
     const mundList = (mundApi && Array.isArray(mundApi.LIST)) ? mundApi.LIST : [];
     mundList.forEach((it) => {
@@ -536,7 +594,7 @@
       });
     });
 
-    // 3. Armas, Armaduras, Escudos & Focos
+    // 3. Armas, Armas de Fogo, Armaduras, Escudos & Focos
     const armApi = global.GRIMORIO_ARMAS || null;
     const defApi = global.GRIMORIO_DEFESAS || null;
     const armAll = [].concat(
@@ -584,18 +642,19 @@
       });
     });
 
-    // 4. Ferramentas (20) & Instrumentos Musicais (10)
+    // 4. Ferramentas (21 — incl. Suplementos de Detonação) & Instrumentos Musicais (10)
     const origApi = global.LIVRO_ALMA_ORIGENS || null;
     const toolsList = (origApi && Array.isArray(origApi.TOOLS_DB)) ? origApi.TOOLS_DB : [];
     const instsList = (origApi && Array.isArray(origApi.INSTRUMENTS_DB)) ? origApi.INSTRUMENTS_DB : [];
     toolsList.forEach((t) => {
       push({
         uid: `tool:${t.id}`, id: t.id, name: t.name, enName: t.enName || "",
-        category: "ferramenta", subType: t.category || "Ferramenta", rarity: "Comum", source: "PHB 2024",
+        category: "ferramenta", subType: t.category || "Ferramenta", rarity: "Comum", source: "PHB 2024 / Guia",
         priceMode: "fixed", valuePo: Number(t.costPo) || 10, weightKg: Number(t.weightKg) || 1,
         desc: t.desc || `Atributo: ${t.attr || "DES"} • CD Utilizar: ${t.utilizeCD || 10}`,
         orbCategory: "orb_artifice", enchantableWithOrb: true,
-        shopTypes: ["ferreiro", "geral", "boticario"], invCategory: "tool", toolId: t.id, raw: t
+        shopTypes: t.id === "suplementos_detonacao" ? ["armeiro", "negro", "ferreiro"] : ["ferreiro", "geral", "boticario"],
+        invCategory: "tool", toolId: t.id, raw: t
       });
     });
     instsList.forEach((i) => {
@@ -627,14 +686,14 @@
       });
     });
 
-    // 6. 25 Modificações Estruturais (Oficina NPC)
+    // 6. 25 Modificações Estruturais (Oficina do Mestre)
     const modApi = global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES || null;
     const modsList = (modApi && Array.isArray(modApi.LIST)) ? modApi.LIST : [];
     modsList.forEach((m) => {
       push({
         uid: `mod:${m.id}`, id: m.id, name: m.name, enName: "",
-        category: "modificacao", subType: m.compatLabel || "Modificação NPC", rarity: (Number(m.costPo) || 0) >= 100 ? "Raro" : "Incomum",
-        source: "Campanha (Oficina NPC)", priceMode: "fixed", valuePo: Number(m.costPo) || 0, weightKg: 0,
+        category: "modificacao", subType: m.compatLabel || "Modificação", rarity: (Number(m.costPo) || 0) >= 100 ? "Raro" : "Incomum",
+        source: "Campanha (Oficina)", priceMode: "fixed", valuePo: Number(m.costPo) || 0, weightKg: 0,
         desc: m.effect || m.description || "",
         details: [m.description && m.description !== m.effect ? m.description : "", `Compatibilidade: ${m.compatLabel || "Armas"}`].filter(Boolean),
         shopTypes: ["ferreiro", "armeiro"], isReferenceOnly: true, raw: m
@@ -822,9 +881,25 @@
     });
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     4. PAYLOADS DE ENTREGA, QR DE FÓRMULA & ENSINO DIRETO
+     4. PAYLOADS DE ENTREGA, QR DE FÓRMULA, ENSINO DIRETO & PONTES CRUZADAS
      -------------------------------------------------------------------------- */
+  function attachArtOverrides(target, it) {
+    if (!target || !it) return target;
+    const raw = it.raw || {};
+    const sp = it.artSprite || raw.artSprite;
+    const mt = it.artMotif || raw.artMotif;
+    const ef = it.artEffect || raw.artEffect;
+    const cl = it.artColor || raw.artColor;
+    if (sp && sp !== "auto") target.artSprite = sp;
+    if (mt && mt !== "auto") target.artMotif = mt;
+    if (ef && ef !== "auto") target.artEffect = ef;
+    if (cl && /^#[0-9a-f]{3,6}$/i.test(cl)) target.artColor = cl;
+    if (it.cursed || raw.cursed) target.cursed = true;
+    return target;
+  }
+
   function buildInventoryPayload(it, unidentifiedMode) {
     const reg = getMagicReg();
 
@@ -845,9 +920,9 @@
     if (it.isMagicItem && unidentifiedMode) {
       if (reg && typeof reg.toUnidentifiedLootEntry === "function") {
         const unid = reg.toUnidentifiedLootEntry(it.raw);
-        if (unid) return unid;
+        if (unid) return attachArtOverrides(unid, it);
       }
-      return {
+      return attachArtOverrides({
         name: it.unidentifiedName || `${it.subType} Misterioso`,
         magicItemId: it.id,
         unidentified: true,
@@ -859,7 +934,7 @@
         weightKg: Number(it.weightKg) || 0.25,
         valuePo: 0,
         desc: `[Item Não Identificado • ${it.subType}] ${it.surfaceDesc || "Objeto de aparência singular que requer Identificação."}`
-      };
+      }, it);
     }
 
     const base = {
@@ -902,7 +977,7 @@
     }
     if (it.powderId) { base.subType = "powder"; base.powderId = it.powderId; base.qty = 10; }
     if (it.ammoTypeId) { base.ammoTypeId = it.ammoTypeId; }
-    return base;
+    return attachArtOverrides(base, it);
   }
 
   function deliverCatalogItem(it, prof, hub, unidentifiedMode) {
@@ -952,8 +1027,84 @@
     }
   }
 
+  function sendItemToLootGenerator(it, hub) {
+    if (!it || it.isReferenceOnly) return;
+    const ger = getGeradores();
+    const payload = buildInventoryPayload(it, false);
+    const lootEntry = attachArtOverrides({
+      uid: `lt_ext_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      included: true,
+      kind: it.orbTier ? "orb" : (it.isMagicItem ? "magic" : (it.isMaterial ? "material" : (it.isPoison ? "poison_dose" : (it.isAlcoholicDrink ? "drink" : "custom")))),
+      isMagic: Boolean(it.isMagicItem),
+      orbTier: it.orbTier || null,
+      orbCategory: it.orbCategory || null,
+      materialId: it.materialId || null,
+      name: it.name,
+      unidentifiedName: it.unidentifiedName || `${it.subType} Misterioso`,
+      subtitle: `${it.subType} • ${it.source}${it.valuePo > 0 ? ` • ${hub.fmtPo(it.valuePo)}` : ""}`,
+      desc: it.desc || "",
+      surfaceDesc: it.surfaceDesc || "",
+      qty: 1,
+      badge: it.rarity || "Item",
+      badgeCls: hub.getRarityBadgeClass(it.rarity),
+      rawItem: it.isMagicItem ? (it.raw || it) : null,
+      payload
+    }, it);
+
+    if (ger && typeof ger.sendToLoot === "function") {
+      ger.sendToLoot({ entries: [lootEntry], note: `Adicionado do Compêndio: ${it.name}`, openTab: true }, hub);
+      return;
+    }
+
+    const genLoot = global.LIVRO_ALMA_GEN_LOOT || null;
+    if (genLoot && typeof genLoot.appendEntriesToCurrent === "function") {
+      genLoot.appendEntriesToCurrent([lootEntry], { sourceLabel: "Compêndio de Itens" });
+      hub.playSfx("coin");
+      hub.toast(`💰 <strong>${hub.esc(it.name)}</strong> adicionado ao espólio no Gerador de Loot!`);
+      if (hub && typeof hub.switchTab === "function") hub.switchTab("geradores", { generator: "loot" });
+      return;
+    }
+
+    hub.toast("⚠️ Gerador de Loot indisponível para receber este item.");
+  }
+
+  function sendItemToShopGenerator(it, hub) {
+    if (!it || it.isReferenceOnly) return;
+    const ger = getGeradores();
+    const shopItem = attachArtOverrides({
+      uid: it.uid,
+      id: it.id,
+      name: it.name,
+      subType: it.subType,
+      rarity: it.rarity,
+      valuePo: Number(it.valuePo) || 0,
+      priceMode: it.priceMode,
+      priceLabel: it.priceLabel,
+      desc: it.desc || "",
+      qty: 1,
+      payload: buildInventoryPayload(it, false),
+      catalogItem: it
+    }, it);
+
+    if (ger && typeof ger.sendToShop === "function") {
+      ger.sendToShop({ item: shopItem, openTab: true }, hub);
+      return;
+    }
+
+    const genLojas = global.LIVRO_ALMA_GEN_LOJAS || null;
+    if (genLojas && typeof genLojas.addExternalItemToStore === "function") {
+      genLojas.addExternalItemToStore(shopItem);
+      hub.playSfx("coin");
+      hub.toast(`🏪 <strong>${hub.esc(it.name)}</strong> adicionado ao estoque da Loja ativa!`);
+      if (hub && typeof hub.switchTab === "function") hub.switchTab("geradores", { generator: "lojas" });
+      return;
+    }
+
+    hub.toast("ℹ️ Gere ou abra uma Loja em Geradores → Lojas & Estoque para receber itens do Compêndio.");
+  }
+
   /* --------------------------------------------------------------------------
-     5. MODAL DO EDITOR DE ITENS MÁGICOS HOMEBREW (CRIAR / CLONAR / EDITAR)
+     5. MODAL DO EDITOR DE ITENS MÁGICOS HOMEBREW (COM PREVIEW VISUAL AO VIVO)
      -------------------------------------------------------------------------- */
   function ensureHomebrewModal() {
     let modal = global.document && global.document.getElementById("mi-hb-modal");
@@ -985,9 +1136,15 @@
     const src = seedItem || {};
     const editId = isEdit && src.id ? src.id : "";
     const econ = getEconomy();
+    const art = getArt();
     const specificOrbCats = (econ && Array.isArray(econ.ORB_CATEGORY_ORDER))
       ? econ.ORB_CATEGORY_ORDER.filter((c) => c !== "universal")
       : [];
+
+    const spriteLabels = (art && art.SPRITE_LABELS) || {};
+    const spriteKeys = Object.keys(spriteLabels);
+    const motifsList = (art && Array.isArray(art.MOTIFS)) ? art.MOTIFS : [{ id: "auto", label: "🤖 Automático" }];
+    const effectsList = (art && Array.isArray(art.EFFECTS)) ? art.EFFECTS : [{ id: "auto", label: "🤖 Automático" }];
 
     titleEl.textContent = isEdit
       ? `✏️ Editar Item Homebrew — ${src.name || ""}`
@@ -996,9 +1153,52 @@
     const initThemes = Array.isArray(src.themes) && src.themes.length ? src.themes : ["implements"];
     const initShops = Array.isArray(src.shopTypes) && src.shopTypes.length ? src.shopTypes : ["arcano", "negro"];
     const initOrbCat = src.orbCategory || "auto";
+    const initArtSprite = src.artSprite || "auto";
+    const initArtMotif = src.artMotif || "auto";
+    const initArtEffect = src.artEffect || "auto";
+    const initArtColor = /^#[0-9a-f]{3,6}$/i.test(String(src.artColor || "")) ? String(src.artColor) : "";
 
     bodyEl.innerHTML = `
       <form id="mi-hb-form" style="display:flex; flex-direction:column; gap:0.5rem;">
+        <!-- PREVIEW DE ARTE PROCEDURAL AO VIVO (v7.3) -->
+        <div class="feature-card" style="border-left-color:var(--arcane); display:flex; gap:0.75rem; align-items:flex-start; flex-wrap:wrap;">
+          <div style="display:flex; flex-direction:column; align-items:center; gap:0.25rem;">
+            <canvas id="hb-art-preview" width="192" height="192" style="width:96px; height:96px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.28); background:#efe2c4;"></canvas>
+            <span id="hb-art-detect-info" class="muted-note" style="font-size:0.68rem; text-align:center; max-width:110px;">Arte automática</span>
+          </div>
+
+          <div style="flex:1; min-width:210px; display:flex; flex-direction:column; gap:0.35rem;">
+            <div class="mini-label">🎨 Aparência &amp; Arte Procedural (Preview ao Vivo)</div>
+            <div class="field-pair">
+              <label for="hb-art-sprite">Silhueta
+                <select id="hb-art-sprite">
+                  <option value="auto" ${initArtSprite === "auto" ? "selected" : ""}>🤖 Automática (pelo nome)</option>
+                  ${spriteKeys.map((k) => `<option value="${esc(k)}" ${initArtSprite === k ? "selected" : ""}>${esc(spriteLabels[k])}</option>`).join("")}
+                </select>
+              </label>
+              <label for="hb-art-motif">Motivo Iconográfico
+                <select id="hb-art-motif">
+                  ${motifsList.map((m) => `<option value="${esc(m.id)}" ${initArtMotif === m.id ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+            <div class="field-pair">
+              <label for="hb-art-effect">Efeito Mágico / Elemental
+                <select id="hb-art-effect">
+                  ${effectsList.map((ef) => `<option value="${esc(ef.id)}" ${initArtEffect === ef.id ? "selected" : ""}>${esc(ef.label)}</option>`).join("")}
+                </select>
+              </label>
+              <div style="display:flex; flex-direction:column; justify-content:flex-end; gap:0.18rem;">
+                <label class="check-pill" for="hb-art-color-on" style="margin:0;">
+                  <input type="checkbox" id="hb-art-color-on" ${initArtColor ? "checked" : ""}>
+                  <span>🎨 Cor Fixa</span>
+                </label>
+                <input type="color" id="hb-art-color" value="${esc(initArtColor || "#d97706")}" ${initArtColor ? "" : "disabled"} style="width:100%; height:30px; padding:2px; cursor:pointer;">
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="field-pair">
           <label for="hb-name">Nome do Item *
             <input type="text" id="hb-name" required placeholder="Ex.: Anel das Cinzas Carmesins" value="${esc(isEdit ? src.name : (src.name ? `${src.name} (Homebrew)` : ""))}">
@@ -1091,6 +1291,63 @@
         </div>
       </form>`;
 
+    // Preview ao vivo conectado a todos os campos relevantes
+    const previewCanvas = bodyEl.querySelector("#hb-art-preview");
+    const detectInfoEl = bodyEl.querySelector("#hb-art-detect-info");
+    const colorOnChk = bodyEl.querySelector("#hb-art-color-on");
+    const colorInp = bodyEl.querySelector("#hb-art-color");
+
+    const buildLiveDraft = () => {
+      const iType = bodyEl.querySelector("#hb-type").value;
+      const isCons = bodyEl.querySelector("#hb-cons").checked || ["Poção", "Elixir", "Bálsamo", "Óleo", "Pergaminho", "Munição"].includes(iType);
+      return {
+        id: editId || "hb_preview_draft",
+        name: bodyEl.querySelector("#hb-name").value.trim() || iType,
+        enName: bodyEl.querySelector("#hb-en").value.trim(),
+        subType: iType,
+        category: isCons ? "consumable" : "quest",
+        rarity: bodyEl.querySelector("#hb-rarity").value,
+        isMagic: true,
+        cursed: bodyEl.querySelector("#hb-curs").checked,
+        surfaceDesc: bodyEl.querySelector("#hb-surf").value.trim(),
+        desc: bodyEl.querySelector("#hb-effect").value.trim(),
+        artSprite: bodyEl.querySelector("#hb-art-sprite").value,
+        artMotif: bodyEl.querySelector("#hb-art-motif").value,
+        artEffect: bodyEl.querySelector("#hb-art-effect").value,
+        artColor: colorOnChk.checked ? colorInp.value : ""
+      };
+    };
+
+    const refreshPreview = () => {
+      if (!art || typeof art.renderToCanvas !== "function" || !previewCanvas) return;
+      const draft = buildLiveDraft();
+      art.renderToCanvas(previewCanvas, draft);
+      if (detectInfoEl && typeof art.resolveSpriteType === "function") {
+        const sp = art.resolveSpriteType(draft);
+        const sem = typeof art.extractSemanticTraits === "function" ? art.extractSemanticTraits(draft) : {};
+        const spLbl = (spriteLabels[sp] || sp).replace(/^[^\w\s]+\s*/, "");
+        const parts = [spLbl];
+        if (sem.motif) parts.push(sem.motif);
+        if (sem.effect) parts.push(sem.effect);
+        detectInfoEl.textContent = parts.join(" • ");
+      }
+    };
+
+    colorOnChk.onchange = () => {
+      colorInp.disabled = !colorOnChk.checked;
+      refreshPreview();
+    };
+
+    ["#hb-name", "#hb-en", "#hb-surf", "#hb-effect"].forEach((sel) => {
+      const el = bodyEl.querySelector(sel);
+      if (el) el.addEventListener("input", refreshPreview);
+    });
+    ["#hb-type", "#hb-rarity", "#hb-cons", "#hb-curs", "#hb-art-sprite", "#hb-art-motif", "#hb-art-effect", "#hb-art-color"].forEach((sel) => {
+      const el = bodyEl.querySelector(sel);
+      if (el) el.addEventListener("change", refreshPreview);
+      if (el && sel === "#hb-art-color") el.addEventListener("input", refreshPreview);
+    });
+
     bodyEl.querySelector("#btn-hb-cancel").onclick = () => modal.classList.add("hidden");
     bodyEl.querySelector("#mi-hb-form").onsubmit = (ev) => {
       ev.preventDefault();
@@ -1114,7 +1371,11 @@
         surfaceDesc: bodyEl.querySelector("#hb-surf").value,
         effect: bodyEl.querySelector("#hb-effect").value,
         themes: chosenThemes.length ? chosenThemes : ["implements"],
-        shopTypes: chosenShops.length ? chosenShops : ["arcano", "negro"]
+        shopTypes: chosenShops.length ? chosenShops : ["arcano", "negro"],
+        artSprite: bodyEl.querySelector("#hb-art-sprite").value,
+        artMotif: bodyEl.querySelector("#hb-art-motif").value,
+        artEffect: bodyEl.querySelector("#hb-art-effect").value,
+        artColor: colorOnChk.checked ? colorInp.value : ""
       });
 
       if (!res.ok) {
@@ -1134,10 +1395,11 @@
     };
 
     modal.classList.remove("hidden");
+    refreshPreview();
   }
 
   /* --------------------------------------------------------------------------
-     6. PAINEL DE DETALHES (FAVORITO, ESSÊNCIA DE ORBE, HOMEBREW & QR)
+     6. PAINEL DE DETALHES (ARTE SEMÂNTICA 256×256, FAVORITO, ORBES & PONTES)
      -------------------------------------------------------------------------- */
   function buildItemDetailHtml(it, prof, hub, hideExpand) {
     const rarCls = hub.getRarityBadgeClass(it.rarity);
@@ -1146,11 +1408,13 @@
       : (it.valuePo > 0 ? hub.fmtPo(it.valuePo) : "Sem valor fixo");
     const isFav = isFavoriteItem(it.uid);
     const orbMeta = it.orbCategory ? getOrbCatMeta(it.orbCategory) : null;
+    const thumbHtml = renderItemThumb(it, 64);
 
     return `
       <div class="gm-stat-panel">
         <div class="box-header" style="margin-bottom:0.35rem;">
-          <div class="inline-controls" style="gap:0.35rem; align-items:flex-start;">
+          <div class="inline-controls" style="gap:0.5rem; align-items:flex-start;">
+            ${thumbHtml}
             <button type="button" class="btn btn-ink btn-sm no-glossary" style="padding:0.12rem 0.38rem; min-height:30px;" data-mi-fav="${hub.esc(it.uid)}" title="${isFav ? "Remover dos Favoritos do Mestre" : "Favoritar item"}">${isFav ? "⭐" : "☆"}</button>
             <div>
               <h3>${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</h3>
@@ -1189,6 +1453,13 @@
             <div style="font-size:0.8rem; margin-top:0.15rem;"><em>${hub.esc(it.unidentifiedName || it.subType)}</em> — ${hub.esc(it.surfaceDesc)}</div>
           </div>` : ""}
 
+        ${!it.isReferenceOnly ? `
+          <div class="inline-controls wrap no-glossary" style="margin-bottom:0.45rem; padding-top:0.35rem; border-top:1px dashed var(--border);">
+            <span class="mini-label">🔗 Integrar com Geradores:</span>
+            <button type="button" class="btn btn-gold btn-sm" data-mi-send-loot="1" title="Adiciona este item diretamente ao espólio no Gerador de Loot">💰 + Enviar p/ Loot</button>
+            <button type="button" class="btn btn-steel btn-sm" data-mi-send-shop="1" title="Adiciona este item ao estoque da Loja ativa">🏪 + Enviar p/ Loja</button>
+          </div>` : ""}
+
         <div class="inline-controls wrap no-glossary" style="justify-content:space-between; padding-top:0.4rem; border-top:1px dashed var(--border);">
           <div class="inline-controls wrap">
             ${it.isMagicItem ? `<button type="button" class="btn btn-ink btn-sm" data-mi-clone-hb="1">🧬 Clonar p/ Homebrew</button>` : ""}
@@ -1214,7 +1485,7 @@
                 <button type="button" class="btn btn-ink btn-sm" data-mi-qr="1">📷 Emitir QR</button>
                 ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mi-give="1">🎁 Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
               `}
-            </div>` : `<div class="muted-note" style="font-size:0.76rem;">ℹ️ Item de referência da Oficina NPC.</div>`}
+            </div>` : `<div class="muted-note" style="font-size:0.76rem;">ℹ️ Item de referência da Oficina do Mestre.</div>`}
         </div>
       </div>`;
   }
@@ -1232,6 +1503,11 @@
         if (typeof onFavToggle === "function") onFavToggle(added);
       };
     }
+
+    const bSendLoot = scope.querySelector("[data-mi-send-loot]");
+    if (bSendLoot) bSendLoot.onclick = () => sendItemToLootGenerator(it, hub);
+    const bSendShop = scope.querySelector("[data-mi-send-shop]");
+    if (bSendShop) bSendShop.onclick = () => sendItemToShopGenerator(it, hub);
 
     const bClone = scope.querySelector("[data-mi-clone-hb]");
     if (bClone) bClone.onclick = () => openHomebrewEditorModal(it.raw || it, false, rootRender, hub);
@@ -1272,108 +1548,21 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. CONSTELAÇÃO SVG (14 CATEGORIAS UNIFICADAS)
-     -------------------------------------------------------------------------- */
-  function renderSvgConstellation(allItems, prof, bodyEl, rootRender, hub) {
-    const svgEngine = global.LIVRO_ALMA_SVG_TREE;
-    if (!svgEngine) { ui.viewMode = "split"; rootRender(); return; }
-
-    const counts = {};
-    CATEGORY_ORDER.forEach((cid) => { counts[cid] = 0; });
-    allItems.forEach((it) => { if (counts[it.category] != null) counts[it.category] += 1; });
-
-    const W = 1600;
-    const H = 1120;
-    const nodes = [];
-    const edges = [];
-    const addNode = (n) => { nodes.push(n); return n; };
-
-    const root = addNode({
-      id: "mi_root", x: 800, y: 995, r: 30, bough: "root", alwaysVisible: true, status: "reached",
-      icon: "📦", badge: `${allItems.length}`, shortLabel: "Compêndio",
-      title: `Compêndio Universal (${allItems.length} Itens)`,
-      subtitle: `${CATEGORY_ORDER.length} Categorias unificadas • 65 Orbes de Essência (12+1)`,
-      desc: "Clique em qualquer categoria para inspecionar seu resumo e abrir filtrada no Split-Screen."
-    });
-
-    const leftCats = CATEGORY_ORDER.filter((c) => CATEGORIES[c].bough === "left");
-    const centerCats = CATEGORY_ORDER.filter((c) => CATEGORIES[c].bough === "center");
-    const rightCats = CATEGORY_ORDER.filter((c) => CATEGORIES[c].bough === "right");
-
-    const buildCatNode = (cid, x, y, bough) => {
-      const cm = CATEGORIES[cid];
-      const cnt = counts[cid] || 0;
-      const sample = allItems.filter((it) => it.category === cid).slice(0, 6);
-      return addNode({
-        id: `micat_${cid}`, x, y, r: 22, bough, status: cnt > 0 ? "reached" : "future",
-        icon: cm.icon, badge: `${cnt}`, shortLabel: cm.label.slice(0, 15),
-        title: `${cm.icon} ${cm.label} (${cnt} itens)`,
-        subtitle: "Clique abaixo para abrir esta categoria no Split-Screen",
-        desc: sample.length ? `Exemplos: ${sample.map((s) => s.name).join(" • ")}` : "Nenhum item carregado nesta categoria.",
-        actionsHtml: `<button type="button" class="btn btn-gold btn-sm" data-svg-open-cat="${cid}">🔍 Abrir ${hub.esc(cm.label)} no Split-Screen</button>`
-      });
-    };
-
-    leftCats.forEach((cid, i) => {
-      const nx = 340 - (i % 2) * 155;
-      const ny = 795 - Math.floor(i / 2) * 185;
-      const n = buildCatNode(cid, nx, ny, "left");
-      edges.push({ fromId: root.id, toId: n.id, bough: "left", state: "active", curve: "organic" });
-    });
-
-    centerCats.forEach((cid, i) => {
-      const nx = 800 + (i === 0 ? 0 : (i % 2 === 1 ? -140 : 140));
-      const ny = 770 - i * 180;
-      const n = buildCatNode(cid, nx, ny, "center");
-      edges.push({ fromId: root.id, toId: n.id, bough: "center", state: "active", curve: "vertical" });
-    });
-
-    rightCats.forEach((cid, i) => {
-      const nx = 1260 + (i % 2) * 155;
-      const ny = 795 - Math.floor(i / 2) * 185;
-      const n = buildCatNode(cid, nx, ny, "right");
-      edges.push({ fromId: root.id, toId: n.id, bough: "right", state: "active", curve: "organic" });
-    });
-
-    bodyEl.innerHTML = `<div id="gm-itens-svg-host"></div>`;
-    svgEngine.mount(bodyEl.querySelector("#gm-itens-svg-host"), {
-      treeId: "mestre_compendio_itens_v71",
-      width: W, height: H, heightPx: 540,
-      boughs: [
-        { id: "left",   label: "Armamentos & Ofício",   shortLabel: "Armamentos", icon: "⚔️", color: "#22d37a", glow: "#4ade80", dark: "#0a2a1a", text: "#042111", count: leftCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 350, y: 955 }, focusCam: { x: 250, y: -60, scale: 1.4 } },
-        { id: "center", label: "Mágicos, Orbes & Arte", shortLabel: "Mágicos",    icon: "✨", color: "#facc15", glow: "#fde047", dark: "#2b2006", text: "#1c1304", count: centerCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 800, y: 925 }, focusCam: { x: -320, y: -60, scale: 1.35 } },
-        { id: "right",  label: "Consumíveis & Bebidas", shortLabel: "Consumíveis",icon: "🧪", color: "#f43f5e", glow: "#fb7185", dark: "#2d0b14", text: "#fff1f2", count: rightCats.reduce((s, c) => s + counts[c], 0), labelPos: { x: 1250, y: 955 }, focusCam: { x: -910, y: -60, scale: 1.4 } }
-      ],
-      nodes, edges,
-      extraTopControlsHtml: `
-        <button type="button" class="st-hud-btn" data-mi-hb-new="1">✨ + Novo Homebrew</button>
-        <button type="button" class="st-hud-btn" data-mi-vm="split">📋 Split-Screen</button>
-        <button type="button" class="st-hud-btn active" data-mi-vm="svg">🌳 Constelação SVG</button>`,
-      onBindExtraHud: (shellEl) => {
-        shellEl.querySelectorAll("[data-mi-vm]").forEach((b) => { b.onclick = () => { ui.viewMode = b.dataset.miVm; hub.playSfx("click"); rootRender(); }; });
-        const bNew = shellEl.querySelector("[data-mi-hb-new]");
-        if (bNew) bNew.onclick = () => openHomebrewEditorModal(null, false, () => { ui.viewMode = "split"; rootRender(); }, hub);
-      },
-      bindInspector: (inspEl) => {
-        inspEl.querySelectorAll("[data-svg-open-cat]").forEach((b) => {
-          b.onclick = () => { ui.category = b.dataset.svgOpenCat; ui.viewMode = "split"; ui.limit = 120; hub.playSfx("click"); rootRender(); };
-        });
-      }
-    });
-  }
-
-  /* --------------------------------------------------------------------------
-     8. RENDER PRINCIPAL DA ABA COMPÊNDIO UNIVERSAL DE ITENS (v7.1)
+     7. RENDER PRINCIPAL DA ABA COMPÊNDIO UNIVERSAL DE ITENS (SPLIT-SCREEN v7.3)
      -------------------------------------------------------------------------- */
   function renderItemRowHtml(it, hub) {
     const isAct = ui.selectedId === it.uid;
     const fav = isFavoriteItem(it.uid);
     const orbMeta = (it.category !== "orbe" && it.orbCategory) ? getOrbCatMeta(it.orbCategory) : null;
+    const thumb = renderItemThumb(it, 36);
     return `
       <button type="button" class="gm-list-item ${isAct ? "active" : ""}" data-mi-pick="${hub.esc(it.uid)}">
-        <span style="min-width:0;">
-          <strong>${fav ? "⭐ " : ""}${it.isHomebrew ? "✨ " : ""}${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</strong><br>
-          <small class="muted-note">${hub.esc(it.subType)}${orbMeta ? ` • ${orbMeta.icon} ${hub.esc(orbMeta.short)}` : ""} • ${it.priceMode === "range" ? hub.esc(it.priceLabel) : (it.valuePo > 0 ? hub.fmtPo(it.valuePo) : "—")}</small>
+        <span style="display:flex; align-items:center; gap:0.42rem; min-width:0; flex:1;">
+          ${thumb}
+          <span style="min-width:0;">
+            <strong>${fav ? "⭐ " : ""}${it.isHomebrew ? "✨ " : ""}${(CATEGORIES[it.category] && CATEGORIES[it.category].icon) || "📦"} ${hub.esc(it.name)}</strong><br>
+            <small class="muted-note">${hub.esc(it.subType)}${orbMeta ? ` • ${orbMeta.icon} ${hub.esc(orbMeta.short)}` : ""} • ${it.priceMode === "range" ? hub.esc(it.priceLabel) : (it.valuePo > 0 ? hub.fmtPo(it.valuePo) : "—")}</small>
+          </span>
         </span>
         <span class="badge ${hub.getRarityBadgeClass(it.rarity)}">${hub.esc(it.rarity)}</span>
       </button>`;
@@ -1388,12 +1577,6 @@
     }
 
     const allItems = getUniversalCatalog();
-
-    if (ui.viewMode === "svg" && global.LIVRO_ALMA_SVG_TREE) {
-      renderSvgConstellation(allItems, prof, bodyEl, rootRender, hub);
-      return;
-    }
-
     const favSet = loadFavoritesSet();
     const hbCount = loadHomebrewItems().length;
     const craftableCount = allItems.filter((x) => x.craftable).length;
@@ -1433,8 +1616,8 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
           <div>
-            <strong>📦 Compêndio Universal de Itens v7.1 (${allItems.length} indexados • ${filtered.length} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Unifica DMG 2024, 90 Poções/Bálsamos, 16 Lotes Trevas/Arkanum, Homebrew, <strong>65 Orbes (12 Essências + 🌟 Universal)</strong>, Armas, Materiais, Venenos, Herbalismo, 50 Bebidas e Tesouros.</div>
+            <strong>📦 Compêndio Universal de Itens v7.3 (${allItems.length} indexados • ${filtered.length} no filtro)</strong>
+            <div class="muted-note" style="font-size:0.76rem;">Unifica DMG 2024, 90 Poções/Bálsamos, 16 Lotes Trevas/Arkanum, Homebrew, <strong>65 Orbes (12 Essências + 🌟 Universal)</strong>, Armas &amp; Fogo, 21 Ferramentas, Materiais, Venenos, Herbalismo, 50 Bebidas e Tesouros — com arte semântica HiDPI 256×256 e preview ao vivo no Editor Homebrew.</div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-mi-new-hb" class="btn btn-emerald btn-sm">✨ + Novo Homebrew</button>
@@ -1442,10 +1625,6 @@
             <button type="button" id="btn-mi-imp-hb" class="btn btn-ink btn-sm" title="Importar Itens Homebrew (.json)">📥 HB</button>
             <input type="file" id="inp-mi-imp-hb" accept=".json,application/json" class="hidden">
             <button type="button" id="btn-mi-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
-            <div class="segmented">
-              <button type="button" class="seg-btn active" data-mi-vm="split">📋 Split-Screen</button>
-              <button type="button" class="seg-btn" data-mi-vm="svg">🌳 Mapa SVG</button>
-            </div>
           </div>
         </div>
 
@@ -1585,7 +1764,6 @@
       }
     };
 
-    bodyEl.querySelectorAll("[data-mi-vm]").forEach((b) => { b.onclick = () => { ui.viewMode = b.dataset.miVm; hub.playSfx("click"); rootRender(); }; });
     hub.bindSearchKeepFocus("#gm-ui-q", (v) => { ui.query = v; ui.limit = 120; }, rootRender);
     bodyEl.querySelector("#gm-ui-cat").onchange = (e) => { ui.category = e.target.value; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#gm-ui-orb").onchange = (e) => { ui.orbCategory = e.target.value; ui.limit = 120; rootRender(); };
@@ -1607,7 +1785,7 @@
   }
 
   const API = {
-    VERSION: "7.1.0",
+    VERSION: "7.3.0",
     CATEGORIES,
     CATEGORY_ORDER,
     getUniversalCatalog,

@@ -1,17 +1,17 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — ADENDO 1.5D: BANCADA 7 — SUPRIMENTOS DE CERVEJEIRO
+   LIVRO DA ALMA v7.2 — LOTE 3B, ENTREGA 3.11: BANCADA 7 — CERVEJEIRO
    Arquivo: js/ui/bancadas/cervejeiro-ui.js
    Dependências (lidas dinamicamente):
      - js/ui/bancadas/hub-bancadas.js (LIVRO_ALMA_BANCADAS_UI)
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/cervejeiro.js (LIVRO_ALMA_CERVEJEIRO)
-   Recursos (Árvore SVG + Blocos & Listas):
-     - 50 Bebidas em 5 categorias (10 iniciais + 40 Zero-Spoiler)
-     - Fermentação em Lote (4 doses) ou Barrilete (8 doses) + Maturação
-       (Jovem / Maturado +7d / Reserva +30d) sincronizada com o Relógio
-     - Despensa de 12 Frutas + 12 Insumos Comuns com compra direta e atalho
-       "Comprar Faltantes" por receita
-     - Adega & Simulador de Embriaguez (Graus I–V, TR CON c/ Vantagem p/ Anões)
+     - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
+     - js/core/store.js (LIVRO_ALMA_STORE)
+   Mudanças v7.2:
+     - Removida a árvore SVG individual e o vínculo com o Relógio complexo
+     - Fermentação, Estudo e Degustação (TR CON) convertidos para o padrão
+       presencial "✅ Êxito / ❌ Fracasso" (+ "🌟 20 Nat." na fermentação)
+     - Respeito estrito à trava de mochila largada para bebidas na Adega
    ============================================================================ */
 
 (function (global) {
@@ -34,15 +34,9 @@
     atordoado_leve: "💫 Abalado"
   };
 
-  const MAT_ORDER = ["jovem", "maturado", "reserva"];
-
-  let batchMode = "lote";          // "lote" (4 doses) | "barrilete" (8 doses)
-  let maturation = "jovem";        // "jovem" | "maturado" | "reserva"
+  let batchMode = "lote";     // "lote" (4 doses) | "barrilete" (8 doses)
+  let maturation = "jovem";   // "jovem" | "maturado" | "reserva"
   let useBrownWildcard = false;
-  let advanceTime = true;
-
-  let svgCatFilter = "all";
-  let svgShowLocked = true;
 
   let searchQuery = "";
   let catFilter = "all";
@@ -60,6 +54,8 @@
   }
 
   function getCurrentDay() {
+    const timeApi = global.LIVRO_ALMA_TIME;
+    if (timeApi && typeof timeApi.getCurrentDay === "function") return timeApi.getCurrentDay();
     const st = global.LIVRO_ALMA_STORE;
     const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
     return (camp && camp.time && Number(camp.time.day)) || 1;
@@ -74,34 +70,163 @@
     return conds.map((c) => COND_LABELS[c] || c);
   }
 
-  function getAlcoholInventoryItems(prof) {
-    return ((prof && prof.inventory && prof.inventory.items) || [])
-      .filter((it) => it && it.subType === "alcoholic_drink" && (Number(it.qty) || 0) > 0);
+  function isDroppedItem(prof, it) {
+    const inv = global.LIVRO_ALMA_INVENTARIO;
+    return Boolean(inv && typeof inv.isItemInDroppedPack === "function" && inv.isItemInDroppedPack(prof, it));
   }
 
-  function cycleMaturation() {
-    const idx = MAT_ORDER.indexOf(maturation);
-    maturation = MAT_ORDER[(idx + 1) % MAT_ORDER.length];
+  function getAlcoholInventoryItems(prof) {
+    return ((prof && prof.inventory && prof.inventory.items) || [])
+      .filter((it) => it && it.subType === "alcoholic_drink" && (Number(it.qty) || 0) > 0 && !isDroppedItem(prof, it));
+  }
+
+  function consumeHerbsSafe(prof, herbsReq, mult, allowBrown) {
+    if (!herbsReq || !Object.keys(herbsReq).length) return true;
+    if (!prof || !prof.inventory || !prof.inventory.herbs) return false;
+    const bag = prof.inventory.herbs;
+    let brownAvail = allowBrown ? Math.max(0, parseInt(bag.marrom, 10) || 0) : 0;
+    const plan = {};
+
+    const keys = Object.keys(herbsReq);
+    for (let i = 0; i < keys.length; i++) {
+      const color = keys[i];
+      const need = Math.max(0, (parseInt(herbsReq[color], 10) || 0) * mult);
+      if (need <= 0) continue;
+      const have = Math.max(0, parseInt(bag[color], 10) || 0);
+      const useExact = Math.min(have, need);
+      const missing = need - useExact;
+      if (missing > 0) {
+        if (!allowBrown || brownAvail < missing) return false;
+        brownAvail -= missing;
+        plan.marrom = (plan.marrom || 0) + missing;
+      }
+      if (useExact > 0) plan[color] = (plan[color] || 0) + useExact;
+    }
+
+    Object.keys(plan).forEach((k) => {
+      bag[k] = Math.max(0, (parseInt(bag[k], 10) || 0) - plan[k]);
+    });
+    return true;
+  }
+
+  function consumePantryMapSafe(prof, pantryMap, mult, cervApi) {
+    if (!pantryMap || !Object.keys(pantryMap).length) return true;
+    const keys = Object.keys(pantryMap);
+
+    for (let i = 0; i < keys.length; i++) {
+      const ingId = keys[i];
+      const need = Math.max(0, (parseInt(pantryMap[ingId], 10) || 0) * mult);
+      if (need <= 0) continue;
+
+      if (cervApi && typeof cervApi.consumePantryItem === "function") {
+        if (!cervApi.consumePantryItem(ingId, need, prof)) return false;
+        continue;
+      }
+
+      let rem = need;
+      if (prof.inventory && prof.inventory.brewerPantry && Number(prof.inventory.brewerPantry[ingId]) > 0) {
+        const take = Math.min(Number(prof.inventory.brewerPantry[ingId]), rem);
+        prof.inventory.brewerPantry[ingId] -= take;
+        rem -= take;
+      }
+
+      if (rem > 0 && prof.inventory && Array.isArray(prof.inventory.items)) {
+        const ingMeta = cervApi && typeof cervApi.getPantryById === "function" ? cervApi.getPantryById(ingId) : null;
+        const targetNorm = ingMeta ? hubUi.norm(ingMeta.name) : hubUi.norm(ingId);
+        for (let j = 0; j < prof.inventory.items.length && rem > 0; j++) {
+          const it = prof.inventory.items[j];
+          if (!it || (Number(it.qty) || 0) <= 0 || isDroppedItem(prof, it)) continue;
+          const match = it.pantryId === ingId || it.brewerIngId === ingId || it.ingredientId === ingId || hubUi.norm(it.name) === targetNorm;
+          if (!match) continue;
+          const take = Math.min(Number(it.qty), rem);
+          it.qty -= take;
+          rem -= take;
+        }
+        prof.inventory.items = prof.inventory.items.filter((x) => x && (Number(x.qty) || 0) > 0);
+      }
+
+      if (rem > 0) return false;
+    }
+
+    return true;
   }
 
   /* --------------------------------------------------------------------------
-     HELPERS DE AÇÃO (FERMENTAR, COMPRAR INSUMOS, APRENDER, ESTUDAR & BEBER)
+     AÇÕES PRESENCIAIS (FERMENTAR, ESTUDAR, COMPRAR & ADEGA)
      -------------------------------------------------------------------------- */
-  function doBrew(drinkId, prof, cervApi, hub) {
-    const res = cervApi.rollBrewDrink(drinkId, prof, {
-      batchMode,
-      maturation,
-      useBrownWildcard,
-      advanceTime
-    });
-    if (!res.ok) {
+  function handleBrewOutcome(outcome, drinkId, prof, hubData, cervApi, hub) {
+    const st = global.LIVRO_ALMA_STORE;
+    const d = cervApi.getById(drinkId);
+    if (!d) return;
+
+    const canBrown = hubData.canUseBrownBranch(prof, false);
+    const allowBrown = Boolean(useBrownWildcard && canBrown);
+    const chk = cervApi.canBrewDrink(d.id, prof, { batchMode, useBrownWildcard: allowBrown });
+    if (!chk.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`⚠️ ${hub.esc((chk.reasons || ["Insumos insuficientes."]).join(" • "))}`);
       return;
     }
-    hub.playSfx(res.isCrit ? "crit" : (res.success ? "herb" : "jam"));
-    hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn");
-    hub.toast(hub.esc(res.summary));
+
+    const mult = getBatchMult();
+    if (!consumePantryMapSafe(prof, d.fruits, mult, cervApi) ||
+        !consumePantryMapSafe(prof, d.commons, mult, cervApi)) {
+      hub.playSfx("jam");
+      hub.toast("⚠️ Frutas ou insumos comuns insuficientes ou inacessíveis.");
+      return;
+    }
+
+    if (d.herbs && !consumeHerbsSafe(prof, d.herbs, mult, allowBrown)) {
+      hub.playSfx("jam");
+      hub.toast("⚠️ Ramos insuficientes na bolsa.");
+      return;
+    }
+
+    if (outcome === "fail") {
+      if (st) st.save("cervejeiro:brew-fail");
+      const msg = `❌ <strong>Fermentação perdida:</strong> o lote de <strong>${hub.esc(d.name)}</strong> azedou e os insumos foram consumidos.`;
+      hub.playSfx("craft_fail");
+      hub.appendLog(msg, "log-warn");
+      hub.toast(msg);
+      hub.refreshAll(prof);
+      return;
+    }
+
+    const isCrit = outcome === "crit";
+    const effMatKey = (isCrit && maturation === "jovem") ? "maturado" : maturation;
+    const matObj = cervApi.MATURATION_TIERS[effMatKey] || cervApi.MATURATION_TIERS.jovem;
+    const baseDoses = (Number(d.batchDoses) || 4) * mult;
+    const dosesOut = baseDoses + (isCrit ? 2 : 0);
+    const unitVal = Math.round(d.pricePo * (Number(matObj.priceMult) || 1) * 100) / 100;
+    const effDC = Math.max(8, (Number(d.saveDC) || 12) + (Number(matObj.dcMod) || 0));
+    const curDay = getCurrentDay();
+    const readyAtDay = (Number(matObj.days) > 0 && !isCrit) ? curDay + Number(matObj.days) : curDay;
+    const matSuffix = effMatKey !== "jovem" ? ` (${matObj.label.split(" ")[0]})` : "";
+    const itemName = `${d.name}${matSuffix}`;
+
+    hub.addItem({
+      name: itemName,
+      category: "consumable",
+      subType: "alcoholic_drink",
+      drinkId: d.id,
+      maturation: effMatKey,
+      saveDC: effDC,
+      grade: d.grade,
+      readyAtDay,
+      isConsumable: true,
+      qty: dosesOut,
+      weightKg: 0.35,
+      valuePo: unitVal,
+      desc: `[Grau ${d.gradeRoman} • TR CON CD ${effDC} • ${d.duration}] ✨ ${d.effect} | ⚠️ ${d.consequence}`
+    }, prof);
+
+    if (st) st.save("cervejeiro:brew-ok");
+    const msg = isCrit
+      ? `🌟 <strong>20 Natural (Safra Prima)!</strong> Fermentou <strong>${dosesOut} doses</strong> de <strong>${hub.esc(itemName)}</strong> (TR CON CD ${effDC})!`
+      : `✅ <strong>Fermentação concluída:</strong> <strong>${dosesOut} doses</strong> de <strong>${hub.esc(itemName)}</strong> (TR CON CD ${effDC}) adicionadas ao Inventário!`;
+    hub.playSfx(isCrit ? "crit" : "craft_success");
+    hub.appendLog(msg, "log-hit");
+    hub.toast(msg);
     hub.refreshAll(prof);
   }
 
@@ -145,378 +270,88 @@
     hub.refreshAll(prof);
   }
 
-  function doStudy(drinkId, prof, cervApi, hub) {
-    const res = cervApi.rollStudyDrink(drinkId, prof);
-    if (!res.ok) {
-      hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+  function handleStudyOutcome(outcome, drinkId, prof, cervApi, hub) {
+    const st = global.LIVRO_ALMA_STORE;
+    const d = cervApi.getById(drinkId);
+    if (!d) return;
+
+    if (outcome === "fail") {
+      const msg = `❌ <strong>Estudo sem êxito:</strong> receita de <strong>${hub.esc(d.name)}</strong> (CD ${d.craftDC}) não foi dominada.`;
+      hub.playSfx("craft_fail");
+      hub.appendLog(msg, "log-warn");
+      hub.toast(msg);
       return;
     }
-    hub.playSfx(res.success ? "unlock" : "jam");
-    hub.appendLog(hub.esc(res.summary), res.success ? "log-hit" : "log-warn");
-    hub.toast(hub.esc(res.summary));
+
+    if (st && typeof st.learnRecipe === "function") {
+      st.learnRecipe("cervejeiro", d.id, d.name, prof);
+    } else if (typeof cervApi.learnDrink === "function") {
+      cervApi.learnDrink(d.id, "Estudo (Êxito)", prof);
+    }
+
+    const msg = `✅ <strong>Receita aprendida!</strong> <strong>${hub.esc(d.name)}</strong> liberada para fermentação.`;
+    hub.playSfx("unlock");
+    hub.appendLog(msg, "log-hit");
+    hub.toast(msg);
     hub.refreshAll(prof);
   }
 
-  function doConsumeDose(itemId, prof, cervApi, hub) {
-    const res = cervApi.rollDrinkConsumption(itemId, prof, { consumeDose: true });
-    if (!res.ok) {
+  function handleConsumeDoseOutcome(passedSave, itemId, prof, cervApi, hub) {
+    const st = global.LIVRO_ALMA_STORE;
+    const items = (prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    const it = items.find((x) => x && x.id === itemId && (Number(x.qty) || 0) > 0);
+    if (!it) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast("⚠️ Dose não encontrada na mochila.");
       return;
     }
-    hub.playSfx(res.passed ? "herb" : "jam");
+    if (isDroppedItem(prof, it)) {
+      hub.playSfx("jam");
+      hub.toast("🔒 Esta bebida está numa mochila largada no chão. Recolha a mochila para beber.");
+      return;
+    }
+
+    it.qty = (Number(it.qty) || 1) - 1;
+    if (it.qty <= 0) {
+      prof.inventory.items = items.filter((x) => x && x.id !== it.id);
+    }
+
+    const drinkDef = it.drinkId ? cervApi.getById(it.drinkId) : null;
+    const curIntox = cervApi.getIntoxicationState(prof);
+    let nextLevel = curIntox.level;
+    if (!passedSave) {
+      nextLevel = Math.min(4, curIntox.level + 1);
+      cervApi.setIntoxicationLevel(nextLevel, prof);
+    }
+
+    if (st) st.save("cervejeiro:consume-dose");
+    const stageAfter = cervApi.getIntoxicationState(prof);
+    const effectTxt = drinkDef ? drinkDef.effect : (it.desc || "");
+    const consTxt = drinkDef ? drinkDef.consequence : "";
+
+    const msg = passedSave
+      ? `✅ <strong>Bebeu ${hub.esc(it.name)} (Passou no TR CON):</strong> embriaguez mantida em ${stageAfter.stage.icon} ${hub.esc(stageAfter.stage.name)} (${stageAfter.level}/4).`
+      : `🍺 <strong>Bebeu ${hub.esc(it.name)} (Falhou no TR CON):</strong> embriaguez subiu para ${stageAfter.stage.icon} <strong>${hub.esc(stageAfter.stage.name)} (${stageAfter.level}/4)</strong>!`;
+
+    hub.playSfx(passedSave ? "craft_success" : "craft_fail");
     hub.appendLog(
-      `${hub.esc(res.summary)}<div style="font-size:0.75rem; margin-top:0.12rem;">✨ <strong>Efeito (${hub.esc(res.drink.duration)}):</strong> ${hub.esc(res.drink.effect)} • ⚠️ <strong>Consequência:</strong> ${hub.esc(res.drink.consequence)}</div>`,
-      res.passed ? "log-hit" : "log-warn"
+      `${msg}${effectTxt ? `<div style="font-size:0.75rem; margin-top:0.12rem;">✨ <strong>Efeito:</strong> ${hub.esc(effectTxt)}${consTxt ? ` • ⚠️ <strong>Consequência:</strong> ${hub.esc(consTxt)}` : ""}</div>` : ""}`,
+      passedSave ? "log-hit" : "log-warn"
     );
-    hub.toast(hub.esc(res.summary), 5200);
+    hub.toast(msg, 4800);
     hub.refreshAll(prof);
   }
 
   function doResetSobriety(prof, cervApi, hub) {
     cervApi.setIntoxicationLevel(0, prof);
-    hub.playSfx("herb");
+    hub.playSfx("heal");
     hub.appendLog("💧 Embriaguez e ressaca encerradas — personagem <strong>Sóbrio</strong>.", "log-hit");
     hub.toast("💧 Personagem sóbrio novamente!");
     hub.refreshAll(prof);
   }
 
   /* --------------------------------------------------------------------------
-     1. MODO ÁRVORE SVG COMPLETA (DESPENSA + CONHECIDAS + ZERO-SPOILER/ADEGA)
-     -------------------------------------------------------------------------- */
-  function renderCervejeiroSVG(ctx) {
-    const { prof, access, stageEl, svgEngine, hub } = ctx;
-    const hubData = global.LIVRO_ALMA_BANCADAS;
-    const cervApi = getCervApi();
-    if (!hubData || !cervApi) {
-      stageEl.innerHTML = `<div class="muted-note">Motor de Suprimentos de Cervejeiro não carregado.</div>`;
-      return;
-    }
-
-    cervApi.ensureKnownDrinks(prof);
-    const canBrown = hubData.canUseBrownBranch(prof, false);
-    if (!canBrown) useBrownWildcard = false;
-
-    const knownSet = new Set(cervApi.getKnownDrinks(prof));
-    const allowance = cervApi.getRecipeAllowanceSummary(prof);
-    const checkBonus = cervApi.getBrewCheckBonus(prof);
-    const intox = cervApi.getIntoxicationState(prof);
-    const drinkItems = getAlcoholInventoryItems(prof);
-    const mult = getBatchMult();
-    const matObj = cervApi.MATURATION_TIERS[maturation] || cervApi.MATURATION_TIERS.jovem;
-    const curDay = getCurrentDay();
-
-    const scopedList = cervApi.LIST.filter((d) => svgCatFilter === "all" || d.category === svgCatFilter);
-    const knownList = scopedList
-      .filter((d) => knownSet.has(d.id))
-      .sort((a, b) => {
-        const ca = cervApi.canBrewDrink(a.id, prof, { batchMode, useBrownWildcard }).ok ? 1 : 0;
-        const cb = cervApi.canBrewDrink(b.id, prof, { batchMode, useBrownWildcard }).ok ? 1 : 0;
-        return (cb - ca) || a.grade - b.grade || a.num - b.num;
-      });
-    const unknownList = svgShowLocked
-      ? scopedList.filter((d) => !knownSet.has(d.id)).sort((a, b) => a.grade - b.grade || a.craftDC - b.craftDC)
-      : [];
-
-    const pantryItems = cervApi.PANTRY_LIST || [];
-    const totalPantryUnits = pantryItems.reduce((sum, it) => sum + cervApi.getPantryStockCount(it.id, prof), 0);
-
-    const colsPerRow = 4;
-    const centerRows = Math.max(2, Math.ceil(knownList.length / colsPerRow));
-    const leftRows = Math.max(2, Math.ceil(pantryItems.length / 2));
-    const rightRows = Math.max(2, Math.ceil((unknownList.length + 1) / 2));
-
-    const W = 1680;
-    const H = Math.max(1220, 470 + centerRows * 102, 440 + Math.max(leftRows, rightRows) * 84);
-    const rootY = H - 105;
-    const hubY = H - 245;
-
-    const nodes = [];
-    const edges = [];
-    const addNode = (n) => { nodes.push(n); return n; };
-    const addEdge = (a, b, bough, state, curve) => edges.push({ fromId: a.id, toId: b.id, bough, state, curve: curve || "organic" });
-
-    // RAIZ DA CERVEJARIA
-    addNode({
-      id: "cerv_root",
-      x: 840, y: rootY, r: 30,
-      bough: "root", alwaysVisible: true, status: access.ok ? "reached" : "pending",
-      icon: "🍺", badge: `${knownSet.size}/${cervApi.LIST.length}`,
-      shortLabel: "Cervejeiro",
-      title: `Bancada de Cervejeiro (${knownSet.size}/${cervApi.LIST.length} Receitas)`,
-      subtitle: `Teste: ${checkBonus.attr} +${checkBonus.bonus}${checkBonus.isDwarf ? " (Anão: Vantagem!)" : ""} • ${intox.stage.icon} ${intox.stage.name} (${intox.level}/4)`,
-      desc: "Fermente lotes de 4 ou 8 doses combinando Frutas, Insumos Comuns e Ramos Herbais. Cada bebida equilibra um benefício real com uma consequência específica além da embriaguez.",
-      details: [
-        `Produção atual: ${batchMode === "barrilete" ? "🛢️ Barrilete (8 doses • 2× insumos)" : "🍾 Lote Padrão (4 doses)"} • Maturação: ${matObj.label} (${matObj.durationNote}).`,
-        `10 receitas iniciais (2/categoria) + 40 receitas em Modo Zero-Spoiler (Escolhas livres: ${allowance.remainingFreePicks}).`,
-        intox.hangover ? "🤕 RESSACA ATIVA: +1 Exaustão temporária até beber água e descansar 1 hora." : `Estado etílico: ${intox.stage.effect}`
-      ],
-      actionsHtml: `
-        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>
-        <button type="button" class="btn btn-ink btn-sm" data-bench-nav="time">⏳ Relógio (Dia ${curDay})</button>
-        <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">🎒 Adega &amp; Bolsa</button>`
-    });
-
-    // ---- RAMO ESQUERDO: DESPENSA (12 FRUTAS + 12 INSUMOS COMUNS) ----
-    const pantryHub = addNode({
-      id: "cerv_pantry_hub",
-      x: 405, y: hubY, r: 24, bough: "pantry", status: totalPantryUnits > 0 ? "reached" : "pending",
-      icon: "🍇", badge: `${totalPantryUnits}`,
-      shortLabel: `Despensa (${pantryItems.length})`,
-      title: `Despensa de Frutas & Insumos Comuns (${totalPantryUnits} unid.)`,
-      subtitle: "12 Frutas + 12 Ingredientes Comuns — compra direta na bancada",
-      desc: "Clique em qualquer fruta ou insumo comum acima para comprar unidades avulsas ou em pacote de 5×."
-    });
-    edges.push({
-      fromId: "cerv_root", toId: pantryHub.id,
-      d: `M 822 ${H - 18} L 822 ${rootY} C 822 ${rootY - 75}, 590 ${hubY + 65}, ${pantryHub.x} ${pantryHub.y}`,
-      bough: "pantry", state: totalPantryUnits > 0 ? "active" : "pending"
-    });
-
-    pantryItems.forEach((ing, idx) => {
-      const stock = cervApi.getPantryStockCount(ing.id, prof);
-      const px = Math.max(92, 345 - (idx % 2) * 165);
-      const py = Math.max(95, hubY - 115 - Math.floor(idx / 2) * 82);
-      const pn = addNode({
-        id: `cpant_${ing.id}`,
-        x: px, y: py, r: stock > 0 ? 16 : 13, bough: "pantry",
-        status: stock > 0 ? "reached" : "future",
-        statusLabel: stock > 0 ? `×${stock} na despensa` : "Sem estoque",
-        icon: ing.icon,
-        badge: stock > 0 ? `×${stock}` : `${hub.fmtPo(ing.costPo)}`,
-        shortLabel: hub.trunc(ing.name, 14),
-        title: `${ing.icon} ${ing.name}`,
-        subtitle: `${ing.kind === "fruit" ? "Fruta" : "Insumo Comum"} • Em estoque: ×${stock} • Preço: ${hub.fmtPo(ing.costPo)}`,
-        desc: ing.desc || "",
-        actionsHtml: `
-          <button type="button" class="btn btn-gold btn-sm" data-svg-cbuy="${hub.esc(ing.id)}" data-svg-cqty="1">💰 Comprar 1× (${hub.fmtPo(ing.costPo)})</button>
-          <button type="button" class="btn btn-emerald btn-sm" data-svg-cbuy="${hub.esc(ing.id)}" data-svg-cqty="5">🛒 5× (${hub.fmtPo(Math.round(ing.costPo * 5 * 100) / 100)})</button>`
-      });
-      addEdge(pantryHub, pn, "pantry", stock > 0 ? "active" : "future", "organic");
-    });
-
-    // ---- TRONCO CENTRAL: RECEITAS CONHECIDAS ----
-    const readyCount = knownList.filter((d) => cervApi.canBrewDrink(d.id, prof, { batchMode, useBrownWildcard }).ok).length;
-    const knownHub = addNode({
-      id: "cerv_known_hub",
-      x: 840, y: hubY, r: 25, bough: "known", status: readyCount > 0 ? "reached" : "pending",
-      icon: "🍻", badge: `${readyCount}/${knownList.length}`,
-      shortLabel: `Conhecidas (${knownList.length})`,
-      title: `Receitas de Cervejeiro Conhecidas (${knownList.length})`,
-      subtitle: `${readyCount} pronta(s) para fermentar agora • ${matObj.label}`,
-      desc: "Clique em qualquer bebida conhecida para ver o equilíbrio Efeito × Consequência, comprar insumos faltantes ou fermentar o lote."
-    });
-    edges.push({
-      fromId: "cerv_root", toId: knownHub.id,
-      d: `M 840 ${H - 18} L 840 ${knownHub.y}`,
-      bough: "known", state: knownList.length ? "active" : "pending"
-    });
-
-    const colXs = [590, 755, 925, 1090];
-    let prevAnchor = knownHub;
-
-    for (let rIdx = 0; rIdx < centerRows; rIdx++) {
-      const rowItems = knownList.slice(rIdx * colsPerRow, (rIdx + 1) * colsPerRow);
-      if (!rowItems.length) break;
-      const rowY = Math.max(105, hubY - 120 - rIdx * 102);
-
-      const spine = addNode({
-        id: `cspine_${rIdx}`, x: 840, y: rowY + 34, r: 7, bough: "known",
-        status: "reached", icon: "", shortLabel: "", title: `Ramo de Bebidas ${rIdx + 1}`, desc: "Bebidas conhecidas conectadas."
-      });
-      addEdge(prevAnchor, spine, "known", "active", "vertical");
-
-      rowItems.forEach((d, cIdx) => {
-        const dx = colXs[cIdx] + (rIdx % 2 === 0 ? 0 : (cIdx < 2 ? -14 : 14));
-        const dy = rowY + (cIdx === 0 || cIdx === 3 ? -12 : 8);
-        const chk = cervApi.canBrewDrink(d.id, prof, { batchMode, useBrownWildcard });
-        const catMeta = cervApi.CATEGORIES[d.category] || { icon: "🍺", label: d.category };
-        const gradeMeta = cervApi.ALCOHOL_GRADES[d.grade] || cervApi.ALCOHOL_GRADES[1];
-        const fruitsTxt = cervApi.formatPantryMapText(d.fruits, mult);
-        const commonsTxt = cervApi.formatPantryMapText(d.commons, mult);
-        const herbsTxt = cervApi.formatHerbsText(d.herbs, mult);
-        const dosesOut = (Number(d.batchDoses) || 4) * mult;
-        const unitVal = Math.round(d.pricePo * matObj.priceMult * 100) / 100;
-        const condTags = getConditionBadges(d.conditionsRisk).map((lbl) => ({ cls: "badge-wax", label: lbl }));
-
-        const tags = [
-          { cls: gradeMeta.badgeClass, label: `Grau ${d.gradeRoman} (TR CON CD ${Math.max(8, d.saveDC + matObj.dcMod)})` },
-          { cls: "badge-ink", label: `${dosesOut} doses • ${hub.fmtPo(unitVal)}/dose` }
-        ];
-        if (fruitsTxt) tags.push({ cls: "badge-emerald", label: fruitsTxt });
-        if (commonsTxt) tags.push({ cls: "badge-gold", label: commonsTxt });
-        if (herbsTxt && herbsTxt !== "Nenhum") tags.push({ cls: "badge-steel", label: `🌿 ${herbsTxt}` });
-
-        const dn = addNode({
-          id: `cdrk_${d.id}`,
-          x: dx, y: dy, r: chk.ok ? 18 : 15, bough: "known",
-          status: chk.ok ? "reached" : "pending",
-          statusLabel: chk.ok ? "✓ Pronta p/ Fermentar" : "⏳ Faltam Insumos",
-          icon: catMeta.icon,
-          badge: `G${d.gradeRoman}`,
-          shortLabel: hub.trunc(d.name, 14),
-          title: `${catMeta.icon} ${d.name}`,
-          subtitle: `${catMeta.label} • CD ${d.craftDC} • ${d.craftTimeLabel} • Duração: ${d.duration}`,
-          tags: tags.concat(condTags),
-          desc: `✨ EFEITO: ${d.effect} — ⚠️ CONSEQUÊNCIA: ${d.consequence}`,
-          details: !chk.ok
-            ? chk.reasons
-            : [`20 Natural (Safra Prima) gera ${dosesOut + 2} doses e promove Jovem → Maturado instantaneamente!`],
-          actionsHtml: `
-            <button type="button" class="btn btn-sm ${chk.ok ? "btn-emerald" : "btn-ink"}" data-svg-cbrew="${hub.esc(d.id)}" ${!chk.ok ? "disabled" : ""}>🍺 Fermentar (${dosesOut} doses)</button>
-            ${!chk.pantryChk.ok ? `<button type="button" class="btn btn-gold btn-sm" data-svg-cbundle="${hub.esc(d.id)}">🛒 Comprar Faltantes (${hub.fmtPo(chk.pantryChk.missingCostPo)})</button>` : ""}`
-        });
-        addEdge(spine, dn, "known", chk.ok ? "active" : "pending", "organic");
-      });
-
-      prevAnchor = spine;
-    }
-
-    // ---- RAMO DIREITO: ADEGA/EMBRIAGUEZ & 40 RECEITAS ZERO-SPOILER (🔒) ----
-    const studyHub = addNode({
-      id: "cerv_study_hub",
-      x: 1275, y: hubY, r: 24, bough: "study",
-      status: unknownList.length ? "pending" : "reached",
-      icon: "📖", badge: `${unknownList.length}`,
-      shortLabel: "Adega & 🔒",
-      title: `Adega & Receitas Zero-Spoiler (${unknownList.length} desconhecida[s])`,
-      subtitle: `Escolhas livres: ${allowance.remainingFreePicks} • ${drinkItems.length} lote(s) na mochila`,
-      desc: "Deguste bebidas prontas no nó da Adega ou desbloqueie as 40 receitas secretas usando Escolhas Livres, Estudo (1h) ou Pergaminho QR do Mestre."
-    });
-    edges.push({
-      fromId: "cerv_root", toId: studyHub.id,
-      d: `M 858 ${H - 18} L 858 ${rootY} C 858 ${rootY - 75}, 1090 ${hubY + 65}, ${studyHub.x} ${studyHub.y}`,
-      bough: "study", state: unknownList.length ? "pending" : "active"
-    });
-
-    const rightEntries = [{ kind: "adega" }].concat(unknownList.map((d) => ({ kind: "unknown", drink: d })));
-    rightEntries.forEach((entry, idx) => {
-      const rx = Math.min(W - 95, 1340 + (idx % 2) * 155);
-      const ry = Math.max(95, hubY - 115 - Math.floor(idx / 2) * 82);
-
-      if (entry.kind === "adega") {
-        const firstDrink = drinkItems[0] || null;
-        const an = addNode({
-          id: "cerv_adega_node",
-          x: rx, y: ry, r: 17, bough: "study",
-          status: intox.level >= 3 ? "pending" : "reached",
-          statusLabel: `${intox.stage.icon} ${intox.stage.name} (${intox.level}/4)`,
-          icon: intox.stage.icon,
-          badge: `${intox.level}/4`,
-          shortLabel: "Adega & Gole",
-          title: `Adega & Embriaguez — ${intox.stage.name} (${intox.level}/4)`,
-          subtitle: `${drinkItems.length} lote(s) de bebidas na mochila${cervApi.isDwarfOrAlcoholResistant(prof) ? " • Vantagem em TR CON!" : ""}`,
-          desc: intox.hangover
-            ? `🤕 Ressaca Ativa (+1 Exaustão temporária). ${intox.stage.effect}`
-            : intox.stage.effect,
-          details: cervApi.INTOXICATION_STAGES.map((st) => `${st.level}. ${st.icon} ${st.name}: ${st.effect}`),
-          actionsHtml: `
-            ${firstDrink ? `<button type="button" class="btn btn-gold btn-sm" data-svg-cdrink="${hub.esc(firstDrink.id)}">🍻 Beber ${hub.esc(hub.trunc(firstDrink.name, 22))}</button>` : `<span class="muted-note">Fermente um lote primeiro.</span>`}
-            ${(intox.level > 0 || intox.hangover) ? `<button type="button" class="btn btn-emerald btn-sm" data-svg-csober="1">💧 Ficar Sóbrio</button>` : ""}`
-        });
-        addEdge(studyHub, an, "study", "active", "organic");
-      } else {
-        const d = entry.drink;
-        const catMeta = cervApi.CATEGORIES[d.category] || { icon: "🍺", label: d.category };
-        const gradeMeta = cervApi.ALCOHOL_GRADES[d.grade] || cervApi.ALCOHOL_GRADES[1];
-        const canFree = allowance.remainingFreePicks > 0 || hub.isGm();
-        const isGmView = hub.isGm();
-
-        const un = addNode({
-          id: `cunk_${d.id}`,
-          x: rx, y: ry, r: 14, bough: "study",
-          status: canFree ? "pending" : "future",
-          statusLabel: "🔒 Receita Zero-Spoiler",
-          icon: "🔒",
-          badge: `CD${d.craftDC}`,
-          shortLabel: hub.trunc(d.name, 14),
-          title: `🔒 ${d.name}`,
-          subtitle: `${catMeta.label} • ${gradeMeta.label} • CD ${d.craftDC} • ${d.craftTimeLabel}`,
-          tags: [
-            { cls: gradeMeta.badgeClass, label: `Grau ${d.gradeRoman}` },
-            { cls: "badge-ink", label: isGmView ? `Ref. ${hub.fmtPo(d.pricePo)}/dose` : "👁️ Zero-Spoiler" }
-          ],
-          desc: isGmView
-            ? `[Visão Mestre] ✨ ${d.effect} — ⚠️ ${d.consequence}`
-            : `👁️ Zero-Spoiler: ${d.surfaceDesc} (Aprenda, estude por 1h ou leia um Pergaminho QR para revelar o efeito e a consequência completos.)`,
-          actionsHtml: `
-            ${canFree ? `<button type="button" class="btn btn-gold btn-sm" data-svg-clearn="${hub.esc(d.id)}">+ Registrar Livre</button>` : ""}
-            <button type="button" class="btn btn-arcane btn-sm" data-svg-cstudy="${hub.esc(d.id)}" ${!access.ok ? "disabled" : ""}>🎲 Estudar (1h • CD ${d.craftDC})</button>
-            <button type="button" class="btn btn-ink btn-sm" data-bench-nav="qr">📷 Ler QR</button>`
-        });
-        addEdge(studyHub, un, "study", canFree ? "pending" : "future", "organic");
-      }
-    });
-
-    const subBarHtml = `
-      <div style="display:flex; gap:0.32rem; flex-wrap:wrap; padding:0.38rem 0.72rem; background:rgba(8,12,22,0.75); border-bottom:1px solid rgba(255,255,255,0.08);">
-        <span style="font-size:0.71rem; color:#94a3b8; align-self:center; font-weight:700;">CATEGORIA:</span>
-        <button type="button" class="st-hud-btn ${svgCatFilter === "all" ? "active" : ""}" data-svg-ccat="all">Todas (${cervApi.LIST.length})</button>
-        ${Object.keys(cervApi.CATEGORIES).map((k) => {
-          const cm = cervApi.CATEGORIES[k];
-          return `<button type="button" class="st-hud-btn ${svgCatFilter === k ? "active" : ""}" data-svg-ccat="${hub.esc(k)}">${cm.icon} ${hub.esc(cm.label.split(",")[0])}</button>`;
-        }).join("")}
-      </div>`;
-
-    svgEngine.mount(stageEl, {
-      treeId: `bancada_cerv_${prof.id || "hero"}_${svgCatFilter}`,
-      width: W, height: H, heightPx: 570,
-      boughs: [
-        { id: "pantry", label: "Despensa (24)",    shortLabel: "Despensa",   icon: "🍇", color: "#22d37a", glow: "#4ade80", dark: "#0a2a1a", text: "#042111", count: totalPantryUnits, labelPos: { x: 350, y: H - 150 }, focusCam: { x: 260, y: -120, scale: 1.42 } },
-        { id: "known",  label: "Bebidas & Lotes",  shortLabel: "Conhecidas", icon: "🍺", color: "#facc15", glow: "#fde047", dark: "#2b2006", text: "#1c1304", count: knownList.length, labelPos: { x: 840, y: H - 172 }, focusCam: { x: -330, y: -120, scale: 1.32 } },
-        { id: "study",  label: "Adega & 🔒 (40)",  shortLabel: "Adega / 🔒", icon: "📖", color: "#a855f7", glow: "#c084fc", dark: "#26103c", text: "#faf5ff", count: unknownList.length, labelPos: { x: 1330, y: H - 150 }, focusCam: { x: -950, y: -120, scale: 1.42 } }
-      ],
-      nodes, edges,
-      subBarHtml,
-      legendExtraHtml: `<span class="st-leg-item"><span class="st-dot" style="background:#334155; border:1px solid #94a3b8;"></span> 🔒 Receita Zero-Spoiler</span>`,
-      extraTopControlsHtml: `
-        <button type="button" class="st-hud-btn ${batchMode === "barrilete" ? "active" : ""}" data-svg-cbatch="1">${batchMode === "barrilete" ? "🛢️ Barrilete (8)" : "🍾 Lote (4)"}</button>
-        <button type="button" class="st-hud-btn ${maturation !== "jovem" ? "active" : ""}" data-svg-cmat="1">⏳ ${maturation === "jovem" ? "Jovem" : (maturation === "maturado" ? "Maturado +7d" : "Reserva +30d")}</button>
-        <button type="button" class="st-hud-btn ${svgShowLocked ? "active" : ""}" data-svg-clock="1">🔒 Bloqueadas</button>
-        ${canBrown ? `<button type="button" class="st-hud-btn ${useBrownWildcard ? "active" : ""}" data-svg-cbrown="1">🌟 Marrom: ${useBrownWildcard ? "ON" : "OFF"}</button>` : ""}`,
-      onBindExtraHud: (shellEl) => {
-        hub.bindShortcuts(shellEl);
-        const bb = shellEl.querySelector("[data-svg-cbatch]");
-        if (bb) bb.onclick = () => { batchMode = batchMode === "lote" ? "barrilete" : "lote"; hub.playSfx("click"); hub.render(prof); };
-        const bm = shellEl.querySelector("[data-svg-cmat]");
-        if (bm) bm.onclick = () => { cycleMaturation(); hub.playSfx("click"); hub.render(prof); };
-        const bl = shellEl.querySelector("[data-svg-clock]");
-        if (bl) bl.onclick = () => { svgShowLocked = !svgShowLocked; hub.playSfx("click"); hub.render(prof); };
-        const bbr = shellEl.querySelector("[data-svg-cbrown]");
-        if (bbr) bbr.onclick = () => { useBrownWildcard = !useBrownWildcard; hub.playSfx("click"); hub.render(prof); };
-        shellEl.querySelectorAll("[data-svg-ccat]").forEach((b) => {
-          b.onclick = () => { svgCatFilter = b.dataset.svgCcat; hub.playSfx("click"); hub.render(prof); };
-        });
-      },
-      bindInspector: (inspEl) => {
-        hub.bindShortcuts(inspEl);
-        inspEl.querySelectorAll("[data-svg-cbrew]").forEach((b) => {
-          b.onclick = () => doBrew(b.dataset.svgCbrew, prof, cervApi, hub);
-        });
-        inspEl.querySelectorAll("[data-svg-cbundle]").forEach((b) => {
-          b.onclick = () => doBuyMissing(b.dataset.svgCbundle, prof, cervApi, hub);
-        });
-        inspEl.querySelectorAll("[data-svg-cbuy]").forEach((b) => {
-          b.onclick = () => doBuyPantry(b.dataset.svgCbuy, parseInt(b.dataset.svgCqty, 10) || 1, prof, cervApi, hub);
-        });
-        inspEl.querySelectorAll("[data-svg-clearn]").forEach((b) => {
-          b.onclick = () => doLearnFree(b.dataset.svgClearn, prof, cervApi, hub);
-        });
-        inspEl.querySelectorAll("[data-svg-cstudy]").forEach((b) => {
-          b.onclick = () => doStudy(b.dataset.svgCstudy, prof, cervApi, hub);
-        });
-        inspEl.querySelectorAll("[data-svg-cdrink]").forEach((b) => {
-          b.onclick = () => doConsumeDose(b.dataset.svgCdrink, prof, cervApi, hub);
-        });
-        const bSob = inspEl.querySelector("[data-svg-csober]");
-        if (bSob) bSob.onclick = () => doResetSobriety(prof, cervApi, hub);
-      }
-    });
-  }
-
-  /* --------------------------------------------------------------------------
-     2. MODO BLOCOS & LISTAS (CERVEJARIA, DESPENSA, ADEGA & 50 BEBIDAS)
+     RENDER PRINCIPAL (MODO BLOCOS & LISTAS)
      -------------------------------------------------------------------------- */
   function renderCervejeiroUI(ctx) {
     const { prof, access, leftEl, rightEl, rightTitleEl, hub } = ctx;
@@ -549,8 +384,10 @@
 
     const drinkItems = getAlcoholInventoryItems(prof);
     if (drinkItems.length && !drinkItems.some((it) => it.id === selectedDrinkItemId)) selectedDrinkItemId = drinkItems[0].id;
+    const selDrinkItem = drinkItems.find((it) => it.id === selectedDrinkItemId) || null;
+    const selDrinkDef = selDrinkItem && selDrinkItem.drinkId ? cervApi.getById(selDrinkItem.drinkId) : null;
+    const selDrinkDC = selDrinkItem ? (Number(selDrinkItem.saveDC) || (selDrinkDef && selDrinkDef.saveDC) || 12) : 12;
 
-    // Filtro da despensa (24 itens: 12 frutas + 12 insumos comuns)
     const pq = hubData.norm(pantrySearch);
     const visiblePantry = cervApi.PANTRY_LIST.filter((ing) =>
       !pq || hubData.norm(`${ing.name} ${ing.desc} ${ing.kind === "fruit" ? "fruta" : "comum"}`).includes(pq)
@@ -582,7 +419,6 @@
             <option value="reserva" ${maturation === "reserva" ? "selected" : ""}>Reserva (+30d • −2 CD • 2× po)</option>
           </select>
         </label>
-        <label class="check-pill" for="cerv-adv-time"><input type="checkbox" id="cerv-adv-time" ${advanceTime ? "checked" : ""}><span>⏳ Relógio</span></label>
         ${canBrown ? `<label class="check-pill" for="cerv-brown"><input type="checkbox" id="cerv-brown" ${useBrownWildcard ? "checked" : ""}><span>🌟 Marrom</span></label>` : ""}
         <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>
       </div>
@@ -590,7 +426,11 @@
       <div class="feature-card" style="border-left-color:${intox.level >= 3 ? "var(--wax)" : (intox.level > 0 ? "var(--gold)" : "var(--emerald)")}; margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
           <strong>🍻 Adega &amp; Escala de Embriaguez</strong>
-          <span class="badge ${intox.stage.badgeClass}">${intox.stage.icon} ${hub.esc(intox.stage.name)} (${intox.level}/4)</span>
+          <div class="inline-controls">
+            <button type="button" id="btn-cerv-intox-dec" class="btn btn-ink btn-sm" ${intox.level <= 0 ? "disabled" : ""} title="Reduzir embriaguez">−</button>
+            <span class="badge ${intox.stage.badgeClass}">${intox.stage.icon} ${hub.esc(intox.stage.name)} (${intox.level}/4)</span>
+            <button type="button" id="btn-cerv-intox-inc" class="btn btn-wax btn-sm" ${intox.level >= 4 ? "disabled" : ""} title="Aumentar embriaguez">+</button>
+          </div>
         </div>
         <div class="muted-note" style="font-size:0.75rem; margin-bottom:0.35rem;">
           ${hub.esc(intox.stage.effect)}
@@ -604,12 +444,14 @@
               return `<option value="${hub.esc(it.id)}" ${it.id === selectedDrinkItemId ? "selected" : ""}>${hub.esc(it.name)} (×${it.qty})${readyTag}</option>`;
             }).join("")}
           </select>
-          <div class="inline-controls wrap">
-            <button type="button" id="btn-cerv-drink" class="btn btn-gold btn-sm">🍻 Beber 1 Dose (TR CON)</button>
-            ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-emerald btn-sm">💧 Ficar Sóbrio</button>` : ""}
+          <div class="inline-controls wrap" style="gap:0.32rem; align-items:center;">
+            <span class="badge badge-steel">TR CON CD ${selDrinkDC}</span>
+            <button type="button" id="btn-cerv-drink-ok" class="btn btn-emerald btn-sm">✅ Passou</button>
+            <button type="button" id="btn-cerv-drink-fail" class="btn btn-wax btn-sm">❌ Falhou</button>
+            ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-ink btn-sm">💧 Sóbrio</button>` : ""}
           </div>` : `
           <div class="inline-controls wrap">
-            <span class="muted-note" style="font-size:0.74rem;">Nenhuma bebida fermentada na mochila ainda.</span>
+            <span class="muted-note" style="font-size:0.74rem;">Nenhuma bebida fermentada acessível na mochila.</span>
             ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-emerald btn-sm">💧 Ficar Sóbrio</button>` : ""}
           </div>`}
       </div>
@@ -626,13 +468,15 @@
               return `<option value="${hub.esc(d.id)}" ${d.id === selectedLearnId ? "selected" : ""}>${cm.icon} ${hub.esc(d.name)} (Grau ${d.gradeRoman} • CD ${d.craftDC})</option>`;
             }).join("")}
           </select>
-          ${selUnknown ? `
-            <div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">
-              👁️ <em>${hub.esc(selUnknown.surfaceDesc)}</em>
-            </div>` : ""}
-          <div class="inline-controls wrap" style="margin-top:0.35rem;">
-            ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-cerv-learn-free" class="btn btn-gold btn-sm">+ Registrar</button>` : ""}
-            <button type="button" id="btn-cerv-study" class="btn btn-arcane btn-sm" ${!access.ok ? "disabled" : ""}>🎲 Estudar (1h)</button>
+          ${selUnknown ? `<div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">👁️ <em>${hub.esc(selUnknown.surfaceDesc)}</em></div>` : ""}
+          <div class="inline-controls wrap" style="margin-top:0.4rem;">
+            ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-cerv-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
+            ${selUnknown ? hub.renderOutcomeButtons({
+              dcText: `Estudo CD ${selUnknown.craftDC}`,
+              successAttr: `id="btn-cerv-study-ok"`,
+              failAttr: `id="btn-cerv-study-fail"`,
+              disabled: !access.ok
+            }) : ""}
           </div>
         </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">✨ Você já domina todas as 50 receitas de Cervejeiro!</div>`}
 
@@ -661,14 +505,18 @@
 
     leftEl.querySelector("#cerv-batch-sel").onchange = (e) => { batchMode = e.target.value; hub.render(prof); };
     leftEl.querySelector("#cerv-mat-sel").onchange = (e) => { maturation = e.target.value; hub.render(prof); };
-    leftEl.querySelector("#cerv-adv-time").onchange = (e) => { advanceTime = e.target.checked; };
     const chkBr = leftEl.querySelector("#cerv-brown");
     if (chkBr) chkBr.onchange = (e) => { useBrownWildcard = e.target.checked; hub.render(prof); };
 
+    leftEl.querySelector("#btn-cerv-intox-dec").onclick = () => { cervApi.setIntoxicationLevel(Math.max(0, intox.level - 1), prof); hub.playSfx("click"); hub.refreshAll(prof); };
+    leftEl.querySelector("#btn-cerv-intox-inc").onclick = () => { cervApi.setIntoxicationLevel(Math.min(4, intox.level + 1), prof); hub.playSfx("jam"); hub.refreshAll(prof); };
+
     const selAd = leftEl.querySelector("#cerv-adega-sel");
-    if (selAd) selAd.onchange = (e) => { selectedDrinkItemId = e.target.value; };
-    const btnDrk = leftEl.querySelector("#btn-cerv-drink");
-    if (btnDrk) btnDrk.onclick = () => doConsumeDose(selectedDrinkItemId, prof, cervApi, hub);
+    if (selAd) selAd.onchange = (e) => { selectedDrinkItemId = e.target.value; hub.render(prof); };
+    const btnDrkOk = leftEl.querySelector("#btn-cerv-drink-ok");
+    if (btnDrkOk) btnDrkOk.onclick = () => handleConsumeDoseOutcome(true, selectedDrinkItemId, prof, cervApi, hub);
+    const btnDrkFail = leftEl.querySelector("#btn-cerv-drink-fail");
+    if (btnDrkFail) btnDrkFail.onclick = () => handleConsumeDoseOutcome(false, selectedDrinkItemId, prof, cervApi, hub);
     const btnSob = leftEl.querySelector("#btn-cerv-sober");
     if (btnSob) btnSob.onclick = () => doResetSobriety(prof, cervApi, hub);
 
@@ -676,15 +524,16 @@
     if (selL) selL.onchange = (e) => { selectedLearnId = e.target.value; hub.render(prof); };
     const btnLf = leftEl.querySelector("#btn-cerv-learn-free");
     if (btnLf) btnLf.onclick = () => doLearnFree(selectedLearnId, prof, cervApi, hub);
-    const btnSt = leftEl.querySelector("#btn-cerv-study");
-    if (btnSt) btnSt.onclick = () => doStudy(selectedLearnId, prof, cervApi, hub);
+    const btnStOk = leftEl.querySelector("#btn-cerv-study-ok");
+    if (btnStOk) btnStOk.onclick = () => handleStudyOutcome("success", selectedLearnId, prof, cervApi, hub);
+    const btnStFail = leftEl.querySelector("#btn-cerv-study-fail");
+    if (btnStFail) btnStFail.onclick = () => handleStudyOutcome("fail", selectedLearnId, prof, cervApi, hub);
 
     hub.bindSearchKeepFocus(leftEl, "#cerv-pantry-filter", (v) => { pantrySearch = v; }, prof);
     leftEl.querySelector("#cerv-pantry-sel").onchange = (e) => { selectedPantryId = e.target.value; hub.render(prof); };
     leftEl.querySelector("#cerv-pantry-qty").onchange = (e) => { pantryBuyQty = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); hub.render(prof); };
     leftEl.querySelector("#btn-cerv-buy-pantry").onclick = () => doBuyPantry(selectedPantryId, pantryBuyQty, prof, cervApi, hub);
 
-    // ---- PAINEL DIREITO: LISTA DE RECEITAS CONHECIDAS ----
     const filteredKnown = cervApi.filterDrinks({
       query: searchQuery,
       category: catFilter,
@@ -712,6 +561,7 @@
             const catMeta = cervApi.CATEGORIES[d.category] || { icon: "🍺", label: d.category };
             const gradeMeta = cervApi.ALCOHOL_GRADES[d.grade] || cervApi.ALCOHOL_GRADES[1];
             const chk = cervApi.canBrewDrink(d.id, prof, { batchMode, useBrownWildcard });
+            const canBrew = access.ok && chk.ok;
             const fruitsTxt = cervApi.formatPantryMapText(d.fruits, mult);
             const commonsTxt = cervApi.formatPantryMapText(d.commons, mult);
             const herbsTxt = cervApi.formatHerbsText(d.herbs, mult);
@@ -721,12 +571,12 @@
             const condBadges = getConditionBadges(d.conditionsRisk);
 
             return `
-              <div class="feature-card" style="border-left-color:${chk.ok ? "var(--emerald)" : "var(--gold)"};">
+              <div class="feature-card" style="border-left-color:${canBrew ? "var(--emerald)" : "var(--gold)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${catMeta.icon} ${hub.esc(d.name)} <small class="muted-note">(CD ${d.craftDC} • ${hub.esc(d.craftTimeLabel)})</small></strong>
+                  <strong>${catMeta.icon} ${hub.esc(d.name)} <small class="muted-note">(${hub.esc(d.craftTimeLabel)})</small></strong>
                   <div class="inline-controls">
+                    <span class="badge badge-steel">🎯 CD ${d.craftDC}</span>
                     ${!chk.pantryChk.ok ? `<button type="button" class="btn btn-gold btn-sm" data-cerv-bundle="${hub.esc(d.id)}" title="Comprar frutas e insumos comuns faltantes">🛒 ${hub.fmtPo(chk.pantryChk.missingCostPo)}</button>` : ""}
-                    <button type="button" class="btn btn-sm ${chk.ok ? "btn-emerald" : "btn-ink"}" data-cerv-brew="${hub.esc(d.id)}" ${!chk.ok ? "disabled" : ""}>🍺 Fermentar (${dosesOut})</button>
                   </div>
                 </div>
                 <div class="tag-list">
@@ -742,6 +592,11 @@
                   <div style="margin-top:0.12rem;"><strong style="color:var(--wax);">⚠️ Consequência:</strong> ${hub.esc(d.consequence)}</div>
                 </div>
                 ${!chk.ok ? `<div class="muted-note" style="font-size:0.73rem; color:var(--wax); margin-top:0.15rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
+                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
+                  <button type="button" class="btn btn-emerald btn-sm" data-cerv-ok="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>✅ Êxito (+${dosesOut})</button>
+                  <button type="button" class="btn btn-gold btn-sm" data-cerv-crit="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural (Safra Prima): +2 doses extras e promove Jovem → Maturado">🌟 20 Nat. (+${dosesOut + 2})</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-cerv-fail="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>❌ Fracasso</button>
+                </div>
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhuma receita de bebida conhecida corresponde aos filtros atuais.</div>`}`;
@@ -750,14 +605,12 @@
     rightEl.querySelector("#cerv-cat-sel").onchange = (e) => { catFilter = e.target.value; hub.render(prof); };
     rightEl.querySelector("#cerv-grade-sel").onchange = (e) => { gradeFilter = e.target.value; hub.render(prof); };
     rightEl.querySelector("#cerv-only-brew").onchange = (e) => { onlyBrewable = e.target.checked; hub.render(prof); };
-    rightEl.querySelectorAll("[data-cerv-brew]").forEach((btn) => {
-      btn.onclick = () => doBrew(btn.dataset.cervBrew, prof, cervApi, hub);
-    });
-    rightEl.querySelectorAll("[data-cerv-bundle]").forEach((btn) => {
-      btn.onclick = () => doBuyMissing(btn.dataset.cervBundle, prof, cervApi, hub);
-    });
+
+    rightEl.querySelectorAll("[data-cerv-ok]").forEach((btn) => { btn.onclick = () => handleBrewOutcome("success", btn.dataset.cervOk, prof, hubData, cervApi, hub); });
+    rightEl.querySelectorAll("[data-cerv-crit]").forEach((btn) => { btn.onclick = () => handleBrewOutcome("crit", btn.dataset.cervCrit, prof, hubData, cervApi, hub); });
+    rightEl.querySelectorAll("[data-cerv-fail]").forEach((btn) => { btn.onclick = () => handleBrewOutcome("fail", btn.dataset.cervFail, prof, hubData, cervApi, hub); });
+    rightEl.querySelectorAll("[data-cerv-bundle]").forEach((btn) => { btn.onclick = () => doBuyMissing(btn.dataset.cervBundle, prof, cervApi, hub); });
   }
 
   hubUi.registerRenderer("cervejeiro", renderCervejeiroUI);
-  hubUi.registerSvgRenderer("cervejeiro", renderCervejeiroSVG);
 })(window);

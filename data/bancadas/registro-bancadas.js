@@ -1,21 +1,18 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.2 — ONDA 6, ENTREGA 68: REGISTRADOR DAS 6 BANCADAS
+   LIVRO DA ALMA v7.2 — LOTE 3C, ENTREGA 3.12: REGISTRADOR DAS 9 BANCADAS
    Arquivo: data/bancadas/registro-bancadas.js
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
+     - js/core/encumbrance-engine.js (LIVRO_ALMA_ENCUMBRANCE)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
      - data/codex/regras-maestrias.js (GRIMORIO_RNG)
-   Responsabilidades (Fix B7.4):
-     - Hub modular que registra as 6 bancadas separadas (`forja`, `herbalismo`,
-       `venenos`, `bombas`, `cozinha`, `artifice`) sob `LIVRO_ALMA_BANCADAS`
-     - Ponte transparente `LIVRO_ALMA_SISTEMAS` mantendo retrocompatibilidade
-       com todas as chaves e métodos usados por Ficha, Jornada e Códex
-     - Validação estrita da Trava Dupla (proficiência + posse física da
-       ferramenta no Inventário), compatível com `toolProfs` e `proficientTools`
-     - Controle absoluto do Ramo Marrom Coringa (exclusivo Curandeiro Nv. 10+)
-     - Motor unificado de Receitas Conhecidas, estoque de Ramos e CSPRNG
+   Mudanças v7.2 (Lote 3C):
+     - Bancada de Bombas & Munição de Fogo passa a exigir EXCLUSIVAMENTE
+       proficiência e posse física acessível de "Suplementos de Detonação"
+       (`suplementos_detonacao`), sem bypass por Alquimista ou Funileiro
+     - Posse física de ferramentas respeita a trava de Mochila Largada
    ============================================================================ */
 
 (function (global) {
@@ -61,6 +58,7 @@
 
   function getStore()   { return global.LIVRO_ALMA_STORE || null; }
   function getPrereq()  { return global.LIVRO_ALMA_PREREQ || null; }
+  function getEncumb()  { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
   function getOrigins() { return global.LIVRO_ALMA_ORIGENS || null; }
 
   function isGmUnlocked() {
@@ -76,6 +74,16 @@
 
   function getMod(score) {
     return Math.floor(((Number(score) || 10) - 10) / 2);
+  }
+
+  function isItemAccessible(profile, item) {
+    const p = getProfile(profile);
+    if (!p || !item) return false;
+    const enc = getEncumb();
+    if (enc && typeof enc.isItemAccessible === "function") return enc.isItemAccessible(item, p);
+    const st = getStore();
+    if (st && typeof st.isItemInDroppedContainer === "function") return !st.isItemInDroppedContainer(item, p);
+    return true;
   }
 
   function getClassLevel(profile, classId) {
@@ -131,7 +139,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     1. TRAVA DUPLA: PROFICIÊNCIA + POSSE FÍSICA DA FERRAMENTA (v4.2)
+     1. TRAVA DUPLA: PROFICIÊNCIA + POSSE FÍSICA ACESSÍVEL DA FERRAMENTA
      -------------------------------------------------------------------------- */
   function collectToolProfTokens(profile) {
     const p = getProfile(profile);
@@ -154,10 +162,13 @@
       return true;
     }
 
-    // Checa também nome legível cadastrado em LIVRO_ALMA_ORIGENS
     const orig = getOrigins();
     const def = orig && typeof orig.getToolById === "function" ? orig.getToolById(toolId) : null;
     if (def && tokens.some((tk) => tk.includes(norm(def.name)))) return true;
+
+    if (target === "suplementos_detonacao") {
+      return tokens.some((tk) => tk.includes("detonac"));
+    }
 
     // Proficiências automáticas por classe / subclasse / talento
     if (target === "kit_herbalismo") {
@@ -172,7 +183,6 @@
       if (hasFeatId(p, "envenenador") || hasFeatId(p, "poisoner")) return true;
     }
     if (target === "suprimentos_alquimista") {
-      if (hasFeatId(p, "mestre_em_bombas")) return true;
       if (getClassLevel(p, "artifice") >= 3 && norm(getClassSubclass(p, "artifice")).includes("alquim")) return true;
     }
     if (target === "utensilios_cozinheiro") {
@@ -186,20 +196,23 @@
     return false;
   }
 
-  function hasPhysicalToolInInventory(profile, toolId) {
+  function hasPhysicalToolInInventory(profile, toolId, opts) {
     const p = getProfile(profile);
     if (!p || !p.inventory || !Array.isArray(p.inventory.items)) return false;
     const target = norm(toolId);
+    const ignoreDropped = Boolean(opts && opts.ignoreDropped);
     const orig = getOrigins();
     const def = orig && typeof orig.getToolById === "function" ? orig.getToolById(toolId) : null;
     const defName = def ? norm(def.name) : "";
 
     return p.inventory.items.some((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return false;
+      if (!ignoreDropped && !isItemAccessible(p, it)) return false;
       if (it.toolId && norm(it.toolId) === target) return true;
       if (it.instrumentId && norm(it.instrumentId) === target) return true;
       const n = norm(it.name);
       if (defName && n.includes(defName)) return true;
+      if (target === "suplementos_detonacao" && n.includes("detonac")) return true;
       if (target === "kit_herbalismo" && n.includes("herbal")) return true;
       if (target === "kit_venenos" && (n.includes("veneno") || n.includes("envenen"))) return true;
       if (target === "suprimentos_alquimista" && n.includes("alquim")) return true;
@@ -224,23 +237,50 @@
     return getClassLevel(profile, "curandeiro") >= 10;
   }
 
+  function checkBombBenchExclusiveAccess(p, opts) {
+    if (!p) return { ok: false, hasProf: false, hasPhys: false, reasons: ["Nenhum perfil ativo."] };
+    const hasProf = hasToolProficiency(p, "suplementos_detonacao");
+    const needInv = opts.checkInventory !== false;
+    const hasPhys = needInv ? hasPhysicalToolInInventory(p, "suplementos_detonacao") : true;
+    const inDropped = needInv && !hasPhys && hasPhysicalToolInInventory(p, "suplementos_detonacao", { ignoreDropped: true });
+
+    const reasons = [];
+    if (!hasProf) {
+      reasons.push("Exige proficiência em Suplementos de Detonação.");
+    }
+    if (needInv && !hasPhys) {
+      reasons.push(inDropped
+        ? "Seus Suplementos de Detonação estão dentro de uma mochila largada no chão. Recolha a mochila para operar a bancada."
+        : "Exige possuir Suplementos de Detonação fisicamente no Inventário.");
+    }
+
+    return { ok: reasons.length === 0, hasProf, hasPhys, blockedByDroppedPack: inDropped, reasons };
+  }
+
   function checkBenchAccess(benchKey, profile, options) {
     const opts = options || {};
     const p = getProfile(profile);
-    const bench = BENCHES[benchKey];
+    const key = norm(benchKey);
+    const bench = BENCHES[key];
     const prereq = getPrereq();
 
     if (isGmUnlocked() && opts.respectGm !== false) {
       return { ok: true, hasProf: true, hasPhys: true, bypassedByGm: true, reasons: [] };
     }
-    if (p && prereq && typeof prereq.hasGmOverride === "function" && prereq.hasGmOverride(p, `bancada:${benchKey}`)) {
+    if (p && prereq && typeof prereq.hasGmOverride === "function" && prereq.hasGmOverride(p, `bancada:${key}`)) {
       return { ok: true, hasProf: true, hasPhys: true, bypassedByGm: true, reasons: [] };
     }
+
+    // Regra exclusiva v7.2: Bancada de Bombas exige unicamente Suplementos de Detonação
+    if (key === "bombas") {
+      return checkBombBenchExclusiveAccess(p, opts);
+    }
+
     if (bench && typeof bench.checkAccess === "function") {
       return bench.checkAccess(p, opts);
     }
     if (prereq && typeof prereq.checkWorkbenchAccess === "function") {
-      const r = prereq.checkWorkbenchAccess(benchKey, p);
+      const r = prereq.checkWorkbenchAccess(key, p);
       return {
         ok: Boolean(r.ok),
         hasProf: Boolean(r.hasProf),
@@ -265,6 +305,10 @@
       requiredToolIds: Array.isArray(moduleDef.requiredToolIds) ? moduleDef.requiredToolIds : []
     }, moduleDef, { id });
 
+    if (id === "bombas") {
+      entry.requiredToolIds = ["suplementos_detonacao"];
+    }
+
     BENCHES[id] = entry;
     if (!BENCHES_ORDER.includes(id)) BENCHES_ORDER.push(id);
     BENCHES_ORDER.sort((a, b) => (BENCHES[a].order || 9) - (BENCHES[b].order || 9));
@@ -288,7 +332,7 @@
   function ensureKnownRecipesContainer(profile) {
     const p = getProfile(profile);
     if (!p || !p.character) return null;
-       if (!p.character.knownRecipes || typeof p.character.knownRecipes !== "object") {
+    if (!p.character.knownRecipes || typeof p.character.knownRecipes !== "object") {
       p.character.knownRecipes = { herbalismo: [], pocoes: [], venenos: [], bombas: [], cozinha: [], cervejeiro: [], artifice: [] };
     }
     Object.keys(RECIPE_DOMAINS).forEach((k) => {

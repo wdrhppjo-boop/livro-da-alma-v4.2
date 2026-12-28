@@ -1,13 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 2, ENTREGA 2.8: TALENTOS DE ORIGEM (44)
+   LIVRO DA ALMA v7.2 — LOTE 3C, ENTREGA 3.14a: TALENTOS DE ORIGEM (50)
    Arquivo: data/talentos/origem.js
    Dependência: data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
-   Conteúdo:
+   Conteúdo (Total: 50 Talentos de Origem — Nível 1, sem bônus de atributo):
      - 10 Talentos de Origem Oficiais (PHB 2024)
-     - 4 Talentos de Origem do Guia da Campanha (sem Iniciado em Runomancia)
-     - 22 Talentos de Origem vinculados às Novas Origens (Entrega 2.7)
-     - 8 Talentos de Origem Universais Extras (5.5e — Livro da Alma v4.3)
-   Total: 44 Talentos de Origem (Nível 1, sem bônus de atributo, balanceados).
+     - 4 Talentos de Origem do Guia da Campanha
+     - 15 Talentos de Origem Clássicos de Fantasia
+     - 7 Talentos Integrados às Bancadas & Mecânicas do Livro da Alma
+     - 8 Talentos de Origem Universais Extras
+     - 6 Novos Talentos de Origem v7.2 (incluindo 2 com Proficiência em Armas
+       de Fogo: Atirador de Pólvora e Pistoleiro de Fronteira)
    ============================================================================ */
 
 (function (global) {
@@ -18,7 +20,7 @@
     return;
   }
 
-  global.LIVRO_ALMA_TALENTOS.registerFeatPack("Talentos de Origem (44)", [
+  global.LIVRO_ALMA_TALENTOS.registerFeatPack("Talentos de Origem (50)", [
     /* ========================================================================
        BLOCO 1: 10 TALENTOS DE ORIGEM OFICIAIS (PHB 2024)
        ======================================================================== */
@@ -124,14 +126,14 @@
     },
 
     /* ========================================================================
-       BLOCO 2: 4 TALENTOS DE ORIGEM DO GUIA DA CAMPANHA (SEM RUNOMANCIA)
+       BLOCO 2: 4 TALENTOS DE ORIGEM DO GUIA DA CAMPANHA
        ======================================================================== */
     {
       id: "ataque_giratorio", name: "Ataque Giratório", enName: "Whirlwind Attack", category: "origem", source: "Guia da Campanha",
       prereqText: "Nenhum", prereq: { ruleId: "feat_ataque_giratorio" }, asiChoices: null, repeatable: false,
       summary: "Executa um golpe circular atingindo criaturas adjacentes ao seu redor.",
       benefits: [
-        "Com uma Ação (ou 1×/Descanso Curto conforme regra da mesa), realiza um golpe giratório com arma CaC contra criaturas hostis a até 1,5 m de você.",
+        "Com uma Ação (1×/Descanso Curto conforme regra da mesa), realiza um golpe giratório com arma CaC contra criaturas hostis a até 1,5 m de você.",
         "Combina com armas Cortantes e de Alcance para controle de cercos desde o nível 1."
       ],
       mechanical: { resourcePool: { id: "feat_ataque_giratorio", name: "Ataque Giratório", max: 1, rest: "short" } }
@@ -167,10 +169,10 @@
     },
 
     /* ========================================================================
-       BLOCO 3: 15 TALENTOS DAS NOVAS ORIGENS CLÁSSICAS DE FANTASIA (v4.3)
+       BLOCO 3: 15 TALENTOS DAS ORIGENS CLÁSSICAS DE FANTASIA
        ======================================================================== */
     {
-      id: "coracao_inabalavel", name: "Coração Inabalável", enName: "Steadfast Heart", category: "origem", source: "Livro da Alma v4.3",
+      id: "coracao_inabalavel", name: "Coração Inabalável", enName: "Steadfast Heart", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_coracao_inabalavel" }, asiChoices: null, repeatable: false,
       summary: "Vantagem em TR contra Amedrontado e Reação de bravura que concede PV Temporários a um aliado.",
       benefits: [
@@ -180,7 +182,7 @@
       mechanical: { resourcePool: { id: "feat_coracao_inabalavel", name: "Grito de Honra", max: 1, rest: "short" } }
     },
     {
-      id: "rastreador_implacavel", name: "Rastreador Implacável", enName: "Relentless Tracker", category: "origem", source: "Livro da Alma v4.3",
+      id: "rastreador_implacavel", name: "Rastreador Implacável", enName: "Relentless Tracker", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_rastreador_implacavel" }, asiChoices: null, repeatable: false,
       summary: "Marca um alvo visível como Presa: Vantagem para rastreá-lo e +1d4 de dano no 1º acerto do combate.",
       benefits: [
@@ -190,7 +192,7 @@
       mechanical: { resourcePool: { id: "feat_rastreador_implacavel", name: "Marca de Contrato", max: 1, rest: "short" } }
     },
     {
-      id: "sombra_urbana", name: "Sombra Urbana", enName: "Urban Shadow", category: "origem", source: "Livro da Alma v4.3",
+      id: "sombra_urbana", name: "Sombra Urbana", enName: "Urban Shadow", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_sombra_urbana" }, asiChoices: null, repeatable: false,
       summary: "Mistura-se a multidões e becos, lê lábios a 18 m e troca de disfarce em metade do tempo.",
       benefits: [
@@ -199,7 +201,7 @@
       ]
     },
     {
-      id: "sangue_de_arena", name: "Sangue de Arena", enName: "Arena Blood", category: "origem", source: "Livro da Alma v4.3",
+      id: "sangue_de_arena", name: "Sangue de Arena", enName: "Arena Blood", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_sangue_de_arena" }, asiChoices: null, repeatable: false,
       summary: "Ganha PV Temporários ao conseguir Crítico ou derrubar um inimigo e faz provocação teatral.",
       benefits: [
@@ -209,7 +211,7 @@
       mechanical: { resourcePool: { id: "feat_sangue_de_arena", name: "Fôlego da Torcida", max: "BP", rest: "long" } }
     },
     {
-      id: "lobo_do_mar", name: "Lobo do Mar", enName: "Sea Dog", category: "origem", source: "Livro da Alma v4.3",
+      id: "lobo_do_mar", name: "Lobo do Mar", enName: "Sea Dog", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_lobo_do_mar" }, asiChoices: null, repeatable: false,
       summary: "Equilíbrio impecável em terreno instável, deslocamento de natação/escalada em cordames e golpe sujo.",
       benefits: [
@@ -219,7 +221,7 @@
       mechanical: { resourcePool: { id: "feat_lobo_do_mar", name: "Truque de Corsário", max: 1, rest: "short" } }
     },
     {
-      id: "esperanca_do_povo", name: "Esperança do Povo", enName: "People's Hope", category: "origem", source: "Livro da Alma v4.3",
+      id: "esperanca_do_povo", name: "Esperança do Povo", enName: "People's Hope", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_esperanca_do_povo" }, asiChoices: null, repeatable: false,
       summary: "Ação Ajudar alcança até 9 m e concede +1d4 no teste do aliado; acolhimento fácil em vilarejos.",
       benefits: [
@@ -229,7 +231,7 @@
       mechanical: { resourcePool: { id: "feat_esperanca_do_povo", name: "Apoio +1d4", max: 1, rest: "short" } }
     },
     {
-      id: "filho_das_estradas", name: "Filho das Estradas", enName: "Child of the Wilds", category: "origem", source: "Livro da Alma v4.3",
+      id: "filho_das_estradas", name: "Filho das Estradas", enName: "Child of the Wilds", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_filho_das_estradas" }, asiChoices: null, repeatable: false,
       summary: "Marcha incansável, ignora o 1º Terreno Difícil natural por turno e forrageia o dobro de comida/água.",
       benefits: [
@@ -238,7 +240,7 @@
       ]
     },
     {
-      id: "olho_clinico", name: "Olho Clínico", enName: "Sharp Eye", category: "origem", source: "Livro da Alma v4.3",
+      id: "olho_clinico", name: "Olho Clínico", enName: "Sharp Eye", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_olho_clinico" }, asiChoices: null, repeatable: false,
       summary: "+2 em Investigação e Intuição Passivas e analisa 1 inimigo em combate como Ação Bônus.",
       benefits: [
@@ -248,7 +250,7 @@
       mechanical: { resourcePool: { id: "feat_olho_clinico", name: "Estudar Alvo", max: "BP", rest: "long" } }
     },
     {
-      id: "estudioso_de_feras", name: "Estudioso de Feras", enName: "Monster Scholar", category: "origem", source: "Livro da Alma v4.3",
+      id: "estudioso_de_feras", name: "Estudioso de Feras", enName: "Monster Scholar", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_estudioso_de_feras" }, asiChoices: null, repeatable: false,
       summary: "Vantagem para recordar fraquezas de monstros e +1d4 no primeiro ataque contra criaturas analisadas.",
       benefits: [
@@ -258,7 +260,7 @@
       mechanical: { resourcePool: { id: "feat_estudioso_de_feras", name: "Golpe Estudado", max: 1, rest: "short" } }
     },
     {
-      id: "maos_ligeiras", name: "Mãos Ligeiras", enName: "Quick Hands", category: "origem", source: "Livro da Alma v4.3",
+      id: "maos_ligeiras", name: "Mãos Ligeiras", enName: "Quick Hands", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_maos_ligeiras" }, asiChoices: null, repeatable: false,
       summary: "Interage com 2 objetos por turno, oculta itens pequenos com Vantagem e usa itens mundanos com Ação Bônus.",
       benefits: [
@@ -268,7 +270,7 @@
       mechanical: { resourcePool: { id: "feat_maos_ligeiras", name: "Uso Rápido", max: "BP", rest: "long" } }
     },
     {
-      id: "desbravador_de_ruinas", name: "Desbravador de Ruínas", enName: "Ruin Delver", category: "origem", source: "Livro da Alma v4.3",
+      id: "desbravador_de_ruinas", name: "Desbravador de Ruínas", enName: "Ruin Delver", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_desbravador_de_ruinas" }, asiChoices: null, repeatable: false,
       summary: "Vantagem para detectar portas secretas e armadilhas, e Resistência contra dano de armadilhas 1×/Curto.",
       benefits: [
@@ -278,7 +280,7 @@
       mechanical: { resourcePool: { id: "feat_desbravador_de_ruinas", name: "Reflexo de Explorador", max: 1, rest: "short" } }
     },
     {
-      id: "cicatrizes_de_guerra", name: "Cicatrizes de Guerra", enName: "Battle Scars", category: "origem", source: "Livro da Alma v4.3",
+      id: "cicatrizes_de_guerra", name: "Cicatrizes de Guerra", enName: "Battle Scars", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_cicatrizes_de_guerra" }, asiChoices: null, repeatable: false,
       summary: "Cura extra ao gastar Dados de Vida no Descanso Curto e aguenta 1 golpe letal ficando com 1 PV (1×/Longo).",
       benefits: [
@@ -288,7 +290,7 @@
       mechanical: { resourcePool: { id: "feat_cicatrizes_de_guerra", name: "Recusa em Cair", max: 1, rest: "long" } }
     },
     {
-      id: "cirurgiao_de_batalha", name: "Cirurgião de Batalha", enName: "Battlefield Surgeon", category: "origem", source: "Livro da Alma v4.3",
+      id: "cirurgiao_de_batalha", name: "Cirurgião de Batalha", enName: "Battlefield Surgeon", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_cirurgiao_de_batalha" }, asiChoices: null, repeatable: false,
       summary: "Estanca Hemorragia e estabiliza aliados como Ação Bônus, concedendo +BP PV ao estabilizar.",
       benefits: [
@@ -298,7 +300,7 @@
       mechanical: { resourcePool: { id: "feat_cirurgiao_de_batalha", name: "Sutura Firme", max: "BP", rest: "long" } }
     },
     {
-      id: "lingua_de_prata", name: "Língua de Prata", enName: "Silver Tongue", category: "origem", source: "Livro da Alma v4.3",
+      id: "lingua_de_prata", name: "Língua de Prata", enName: "Silver Tongue", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_lingua_de_prata" }, asiChoices: null, repeatable: false,
       summary: "Aprende 2 idiomas adicionais e pode rerrolar 1 teste de Carisma falho por Descanso Curto.",
       benefits: [
@@ -308,7 +310,7 @@
       mechanical: { resourcePool: { id: "feat_lingua_de_prata", name: "Contornar Gafe", max: 1, rest: "short" } }
     },
     {
-      id: "instinto_de_sobrevivencia", name: "Instinto de Sobrevivência", enName: "Survival Instinct", category: "origem", source: "Livro da Alma v4.3",
+      id: "instinto_de_sobrevivencia", name: "Instinto de Sobrevivência", enName: "Survival Instinct", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_instinto_de_sobrevivencia" }, asiChoices: null, repeatable: false,
       summary: "Reação para recuar 3 m sem AdO quando um inimigo se aproxima e Vantagem em TR contra doenças/fome.",
       benefits: [
@@ -322,16 +324,16 @@
        BLOCO 4: 7 TALENTOS INTEGRADOS ÀS BANCADAS & MECÂNICAS DO LIVRO DA ALMA
        ======================================================================== */
     {
-      id: "olho_de_forja", name: "Olho de Forja", enName: "Forge Eye", category: "origem", source: "Livro da Alma v4.3",
+      id: "olho_de_forja", name: "Olho de Forja", enName: "Forge Eye", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_olho_de_forja" }, asiChoices: null, repeatable: false,
       summary: "+2 em testes na Forja do Jogador (Tiers D–C), identifica materiais pelo toque e estende Óleo de Linhaça.",
       benefits: [
         "Têmpera Precisa: você soma +2 em testes de forja na Bancada do Jogador e consegue identificar instantaneamente o material base e o nível de desgaste de qualquer equipamento mundano que inspecionar por 1 minuto.",
-        "Manutenção Impecável: ao aplicar Óleo de Linhaça Fervido em um equipamento, a proteção dura 14 dias (em vez de 7)."
+        "Manutenção Impecável: ao aplicar Óleo de Linhaça Fervido em um equipamento, a proteção dura o dobro do tempo."
       ]
     },
     {
-      id: "colhedor_de_ramos", name: "Colhedor de Ramos", enName: "Branch Gatherer", category: "origem", source: "Livro da Alma v4.3",
+      id: "colhedor_de_ramos", name: "Colhedor de Ramos", enName: "Branch Gatherer", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_colhedor_de_ramos" }, asiChoices: null, repeatable: false,
       summary: "Encontra +1 Ramo extra ao forragear e aprende 2 receitas comuns de Herbalismo desde o Nível 1.",
       benefits: [
@@ -340,7 +342,7 @@
       ]
     },
     {
-      id: "manuseio_de_polvora", name: "Manuseio de Pólvora", enName: "Powder Handling", category: "origem", source: "Livro da Alma v4.3",
+      id: "manuseio_de_polvora", name: "Manuseio de Pólvora", enName: "Powder Handling", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_manuseio_de_polvora" }, asiChoices: null, repeatable: false,
       summary: "+1 na CD de bombas artesanais, ignora 1ª falha de ignição em ambiente úmido e arremessa bombas +3 m.",
       benefits: [
@@ -350,7 +352,7 @@
       mechanical: { resourcePool: { id: "feat_manuseio_de_polvora", name: "Pavio Seguro", max: 1, rest: "long" } }
     },
     {
-      id: "aprendiz_toxicologo", name: "Aprendiz Toxicólogo", enName: "Apprentice Toxicologist", category: "origem", source: "Livro da Alma v4.3",
+      id: "aprendiz_toxicologo", name: "Aprendiz Toxicólogo", enName: "Apprentice Toxicologist", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_aprendiz_toxicologo" }, asiChoices: null, repeatable: false,
       summary: "Vantagem na extração de venenos de monstros abatidos, aplica veneno sem risco de se cortar e reconhece toxinas.",
       benefits: [
@@ -360,7 +362,7 @@
       mechanical: { resourcePool: { id: "feat_aprendiz_toxicologo", name: "Extração Limpa", max: 1, rest: "long" } }
     },
     {
-      id: "sensibilidade_a_reliquias", name: "Sensibilidade a Relíquias", enName: "Relic Sensitivity", category: "origem", source: "Livro da Alma v4.3",
+      id: "sensibilidade_a_reliquias", name: "Sensibilidade a Relíquias", enName: "Relic Sensitivity", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_sensibilidade_a_reliquias" }, asiChoices: null, repeatable: false,
       summary: "Sintoniza itens em 10 minutos, percebe ecos mágicos a 9 m e avalia itens/orbes com precisão.",
       benefits: [
@@ -370,7 +372,7 @@
       mechanical: { resourcePool: { id: "feat_sensibilidade_a_reliquias", name: "Eco de Essência", max: 1, rest: "short" } }
     },
     {
-      id: "melodia_da_estrada", name: "Melodia da Estrada", enName: "Roadside Ballad", category: "origem", source: "Livro da Alma v4.3",
+      id: "melodia_da_estrada", name: "Melodia da Estrada", enName: "Roadside Ballad", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_melodia_da_estrada" }, asiChoices: null, repeatable: false,
       summary: "Alivia o cansaço do grupo na estrada (+1d4 na recuperação do Descanso Curto) e garante hospedagem em tavernas.",
       benefits: [
@@ -379,7 +381,7 @@
       ]
     },
     {
-      id: "mecanico_de_campo", name: "Mecânico de Campo", enName: "Field Mechanic", category: "origem", source: "Livro da Alma v4.3",
+      id: "mecanico_de_campo", name: "Mecânico de Campo", enName: "Field Mechanic", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_mecanico_de_campo" }, asiChoices: null, repeatable: false,
       summary: "Remendo emergencial remove 1 ponto de desgaste temporariamente e destrava armas emperradas como Ação Bônus.",
       benefits: [
@@ -390,10 +392,10 @@
     },
 
     /* ========================================================================
-       BLOCO 5: 8 TALENTOS DE ORIGEM UNIVERSAIS EXTRAS (TOTAL: 44)
+       BLOCO 5: 8 TALENTOS DE ORIGEM UNIVERSAIS EXTRAS
        ======================================================================== */
     {
-      id: "memoria_eidetica", name: "Memória Eidética", enName: "Eidetic Memory", category: "origem", source: "Livro da Alma v4.3",
+      id: "memoria_eidetica", name: "Memória Eidética", enName: "Eidetic Memory", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_memoria_eidetica" }, asiChoices: null, repeatable: false,
       summary: "Memoriza mapas, rostos e textos vistos por 1 minuto e soma +1d4 em 1 teste de INT por Descanso Curto.",
       benefits: [
@@ -403,7 +405,7 @@
       mechanical: { resourcePool: { id: "feat_memoria_eidetica", name: "Estalo de Genialidade", max: 1, rest: "short" } }
     },
     {
-      id: "passos_silenciosos", name: "Passos Silenciosos", enName: "Silent Steps", category: "origem", source: "Livro da Alma v4.3",
+      id: "passos_silenciosos", name: "Passos Silenciosos", enName: "Silent Steps", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_passos_silenciosos" }, asiChoices: null, repeatable: false,
       summary: "Move-se furtivamente sem reduzir ritmo de viagem, reduz dano de queda em 1d6 e salta mais longe.",
       benefits: [
@@ -412,7 +414,7 @@
       ]
     },
     {
-      id: "alma_resiliente", name: "Alma Resiliente", enName: "Resilient Soul", category: "origem", source: "Livro da Alma v4.3",
+      id: "alma_resiliente", name: "Alma Resiliente", enName: "Resilient Soul", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_alma_resiliente" }, asiChoices: null, repeatable: false,
       summary: "Vantagem em TR contra Exaustão por marcha/clima e ignora penalidades do 1º nível de Exaustão 1×/Longo.",
       benefits: [
@@ -422,7 +424,7 @@
       mechanical: { resourcePool: { id: "feat_alma_resiliente", name: "Segundo Vento da Alma", max: 1, rest: "long" } }
     },
     {
-      id: "escudeiro_disciplinado", name: "Escudeiro Disciplinado", enName: "Disciplined Squire", category: "origem", source: "Livro da Alma v4.3",
+      id: "escudeiro_disciplinado", name: "Escudeiro Disciplinado", enName: "Disciplined Squire", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_escudeiro_disciplinado" }, asiChoices: null, repeatable: false,
       summary: "Veste/retira armaduras em metade do tempo e concede +2 CA a um aliado adjacente como Reação (1×/Curto).",
       benefits: [
@@ -432,9 +434,9 @@
       mechanical: { resourcePool: { id: "feat_escudeiro_disciplinado", name: "Cobertura de Escudeiro", max: 1, rest: "short" } }
     },
     {
-      id: "instinto_arcano", name: "Instinto Arcano", enName: "Arcane Instinct", category: "origem", source: "Livro da Alma v4.3",
+      id: "instinto_arcano", name: "Instinto Arcano", enName: "Arcane Instinct", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_instinto_arcano" }, asiChoices: null, repeatable: false,
-      summary: "Identifica poções por 1 gota, reconhece escolas de magia sendo conjuradas e tem +1 em TR contra magias 1×/Curto.",
+      summary: "Identifica poções por 1 gota, reconhece escolas de magia sendo conjuradas e soma +1d4 em 1 TR mágico/Curto.",
       benefits: [
         "Paladar Alquímico: provar 1 gota de uma poção ou óleo revela seus efeitos básicos sem consumi-la; além disso, você tem Vantagem em Arcanismo para identificar uma magia que esteja sendo conjurada à vista.",
         "Centelha Protetora (1×/Descanso Curto): como Reação ao fazer um TR contra uma magia, soma +1d4 ao resultado."
@@ -442,16 +444,16 @@
       mechanical: { resourcePool: { id: "feat_instinto_arcano", name: "Centelha Protetora", max: 1, rest: "short" } }
     },
     {
-      id: "olhos_de_aguia", name: "Olhos de Águia", enName: "Eagle Eyes", category: "origem", source: "Livro da Alma v4.3",
+      id: "olhos_de_aguia", name: "Olhos de Águia", enName: "Eagle Eyes", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_olhos_de_aguia" }, asiChoices: null, repeatable: false,
-      summary: "Enxerga detalhes nítidos a 1,5 km, anula Desvantagem de Percepção na Penumbra e aumenta alcance de alerta.",
+      summary: "Enxerga detalhes nítidos a 1,5 km, anula Desvantagem de Percepção na Penumbra e aumenta Percepção Passiva.",
       benefits: [
         "Visão de Longo Alcance: enxerga detalhes a até 1,5 km como se estivessem a 30 metros, e Penumbra não impõe Desvantagem em seus testes de Sabedoria (Percepção) baseados em visão.",
         "Sentinela Natural: sua Percepção Passiva aumenta em +2."
       ]
     },
     {
-      id: "negociador_nato", name: "Negociador Nato", enName: "Born Negotiator", category: "origem", source: "Livro da Alma v4.3",
+      id: "negociador_nato", name: "Negociador Nato", enName: "Born Negotiator", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_negociador_nato" }, asiChoices: null, repeatable: false,
       summary: "Avalia valor exato de gemas/obras de arte, negocia 10% de desconto em itens mundanos e percebe blefes comerciais.",
       benefits: [
@@ -461,13 +463,94 @@
       mechanical: { nonMagicDiscountPct: 10 }
     },
     {
-      id: "guardiao_do_acampamento", name: "Guardião do Acampamento", enName: "Camp Warden", category: "origem", source: "Livro da Alma v4.3",
+      id: "guardiao_do_acampamento", name: "Guardião do Acampamento", enName: "Camp Warden", category: "origem", source: "Livro da Alma",
       prereqText: "Nenhum", prereq: { ruleId: "feat_guardiao_do_acampamento" }, asiChoices: null, repeatable: false,
       summary: "Monta perímetro de alerta em 10 min, acorda instantaneamente ao menor ruído e impede surpresa no acampamento.",
       benefits: [
         "Perímetro de Vigília: gastando 10 minutos ao montar acampamento (com barbante, gravetos ou sinos), cria um perímetro de 9 m que alerta automaticamente se qualquer criatura Pequena+ entrar sem passar em Furtividade contra CD 10 + seu bônus de Sobrevivência.",
         "Sono Leve: você não sofre penalidade por dormir de armadura leve/média e acorda instantaneamente sem ficar Surpreso se o alarme disparar."
       ]
+    },
+
+    /* ========================================================================
+       BLOCO 6: 6 NOVOS TALENTOS DE ORIGEM v7.2 (TOTAL: 50)
+       ======================================================================== */
+    {
+      id: "atirador_de_polvora", name: "Atirador de Pólvora", enName: "Blackpowder Marksman", category: "origem", source: "Livro da Alma v7.2",
+      prereqText: "Nenhum", prereq: { ruleId: "feat_atirador_de_polvora" }, asiChoices: null, repeatable: false,
+      summary: "Concede Proficiência em Armas de Fogo, protege sua pólvora contra umidade e faz 1 Disparo Calibrado (+1d4) por Descanso Curto.",
+      benefits: [
+        "Proficiência em Armas de Fogo: você recebe proficiência com todas as Armas de Fogo (somando seu BP nas jogadas de ataque).",
+        "Pólvora Seca: sua munição e pólvora carregadas no corpo/cinto ficam protegidas contra chuva e respingos comuns (não inutilizam por Ensopado leve).",
+        "Disparo Calibrado (1×/Descanso Curto): antes de realizar um ataque com Arma de Fogo, pode mirar com precisão — esse disparo ignora Cobertura Parcial (+2 CA) e, se acertar, causa +1d4 de dano Perfurante adicional."
+      ],
+      mechanical: {
+        grantsFirearmProf: true,
+        resourcePool: { id: "feat_atirador_de_polvora", name: "Disparo Calibrado", max: 1, rest: "short" }
+      }
+    },
+    {
+      id: "pistoleiro_de_fronteira", name: "Pistoleiro de Fronteira", enName: "Frontier Gunslinger", category: "origem", source: "Livro da Alma v7.2",
+      prereqText: "Nenhum", prereq: { ruleId: "feat_pistoleiro_de_fronteira" }, asiChoices: null, repeatable: false,
+      summary: "Concede Proficiência em Armas de Fogo, disparo sem Desvantagem a 1,5 m com armas de uma mão e limpeza rápida de emperramento.",
+      benefits: [
+        "Proficiência em Armas de Fogo: você recebe proficiência com todas as Armas de Fogo (somando seu BP nas jogadas de ataque).",
+        "Coldre Relâmpago: você pode sacar ou guardar uma Arma de Fogo de uma mão gratuitamente uma vez por turno, e estar a até 1,5 m de um inimigo não impõe Desvantagem nas suas jogadas de ataque com Armas de Fogo de uma mão.",
+        "Manutenção Rápida (1×/Descanso Curto): pode destravar uma Arma de Fogo com a propriedade Emperrado usando sua Ação Bônus (em vez de Ação)."
+      ],
+      mechanical: {
+        grantsFirearmProf: true,
+        resourcePool: { id: "feat_pistoleiro_de_fronteira", name: "Manutenção Rápida", max: 1, rest: "short" }
+      }
+    },
+    {
+      id: "sapador_de_trincheira", name: "Sapador de Trincheira", enName: "Trench Sapper", category: "origem", source: "Livro da Alma v7.2",
+      prereqText: "Nenhum", prereq: { ruleId: "feat_sapador_de_trincheira" }, asiChoices: null, repeatable: false,
+      summary: "Vantagem contra armadilhas explosivas, dano dobrado em estruturas com explosivos/picaretas e Reação de abrigo contra explosões.",
+      benefits: [
+        "Olhar Estrutural: você tem Vantagem em testes para detectar armadilhas explosivas, túneis instáveis e pontos fracos em alvenaria, e seus ataques com bombas ou picaretas causam dano dobrado a objetos e estruturas não mágicas.",
+        "Abaixar na Trincheira (1×/Descanso Curto): como Reação ao realizar um Teste de Resistência de Destreza contra uma explosão, bomba ou desabamento, você ganha Vantagem no teste."
+      ],
+      mechanical: {
+        resourcePool: { id: "feat_sapador_de_trincheira", name: "Abaixar na Trincheira", max: 1, rest: "short" }
+      }
+    },
+    {
+      id: "mestre_cervejeiro", name: "Mestre Cervejeiro", enName: "Master Brewer", category: "origem", source: "Livro da Alma v7.2",
+      prereqText: "Nenhum", prereq: { ruleId: "feat_mestre_cervejeiro" }, asiChoices: null, repeatable: false,
+      summary: "Vantagem em TR contra Embriaguez e venenos ingeridos, reconhece bebidas adulteradas e concede PV Temporários em Descansos Curtos.",
+      benefits: [
+        "Estômago de Ferro: você tem Vantagem em TR de Constituição contra Embriaguez e venenos ingeridos, e detecta automaticamente pelo aroma ou sabor se uma bebida comum foi adulterada ou envenenada.",
+        "Brinde Revigorante (1×/Descanso Longo): ao compartilhar uma dose de bebida fermentada com o grupo durante um Descanso Curto, até BP aliados recebem PV Temporários iguais ao seu BP."
+      ],
+      mechanical: {
+        resourcePool: { id: "feat_mestre_cervejeiro", name: "Brinde Revigorante", max: 1, rest: "long" }
+      }
+    },
+    {
+      id: "sentinela_da_torre", name: "Sentinela da Torre", enName: "Watchtower Sentinel", category: "origem", source: "Livro da Alma v7.2",
+      prereqText: "Nenhum", prereq: { ruleId: "feat_sentinela_da_torre" }, asiChoices: null, repeatable: false,
+      summary: "Vantagem em Percepção em turnos de vigia e Reação de alerta a 18 m concedendo +2 CA a um aliado.",
+      benefits: [
+        "Turno de Vigília: você tem Vantagem em testes de Sabedoria (Percepção) realizados enquanto monta guarda ou observa de posição elevada.",
+        "Grito de Alerta (1×/Descanso Curto): como Reação quando uma criatura que você possa ver fizer um ataque à distância ou ataque furtivo contra um aliado a até 18 m que possa ouvi-lo, você concede +2 na CA do aliado contra aquele ataque."
+      ],
+      mechanical: {
+        resourcePool: { id: "feat_sentinela_da_torre", name: "Grito de Alerta", max: 1, rest: "short" }
+      }
+    },
+    {
+      id: "caravaneiro_estradeiro", name: "Caravaneiro Estradeiro", enName: "Road Caravaner", category: "origem", source: "Livro da Alma v7.2",
+      prereqText: "Nenhum", prereq: { ruleId: "feat_caravaneiro_estradeiro" }, asiChoices: null, repeatable: false,
+      summary: "Organização de carga (+20 kg práticos em mochilas/comboios), Vantagem com animais de carga e 20% de desconto em logística de estrada.",
+      benefits: [
+        "Trato com Bestas de Carga: você tem Vantagem em testes de Sabedoria (Adestrar Animais) para conduzir montarias, carroças e animais de carga, e distribui peso com maestria (sua capacidade de carga efetiva aumenta em +20 kg).",
+        "Logística de Estrada: você recebe 20% de desconto na compra de rações, estábulos, arreios e passagens de caravana, e pode orientar até BP aliados a ignorarem Desvantagem de cansaço em um teste de viagem (1×/Descanso Longo)."
+      ],
+      mechanical: {
+        extraCarryKg: 20,
+        resourcePool: { id: "feat_caravaneiro_estradeiro", name: "Passo de Comboio", max: 1, rest: "long" }
+      }
     }
   ]);
 })(window);

@@ -1,26 +1,29 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.1 — STORE CENTRAL (SCHEMA v8 • 65 ORBES DE ESSÊNCIA 12+1)
+   LIVRO DA ALMA v7.2 — STORE CENTRAL (SCHEMA v9 • SANEAMENTO & BLINDAGEM)
    Arquivo: js/core/store.js
    Exportações Globais:
      - window.LIVRO_ALMA_VERSION
      - window.LIVRO_ALMA_STORE
-   Novidades v7.1:
-     - Bump não destrutivo para `schemaVersion: 8` (`7.1.0-b1`), preservando
+   Novidades v7.2 (Lote 1 — Entrega 1.3):
+     - Bump não destrutivo para `schemaVersion: 9` (`7.2.0-b1`), preservando
        100% das fichas em `livro_da_alma_v43_state` e `LivroDaAlmaV43DB`
-     - Matriz `ORB_CATEGORIES` atualizada para as 12 categorias + Universal
-     - Migração automática sem perdas (`LEGACY_ORB_CATEGORY_MAP`) em
-       `normalizeOrbsMap()` convertendo orbes antigos (v4–v7.0 → v7.1)
-     - Preserva integralmente os acervos v7.0, Pacotes-Recipiente, Auto-Backups,
-       Críticos Brutais e 11 Condições Humanoides
+     - Poda limpa de legado descontinuado na migração: Arena 2D/Meditação,
+       Economia de Turno, Macros/Rolagens da Ficha, Painel do Grupo, 5 Artesãos
+       NPC, Fila de Oficina cronometrada, Relógio complexo e Validade de Perecíveis
+     - Sanitização recursiva anti-prototype pollution para importações JSON
+     - Higienização automática de referências órfãs em loadout, sintonização e
+       recipientes largados
+     - Trava real de "Largar Mochila em Combate" (itens em recipiente largado
+       ficam estritamente inacessíveis)
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "7.1.0";
-  const APP_DISPLAY_VERSION = "v7.1";
-  const APP_BUILD_TAG = "7.1.0-b1";
-  const SCHEMA_VERSION = 8;
+  const APP_VERSION = "7.2.0";
+  const APP_DISPLAY_VERSION = "v7.2";
+  const APP_BUILD_TAG = "7.2.0-b1";
+  const SCHEMA_VERSION = 9;
 
   const VERSION_INFO = Object.freeze({
     version: APP_VERSION,
@@ -46,7 +49,12 @@
   const MAX_AUTO_BACKUPS = 3;
   const MAX_SNAPSHOTS = 25;
   const MAX_LOOT_HISTORY = 50;
+  const MAX_REST_HISTORY = 40;
   const LS_QUOTA_ESTIMATE_BYTES = 5 * 1024 * 1024; // Estimativa conservadora de 5 MB
+
+  const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+  const LEGACY_PROFILE_ROOT_KEYS = new Set(["arena"]);
+  const LEGACY_CHAR_KEYS = new Set(["turnEconomy", "macros", "rollLog", "diceHistory"]);
 
   const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
 
@@ -67,13 +75,12 @@
     "orb_dominio"
   ];
 
-  // Mapa canônico de migração sem perdas (Orbes v4–v7.0 → 12+1 categorias v7.1)
+  // Mapa canônico de migração sem perdas (Orbes v4–v7.0 → 12+1 categorias v7.1+)
   const LEGACY_ORB_CATEGORY_MAP = {
     universal: "universal",
     coringa: "universal",
     pura: "universal",
     qualquer: "universal",
-    // Antigas categorias de armas → Essência Marcial
     espadas: "orb_marcial",
     sutis: "orb_marcial",
     haste: "orb_marcial",
@@ -86,7 +93,6 @@
     arma: "orb_marcial",
     outras: "orb_marcial",
     marcial: "orb_marcial",
-    // Antigas categorias de armaduras & escudos → Essência de Bastião
     armaduras: "orb_bastiao",
     armadura: "orb_bastiao",
     armaduras_leves: "orb_bastiao",
@@ -101,7 +107,6 @@
     escudos: "orb_bastiao",
     escudo: "orb_bastiao",
     bastiao: "orb_bastiao",
-    // Antigas categorias de vestes → Essência de Tecelagem
     roupas: "orb_tecelagem",
     roupa: "orb_tecelagem",
     vestes: "orb_tecelagem",
@@ -110,7 +115,6 @@
     vestimenta: "orb_tecelagem",
     clothing: "orb_tecelagem",
     tecelagem: "orb_tecelagem",
-    // Antigas categorias de focos / joias / utilitários
     focos: "orb_arcana",
     foco: "orb_arcana",
     arcana: "orb_arcana",
@@ -336,8 +340,7 @@
     showTravelSupplies: false,
     countCoinWeight: false,
     allowMulticlass: true,
-    skillTreeFog: "fog",
-    workshopDiscoveryMode: true
+    skillTreeFog: "fog"
   };
 
   const DEFAULT_UI_PREFS = {
@@ -346,9 +349,6 @@
     cleanFont: false,
     highContrast: false,
     beginnerMode: true,
-    treeLayout: "arvore",
-    skillTreeLayout: "tabs",
-    skillTreeView: "auto",
     gmSplitScreen: true,
     layoutMode: "auto",
     mobileDensity: "normal",
@@ -356,7 +356,6 @@
   };
 
   const DEFAULT_CODEX_CHAPTERS = ["base", "combate", "glossario"];
-  const DEFAULT_DISCOVERED_ARTISANS = ["adrik", "brenna"];
 
   let state = null;
   let dbInstance = null;
@@ -368,15 +367,27 @@
   const listeners = {};
 
   /* --------------------------------------------------------------------------
-     1. UTILITÁRIOS PUROS & ACESSORES DE MOTORES DESACOPLADOS
+     1. UTILITÁRIOS PUROS, SANITIZAÇÃO & ACESSORES DE MOTORES DESACOPLADOS
      -------------------------------------------------------------------------- */
   function getEconomy()     { return global.LIVRO_ALMA_ECONOMY || null; }
   function getEncumbrance() { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
   function getPrereq()      { return global.LIVRO_ALMA_PREREQ || null; }
   function getClassesApi()  { return global.LIVRO_ALMA_CLASSES || null; }
 
+  function sanitizePlainObject(val, depth) {
+    const d = depth || 0;
+    if (d > 24 || val === null || typeof val !== "object") return val;
+    if (Array.isArray(val)) return val.map((item) => sanitizePlainObject(item, d + 1));
+    const clean = {};
+    Object.keys(val).forEach((k) => {
+      if (FORBIDDEN_KEYS.has(k)) return;
+      clean[k] = sanitizePlainObject(val[k], d + 1);
+    });
+    return clean;
+  }
+
   function deepClone(obj) {
-    try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
+    try { return sanitizePlainObject(JSON.parse(JSON.stringify(obj))); } catch (_) { return obj; }
   }
 
   function norm(str) {
@@ -394,8 +405,8 @@
 
   function rollDie(sides) {
     const s = Math.max(2, parseInt(sides, 10) || 20);
-    if (global.GRIMORIO_RNG && typeof global.GRIMORIO_RNG.rollDie === "function") {
-      return global.GRIMORIO_RNG.rollDie(s);
+    if (global.LIVRO_ALMA_DICE && typeof global.LIVRO_ALMA_DICE.randomInt === "function") {
+      return global.LIVRO_ALMA_DICE.randomInt(1, s);
     }
     const cryptoObj = global.crypto || global.msCrypto;
     if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
@@ -608,7 +619,7 @@
 
     const createdItems = [];
     (packDef.contents || []).forEach((spec) => {
-      const entry = Object.assign({
+      const entry = {
         id: genId("itm"),
         name: spec.name,
         category: spec.category || "quest",
@@ -620,7 +631,7 @@
         fromPackName: contName,
         nonStackable: Boolean(spec.nonStackable),
         desc: spec.desc || ""
-      });
+      };
       p.inventory.items.unshift(entry);
       createdItems.push(entry);
     });
@@ -662,13 +673,13 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. FÁBRICAS DE ESTADO (v7.1 RETROCOMPATÍVEL)
+     4. FÁBRICAS DE ESTADO (v7.2 — SCHEMA v9 LIMPO & RETROCOMPATÍVEL)
      -------------------------------------------------------------------------- */
   function createDefaultContainers() {
     return [
-      { id: "cont_mochila",  name: "Mochila",            icon: "🎒", capacityKg: 35,  weightKg: 2.5, weightless: false, extradimensional: false, carried: true },
-      { id: "cont_cinto",    name: "Cinto & Bolsos",     icon: "💼", capacityKg: 10,  weightKg: 0.5, weightless: false, extradimensional: false, carried: true },
-      { id: "cont_corpo",    name: "No Corpo",           icon: "🛡️", capacityKg: 999, weightKg: 0,   weightless: false, extradimensional: false, carried: true }
+      { id: "cont_mochila",  name: "Mochila",        icon: "🎒", capacityKg: 35,  weightKg: 2.5, weightless: false, extradimensional: false, carried: true },
+      { id: "cont_cinto",    name: "Cinto & Bolsos", icon: "💼", capacityKg: 10,  weightKg: 0.5, weightless: false, extradimensional: false, carried: true },
+      { id: "cont_corpo",    name: "No Corpo",       icon: "🛡️", capacityKg: 999, weightKg: 0,   weightless: false, extradimensional: false, carried: true }
     ];
   }
 
@@ -698,7 +709,6 @@
       evoAttrChoices: {},
       chargesSpent: 0,
       durabilityPenalty: 0,
-      oilActiveUntilDay: 0,
       oilProtected: false,
       isMasterwork: false,
       isHaste: false,
@@ -724,7 +734,6 @@
       seenBadges: {},
       unlockedFeatures: [],
       unlockedCodexChapters: DEFAULT_CODEX_CHAPTERS.slice(),
-      discoveredArtisanIds: DEFAULT_DISCOVERED_ARTISANS.slice(),
       awakeningHistory: [],
       pendingUnlockModals: []
     };
@@ -750,13 +759,6 @@
     };
   }
 
-  function createDefaultArtisans() {
-    if (global.GRIMORIO_NPCS_MONSTROS && typeof global.GRIMORIO_NPCS_MONSTROS.getDefaultArtisansCopy === "function") {
-      return global.GRIMORIO_NPCS_MONSTROS.getDefaultArtisansCopy();
-    }
-    return [];
-  }
-
   function createDefaultCombatTracker() {
     return {
       round: 1,
@@ -771,7 +773,8 @@
     return {
       name: "Crônica do Livro da Alma",
       v6DefaultCombatRulesApplied: true,
-      time: { day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" },
+      time: { day: 1 },
+      restHistory: [],
       rules: Object.assign({}, DEFAULT_CAMPAIGN_RULES),
       customTitles: [],
       customCreatures: [],
@@ -787,12 +790,7 @@
       sessionNotes: [],
       homebrew: createDefaultHomebrew(),
       audioPresets: [],
-      travelState: { terrain: "estrada", pace: "normal", weather: "Limpo" },
-      partyRoster: [],
-      artisans: createDefaultArtisans(),
-      workshopOrders: [],
-      craftingOrders: [],
-      workshopLog: [],
+      travelState: { terrain: "estrada", pace: "normal" },
       combatTracker: createDefaultCombatTracker()
     };
   }
@@ -888,11 +886,7 @@
         cachedAC: 10,
         acBreakdown: "Base 10 + DES 0",
         cachedSpeed: 9,
-        speedBreakdown: "Base 9 m",
-        turnEconomy: { action: false, bonus: false, reaction: false, moveUsed: 0 },
-        macros: [],
-        rollLog: [],
-        diceHistory: []
+        speedBreakdown: "Base 9 m"
       },
 
       progression: createDefaultProgression(),
@@ -966,12 +960,6 @@
         sessions: [],
         documents: [],
         npcsLocs: []
-      },
-
-      arena: {
-        scenarioId: "dojo",
-        log: [],
-        stats: { rounds: 0, totalDamage: 0, hits: 0, misses: 0, crits: 0 }
       }
     };
   }
@@ -989,6 +977,9 @@
     }
     ch.originAsi = Object.assign({}, ch.originBonuses);
 
+    if (!Array.isArray(ch.conditions)) ch.conditions = [];
+    if (!Array.isArray(ch.humanoidConditions)) ch.humanoidConditions = [];
+
     if (!ch.vitals || typeof ch.vitals !== "object") {
       ch.vitals = {
         hpMax: Number(ch.hpMax) || 10,
@@ -997,7 +988,7 @@
         hitDiceSpent: 0,
         exhaustion: Number(ch.exhaustion) || 0,
         heroicInspiration: Boolean(ch.inspiration),
-        conditions: Array.isArray(ch.conditions) ? ch.conditions.slice() : []
+        conditions: ch.conditions.slice()
       };
     } else {
       if (Number(ch.vitals.hpMax) > 0 && (!ch.hpMax || ch.hpMax === 10)) ch.hpMax = Number(ch.vitals.hpMax);
@@ -1013,6 +1004,7 @@
       ch.vitals.exhaustion = ch.exhaustion;
       ch.inspiration = Boolean(ch.inspiration || ch.vitals.heroicInspiration);
       ch.vitals.heroicInspiration = ch.inspiration;
+      ch.vitals.conditions = ch.conditions.slice();
     }
 
     if (!ch.skills || typeof ch.skills !== "object") ch.skills = {};
@@ -1033,13 +1025,15 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. NORMALIZAÇÃO & MIGRAÇÃO NÃO DESTRUTIVA DE SCHEMA (v4.x–v7.0 → v7.1)
+     5. NORMALIZAÇÃO & MIGRAÇÃO NÃO DESTRUTIVA DE SCHEMA (v4.x–v7.1 → v7.2 S9)
      -------------------------------------------------------------------------- */
-  function normalizeProfile(raw) {
+  function normalizeProfile(rawInput) {
+    const raw = sanitizePlainObject(rawInput);
     const base = createProfileObject({ id: raw && raw.id, name: raw && raw.character && raw.character.name });
     if (!raw || typeof raw !== "object") return base;
 
     Object.keys(raw).forEach((k) => {
+      if (LEGACY_PROFILE_ROOT_KEYS.has(k) || FORBIDDEN_KEYS.has(k)) return;
       if (!(k in base)) base[k] = deepClone(raw[k]);
     });
 
@@ -1047,17 +1041,26 @@
     base.updatedAt = raw.updatedAt || base.updatedAt;
     base.wizardCompleted = Boolean(raw.wizardCompleted);
 
-    if (raw.appearance) Object.assign(base.appearance, raw.appearance);
-    if (raw.character) {
-      Object.assign(base.character, raw.character);
-      ["classes", "toolProfs", "proficientTools", "instrumentProfs", "conditions", "humanoidConditions", "feats", "customFeatures", "unlockedMaterialIds", "macros", "rollLog", "diceHistory"].forEach((k) => {
+    if (raw.appearance && typeof raw.appearance === "object") Object.assign(base.appearance, raw.appearance);
+
+    if (raw.character && typeof raw.character === "object") {
+      Object.keys(raw.character).forEach((k) => {
+        if (LEGACY_CHAR_KEYS.has(k) || FORBIDDEN_KEYS.has(k)) return;
+        base.character[k] = deepClone(raw.character[k]);
+      });
+
+      ["classes", "toolProfs", "proficientTools", "instrumentProfs", "conditions", "humanoidConditions", "feats", "customFeatures", "unlockedMaterialIds"].forEach((k) => {
         if (!Array.isArray(base.character[k])) base.character[k] = [];
       });
       ["sealedDecisions", "gmOverrides", "classResources", "classState"].forEach((k) => {
         if (!base.character[k] || typeof base.character[k] !== "object") base.character[k] = {};
       });
-      if (!base.character.deathSaves) base.character.deathSaves = { succ: 0, fail: 0 };
-      if (!base.character.turnEconomy) base.character.turnEconomy = { action: false, bonus: false, reaction: false, moveUsed: 0 };
+      if (!base.character.deathSaves || typeof base.character.deathSaves !== "object") {
+        base.character.deathSaves = { succ: 0, fail: 0 };
+      } else {
+        base.character.deathSaves.succ = clamp(base.character.deathSaves.succ, 0, 3);
+        base.character.deathSaves.fail = clamp(base.character.deathSaves.fail, 0, 3);
+      }
       if (!base.character.damageProfile || typeof base.character.damageProfile !== "object") {
         base.character.damageProfile = { resistances: [], immunities: [], vulnerabilities: [] };
       } else {
@@ -1077,16 +1080,16 @@
 
     if (raw.bloom && typeof raw.bloom === "object") {
       Object.assign(base.bloom, raw.bloom);
+      delete base.bloom.discoveredArtisanIds;
       if (!base.bloom.seenBadges || typeof base.bloom.seenBadges !== "object") base.bloom.seenBadges = {};
       if (!Array.isArray(base.bloom.unlockedFeatures)) base.bloom.unlockedFeatures = [];
+      base.bloom.unlockedFeatures = base.bloom.unlockedFeatures.filter((fid) => fid !== "arena_meditacao" && !String(fid).startsWith("artisan_"));
       if (!Array.isArray(base.bloom.unlockedCodexChapters) || !base.bloom.unlockedCodexChapters.length) {
         base.bloom.unlockedCodexChapters = DEFAULT_CODEX_CHAPTERS.slice();
       }
-      if (!Array.isArray(base.bloom.discoveredArtisanIds) || !base.bloom.discoveredArtisanIds.length) {
-        base.bloom.discoveredArtisanIds = DEFAULT_DISCOVERED_ARTISANS.slice();
-      }
       if (!Array.isArray(base.bloom.awakeningHistory)) base.bloom.awakeningHistory = [];
       if (!Array.isArray(base.bloom.pendingUnlockModals)) base.bloom.pendingUnlockModals = [];
+      base.bloom.pendingUnlockModals = base.bloom.pendingUnlockModals.filter((m) => m && m.id !== "arena_meditacao" && !String(m.id || "").startsWith("artisan_"));
     }
 
     if (raw.favorites && typeof raw.favorites === "object") {
@@ -1096,7 +1099,7 @@
       });
     }
 
-    if (raw.spells) {
+    if (raw.spells && typeof raw.spells === "object") {
       Object.assign(base.spells, raw.spells);
       if (!base.spells.byClass || typeof base.spells.byClass !== "object") base.spells.byClass = {};
       if (!Array.isArray(base.spells.slotsUsed) || base.spells.slotsUsed.length !== 9) {
@@ -1104,7 +1107,7 @@
       }
     }
 
-    if (raw.inventory) {
+    if (raw.inventory && typeof raw.inventory === "object") {
       Object.assign(base.inventory, raw.inventory);
       base.inventory.currencies = Object.assign({ pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, raw.inventory.currencies || {});
       base.inventory.orbs = normalizeOrbsMap(raw.inventory.orbs);
@@ -1115,14 +1118,39 @@
       if (!Array.isArray(base.inventory.items)) base.inventory.items = [];
       if (!Array.isArray(base.inventory.attunedIds)) base.inventory.attunedIds = [];
       if (!Array.isArray(base.inventory.droppedPackIds)) base.inventory.droppedPackIds = [];
+
+      // Remove validade de perecíveis legada dos itens
+      base.inventory.items = base.inventory.items
+        .filter((it) => it && typeof it === "object")
+        .map((it) => {
+          if ("expiresAtTotalHours" in it) delete it.expiresAtTotalHours;
+          if ("perishableHours" in it) delete it.perishableHours;
+          return it;
+        });
+
+      // Higieniza referências órfãs em loadout, sintonização e recipientes largados
+      const validItemIds = new Set(base.inventory.items.map((it) => it.id).filter(Boolean));
+      const validContIds = new Set(base.inventory.containers.map((c) => c && c.id).filter(Boolean));
+
+      Object.keys(base.inventory.loadout).forEach((slot) => {
+        const id = base.inventory.loadout[slot];
+        if (id && !validItemIds.has(id)) base.inventory.loadout[slot] = null;
+      });
+      base.inventory.attunedIds = Array.from(new Set(base.inventory.attunedIds.filter((id) => validItemIds.has(id))));
+      base.inventory.droppedPackIds = Array.from(new Set(base.inventory.droppedPackIds.filter((cid) => validContIds.has(cid))));
+
+      if (!validContIds.has(base.inventory.activeContainerId)) {
+        base.inventory.activeContainerId = base.inventory.containers[0] ? base.inventory.containers[0].id : "cont_mochila";
+      }
     }
 
-    if (raw.relics) {
+    if (raw.relics && typeof raw.relics === "object") {
       Object.assign(base.relics, raw.relics);
       if (!base.relics.byItemId || typeof base.relics.byItemId !== "object") base.relics.byItemId = {};
       if (!Array.isArray(base.relics.vault)) base.relics.vault = [];
       Object.keys(base.relics.byItemId).forEach((k) => {
         const rec = Object.assign(createDefaultRelicRecord(k), base.relics.byItemId[k] || {});
+        if ("oilActiveUntilDay" in rec) delete rec.oilActiveUntilDay;
         if ((rec.grau || 0) > (rec.sealedGrau || 0)) rec.sealedGrau = rec.grau;
         if (rec.trilhaId && !rec.sealedTrilhaId) rec.sealedTrilhaId = rec.trilhaId;
         if (rec.sealedTrilhaId) rec.trilhaSealed = true;
@@ -1130,7 +1158,7 @@
       });
     }
 
-    if (raw.crafting) {
+    if (raw.crafting && typeof raw.crafting === "object") {
       Object.assign(base.crafting, raw.crafting);
       base.crafting.knownRecipes = Object.assign(
         { herbalismo: [], pocoes: [], venenos: [], bombas: [], cozinha: [], cervejeiro: [], artifice: [] },
@@ -1144,15 +1172,15 @@
 
     if (Array.isArray(raw.companions)) base.companions = deepClone(raw.companions);
     if (Array.isArray(raw.titles)) base.titles = deepClone(raw.titles);
-    if (raw.chronicle) Object.assign(base.chronicle, raw.chronicle);
-    if (raw.arena) Object.assign(base.arena, raw.arena);
+    if (raw.chronicle && typeof raw.chronicle === "object") Object.assign(base.chronicle, raw.chronicle);
 
     syncCharacterCompatibility(base);
     unpackPendingPackItems(base);
     return base;
   }
 
-  function normalizeRootState(raw) {
+  function normalizeRootState(rawInput) {
+    const raw = sanitizePlainObject(rawInput);
     const root = createDefaultRootState();
     if (!raw || typeof raw !== "object") return root;
 
@@ -1173,12 +1201,29 @@
     root.schemaVersion = SCHEMA_VERSION;
     root.gmPin = String(raw.gmPin || "1234");
     root.gmUnlocked = Boolean(raw.gmUnlocked);
-    root.uiPrefs = Object.assign({}, DEFAULT_UI_PREFS, raw.uiPrefs || {});
 
-    if (raw.campaign) {
+    if (raw.uiPrefs && typeof raw.uiPrefs === "object") {
+      Object.keys(DEFAULT_UI_PREFS).forEach((k) => {
+        if (k in raw.uiPrefs) root.uiPrefs[k] = raw.uiPrefs[k];
+      });
+    }
+
+    if (raw.campaign && typeof raw.campaign === "object") {
       root.campaign = Object.assign(createDefaultCampaign(), raw.campaign);
-      root.campaign.time = Object.assign({ day: 1, hour: 8, minute: 0, moonPhaseIdx: 0, weather: "Limpo" }, raw.campaign.time || {});
+
+      // Limpa campos de campanha descontinuados na v7.2 (Schema 9)
+      delete root.campaign.artisans;
+      delete root.campaign.workshopOrders;
+      delete root.campaign.craftingOrders;
+      delete root.campaign.workshopLog;
+      delete root.campaign.partyRoster;
+
+      // Mantém contador de dias simplificado para compatibilidade com a Crônica
+      const rawDay = Math.max(1, parseInt(raw.campaign.time && raw.campaign.time.day, 10) || 1);
+      root.campaign.time = { day: rawDay };
+
       root.campaign.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES, raw.campaign.rules || {});
+      delete root.campaign.rules.workshopDiscoveryMode;
 
       if (!raw.campaign.v6DefaultCombatRulesApplied) {
         root.campaign.rules.optCriticosBrutais = true;
@@ -1186,11 +1231,8 @@
         root.campaign.v6DefaultCombatRulesApplied = true;
       }
 
-      if (!Array.isArray(root.campaign.artisans) || !root.campaign.artisans.length) root.campaign.artisans = createDefaultArtisans();
-
       [
-        "workshopOrders", "craftingOrders", "workshopLog", "partyRoster",
-        "customTitles", "customCreatures", "savedStores", "savedDungeons",
+        "restHistory", "customTitles", "customCreatures", "savedStores", "savedDungeons",
         "savedEncounters", "savedNpcs", "savedSettlements", "savedTraps",
         "savedFactions", "savedQuests", "lootHistory", "sessionNotes", "audioPresets"
       ].forEach((k) => {
@@ -1202,7 +1244,10 @@
         if (!Array.isArray(root.campaign.homebrew[k])) root.campaign.homebrew[k] = [];
       });
 
-      root.campaign.travelState = Object.assign({ terrain: "estrada", pace: "normal", weather: "Limpo" }, root.campaign.travelState || {});
+      root.campaign.travelState = {
+        terrain: String((raw.campaign.travelState && raw.campaign.travelState.terrain) || "estrada"),
+        pace: String((raw.campaign.travelState && raw.campaign.travelState.pace) || "normal")
+      };
 
       root.campaign.combatTracker = Object.assign(createDefaultCombatTracker(), root.campaign.combatTracker || {});
       if (!Array.isArray(root.campaign.combatTracker.combatants)) root.campaign.combatTracker.combatants = [];
@@ -1271,7 +1316,10 @@
     try {
       global.localStorage.setItem(LS_KEY, JSON.stringify(data));
       return true;
-    } catch (_) { return false; }
+    } catch (err) {
+      console.warn("[STORE] Falha ao espelhar em localStorage (cota ou modo privado):", err && err.name);
+      return false;
+    }
   }
 
   function readAutoBackupsRaw() {
@@ -1441,7 +1489,6 @@
 
       state = normalizeRootState(loaded || state);
       isReady = true;
-      if (!state.campaign.artisans.length) state.campaign.artisans = createDefaultArtisans();
 
       persistNow();
       emit("store:ready", {
@@ -1479,6 +1526,7 @@
     return true;
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
      7. ACESSORES PRINCIPAIS: CAMPANHA, UI PREFS, PERFIS & MODO MESTRE
      -------------------------------------------------------------------------- */
@@ -1497,6 +1545,7 @@
   function getProfiles()       { return ensureState().profiles; }
 
   function setUiPref(key, val) {
+    if (!key || FORBIDDEN_KEYS.has(key)) return getUiPrefs();
     const prefs = getUiPrefs();
     prefs[key] = val;
     save(`ui:pref:${key}`);
@@ -1641,6 +1690,7 @@
   }
 
   function setCampaignRule(ruleKey, val) {
+    if (!ruleKey || FORBIDDEN_KEYS.has(ruleKey)) return null;
     const camp = getCampaign();
     if (!camp.rules) camp.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES);
     camp.rules[ruleKey] = typeof DEFAULT_CAMPAIGN_RULES[ruleKey] === "boolean" ? Boolean(val) : val;
@@ -1649,6 +1699,31 @@
     emit("campaign:rule-changed", { key: ruleKey, value: camp.rules[ruleKey] });
     notifyVitalsRecalc(getActiveProfile(), `rule:${ruleKey}`);
     return camp.rules[ruleKey];
+  }
+
+  function getRestHistory() {
+    const camp = getCampaign();
+    if (!Array.isArray(camp.restHistory)) camp.restHistory = [];
+    return camp.restHistory;
+  }
+
+  function recordRestHistory(entry) {
+    const camp = getCampaign();
+    if (!Array.isArray(camp.restHistory)) camp.restHistory = [];
+    const rec = Object.assign({
+      id: genId("rest"),
+      kind: "short",
+      profileId: getActiveProfile() ? getActiveProfile().id : null,
+      profileName: getActiveProfile() && getActiveProfile().character ? getActiveProfile().character.name : "",
+      day: (camp.time && camp.time.day) || 1,
+      at: nowShortBr(),
+      summary: ""
+    }, deepClone(entry || {}));
+    camp.restHistory.unshift(rec);
+    if (camp.restHistory.length > MAX_REST_HISTORY) camp.restHistory.length = MAX_REST_HISTORY;
+    save(`rest:${rec.kind}`);
+    emit("rest:recorded", { entry: rec });
+    return rec;
   }
 
   /* --------------------------------------------------------------------------
@@ -1791,6 +1866,12 @@
     const mod = Number(conMod) || 0;
     const extraFlat = (o.isDwarf ? 1 : 0) + (o.hasTough ? 2 : 0);
 
+    if (o.method === "manual") {
+      const manualVal = clamp(parseInt(o.manualRoll, 10) || 1, 1, die);
+      const gained = Math.max(1, manualVal + mod) + extraFlat;
+      return { method: "manual", hitDie: die, rawFirst: manualVal, finalRoll: manualVal, rerolledOne: false, conMod: mod, extraFlat, gained };
+    }
+
     if (o.method === "roll") {
       const first = rollDie(die);
       let finalRoll = first;
@@ -1851,7 +1932,7 @@
 
   function setDraftChoice(key, value, profile) {
     const p = profile || getActiveProfile();
-    if (!p || !key) return false;
+    if (!p || !key || FORBIDDEN_KEYS.has(key)) return false;
     if (!p.progression) p.progression = createDefaultProgression();
     if (!p.progression.draftChoices) p.progression.draftChoices = {};
     if (value === null || value === undefined) delete p.progression.draftChoices[key];
@@ -1983,7 +2064,12 @@
 
     const hpRes = o.preRolledHp && Number(o.preRolledHp.gained) > 0
       ? o.preRolledHp
-      : rollLevelUpHp(hitDie, eff.mods.CON || 0, { method: o.hpMethod || "average", isDwarf, hasTough });
+      : rollLevelUpHp(hitDie, eff.mods.CON || 0, {
+          method: o.hpMethod || "average",
+          manualRoll: o.manualRoll,
+          isDwarf,
+          hasTough
+        });
 
     const prevTier = getBookTier(prog.level);
 
@@ -2119,7 +2205,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. DESABROCHAR PROGRESSIVO, TÍTULOS, ARTESÃOS, RECEITAS & MATERIAIS
+     9. DESABROCHAR PROGRESSIVO, TÍTULOS, RECEITAS & MATERIAIS
      -------------------------------------------------------------------------- */
   function ensureBloom(prof) {
     if (!prof) return null;
@@ -2127,7 +2213,6 @@
     if (!prof.bloom.seenBadges) prof.bloom.seenBadges = {};
     if (!Array.isArray(prof.bloom.unlockedFeatures)) prof.bloom.unlockedFeatures = [];
     if (!Array.isArray(prof.bloom.unlockedCodexChapters) || !prof.bloom.unlockedCodexChapters.length) prof.bloom.unlockedCodexChapters = DEFAULT_CODEX_CHAPTERS.slice();
-    if (!Array.isArray(prof.bloom.discoveredArtisanIds) || !prof.bloom.discoveredArtisanIds.length) prof.bloom.discoveredArtisanIds = DEFAULT_DISCOVERED_ARTISANS.slice();
     if (!Array.isArray(prof.bloom.awakeningHistory)) prof.bloom.awakeningHistory = [];
     if (!Array.isArray(prof.bloom.pendingUnlockModals)) prof.bloom.pendingUnlockModals = [];
     return prof.bloom;
@@ -2218,22 +2303,6 @@
     return true;
   }
 
-  function discoverArtisan(artisanId, artisanName, profile) {
-    const p = profile || getActiveProfile();
-    const bl = ensureBloom(p);
-    if (!bl || !artisanId || bl.discoveredArtisanIds.includes(artisanId)) return false;
-    bl.discoveredArtisanIds.push(artisanId);
-    markBadgeUnseen(p, "tab:view-oficina");
-    queueUnlockModal(p, {
-      id: `artisan_${artisanId}`, icon: "🔨", kicker: "Oficina NPC • Novo Contato",
-      title: `Artesão Descoberto: ${artisanName || artisanId}`,
-      desc: `${artisanName || artisanId} agora aceita encomendas na sua Guilda de Artesãos NPC.`,
-      badgeKey: "tab:view-oficina"
-    });
-    save(`artisan:discovered:${artisanId}`);
-    return true;
-  }
-
   function evaluateBloomUnlocks(profile, opts) {
     const p = profile || getActiveProfile();
     const bl = ensureBloom(p);
@@ -2261,12 +2330,6 @@
     checkFeature("tab_reliquias", relBud.purchasedCredits > 0 || relBud.usedGraus > 0, { icon: "✨", title: "Despertar & Relíquias (Graus I–V)", badgeKey: "sub:sub-arsenal-forja", codexChapter: "reliquias", codexTitle: "Relíquias & Graus I–V", desc: "Você escolheu despertar seu equipamento em uma Relíquia viva!" });
     checkFeature("tab_bancadas", map.bancadas, { icon: "⚒️", title: "Bancadas de Ofício Liberadas", badgeKey: "sub:sub-arsenal-bancada", codexChapter: "bancadas", codexTitle: "Ofícios & Bancadas", desc: "Sua Bancada de produção pessoal agora está ativa no Arsenal!" });
     checkFeature("tab_titulos", map.titulos, { icon: "🏆", title: "Galeria de Títulos Desbloqueada", badgeKey: "sub:sub-ficha-cronica", codexChapter: "titulos", codexTitle: "Patamares de Títulos", desc: "Seu primeiro Título foi gravado na Crônica!" });
-    checkFeature("arena_meditacao", map.meditacao, { icon: "🧘", title: "Meditação & Sintonização", badgeKey: "tab:view-arena", desc: "Câmara de Meditação aberta na Arena 2D." });
-
-    const lvl = getProfileTotalLevel(p);
-    if (lvl >= 5 && !bl.discoveredArtisanIds.includes("alton")) discoverArtisan("alton", "Alton Pedraluz", p);
-    if (lvl >= 7 && !bl.discoveredArtisanIds.includes("aella")) discoverArtisan("aella", "Aella Couroforte", p);
-    if (lvl >= 11 && !bl.discoveredArtisanIds.includes("taurog")) discoverArtisan("taurog", "Taurog Chifre-de-Estrela", p);
 
     return map;
   }
@@ -2304,43 +2367,6 @@
     emit("titles:changed", { profileId: p.id, title: target, action: "revoke" });
     notifyVitalsRecalc(p, "titles:revoked");
     return true;
-  }
-
-  function getArtisans() {
-    const camp = getCampaign();
-    if (!Array.isArray(camp.artisans) || !camp.artisans.length) camp.artisans = createDefaultArtisans();
-    return camp.artisans;
-  }
-
-  function setArtisans(list) {
-    if (!Array.isArray(list)) return false;
-    getCampaign().artisans = deepClone(list);
-    save("gm:artisans-updated");
-    emit("workshop:artisans-changed", { count: list.length });
-    return true;
-  }
-
-  function getWorkshopOrders(profileId) {
-    const list = getCampaign().workshopOrders || [];
-    return profileId ? list.filter((o) => !o.profileId || o.profileId === profileId) : list;
-  }
-
-  function addWorkshopOrder(order) {
-    const camp = getCampaign();
-    if (!Array.isArray(camp.workshopOrders)) camp.workshopOrders = [];
-    const curDay = (camp.time && camp.time.day) || 1;
-    const curHour = (camp.time && camp.time.hour) || 8;
-    const hours = Math.max(1, Number(order.hours) || 8);
-    const totalHoursNow = (curDay - 1) * 24 + curHour;
-    const entry = Object.assign({
-      id: genId("ord"), profileId: order.profileId || (getActiveProfile() ? getActiveProfile().id : null),
-      title: order.title || "Encomenda", npcName: order.npcName || "Artesão", targetName: order.targetName || "",
-      hoursTotal: hours, hoursRemaining: hours, createdAtTotalHours: totalHoursNow, completed: false, createdAt: nowShortBr()
-    }, order || {});
-    camp.workshopOrders.unshift(entry);
-    save("workshop:order-added");
-    emit("workshop:orders-changed", { order: entry });
-    return entry;
   }
 
   function ensureClassSpellbook(classId, profile) {
@@ -2388,7 +2414,7 @@
      -------------------------------------------------------------------------- */
   function sealDecision(key, meta, profile) {
     const p = profile || getActiveProfile();
-    if (!p || !p.character || !key) return false;
+    if (!p || !p.character || !key || FORBIDDEN_KEYS.has(key)) return false;
     if (!p.character.sealedDecisions) p.character.sealedDecisions = {};
     const info = typeof meta === "object" && meta !== null
       ? Object.assign({ title: key, value: "", sealedAt: nowShortBr() }, meta)
@@ -2599,7 +2625,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. INVENTÁRIO (COM DESEMPACOTAMENTO AUTOMÁTICO), LOADOUT & DELEGAÇÕES
+     11. INVENTÁRIO, TRAVA DE MOCHILA LARGADA, LOADOUT & DELEGAÇÕES
      -------------------------------------------------------------------------- */
   function getMaxAttunementSlots(profile) {
     const p = profile || getActiveProfile();
@@ -2610,6 +2636,64 @@
     if (artLvl >= 14) return 5;
     if (artLvl >= 10) return 4;
     return 3;
+  }
+
+  function isContainerDropped(containerId, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.inventory || !containerId) return false;
+    const dropped = Array.isArray(p.inventory.droppedPackIds) ? p.inventory.droppedPackIds : [];
+    return dropped.includes(containerId);
+  }
+
+  function isItemInDroppedContainer(itemOrId, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.inventory || !itemOrId) return false;
+    const item = typeof itemOrId === "string"
+      ? (p.inventory.items || []).find((it) => it && it.id === itemOrId)
+      : itemOrId;
+    if (!item || !item.containerId) return false;
+    return isContainerDropped(item.containerId, p);
+  }
+
+  function getAccessibleItems(profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.inventory || !Array.isArray(p.inventory.items)) return [];
+    const droppedSet = new Set(Array.isArray(p.inventory.droppedPackIds) ? p.inventory.droppedPackIds : []);
+    return p.inventory.items.filter((it) => it && !droppedSet.has(it.containerId));
+  }
+
+  function toggleDroppedPack(containerId, forceDropped, profile) {
+    const p = profile || getActiveProfile();
+    if (!p || !p.inventory || !containerId) return { ok: false, reason: "Recipiente inválido." };
+    if (containerId === "cont_corpo") return { ok: false, reason: "Itens equipados no corpo não podem ser largados como mochila." };
+    if (!Array.isArray(p.inventory.droppedPackIds)) p.inventory.droppedPackIds = [];
+
+    const exists = (p.inventory.containers || []).some((c) => c && c.id === containerId);
+    if (!exists) return { ok: false, reason: "Recipiente não encontrado." };
+
+    const currentlyDropped = p.inventory.droppedPackIds.includes(containerId);
+    const nextDropped = typeof forceDropped === "boolean" ? forceDropped : !currentlyDropped;
+
+    if (nextDropped && !currentlyDropped) {
+      p.inventory.droppedPackIds.push(containerId);
+      // Desequipa automaticamente qualquer item que estava no loadout mas guardado dentro da mochila largada
+      const lo = p.inventory.loadout || {};
+      let loadoutChanged = false;
+      Object.keys(lo).forEach((slot) => {
+        if (lo[slot] && isItemInDroppedContainer(lo[slot], p)) {
+          lo[slot] = null;
+          loadoutChanged = true;
+        }
+      });
+      if (loadoutChanged) emit("loadout:changed", { profileId: p.id });
+    } else if (!nextDropped && currentlyDropped) {
+      p.inventory.droppedPackIds = p.inventory.droppedPackIds.filter((id) => id !== containerId);
+    }
+
+    save(`inv:drop-pack:${containerId}:${nextDropped ? "dropped" : "recovered"}`);
+    emit("inventory:changed", { profileId: p.id, containerId, dropped: nextDropped });
+    notifyVitalsRecalc(p, "inv:drop-pack");
+    return { ok: true, containerId, dropped: nextDropped };
   }
 
   function addItemToInventory(itemSpec, profile) {
@@ -2651,8 +2735,7 @@
       const existing = p.inventory.items.find((it) =>
         it && it.containerId === containerId && it.name === itemSpec.name &&
         it.category === itemSpec.category && (it.subType || "") === (itemSpec.subType || "") &&
-        (it.materialId || "") === (itemSpec.materialId || "") &&
-        (it.expiresAtTotalHours || 0) === (itemSpec.expiresAtTotalHours || 0)
+        (it.materialId || "") === (itemSpec.materialId || "")
       );
       if (existing) {
         existing.qty = (Number(existing.qty) || 1) + qty;
@@ -2663,9 +2746,13 @@
       }
     }
 
+    const cleanSpec = sanitizePlainObject(itemSpec);
+    delete cleanSpec.expiresAtTotalHours;
+    delete cleanSpec.perishableHours;
+
     const entry = Object.assign({
       id: genId("itm"), name: "Item", category: "quest", qty, weightKg, valuePo: 0, containerId, desc: ""
-    }, itemSpec, { qty, weightKg, containerId });
+    }, cleanSpec, { qty, weightKg, containerId });
 
     if (!entry.id) entry.id = genId("itm");
     p.inventory.items.unshift(entry);
@@ -2705,6 +2792,9 @@
       lo[slot] = null;
     } else {
       if (!p.inventory.items.some((it) => it && it.id === itemId)) return { ok: false, reason: "Item não encontrado." };
+      if (isItemInDroppedContainer(itemId, p)) {
+        return { ok: false, reason: "Este item está dentro de uma mochila largada e está inacessível no momento." };
+      }
       ["mainHandId", "offHandId", "reserveId", "shieldId", "focusId"].forEach((s) => { if (s !== slot && lo[s] === itemId) lo[s] = null; });
       lo[slot] = itemId;
     }
@@ -2727,6 +2817,10 @@
       emit("inventory:changed", { profileId: p.id, itemId, attuned: false });
       notifyVitalsRecalc(p, "inv:unattuned");
       return { ok: true, attuned: false };
+    }
+
+    if (isItemInDroppedContainer(itemId, p)) {
+      return { ok: false, reason: "Recupere a mochila largada antes de sintonizar este item." };
     }
 
     const maxSlots = getMaxAttunementSlots(p);
@@ -2854,10 +2948,11 @@
   }
 
   function importFullBackup(parsed, opts) {
-    if (!parsed || typeof parsed !== "object") return { ok: false, reason: "Arquivo JSON inválido." };
-    const payload = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
+    const safeParsed = sanitizePlainObject(parsed);
+    if (!safeParsed || typeof safeParsed !== "object") return { ok: false, reason: "Arquivo JSON inválido." };
+    const payload = safeParsed.data && typeof safeParsed.data === "object" ? safeParsed.data : safeParsed;
     if (!Array.isArray(payload.profiles)) {
-      if (parsed.profile || payload.character) return importProfile(parsed, opts);
+      if (safeParsed.profile || payload.character) return importProfile(safeParsed, opts);
       return { ok: false, reason: "Estrutura de backup não reconhecida." };
     }
 
@@ -2887,8 +2982,9 @@
   }
 
   function importProfile(parsed, opts) {
-    if (!parsed || typeof parsed !== "object") return { ok: false, reason: "Arquivo inválido." };
-    const raw = parsed.profile || (parsed.character ? parsed : null);
+    const safeParsed = sanitizePlainObject(parsed);
+    if (!safeParsed || typeof safeParsed !== "object") return { ok: false, reason: "Arquivo inválido." };
+    const raw = safeParsed.profile || (safeParsed.character ? safeParsed : null);
     if (!raw || !raw.character) return { ok: false, reason: "Nenhum personagem válido encontrado neste arquivo." };
 
     let autoBackup = null;
@@ -2919,13 +3015,14 @@
   }
 
   function getCampaignList(collectionKey) {
+    if (!collectionKey || FORBIDDEN_KEYS.has(collectionKey)) return [];
     const camp = getCampaign();
     if (!Array.isArray(camp[collectionKey])) camp[collectionKey] = [];
     return camp[collectionKey];
   }
 
   function upsertCampaignListItem(collectionKey, itemObj, idPrefix) {
-    if (!collectionKey || !itemObj) return null;
+    if (!collectionKey || !itemObj || FORBIDDEN_KEYS.has(collectionKey)) return null;
     const list = getCampaignList(collectionKey);
     const copy = Object.assign({
       id: itemObj.id || genId(idPrefix || "rec"),
@@ -2941,7 +3038,7 @@
   }
 
   function deleteCampaignListItem(collectionKey, itemId) {
-    if (!collectionKey || !itemId) return false;
+    if (!collectionKey || !itemId || FORBIDDEN_KEYS.has(collectionKey)) return false;
     const camp = getCampaign();
     const list = getCampaignList(collectionKey);
     const before = list.length;
@@ -3076,7 +3173,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     14. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v7.1)
+     14. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_STORE` v7.2 • SCHEMA v9)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_STORE = {
     VERSION_INFO,
@@ -3140,10 +3237,8 @@
     getCampaignRule,
     setCampaignRule,
     setRuleEnabled: setCampaignRule,
-    getArtisans,
-    setArtisans,
-    getWorkshopOrders,
-    addWorkshopOrder,
+    getRestHistory,
+    recordRestHistory,
 
     getClassAsiLevels,
     getProfileTotalLevel,
@@ -3169,7 +3264,6 @@
     queueUnlockModal,
     shiftPendingUnlockModal,
     unlockCodexChapter,
-    discoverArtisan,
     evaluateBloomUnlocks,
 
     grantTitle,
@@ -3191,6 +3285,10 @@
     gmRevertRelicGrau,
 
     getMaxAttunementSlots,
+    isContainerDropped,
+    isItemInDroppedContainer,
+    getAccessibleItems,
+    toggleDroppedPack,
     addItemToInventory,
     removeItemFromInventory,
     equipItemToSlot,
@@ -3255,6 +3353,7 @@
 
     genId,
     deepClone,
+    sanitizePlainObject,
     nowShortBr,
     rollDie
   };

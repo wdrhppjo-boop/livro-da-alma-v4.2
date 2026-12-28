@@ -1,18 +1,22 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 6, ENTREGA 6.2B: GERADOR DE ENCONTROS (d100)
+   LIVRO DA ALMA v7.4.0 — LOTE 4: GERADOR DE ENCONTROS (d100)
+   COM 180 ARQUÉTIPOS HiDPI, ESTANDARTE / SELO PROCEDURAL & PÓS-COMBATE
    Arquivo: js/ui/mestre/geradores/gen-encontros.js
    Exportação Global: window.LIVRO_ALMA_GEN_ENCONTROS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
+     - js/core/creature-art-engine.js (LIVRO_ALMA_CREATURE_ART v7.4.0 + 8 Packs)
+     - js/core/emblem-art-engine.js (LIVRO_ALMA_EMBLEM_ART — Estandarte & Selo)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Exclusivo do Mestre)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
-     - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE — Mapa de Biomas SVG)
      - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
-   Novidades v6.0 (Lote 6):
-     - Registro automático de todas as rolagens 1d100 na Central de Dados 5.5e
-     - Botão "⚡ Iniciativa" para rolar a iniciativa dos inimigos do encontro
-     - Botão "⚔️ Arena" enviando qualquer monstro sorteado direto p/ Arena 2D
-     - Glossário Vivo clicável nos eventos narrativos, statblocks e Mapa SVG
+   Novidades v7.4.0:
+     - Estandarte heráldico (`banner_pennant`) no cabeçalho de encontros de
+       combate e selo de cera (`wax_seal`) nos eventos narrativos/ambientais
+     - Retratos HiDPI ampliados (48px nos cards, 68px no Statblock rápido)
+       com rótulo de arquétipo dos 180 modelos anatômicos
+     - Fluxo pós-combate preservado: Encontro -> Extração -> Loot
    ============================================================================ */
 
 (function (global) {
@@ -54,7 +58,7 @@
 
   const TERRAINS = [
     {
-      id: "floresta", name: "Floresta", icon: "🌲", bough: "selvagem",
+      id: "floresta", name: "Floresta", icon: "🌲",
       typesHint: ["besta", "fada", "planta", "monstruosidade", "humanoide"],
       nameHints: ["lobo", "urso", "aranha", "goblin", "elfo", "driade", "ente", "javali", "coruja", "pantera", "gnoll", "troll"],
       narratives: [
@@ -66,7 +70,7 @@
       ]
     },
     {
-      id: "montanha", name: "Montanha & Colinas", icon: "⛰️", bough: "selvagem",
+      id: "montanha", name: "Montanha & Colinas", icon: "⛰️",
       typesHint: ["gigante", "dragao", "monstruosidade", "elemental", "humanoide"],
       nameHints: ["gigante", "dragao", "grifo", "harpia", "orc", "ogro", "manticora", "roc", "wyvern", "gargula", "goblin", "anao"],
       narratives: [
@@ -78,7 +82,7 @@
       ]
     },
     {
-      id: "pantano", name: "Pântano & Brejo", icon: "🐊", bough: "selvagem",
+      id: "pantano", name: "Pântano & Brejo", icon: "🐊",
       typesHint: ["besta", "morto-vivo", "monstruosidade", "planta", "limo", "dragao"],
       nameHints: ["crocodilo", "sapo", "hidra", "troll", "bruxa", "zumbi", "esqueleto", "lagarto", "dragao negro", "limo", "serpente"],
       narratives: [
@@ -90,7 +94,7 @@
       ]
     },
     {
-      id: "planicie", name: "Planície & Estrada", icon: "🌾", bough: "civilizacao",
+      id: "planicie", name: "Planície & Estrada", icon: "🌾",
       typesHint: ["humanoide", "besta", "monstruosidade", "gigante"],
       nameHints: ["bandido", "cavalo", "lobo", "gnoll", "orc", "leao", "grifo", "centauro", "ankheg", "guarda", "veterano"],
       narratives: [
@@ -102,7 +106,7 @@
       ]
     },
     {
-      id: "urbano", name: "Urbano & Esgotos", icon: "🏰", bough: "civilizacao",
+      id: "urbano", name: "Urbano & Esgotos", icon: "🏰",
       typesHint: ["humanoide", "morto-vivo", "corruptor", "constructo", "monstruosidade"],
       nameHints: ["bandido", "assassino", "guarda", "nobre", "cultista", "espiao", "mago", "rato", "vampiro", "gargula", "mimico", "doppelganger"],
       narratives: [
@@ -114,7 +118,7 @@
       ]
     },
     {
-      id: "deserto", name: "Deserto & Dunas", icon: "🏜️", bough: "extremo",
+      id: "deserto", name: "Deserto & Dunas", icon: "🏜️",
       typesHint: ["monstruosidade", "morto-vivo", "elemental", "dragao", "besta", "corruptor"],
       nameHints: ["escorpiao", "mumia", "dragao azul", "verme", "lamia", "genio", "efreeti", "esfinge", "chacal", "hiena", "gnoll", "elemental"],
       narratives: [
@@ -126,7 +130,7 @@
       ]
     },
     {
-      id: "subterraneo", name: "Subterrâneo & Cavernas", icon: "🕳️", bough: "extremo",
+      id: "subterraneo", name: "Subterrâneo & Cavernas", icon: "🕳️",
       typesHint: ["aberracao", "limo", "monstruosidade", "morto-vivo", "humanoide", "constructo"],
       nameHints: ["drow", "duergar", "devorador", "observador", "limo", "cubo", "aranha", "mimico", "troglodita", "drider", "golem", "esqueleto", "roper"],
       narratives: [
@@ -138,7 +142,7 @@
       ]
     },
     {
-      id: "costa", name: "Costa, Ilhas & Mar", icon: "🌊", bough: "civilizacao",
+      id: "costa", name: "Costa, Ilhas & Mar", icon: "🌊",
       typesHint: ["besta", "monstruosidade", "elemental", "humanoide", "dragao", "gigante"],
       nameHints: ["sahuagin", "tubarao", "polvo", "sereia", "harpia", "pirata", "bandido", "dragao bronze", "kraken", "elemental da agua", "caranguejo"],
       narratives: [
@@ -150,7 +154,7 @@
       ]
     },
     {
-      id: "artico", name: "Ártico & Tundra", icon: "❄️", bough: "extremo",
+      id: "artico", name: "Ártico & Tundra", icon: "❄️",
       typesHint: ["besta", "gigante", "monstruosidade", "dragao", "elemental", "morto-vivo"],
       nameHints: ["yeti", "urso polar", "lobo invernal", "gigante do gelo", "dragao branco", "remorhaz", "mamute", "mephit", "elemental"],
       narratives: [
@@ -162,7 +166,7 @@
       ]
     },
     {
-      id: "planos", name: "Planos Exteriores & Ruínas Arcanas", icon: "🌌", bough: "extremo",
+      id: "planos", name: "Planos Exteriores & Ruínas Arcanas", icon: "🌌",
       typesHint: ["corruptor", "celestial", "aberracao", "elemental", "fada", "constructo", "morto-vivo"],
       nameHints: ["demonio", "diabo", "anjo", "deva", "elemental", "golem", "lich", "balor", "balgura", "slaad", "modron", "abolete", "marut"],
       narratives: [
@@ -176,7 +180,6 @@
   ];
 
   const ui = {
-    viewMode: "generator", // "generator" | "svg"
     terrainId: "floresta",
     balanceMode: "party",  // "party" | "cr"
     partySize: 4,
@@ -185,16 +188,69 @@
     targetCr: "3",
     showFullTable: false,
     lastRoll: null,        // { d100, entry, budget, terrain, rolledAt }
-    lastInitList: null,    // [{ name, qty, roll, bonus, total }]
+    lastInitList: null,    // [{ name, qty, d20, bonus, total }]
     cachedTableKey: "",
     cachedTable: []
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, UTILITÁRIOS DE CR / XP & LEITURA DINÂMICA DO BESTIÁRIO
+     1. ACESSORES, RETRATOS HiDPI, EMBLEMAS v7.4, CR / XP & BESTIÁRIO
      -------------------------------------------------------------------------- */
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getDice()        { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getGeradores()   { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
+  function getEmblemArt()   { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+
+  function getArchetypeLabel(mon) {
+    const cApi = getCreatureArt();
+    if (!cApi || !mon || typeof cApi.extractCreatureTraits !== "function") return "";
+    const tr = cApi.extractCreatureTraits(mon);
+    if (!tr) return "";
+    const map = cApi.ARCHETYPE_LABELS || {};
+    return (typeof cApi.getArchetypeLabel === "function" ? cApi.getArchetypeLabel(tr.archetype) : map[tr.archetype])
+      || String(tr.archetype || "").replace(/_/g, " ");
+  }
+
+  function renderCreatureThumb(mon, sizePx) {
+    if (!mon) return "";
+    const cApi = getCreatureArt();
+    if (cApi && typeof cApi.renderThumbHtml === "function") {
+      return cApi.renderThumbHtml(mon, { size: sizePx || 48 });
+    }
+    const art = global.LIVRO_ALMA_ART || null;
+    if (art && typeof art.renderCreatureThumbHtml === "function") {
+      return art.renderCreatureThumbHtml(mon, { size: sizePx || 48 });
+    }
+    return "";
+  }
+
+  function renderEncounterEmblem(lr) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function" || !lr || !lr.entry) return "";
+    const ent = lr.entry;
+    const isCombat = ent.kind === "combat";
+    if (isCombat) {
+      const leadMon = ent.members && ent.members[0] && ent.members[0].monster;
+      const cApi = getCreatureArt();
+      const arch = leadMon && cApi && typeof cApi.resolveArchetype === "function" ? cApi.resolveArchetype(leadMon) : null;
+      return emb.renderThumbHtml({
+        id: `enc_c_${lr.terrain.id}_${lr.d100}`,
+        name: ent.title,
+        kind: lr.terrain.name
+      }, {
+        frame: "banner_pennant",
+        creatureArchetype: arch && arch !== "humanoid" && arch !== "monstrosity" ? arch : undefined,
+        size: 56
+      });
+    }
+    return emb.renderThumbHtml({
+      id: `enc_n_${lr.terrain.id}_${lr.d100}`,
+      name: ent.title,
+      desc: ent.desc || "",
+      kind: "selo"
+    }, { frame: "wax_seal", size: 52 });
+  }
 
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -215,18 +271,6 @@
     const dice = getDice();
     if (dice && typeof dice.recordExternalRoll === "function") {
       dice.recordExternalRoll(payload);
-    }
-  }
-
-  function sendMonsterToArena(monId, hub) {
-    if (!monId) return;
-    if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.closeDialog === "function") {
-      global.LIVRO_ALMA_SHELL.closeDialog();
-    }
-    if (hub && typeof hub.sendMonsterToArena === "function") {
-      hub.sendMonsterToArena(monId);
-    } else if (global.LIVRO_ALMA_ARENA && typeof global.LIVRO_ALMA_ARENA.openWithMonster === "function") {
-      global.LIVRO_ALMA_ARENA.openWithMonster(monId);
     }
   }
 
@@ -394,7 +438,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. HELPER PÚBLICO PARA O GERADOR DE DUNGEON SVG
+     3. HELPER PÚBLICO PARA O GERADOR DE MASMORRAS
      -------------------------------------------------------------------------- */
   function rollQuickEncounterForDungeon(tierNum, terrainId) {
     const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
@@ -415,7 +459,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. VISUALIZAÇÃO RÁPIDA DE STATBLOCK, INICIATIVA & MAPA SVG DE BIOMAS
+     4. INICIATIVA, STATBLOCK COM RETRATO HiDPI & INTEGRAÇÃO CRUZADA
      -------------------------------------------------------------------------- */
   function rollEncounterInitiative(entry, hub) {
     if (!entry || entry.kind !== "combat" || !Array.isArray(entry.members)) return;
@@ -451,18 +495,25 @@
 
   function openQuickMonsterModal(mon, hub) {
     if (!mon || !hub) return;
+    const ger = getGeradores();
     const attrs = mon.attrs || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
     const modStr = (v) => { const m = Math.floor(((Number(v) || 10) - 10) / 2); return m >= 0 ? `+${m}` : `${m}`; };
     const speedTxt = typeof mon.speed === "object" && mon.speed
       ? `${mon.speed.walk || 9} m${mon.speed.fly ? `, Voo ${mon.speed.fly} m` : ""}${mon.speed.swim ? `, Natação ${mon.speed.swim} m` : ""}`
       : (mon.speed || "9 m");
+    const portraitHtml = renderCreatureThumb(mon, 68);
+    const archLbl = getArchetypeLabel(mon);
 
     const html = `
       <div class="gm-stat-panel">
         <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
-          <div>
-            <h3>🐉 ${hub.esc(mon.name)}</h3>
-            <div class="muted-note">${hub.esc(mon.size || "Médio")} • ${hub.esc(mon.type || "Criatura")}${mon.alignment ? ` • ${hub.esc(mon.alignment)}` : ""}</div>
+          <div class="inline-controls" style="gap:0.55rem; align-items:center;">
+            ${portraitHtml}
+            <div>
+              <h3>🐉 ${hub.esc(mon.name)}</h3>
+              <div class="muted-note">${hub.esc(mon.size || "Médio")} • ${hub.esc(mon.type || "Criatura")}${mon.alignment ? ` • ${hub.esc(mon.alignment)}` : ""}</div>
+              ${archLbl ? `<div class="muted-note" style="font-size:0.71rem; opacity:0.82;">🎨 ${hub.esc(archLbl)}</div>` : ""}
+            </div>
           </div>
           <span class="badge badge-wax">ND ${hub.esc(mon.cr)} (${getMonsterXp(mon).toLocaleString("pt-BR")} XP)</span>
         </div>
@@ -480,14 +531,20 @@
         ${(mon.actions || []).length ? `<div class="mini-label no-glossary" style="margin-top:0.4rem;">⚔️ Ações</div>` : ""}
         ${(mon.actions || []).map((a) => `<div style="font-size:0.82rem; margin-top:0.2rem;"><strong>${hub.esc(a.name)}:</strong> ${hub.esc(a.desc)}</div>`).join("")}
         <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; margin-top:0.65rem;">
-          <button type="button" id="btn-enc-goto-arena" class="btn btn-wax btn-sm">⚔️ Testar na Arena</button>
+          <button type="button" id="btn-enc-mon-extract" class="btn btn-emerald btn-sm">🧪 Extrair Materiais</button>
           <button type="button" id="btn-enc-goto-best" class="btn btn-gold btn-sm">🐉 Abrir no Bestiário Completo</button>
         </div>
       </div>`;
 
     hub.openExpandedModal(`🐉 ${mon.name} (ND ${mon.cr})`, html, (mBody) => {
-      const bArena = mBody.querySelector("#btn-enc-goto-arena");
-      if (bArena) bArena.onclick = () => sendMonsterToArena(mon.id, hub);
+      const bExt = mBody.querySelector("#btn-enc-mon-extract");
+      if (bExt) {
+        bExt.onclick = () => {
+          if (ger && typeof ger.openExtractionForMonsters === "function") {
+            ger.openExtractionForMonsters([{ monster: mon, qty: 1 }], hub);
+          }
+        };
+      }
 
       const bBest = mBody.querySelector("#btn-enc-goto-best");
       if (bBest) {
@@ -500,92 +557,8 @@
     });
   }
 
-  function renderBiomesSvgMap(allMonsters, container, rootRender, hub) {
-    const svgEngine = global.LIVRO_ALMA_SVG_TREE;
-    if (!svgEngine) { ui.viewMode = "generator"; rootRender(); return; }
-
-    const budget = computeTargetXpBudget();
-    const W = 1600;
-    const H = 1040;
-    const nodes = [];
-    const edges = [];
-    const addNode = (n) => { nodes.push(n); return n; };
-
-    const root = addNode({
-      id: "enc_root", x: 800, y: 925, r: 30, bough: "root", alwaysVisible: true, status: "reached",
-      icon: "🧭", badge: "10 Biomas", shortLabel: "Atlas d100",
-      title: "Atlas de Biomas & Encontros (d100)",
-      subtitle: budget.label,
-      desc: "Clique em qualquer bioma conectado para rolar 1d100 imediatamente ou abrir sua tabela completa."
-    });
-
-    const groups = {
-      selvagem:    TERRAINS.filter((t) => t.bough === "selvagem"),
-      civilizacao: TERRAINS.filter((t) => t.bough === "civilizacao"),
-      extremo:     TERRAINS.filter((t) => t.bough === "extremo")
-    };
-
-    const placeBough = (list, boughId, baseX, stepX, baseY, stepY) => {
-      list.forEach((tr, i) => {
-        const compatCount = allMonsters.filter((m) => monsterMatchesTerrain(m, tr)).length;
-        const isSel = tr.id === ui.terrainId;
-        const nx = baseX + (i % 2) * stepX;
-        const ny = baseY - Math.floor(i / 2) * stepY;
-        const n = addNode({
-          id: `bio_${tr.id}`, x: nx, y: ny, r: isSel ? 25 : 21, bough: boughId,
-          status: isSel ? "current" : "reached",
-          icon: tr.icon, badge: `${compatCount}🐉`, shortLabel: tr.name.slice(0, 14),
-          title: `${tr.icon} ${tr.name}`,
-          subtitle: `${compatCount} criatura(s) afinadas no Bestiário • 5 ganchos narrativos`,
-          desc: `Orçamento ativo: ${budget.label}.`,
-          details: (tr.narratives || []).map((nr) => `📜 ${nr.title}`),
-          actionsHtml: `
-            <button type="button" class="btn btn-wax btn-sm" data-svg-roll-bio="${tr.id}">🎲 Rolar 1d100 Aqui</button>
-            <button type="button" class="btn btn-gold btn-sm" data-svg-pick-bio="${tr.id}">📋 Abrir Tabela</button>`
-        });
-        edges.push({ fromId: root.id, toId: n.id, bough: boughId, state: isSel ? "active" : "pending", curve: "organic" });
-      });
-    };
-
-    placeBough(groups.selvagem,    "selvagem",    240, 210, 710, 220);
-    placeBough(groups.civilizacao, "civilizacao", 700, 200, 670, 230);
-    placeBough(groups.extremo,     "extremo",     1160, 210, 710, 220);
-
-    container.innerHTML = `<div id="gm-enc-svg-host"></div>`;
-    svgEngine.mount(container.querySelector("#gm-enc-svg-host"), {
-      treeId: "mestre_encontros_biomas",
-      width: W, height: H, heightPx: 540,
-      boughs: [
-        { id: "selvagem",    label: "Terras Selvagens",       shortLabel: "Selvagens",   icon: "🌲", color: "#22d37a", glow: "#4ade80", dark: "#0a2a1a", text: "#042111", count: groups.selvagem.length,    labelPos: { x: 350, y: 880 }, focusCam: { x: 240, y: -60, scale: 1.4 } },
-        { id: "civilizacao", label: "Fronteiras & Costa",     shortLabel: "Fronteiras",  icon: "🏰", color: "#facc15", glow: "#fde047", dark: "#2b2006", text: "#1c1304", count: groups.civilizacao.length, labelPos: { x: 800, y: 850 }, focusCam: { x: -320, y: -60, scale: 1.35 } },
-        { id: "extremo",     label: "Domínios Extremos",      shortLabel: "Extremos",    icon: "🕳️", color: "#f43f5e", glow: "#fb7185", dark: "#2d0b14", text: "#fff1f2", count: groups.extremo.length,     labelPos: { x: 1250, y: 880 }, focusCam: { x: -910, y: -60, scale: 1.4 } }
-      ],
-      nodes, edges,
-      extraTopControlsHtml: `
-        <button type="button" class="st-hud-btn" data-enc-vm="generator">📋 Gerador d100</button>
-        <button type="button" class="st-hud-btn active" data-enc-vm="svg">🌳 Mapa de Biomas SVG</button>`,
-      onBindExtraHud: (shellEl) => {
-        shellEl.querySelectorAll("[data-enc-vm]").forEach((b) => { b.onclick = () => { ui.viewMode = b.dataset.encVm; hub.playSfx("click"); rootRender(); }; });
-      },
-      bindInspector: (inspEl) => {
-        inspEl.querySelectorAll("[data-svg-pick-bio]").forEach((b) => {
-          b.onclick = () => { ui.terrainId = b.dataset.svgPickBio; ui.viewMode = "generator"; hub.playSfx("click"); rootRender(); };
-        });
-        inspEl.querySelectorAll("[data-svg-roll-bio]").forEach((b) => {
-          b.onclick = () => {
-            ui.terrainId = b.dataset.svgRollBio;
-            ui.viewMode = "generator";
-            executeRoll(allMonsters, hub);
-            rootRender();
-          };
-        });
-        enhanceScope(inspEl, hub);
-      }
-    });
-  }
-
   /* --------------------------------------------------------------------------
-     5. EXECUÇÃO DO ROLADOR d100 (GRAVADO NA CENTRAL 5.5e) & RENDER PRINCIPAL
+     5. EXECUÇÃO DO ROLADOR d100 & RENDER PRINCIPAL (v7.4.0)
      -------------------------------------------------------------------------- */
   function executeRoll(allMonsters, hub, forcedD100) {
     const budget = computeTargetXpBudget();
@@ -601,6 +574,15 @@
       terrain,
       rolledAt: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     };
+
+    const ger = getGeradores();
+    if (ger && typeof ger.setSharedContext === "function") {
+      ger.setSharedContext({
+        terrainId: ui.terrainId,
+        partyLevel: ui.partyLevel,
+        lastEncounter: ui.lastRoll
+      });
+    }
 
     recordInDice({
       label: `Encontro (${terrain.name})`,
@@ -618,11 +600,7 @@
   function render(ctx) {
     const { container, rootRender, hub } = ctx;
     const allMonsters = getAllBestiaryMonsters(hub);
-
-    if (ui.viewMode === "svg" && global.LIVRO_ALMA_SVG_TREE) {
-      renderBiomesSvgMap(allMonsters, container, rootRender, hub);
-      return;
-    }
+    const ger = getGeradores();
 
     const budget = computeTargetXpBudget();
     const tableKey = `${ui.terrainId}|${ui.balanceMode}|${ui.partySize}|${ui.partyLevel}|${ui.difficulty}|${ui.targetCr}|${allMonsters.length}`;
@@ -637,12 +615,8 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>⚔️ Gerador de Encontros Aleatórios (d100 × Terreno)</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Conectado ao Bestiário (${allMonsters.length} criaturas) • 80% Combate / 20% Eventos Narrativos • Orçamento: <strong>${hub.esc(budget.label)}</strong></div>
-          </div>
-          <div class="segmented">
-            <button type="button" class="seg-btn active" data-enc-vm="generator">📋 Gerador d100</button>
-            <button type="button" class="seg-btn" data-enc-vm="svg">🌳 Mapa Biomas SVG</button>
+            <h3>⚔️ Gerador de Encontros Aleatórios v7.4 (d100 × Terreno)</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Conectado ao Bestiário (${allMonsters.length} criaturas • 180 arquétipos HiDPI), Estandartes/Selos, Extração Pós-Combate e Gerador de Loot • Orçamento: <strong>${hub.esc(budget.label)}</strong></div>
           </div>
         </div>
 
@@ -682,17 +656,23 @@
         const lr = ui.lastRoll;
         const ent = lr.entry;
         const isCombat = ent.kind === "combat";
+        const emblemHtml = renderEncounterEmblem(lr);
         return `
           <div id="enc-result-panel" class="gm-stat-panel" style="margin-bottom:0.65rem;">
-            <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
-              <div>
-                <h3>${isCombat ? "⚔️" : "📜"} [d100 = ${lr.d100}] ${hub.esc(ent.title)}</h3>
-                <div class="muted-note" style="font-size:0.77rem;">${lr.terrain.icon} ${hub.esc(lr.terrain.name)} • ${hub.esc(lr.budget.label)} • Rolado às ${lr.rolledAt}</div>
+            <div class="box-header no-glossary" style="margin-bottom:0.35rem; align-items:center;">
+              <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
+                ${emblemHtml}
+                <div style="min-width:0; flex:1;">
+                  <h3>${isCombat ? "⚔️" : "📜"} [d100 = ${lr.d100}] ${hub.esc(ent.title)}</h3>
+                  <div class="muted-note" style="font-size:0.77rem;">${lr.terrain.icon} ${hub.esc(lr.terrain.name)} • ${hub.esc(lr.budget.label)} • Rolado às ${lr.rolledAt}</div>
+                </div>
               </div>
               <div class="inline-controls wrap">
                 <span class="badge ${isCombat ? "badge-wax" : "badge-emerald"}">${isCombat ? `Combate • ${ent.totalXp.toLocaleString("pt-BR")} XP` : "Evento Narrativo / Ambiental"}</span>
-                ${isCombat ? `<button type="button" id="btn-enc-init" class="btn btn-emerald btn-sm">⚡ Iniciativa</button>` : ""}
-                <button type="button" id="btn-enc-reroll" class="btn btn-gold btn-sm">🎲 Rolar Outro</button>
+                ${isCombat ? `<button type="button" id="btn-enc-init" class="btn btn-steel btn-sm">⚡ Iniciativa</button>` : ""}
+                ${isCombat ? `<button type="button" id="btn-enc-extract-all" class="btn btn-emerald btn-sm" title="Abrir tabela de Extração Pós-Combate das criaturas">🧪 Extração</button>` : ""}
+                ${isCombat ? `<button type="button" id="btn-enc-to-loot" class="btn btn-gold btn-sm" title="Gerar espólio compatível com este encontro no Gerador de Loot">💰 Gerar Loot</button>` : ""}
+                <button type="button" id="btn-enc-reroll" class="btn btn-ink btn-sm">🎲 Outro</button>
               </div>
             </div>
 
@@ -706,19 +686,25 @@
               <div class="card-grid no-glossary" style="margin-top:0.4rem;">
                 ${ent.members.map((mb, mIdx) => {
                   const m = mb.monster;
+                  const archLbl = getArchetypeLabel(m);
                   return `
                     <div class="feature-card" style="border-left-color:var(--wax);">
-                      <div class="spell-card-head">
-                        <strong>${mb.qty}× ${hub.esc(m.name)}</strong>
-                        <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
+                      <div style="display:flex; align-items:center; gap:0.55rem; margin-bottom:0.25rem;">
+                        <div title="${archLbl ? hub.esc(`Arquétipo: ${archLbl}`) : ""}" style="flex-shrink:0;">${renderCreatureThumb(m, 48)}</div>
+                        <div style="min-width:0; flex:1;">
+                          <div class="spell-card-head">
+                            <strong>${mb.qty}× ${hub.esc(m.name)}</strong>
+                            <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
+                          </div>
+                          <div class="tag-list" style="margin-top:0.2rem;">
+                            <span class="badge badge-steel">🛡️ CA ${m.ac}</span>
+                            <span class="badge badge-emerald">❤️ PV ${m.hp}</span>
+                            <span class="tag-chip">${hub.esc(m.type || "Criatura")}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div class="tag-list" style="margin:0.25rem 0;">
-                        <span class="badge badge-steel">🛡️ CA ${m.ac}</span>
-                        <span class="badge badge-emerald">❤️ PV ${m.hp}</span>
-                        <span class="tag-chip">${hub.esc(m.type || "Criatura")}</span>
-                      </div>
-                      <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
-                        <button type="button" class="btn btn-wax btn-sm" data-enc-arena="${hub.esc(m.id || "")}">⚔️ Arena</button>
+                      <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                        <button type="button" class="btn btn-emerald btn-sm" data-enc-ext-one="${mIdx}">🧪 Extrair</button>
                         <button type="button" class="btn btn-ink btn-sm" data-enc-inspect="${mIdx}">👁️ Statblock</button>
                       </div>
                     </div>`;
@@ -752,8 +738,11 @@
         </div>` : ""}
     `;
 
-    container.querySelectorAll("[data-enc-vm]").forEach((b) => { b.onclick = () => { ui.viewMode = b.dataset.encVm; hub.playSfx("click"); rootRender(); }; });
-    container.querySelector("#enc-terrain").onchange = (e) => { ui.terrainId = e.target.value; rootRender(); };
+    container.querySelector("#enc-terrain").onchange = (e) => {
+      ui.terrainId = e.target.value;
+      if (ger && typeof ger.setSharedContext === "function") ger.setSharedContext({ terrainId: ui.terrainId });
+      rootRender();
+    };
     container.querySelectorAll("[data-enc-bm]").forEach((b) => { b.onclick = () => { ui.balanceMode = b.dataset.encBm; hub.playSfx("click"); rootRender(); }; });
 
     const pSize = container.querySelector("#enc-psize"); if (pSize) pSize.onchange = (e) => { ui.partySize = Math.max(1, Math.min(8, parseInt(e.target.value, 10) || 4)); rootRender(); };
@@ -771,15 +760,44 @@
     });
 
     if (ui.lastRoll && ui.lastRoll.entry && ui.lastRoll.entry.kind === "combat") {
+      const ent = ui.lastRoll.entry;
       const bInit = container.querySelector("#btn-enc-init");
-      if (bInit) bInit.onclick = () => { rollEncounterInitiative(ui.lastRoll.entry, hub); rootRender(); };
+      if (bInit) bInit.onclick = () => { rollEncounterInitiative(ent, hub); rootRender(); };
 
-      container.querySelectorAll("[data-enc-arena]").forEach((b) => {
-        b.onclick = () => { if (b.dataset.encArena) sendMonsterToArena(b.dataset.encArena, hub); };
+      const bExtAll = container.querySelector("#btn-enc-extract-all");
+      if (bExtAll) {
+        bExtAll.onclick = () => {
+          if (ger && typeof ger.openExtractionForMonsters === "function") {
+            ger.openExtractionForMonsters(ent.members, hub);
+          }
+        };
+      }
+
+      const bToLoot = container.querySelector("#btn-enc-to-loot");
+      if (bToLoot) {
+        bToLoot.onclick = () => {
+          if (ger && typeof ger.sendEncounterToLoot === "function") {
+            ger.sendEncounterToLoot({
+              title: ent.title,
+              totalXp: ent.totalXp,
+              partyLevel: ui.balanceMode === "cr" ? Math.max(1, Math.min(20, Math.round(parseCrNum(ui.targetCr)))) : ui.partyLevel
+            }, hub);
+          }
+        };
+      }
+
+      container.querySelectorAll("[data-enc-ext-one]").forEach((b) => {
+        b.onclick = () => {
+          const mb = ent.members[parseInt(b.dataset.encExtOne, 10)];
+          if (mb && ger && typeof ger.openExtractionForMonsters === "function") {
+            ger.openExtractionForMonsters([mb], hub);
+          }
+        };
       });
+
       container.querySelectorAll("[data-enc-inspect]").forEach((b) => {
         b.onclick = () => {
-          const mb = ui.lastRoll.entry.members[parseInt(b.dataset.encInspect, 10)];
+          const mb = ent.members[parseInt(b.dataset.encInspect, 10)];
           if (mb && mb.monster) openQuickMonsterModal(mb.monster, hub);
         };
       });
@@ -790,6 +808,7 @@
   }
 
   const API = {
+    VERSION: "7.4.0",
     TERRAINS,
     XP_BUDGET_2024,
     CR_XP_MAP,

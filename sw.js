@@ -1,17 +1,19 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0.0-b8 — SERVICE WORKER PWA (OFFLINE + LOTE 8 TREVAS/ARKANUM)
+   LIVRO DA ALMA v8.1.0 — SERVICE WORKER PWA (OFFLINE-FIRST • MATERIAIS TÁTEIS)
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "7.1.0-b1";
-const CACHE_NAME = "livro-da-alma-v7.1.0-b1";
-
+const SW_VERSION = "8.1.0";
+const CACHE_NAME = "livro-da-alma-v8.1.0";
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./css/mobile-mode.css",
+  "./css/tokens-grimoire-v8.css",
+  "./css/desktop-shell-v8.css",
+  "./css/mobile-shell-v8.css",
   "./manifest.json",
 
   /* ==================== NÚCLEO (js/core/) ==================== */
@@ -20,15 +22,37 @@ const CORE_ASSETS = [
   "./js/core/encumbrance-engine.js",
   "./js/core/prereq-engine.js",
   "./js/core/time-engine.js",
+  "./js/core/sheet-engine.js",
+
+  /* ==================== MOTOR DE MATERIAIS + SUÍTE DE ARTE HiDPI ==================== */
+  "./js/core/material-engine.js",
+  "./js/core/art-engine.js",
+  "./js/core/art-packs/items-pack1.js",
+  "./js/core/art-packs/items-pack2.js",
+  "./js/core/art-packs/items-pack3.js",
+  "./js/core/creature-art-engine.js",
+  "./js/core/art-packs/creatures-pack1-mamiferos.js",
+  "./js/core/art-packs/creatures-pack2-repteis-aves-dinos.js",
+  "./js/core/art-packs/creatures-pack3-marinhos-insetos.js",
+  "./js/core/art-packs/creatures-pack4-humanoides-povos.js",
+  "./js/core/art-packs/creatures-pack5-npcs-papeis.js",
+  "./js/core/art-packs/creatures-pack6-dragoes-gigantes-monstros.js",
+  "./js/core/art-packs/creatures-pack7-mortos-vivos-corruptores.js",
+  "./js/core/art-packs/creatures-pack8-extraplanares-constructos.js",
+  "./js/core/emblem-art-engine.js",
+  "./js/core/art-integration-v74.js",
+  "./js/core/portrait-photo.js",
+
+  /* ==================== RESTANTE DO NÚCLEO ==================== */
+  "./js/core/canvas-viewport.js",
+  "./js/core/soul-tree-engine.js",
   "./js/core/glossary-inline.js",
   "./js/core/search-engine.js",
   "./js/core/dice-engine.js",
-  "./js/core/damage-engine.js",
   "./js/core/audio-ambiente.js",
   "./js/core/qr-engine.js",
-  "./js/core/svg-tree-engine.js",
 
-  /* ==================== CÓDEX BASE, ITENS MÁGICOS v7.0 & TREVAS/ARKANUM ==================== */
+  /* ==================== CÓDEX BASE, ITENS MÁGICOS & TREVAS/ARKANUM ==================== */
   "./data/codex/regras-maestrias.js",
   "./data/codex/dmg-regras-tesouros.js",
   "./data/codex/dmg-itens-magicos.js",
@@ -122,7 +146,7 @@ const CORE_ASSETS = [
   "./data/especies/tritao.js",
   "./data/especies/yuan-ti.js",
 
-  /* ==================== 40 ORIGENS & TALENTOS ==================== */
+  /* ==================== 50 ORIGENS & 50 TALENTOS DE ORIGEM ==================== */
   "./data/origens/registro-origens.js",
   "./data/origens/antecedentes.js",
   "./data/origens/ferramentas-instrumentos.js",
@@ -208,7 +232,7 @@ const CORE_ASSETS = [
   "./data/monstros/nd-30.js",
   "./data/monstros/nd-campanha.js",
 
-  /* ==================== 9 BANCADAS DO JOGADOR, OFICINA NPC & 150 TÍTULOS ==================== */
+  /* ==================== 9 BANCADAS DO JOGADOR, MATERIAIS & 150 TÍTULOS ==================== */
   "./data/bancadas/registro-bancadas.js",
   "./data/bancadas/forja-jogador.js",
   "./data/bancadas/herbalismo.js",
@@ -223,7 +247,6 @@ const CORE_ASSETS = [
   "./data/oficina/registro-oficina.js",
   "./data/oficina/materiais.js",
   "./data/oficina/modificacoes.js",
-  "./data/oficina/artesaos-npc.js",
   "./data/oficina/focos-municoes.js",
 
   "./data/titulos/registro-titulos.js",
@@ -234,7 +257,7 @@ const CORE_ASSETS = [
   "./data/titulos/leviata.js",
   "./data/titulos/marut.js",
 
-  /* ==================== UI & HUB DO MESTRE (7 GERADORES + DUNGEON 2.0) ==================== */
+  /* ==================== UI & HUB DO MESTRE (OFICINA + 7 GERADORES) ==================== */
   "./js/ui/shell.js",
   "./js/ui/wizard.js",
   "./js/ui/personagem-status.js",
@@ -254,10 +277,9 @@ const CORE_ASSETS = [
   "./js/ui/bancadas/cervejeiro-ui.js",
   "./js/ui/bancadas/artifice-ui.js",
   "./js/ui/bancadas/xama-ui.js",
-  "./js/ui/oficina-npc-ui.js",
-  "./js/ui/arena-meditacao.js",
   "./js/ui/codex-ui.js",
   "./js/ui/mestre-hub.js",
+  "./js/ui/mestre/mestre-oficina.js",
   "./data/mestre/phb-referencia-mestre.js",
   "./js/ui/mestre/mestre-regras.js",
   "./js/ui/mestre/mestre-geradores.js",
@@ -277,7 +299,7 @@ const CORE_ASSETS = [
   "./js/ui/mestre/geradores/gen-puzzles.js",
   "./data/mestre/dungeon/temas-dungeon.js",
   "./js/ui/mestre/geradores/dungeon-engine.js",
-  "./js/ui/mestre/geradores/dungeon-svg-renderer.js",
+  "./js/ui/mestre/geradores/dungeon-canvas-renderer.js",
   "./js/ui/mestre/geradores/gen-dungeon-svg.js",
   "./data/mestre/extracao-criaturas.js",
   "./js/ui/mestre/mestre-bestiario.js",
@@ -287,7 +309,23 @@ const CORE_ASSETS = [
 const OPTIONAL_ASSETS = [
   "./icon.svg",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  /* Micro-texturas táteis v8.1 (pré-cache silencioso em WebP ou JPG) */
+  "./assets/textures/parchment.webp",
+  "./assets/textures/leather.webp",
+  "./assets/textures/wood.webp",
+  "./assets/textures/stone.webp",
+  "./assets/textures/metal.webp",
+  "./assets/textures/gouache.webp",
+  "./assets/textures/parchment.jpg",
+  "./assets/textures/leather.jpg",
+  "./assets/textures/wood.jpg",
+  "./assets/textures/stone.jpg",
+  "./assets/textures/metal.jpg",
+  "./assets/textures/gouache.jpg",
+  /* Fontes editoriais opcionais offline */
+  "./assets/fonts/Cinzel-Variable.woff2",
+  "./assets/fonts/CrimsonPro-Variable.woff2"
 ];
 
 self.addEventListener("install", (event) => {
@@ -363,7 +401,8 @@ self.addEventListener("fetch", (event) => {
         }
         return fresh;
       } catch (_) {
-        const cached = await caches.match(req.mode === "navigate" ? "./index.html" : req);
+        const target = req.mode === "navigate" ? "./index.html" : req;
+        const cached = (await caches.match(target)) || (await caches.match(target, { ignoreSearch: true }));
         return cached || new Response(`Livro da Alma v${SW_VERSION} offline.`, {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
@@ -375,7 +414,7 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(req);
+    const cached = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));
 
     const networkPromise = fetch(req)
       .then((res) => {

@@ -1,31 +1,140 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default" data-book-tier="1" data-layout-mode="auto" data-layout-resolved="desktop" data-mobile-density="normal">
+<html lang="pt-BR" data-theme-mode="parchment" data-theme-class="default" data-book-tier="1" data-layout-mode="auto" data-layout-resolved="desktop" data-mobile-density="normal" data-sidebar-collapsed="false">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#2c1810">
+  <meta name="theme-color" content="#2f2015">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Livro da Alma v7.0 — Compêndio Vivo de D&amp;D 5.5e (Edição Mestre &amp; Campanha) com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 9 Bancadas do Jogador (90 Poções &amp; Bálsamos, 60 Venenos, 50 Bebidas de Cervejeiro), Oficina NPC, Bestiário de 2.373 Criaturas, Hub do Mestre Expandido, Central QR e 150 Títulos.">
-  <title>Livro da Alma v7.0 — D&amp;D 5.5e</title>
+  <meta name="description" content="Livro da Alma v8.1 — Grimório Editorial Dual-UX (Computador &amp; Celular) com Motor Unificado de Materiais Táteis (Pergaminho, Couro, Madeira, Pedra, Metal e Guache), Importação de Foto do Personagem, Suíte de Arte Procedural HiDPI 256×256 (133+ Itens, 180 Criaturas e Emblemas/Brasões/Placas), 19 Classes, 40 Espécies, 50 Origens, 50 Talentos de Origem, Árvore da Alma em Canvas 2D HiDPI, Glossário Vivo Universal, Masmorras Cartográficas em Canvas 2D HiDPI, Relíquias Evolutivas, 65 Orbes de Essência, 9 Bancadas do Jogador, Bestiário de 2.373+ Criaturas, Hub do Mestre, Central QR e 150 Títulos.">
+  <title>Livro da Alma v8.1 — D&amp;D 5.5e</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="css/mobile-mode.css">
+  <link rel="stylesheet" href="css/tokens-grimoire-v8.css?v=8.1.0">
+  <link rel="stylesheet" href="css/desktop-shell-v8.css?v=8.1.0">
+  <link rel="stylesheet" href="css/mobile-shell-v8.css?v=8.1.0">
 </head>
 <body>
   <!-- ======================================================================
-       BARRA SUPERIOR (CABEÇALHO FIXO DO LIVRO DA ALMA v7.0)
+       CASCA DESKTOP v8.1 — SIDEBAR LATERAL EM COURO ESCURO REAL
        ====================================================================== -->
-  <header id="app-header" class="app-header" role="banner">
+  <aside id="la-desktop-sidebar" class="la-desktop-sidebar no-glossary" aria-label="Menu do Grimório">
+    <div class="la-sb-hero">
+      <button type="button" id="btn-sb-collapse" class="la-sb-collapse-btn" title="Recolher / Expandir barra lateral" aria-label="Recolher barra lateral">‹</button>
+      <div id="la-sb-avatar-slot"></div>
+      <div id="la-sb-hero-name" class="la-sb-hero-name">Nenhum Personagem</div>
+      <div id="la-sb-hero-sub" class="la-sb-hero-sub">Abra ou crie no Capítulo 0</div>
+    </div>
+
+    <nav id="la-sb-nav" class="la-sb-nav" role="navigation" aria-label="Navegação Desktop">
+      <button type="button" class="la-sb-item active" data-sb-view="view-home" title="Capítulo 0 (Perfis)">
+        <span class="la-sb-ico">📖</span>
+        <span class="la-sb-label">Capítulo 0</span>
+      </button>
+      <button type="button" class="la-sb-item" data-sb-view="view-ficha" data-sb-combat="0" title="Ficha Completa (3 Colunas)">
+        <span class="la-sb-ico">📜</span>
+        <span class="la-sb-label">Ficha</span>
+      </button>
+      <button type="button" class="la-sb-item" data-sb-view="view-ficha" data-sb-combat="1" title="Modo Combate Compacto">
+        <span class="la-sb-ico">⚔️</span>
+        <span class="la-sb-label">Combate</span>
+      </button>
+      <button type="button" class="la-sb-item" data-sb-view="view-arsenal" title="Arsenal, Relíquias &amp; 9 Bancadas">
+        <span class="la-sb-ico">⚒️</span>
+        <span class="la-sb-label">Arsenal &amp; Forja</span>
+      </button>
+      <button type="button" class="la-sb-item" data-sb-view="view-codex" title="Grande Códex Vivo">
+        <span class="la-sb-ico">📚</span>
+        <span class="la-sb-label">Códex Vivo</span>
+      </button>
+      <button type="button" class="la-sb-item" id="sb-item-mestre" data-sb-view="view-mestre" title="Hub do Mestre (PIN)">
+        <span class="la-sb-ico">👑</span>
+        <span class="la-sb-label">Hub do Mestre</span>
+      </button>
+
+      <div class="la-sb-divider"></div>
+
+      <button type="button" class="la-sb-item" id="btn-sb-gold" title="Abrir Bolsa das 5 Moedas (PC/PP/PE/PO/PL)">
+        <span class="la-sb-ico">💰</span>
+        <span class="la-sb-label" id="sb-gold-label">Bolsa (0 po)</span>
+      </button>
+      <button type="button" class="la-sb-item" id="btn-sb-short-rest" title="Descanso Curto (5.5e)">
+        <span class="la-sb-ico">⛺</span>
+        <span class="la-sb-label">Descanso Curto</span>
+      </button>
+      <button type="button" class="la-sb-item" id="btn-sb-long-rest" title="Descanso Longo (5.5e)">
+        <span class="la-sb-ico">🌙</span>
+        <span class="la-sb-label">Descanso Longo</span>
+      </button>
+      <button type="button" class="la-sb-item btn-ascend-pulse hidden" id="btn-sb-ascend" title="Ritual de Ascensão disponível">
+        <span class="la-sb-ico">✨</span>
+        <span class="la-sb-label" id="sb-ascend-label">Ascender</span>
+      </button>
+    </nav>
+
+    <div class="la-sb-footer">
+      <div class="la-sb-util-row">
+        <button type="button" id="btn-sb-search" class="la-sb-util-btn" title="Busca Global Omnibox (Ctrl+K)">🔍</button>
+        <button type="button" id="btn-sb-qr" class="la-sb-util-btn" title="Central QR Unificada (LA4)">📷</button>
+        <button type="button" id="btn-sb-theme" class="la-sb-util-btn" title="Alternar Tema (Pergaminho / Claro / Escuro)">📜</button>
+        <button type="button" id="btn-sb-settings" class="la-sb-util-btn" title="Configurações, Layout, Diagnóstico &amp; Backups">⚙</button>
+      </div>
+      <div class="la-sb-util-row">
+        <button type="button" id="btn-sb-actions24" class="la-sb-util-btn" title="Guia Rápido de Ações de Combate 2024">⚔️</button>
+        <button type="button" id="btn-sb-audio" class="la-sb-util-btn" title="Som Ambiente &amp; Efeitos">🔊</button>
+        <button type="button" id="btn-sb-dice" class="la-sb-util-btn hidden" title="Central de Dados do Mestre (Alt+D)">🎲</button>
+        <button type="button" id="btn-sb-gm-lock" class="la-sb-util-btn" title="Modo Mestre / Trancar com PIN">🔒</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======================================================================
+       CASCA DESKTOP v8.1 — FAIXA DE PERGAMINHO ENROLADA + LACRE + BRASÃO
+       ====================================================================== -->
+  <div id="la-desktop-topbar-scroll" class="la-desktop-topbar-scroll no-glossary">
+    <div class="la-scroll-banner">
+      <div class="la-wax-seal-top" aria-hidden="true"></div>
+      <div class="la-scroll-center">
+        <h1 id="la-scroll-title" class="la-scroll-title">LIVRO DA ALMA — D&amp;D 5.5e</h1>
+        <p id="la-scroll-sub" class="la-scroll-sub">Selecione ou crie um personagem no Capítulo 0</p>
+      </div>
+      <button type="button" id="la-scroll-crest-slot" class="la-scroll-crest" title="Ver Brasão &amp; Retrato do Personagem"></button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       CASCA MOBILE v8.1 — CABEÇALHO ULTRA-ENXUTO DE 1 LINHA (PERGAMINHO)
+       ====================================================================== -->
+  <header id="la-mobile-header" class="la-mobile-header no-glossary" role="banner">
+    <div class="la-mh-hero">
+      <div id="la-mh-avatar-slot"></div>
+      <div class="la-mh-meta">
+        <div id="la-mh-name" class="la-mh-name">Livro da Alma v8.1</div>
+        <div class="la-mh-pills">
+          <button type="button" id="btn-mh-hp" class="la-mh-pill la-mh-pill-hp" title="Abrir Combate / Pontos de Vida">❤️ —/— PV</button>
+          <button type="button" id="btn-mh-ac" class="la-mh-pill la-mh-pill-ac" title="Abrir Ficha &amp; Defesas">🛡️ CA —</button>
+          <button type="button" id="btn-mh-ascend" class="la-mh-pill btn-ascend-pulse hidden" title="Ritual de Ascensão disponível">✨ Nv.+</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" id="btn-mh-search" class="la-mh-search-btn" title="Busca Global Omnibox" aria-label="Buscar">🔍</button>
+  </header>
+
+  <!-- ======================================================================
+       CABEÇALHO & NAV LEGADOS (OCULTOS VIA CSS v8 — COMPATIBILIDADE DE IDs)
+       ====================================================================== -->
+  <header id="app-header" class="app-header" role="banner" aria-hidden="true">
     <div class="header-brand">
       <button type="button" id="btn-brand-home" class="brand-btn" title="Voltar ao Capítulo 0 (Perfis)">
         <span class="brand-emblem" id="header-emblem">📖</span>
         <span class="brand-text">
           <strong>Livro da Alma</strong>
-          <small id="header-version-tag">v7.0 • D&amp;D 5.5e</small>
+          <small id="header-version-tag">v8.1 • D&amp;D 5.5e</small>
         </span>
       </button>
     </div>
@@ -45,9 +154,10 @@
 
     <div class="header-actions">
       <button type="button" id="btn-hdr-search" class="btn btn-gold btn-sm" title="Busca Global Omnibox (Ctrl+K)" onclick="if(window.LIVRO_ALMA_SEARCH&&window.LIVRO_ALMA_SEARCH.openOmnibox)window.LIVRO_ALMA_SEARCH.openOmnibox();">🔍</button>
-      <button type="button" id="btn-hdr-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens 5.5e (Alt+D)" onclick="if(window.LIVRO_ALMA_DICE&&window.LIVRO_ALMA_DICE.toggleDrawer)window.LIVRO_ALMA_DICE.toggleDrawer();">🎲</button>
+      <button type="button" id="btn-hdr-dice" class="btn btn-emerald btn-sm gm-only-btn hidden" title="Central de Dados do Mestre (Alt+D)">🎲</button>
       <button type="button" id="btn-hdr-actions24" class="btn btn-ink btn-sm" title="Guia Rápido de Ações de Combate 2024" onclick="if(window.LIVRO_ALMA_GLOSSARY_INLINE&&window.LIVRO_ALMA_GLOSSARY_INLINE.openActions2024Modal)window.LIVRO_ALMA_GLOSSARY_INLINE.openActions2024Modal();">⚔️</button>
-      <button type="button" id="btn-hdr-time" class="btn btn-gold btn-sm" title="Relógio da Campanha, Descansos &amp; Fila de Encomendas">⏳ Dia 1 • 08:00</button>
+      <button type="button" id="btn-hdr-short-rest" class="btn btn-emerald btn-sm" title="Descanso Curto (5.5e — Dados de Vida e recursos curtos)">⛺ Curto</button>
+      <button type="button" id="btn-hdr-long-rest" class="btn btn-gold btn-sm" title="Descanso Longo (5.5e — restaura PV, Dados de Vida, magias e −1 Exaustão)">🌙 Longo</button>
       <button type="button" id="btn-hdr-qr" class="btn btn-gold btn-sm" title="Central QR Unificada (Ler / Receber LA4)" onclick="if(window.LIVRO_ALMA_QR&&window.LIVRO_ALMA_QR.openScannerModal)window.LIVRO_ALMA_QR.openScannerModal();">📷</button>
       <button type="button" id="btn-hdr-theme" class="btn btn-ink btn-sm" title="Alternar Tema (Pergaminho / Claro / Escuro)">🎨</button>
       <button type="button" id="btn-hdr-contrast" class="btn btn-ink btn-sm" title="Alternar Alto Contraste (Acessibilidade)">👁️</button>
@@ -69,21 +179,17 @@
     </div>
   </div>
 
-  <!-- ======================================================================
-       NAVEGAÇÃO PRINCIPAL (ABAS DO LIVRO — DESKTOP)
-       ====================================================================== -->
-  <nav id="main-nav" class="main-nav" role="navigation" aria-label="Navegação principal">
+  <!-- NAVEGAÇÃO PRINCIPAL LEGADA (OCULTA VIA CSS v8 — MANTIDA P/ COMPATIBILIDADE) -->
+  <nav id="main-nav" class="main-nav" role="navigation" aria-label="Navegação principal" aria-hidden="true">
     <button type="button" class="nav-tab active" data-view="view-home">📖 Cap. 0</button>
     <button type="button" class="nav-tab" data-view="view-ficha">📜 Ficha</button>
     <button type="button" class="nav-tab" data-view="view-arsenal">⚔️ Arsenal &amp; Bancadas</button>
-    <button type="button" class="nav-tab" data-view="view-oficina">🔨 Oficina NPC</button>
-    <button type="button" class="nav-tab" data-view="view-arena">🎯 Arena 2D</button>
     <button type="button" class="nav-tab" data-view="view-codex">📚 Códex Vivo</button>
     <button type="button" class="nav-tab gm-only-tab" data-view="view-mestre" id="nav-tab-mestre">👑 Mestre</button>
   </nav>
 
   <!-- ======================================================================
-       CONTEÚDO PRINCIPAL (8 VISÕES MODULARES)
+       CONTEÚDO PRINCIPAL (6 VISÕES MODULARES)
        ====================================================================== -->
   <main id="app-main" class="app-main" role="main">
 
@@ -92,8 +198,8 @@
       <div class="home-hero-card parchment-box">
         <div class="home-hero-head">
           <div>
-            <h1 id="home-title">📖 Livro da Alma v7.0</h1>
-            <p class="muted-note">Compêndio Vivo de D&amp;D 5.5e (Edição Mestre &amp; Campanha): 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, 13 Tabelas de Críticos Brutais, 11 Condições Humanoides, 68 Materiais, 9 Bancadas do Jogador (90 Poções &amp; Bálsamos, 60 Venenos e 50 Bebidas de Cervejeiro), Mercado de Viagem, Oficina NPC, Hub do Mestre com Bestiário Completo (2.373 criaturas), Central QR e 150 Títulos.</p>
+            <h1 id="home-title">📖 Livro da Alma v8.1</h1>
+            <p class="muted-note">Grimório Editorial Dual-UX de D&amp;D 5.5e (Edição Mesa Presencial &amp; Mestre): interface dedicada para Computador e Celular com Motor Unificado de Materiais Táteis (pergaminho, couro, madeira, pedra, metal e guache), importação de foto do personagem com recorte circular em aro dourado, Suíte de Arte Procedural HiDPI 256×256 (133+ Itens, 180 Criaturas e Brasões/Placas), Descanso Curto/Longo 5.5e, 19 Classes, 40 Espécies, 50 Origens, 50 Talentos de Origem, Árvore da Alma em Canvas 2D HiDPI, Glossário Vivo Universal, Masmorras Cartográficas em Canvas 2D HiDPI, 65 Orbes de Essência, 9 Bancadas do Jogador, Hub do Mestre com Bestiário Completo (2.373+ criaturas), 7 Geradores, Central QR e 150 Títulos.</p>
           </div>
           <div class="home-cta-group">
             <button type="button" id="btn-home-new-hero" class="btn btn-wax btn-cta">✨ Criar Novo Personagem</button>
@@ -117,7 +223,7 @@
     <section id="view-wizard" class="app-view" aria-labelledby="wizard-title">
       <div class="parchment-box">
         <div class="box-header">
-          <h2 id="wizard-title">✨ Forja de Personagem (5.5e • v7.0)</h2>
+          <h2 id="wizard-title">✨ Forja de Personagem (5.5e • v8.1)</h2>
           <button type="button" id="btn-wizard-cancel" class="btn btn-ink btn-sm">✕ Cancelar</button>
         </div>
         <div id="wizard-stepper" class="wizard-stepper"></div>
@@ -129,11 +235,11 @@
     <!-- ==================== VISÃO 2: FICHA COMPLETA DO PERSONAGEM ==================== -->
     <section id="view-ficha" class="app-view" aria-label="Ficha do Personagem">
       <div class="char-subtabs" id="ficha-subtabs" role="tablist">
-        <button type="button" class="char-subtab active" data-ficha-sub="sub-ficha-status">🛡️ Status &amp; Combate</button>
+        <button type="button" class="char-subtab active" data-ficha-sub="sub-ficha-status">🛡️ Ficha &amp; Status</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-grimorio">🔮 Grimório</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-companheiros">🐾 Companheiros</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-inventario">🎒 Inventário</button>
-        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-jornada">🌳 Jornada &amp; Evolução</button>
+        <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-jornada">🌳 Árvore &amp; Jornada</button>
         <button type="button" class="char-subtab" data-ficha-sub="sub-ficha-cronica">✒️ Crônica &amp; Títulos</button>
       </div>
 
@@ -170,6 +276,7 @@
                 <option value="Corporais">Corporais</option>
                 <option value="Colossais">Colossais</option>
                 <option value="Distância">Distância</option>
+                <option value="Fogo">Armas de Fogo</option>
                 <option value="Armaduras">Armaduras</option>
                 <option value="Escudos">Escudos</option>
                 <option value="Focos">Focos</option>
@@ -245,139 +352,19 @@
       </div>
     </section>
 
-    <!-- ==================== VISÃO 4: OFICINA DE ARTESÃOS NPC ==================== -->
-    <section id="view-oficina" class="app-view" aria-label="Oficina de Artesãos NPC">
-      <div class="two-col-layout">
-        <!-- Página Esquerda: NPCs, Perfil do Artesão, Fila de Encomendas & Editor GM -->
-        <div class="oficina-left-col">
-          <div class="parchment-box">
-            <div class="box-header">
-              <h2>🔨 Guilda de Artesãos NPC</h2>
-              <div class="inline-controls">
-                <span id="oficina-gm-badge" class="badge badge-ink">🔒 Modo Jogador</span>
-                <button type="button" id="btn-gm-unlock" class="btn btn-gold btn-sm">👑 Mestre</button>
-                <button type="button" id="btn-gm-lock" class="btn btn-ink btn-sm hidden">🔒 Travar</button>
-              </div>
-            </div>
-            <div id="npc-list" class="npc-grid"></div>
-            <div class="npc-spotlight" id="npc-spotlight">
-              <canvas id="npc-canvas" class="pixel-canvas" width="64" height="64"></canvas>
-              <div class="npc-spotlight-meta">
-                <h3 id="npc-name">Adrik Pedraferro</h3>
-                <div id="npc-role" class="muted-note">Mestre Ferreiro</div>
-                <p id="npc-quote" class="npc-quote"></p>
-                <div id="npc-tiers" class="tag-list"></div>
-                <div id="npc-capabilities" class="tag-list"></div>
-              </div>
-            </div>
-          </div>
-
-          <div id="gm-workshop-panel" class="parchment-box hidden" style="margin-top:0.6rem;">
-            <div class="box-header">
-              <h3>👑 Painel do Mestre — Oficina</h3>
-              <div class="inline-controls wrap">
-                <button type="button" id="btn-gm-new-npc" class="btn btn-gold btn-sm">+ Novo NPC</button>
-                <button type="button" id="btn-gm-export-npcs" class="btn btn-ink btn-sm">📤</button>
-                <button type="button" id="btn-gm-import-npcs" class="btn btn-ink btn-sm">📥</button>
-                <input type="file" id="input-gm-import-npcs" name="importNpcsJson" accept=".json,application/json" class="hidden">
-              </div>
-            </div>
-            <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
-              <label for="gm-gold-input" class="inline-field">PO:<input type="number" id="gm-gold-input" name="gmGoldInput" min="0" value="0" style="width:90px;"></label>
-              <button type="button" id="btn-gm-set-gold" class="btn btn-emerald btn-sm">Definir</button>
-              <button type="button" id="btn-gm-add-gold-1k" class="btn btn-gold btn-sm">+1.000 po</button>
-              <button type="button" id="btn-gm-toggle-mw" class="btn btn-ink btn-sm">★ Obra-Prima</button>
-              <button type="button" id="btn-gm-full-repair" class="btn btn-emerald btn-sm">✨ Reparar</button>
-            </div>
-            <div id="gm-npc-editor" class="gm-npc-editor"></div>
-          </div>
-
-          <div class="parchment-box" style="margin-top:0.6rem;">
-            <div class="box-header">
-              <h3>📋 Fila de Encomendas</h3>
-              <button type="button" id="btn-oficina-open-time" class="btn btn-ink btn-sm">⏳ Relógio</button>
-            </div>
-            <div id="oficina-orders-list"></div>
-          </div>
-        </div>
-
-        <!-- Página Direita: 5 Serviços de Balcão, Orçamento & Log -->
-        <div class="oficina-right-col">
-          <div class="parchment-box">
-            <div class="box-header">
-              <h3>⚒️ Balcão de Serviços</h3>
-              <span id="oficina-active-weapon" class="badge badge-gold">Selecione um item</span>
-            </div>
-
-            <div class="inline-controls wrap" style="margin-bottom:0.4rem;">
-              <label for="oficina-target-item-sel" class="inline-field" style="flex:1;">
-                Equipamento alvo:
-                <select id="oficina-target-item-sel" name="oficinaTargetItem" style="flex:1;"></select>
-              </label>
-            </div>
-
-            <div class="segmented wrap" id="service-tabs">
-              <button type="button" class="seg-btn active" data-service="srv-forjar">⛏️ Materiais</button>
-              <button type="button" class="seg-btn" data-service="srv-modificar">⚙️ 25 Modif.</button>
-              <button type="button" class="seg-btn" data-service="srv-encantar">✨ Encantar</button>
-              <button type="button" class="seg-btn" data-service="srv-municao">🏹 Munição &amp; Reparo</button>
-              <button type="button" class="seg-btn" data-service="srv-ferramentas">🛠️ Ferram. &amp; Inst.</button>
-            </div>
-
-            <div id="service-panel" class="service-panel"></div>
-
-            <div class="tactical-checks" style="margin-top:0.55rem;">
-              <label class="check-pill" for="chk-player-supplied">
-                <input type="checkbox" id="chk-player-supplied" name="oficinaSupplied">
-                <span id="lbl-player-supplied">🎒 Consumir matéria-prima do Inventário (−50%)</span>
-              </label>
-              <label class="check-pill" for="chk-helper">
-                <input type="checkbox" id="chk-helper" name="oficinaHelper">
-                <span>🤝 Ajudante (−50% tempo, +50% taxa NPC)</span>
-              </label>
-              <label class="check-pill" for="chk-courier">
-                <input type="checkbox" id="chk-courier" name="oficinaCourier">
-                <span>🚚 Entregador (+15% envio à distância)</span>
-              </label>
-              <label class="check-pill" for="chk-haste">
-                <input type="checkbox" id="chk-haste" name="oficinaHaste">
-                <span>⚡ Pressa (−50% tempo, −1 bônus)</span>
-              </label>
-            </div>
-
-            <div id="order-summary" class="order-summary"></div>
-            <button type="button" id="btn-execute-order" class="btn btn-wax full-width" disabled>🔨 Contratar Serviço</button>
-          </div>
-
-          <div class="parchment-box" style="margin-top:0.6rem;">
-            <div class="box-header">
-              <h4>📜 Livro de Encomendas</h4>
-              <button type="button" id="btn-clear-workshop-log" class="btn btn-ink btn-sm">Limpar</button>
-            </div>
-            <div id="workshop-log" class="combat-log"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VISÃO 5: ARENA 2D & MEDITAÇÃO ==================== -->
-    <section id="view-arena" class="app-view" aria-label="Arena 2D e Meditação">
-      <div id="arena-root" class="parchment-box"></div>
-    </section>
-
-    <!-- ==================== VISÃO 6: GRANDE CÓDEX VIVO ==================== -->
+    <!-- ==================== VISÃO 4: GRANDE CÓDEX VIVO ==================== -->
     <section id="view-codex" class="app-view" aria-label="Grande Códex Vivo">
       <div id="codex-root" class="parchment-box"></div>
     </section>
 
-    <!-- ==================== VISÃO 7: HUB DO MESTRE ==================== -->
+    <!-- ==================== VISÃO 5: HUB DO MESTRE ==================== -->
     <section id="view-mestre" class="app-view" aria-label="Hub do Mestre">
       <div id="mestre-root" class="parchment-box"></div>
     </section>
   </main>
 
   <!-- ======================================================================
-       NAVEGAÇÃO INFERIOR MOBILE (ZONA DO POLEGAR — VISÍVEL SÓ NO MODO CELULAR)
+       NAVEGAÇÃO INFERIOR MOBILE v8.1 (ZONA DO POLEGAR — PROPOSTA 1)
        ====================================================================== -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" role="navigation" aria-label="Navegação Mobile">
     <button type="button" class="mbn-btn" data-mbn="ficha">
@@ -392,13 +379,13 @@
       <span class="mbn-ico" id="mbn-magias-ico">🔮</span>
       <span id="mbn-magias-lbl">Magias</span>
     </button>
-    <button type="button" class="mbn-btn" data-mbn="busca">
-      <span class="mbn-ico">🔍</span>
-      <span>Busca</span>
+    <button type="button" class="mbn-btn" data-mbn="arsenal">
+      <span class="mbn-ico">⚒️</span>
+      <span>Arsenal</span>
     </button>
     <button type="button" class="mbn-btn" data-mbn="mais">
       <span class="mbn-ico">☰</span>
-      <span>Mais</span>
+      <span>Menu</span>
     </button>
   </nav>
 
@@ -418,7 +405,7 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- ======================================================================
-       SCRIPTS DA v7.0 — ORDEM ESTRITA DE DEPENDÊNCIAS (MODULAR)
+       SCRIPTS DA v8.1 — ORDEM ESTRITA DE DEPENDÊNCIAS (MODULAR)
        ====================================================================== -->
 
   <!-- NÚCLEO (js/core/) -->
@@ -427,20 +414,47 @@
   <script src="js/core/encumbrance-engine.js"></script>
   <script src="js/core/prereq-engine.js"></script>
   <script src="js/core/time-engine.js"></script>
+  <script src="js/core/sheet-engine.js"></script>
+
+  <!-- MOTOR UNIFICADO DE MATERIAIS TÁTEIS (v8.1.0 — ANTES DA SUÍTE DE ARTE) -->
+  <script src="js/core/material-engine.js?v=8.1.0"></script>
+
+  <!-- SUÍTE DE ARTE PROCEDURAL HiDPI v8.1 + FOTO DO PERSONAGEM v8.0 -->
+  <!-- 1) Motor de Itens + 3 Packs -->
+  <script src="js/core/art-engine.js?v=8.1.0"></script>
+  <script src="js/core/art-packs/items-pack1.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/items-pack2.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/items-pack3.js?v=7.4.0"></script>
+  <!-- 2) Motor de Criaturas (20 base) + 8 Packs (+160 = 180 arquétipos) -->
+  <script src="js/core/creature-art-engine.js?v=8.1.0"></script>
+  <script src="js/core/art-packs/creatures-pack1-mamiferos.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack2-repteis-aves-dinos.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack3-marinhos-insetos.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack4-humanoides-povos.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack5-npcs-papeis.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack6-dragoes-gigantes-monstros.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack7-mortos-vivos-corruptores.js?v=7.4.0"></script>
+  <script src="js/core/art-packs/creatures-pack8-extraplanares-constructos.js?v=7.4.0"></script>
+  <!-- 3) Motor de Emblemas, Brasões & Placas -->
+  <script src="js/core/emblem-art-engine.js?v=8.1.0"></script>
+  <!-- 4) Ponte Unificada & Importador de Foto do Personagem -->
+  <script src="js/core/art-integration-v74.js?v=7.4.0"></script>
+  <script src="js/core/portrait-photo.js?v=8.0.0"></script>
+
+  <!-- RESTANTE DO NÚCLEO -->
+  <script src="js/core/canvas-viewport.js"></script>
+  <script src="js/core/soul-tree-engine.js?v=8.1.0"></script>
   <script src="js/core/glossary-inline.js"></script>
   <script src="js/core/search-engine.js"></script>
   <script src="js/core/dice-engine.js"></script>
-  <script src="js/core/damage-engine.js"></script>
   <script src="js/core/audio-ambiente.js"></script>
   <script src="js/core/qr-engine.js"></script>
-  <script src="js/core/svg-tree-engine.js"></script>
 
-  <!-- CÓDEX BASE, ITENS MÁGICOS MODULARES v7.0 & REGRAS ADICIONAIS -->
+  <!-- CÓDEX BASE, ITENS MÁGICOS MODULARES & REGRAS ADICIONAIS -->
   <script src="data/codex/regras-maestrias.js"></script>
   <script src="data/codex/dmg-regras-tesouros.js"></script>
   <script src="data/codex/dmg-itens-magicos.js"></script>
   <script src="data/itens-magicos/registro-itens-magicos.js"></script>
-  <!-- (Lote 7: lotes Trevas/Arkanum entram aqui) -->
   <script src="data/codex/itens-mundanos-tesouros.js"></script>
   <script src="data/codex/phb-regras-economia.js"></script>
   <script src="data/codex/regras-adicionais.js"></script>
@@ -513,7 +527,7 @@
   <script src="data/especies/tritao.js"></script>
   <script src="data/especies/yuan-ti.js"></script>
 
-  <!-- 40 ORIGENS & CATÁLOGO DE TALENTOS -->
+  <!-- 50 ORIGENS, 21 FERRAMENTAS (INCL. SUPLEMENTOS DE DETONAÇÃO) & 50 TALENTOS DE ORIGEM -->
   <script src="data/origens/registro-origens.js"></script>
   <script src="data/origens/antecedentes.js"></script>
   <script src="data/origens/ferramentas-instrumentos.js"></script>
@@ -600,7 +614,7 @@
   <script src="data/monstros/nd-30.js"></script>
   <script src="data/monstros/nd-campanha.js"></script>
 
-  <!-- 9 BANCADAS DO JOGADOR, 90 POÇÕES EXPANDIDAS (v7.0), OFICINA NPC & 150 TÍTULOS -->
+  <!-- 9 BANCADAS DO JOGADOR, 90 POÇÕES EXPANDIDAS, TREVAS/ARKANUM, MATERIAIS & 150 TÍTULOS -->
   <script src="data/bancadas/registro-bancadas.js"></script>
   <script src="data/bancadas/forja-jogador.js"></script>
   <script src="data/bancadas/herbalismo.js"></script>
@@ -608,7 +622,6 @@
   <script src="data/bancadas/venenos.js"></script>
   <script src="data/bancadas/cozinha.js"></script>
   <script src="data/itens-magicos/pocoes-expandidas.js"></script>
-    <!-- LOTE 8: ITENS MÁGICOS TREVAS / ARKANUM CONVERTIDOS PARA D&D 5.5e (16 LOTES) -->
   <script src="data/itens-magicos/trevas-lote-01.js"></script>
   <script src="data/itens-magicos/trevas-lote-02.js"></script>
   <script src="data/itens-magicos/trevas-lote-03.js"></script>
@@ -634,7 +647,6 @@
   <script src="data/oficina/registro-oficina.js"></script>
   <script src="data/oficina/materiais.js"></script>
   <script src="data/oficina/modificacoes.js"></script>
-  <script src="data/oficina/artesaos-npc.js"></script>
   <script src="data/oficina/focos-municoes.js"></script>
 
   <script src="data/titulos/registro-titulos.js"></script>
@@ -645,16 +657,16 @@
   <script src="data/titulos/leviata.js"></script>
   <script src="data/titulos/marut.js"></script>
 
-  <!-- UI: CASCA, CRIAÇÃO & FICHA -->
-  <script src="js/ui/shell.js"></script>
+  <!-- UI: CASCA, CRIAÇÃO & FICHA (v8.0 / v8.1) -->
+  <script src="js/ui/shell.js?v=8.0.0"></script>
   <script src="js/ui/wizard.js"></script>
-  <script src="js/ui/personagem-status.js"></script>
+  <script src="js/ui/personagem-status.js?v=8.0.0"></script>
   <script src="js/ui/personagem-grimorio.js"></script>
   <script src="js/ui/personagem-companheiros.js"></script>
   <script src="js/ui/jornada.js"></script>
   <script src="js/ui/cronica-diario.js"></script>
 
-  <!-- UI: INVENTÁRIO, RELÍQUIAS, 9 BANCADAS DO JOGADOR & OFICINA NPC -->
+  <!-- UI: INVENTÁRIO, RELÍQUIAS & 9 BANCADAS DO JOGADOR -->
   <script src="js/ui/inventario.js"></script>
   <script src="js/ui/reliquias-ui.js"></script>
   <script src="js/ui/bancadas/hub-bancadas.js"></script>
@@ -667,13 +679,12 @@
   <script src="js/ui/bancadas/cervejeiro-ui.js"></script>
   <script src="js/ui/bancadas/artifice-ui.js"></script>
   <script src="js/ui/bancadas/xama-ui.js"></script>
-  <script src="js/ui/oficina-npc-ui.js"></script>
 
-  <!-- UI: ARENA 2D, CÓDEX VIVO & HUB DO MESTRE v7.0 -->
-  <script src="js/ui/arena-meditacao.js"></script>
+  <!-- UI: CÓDEX VIVO & HUB DO MESTRE -->
   <script src="js/ui/codex-ui.js"></script>
   <script src="js/ui/mestre-hub.js"></script>
   <script src="js/ui/mestre/mestre-itens.js"></script>
+  <script src="js/ui/mestre/mestre-oficina.js"></script>
   <script src="data/mestre/phb-referencia-mestre.js"></script>
   <script src="js/ui/mestre/mestre-regras.js"></script>
   <script src="js/ui/mestre/mestre-geradores.js"></script>
@@ -683,16 +694,14 @@
   <script src="js/ui/mestre/geradores/gen-tavernas.js"></script>
   <script src="data/mestre/armadilhas-100.js"></script>
   <script src="data/mestre/armadilhas/registro-armadilhas.js"></script>
-  <!-- (Lote 3: lotes 02–04 de Armadilhas Simples & Complexas entram aqui) -->
   <script src="js/ui/mestre/geradores/gen-armadilhas.js"></script>
-  <!-- LOTE 7: 90 PUZZLES (24 TABULEIROS SVG) + DUNGEON SVG 2.0 -->
   <script src="data/mestre/puzzles/registro-puzzles.js"></script>
   <script src="data/mestre/puzzles/lote-01-enigmas.js"></script>
   <script src="data/mestre/puzzles/lote-02-enigmas.js"></script>
   <script src="js/ui/mestre/geradores/gen-puzzles.js"></script>
   <script src="data/mestre/dungeon/temas-dungeon.js"></script>
   <script src="js/ui/mestre/geradores/dungeon-engine.js"></script>
-  <script src="js/ui/mestre/geradores/dungeon-svg-renderer.js"></script>
+  <script src="js/ui/mestre/geradores/dungeon-canvas-renderer.js?v=8.1.0"></script>
   <script src="js/ui/mestre/geradores/gen-dungeon-svg.js"></script>
   <script src="data/mestre/extracao-criaturas.js"></script>
   <script src="js/ui/mestre/mestre-bestiario.js"></script>

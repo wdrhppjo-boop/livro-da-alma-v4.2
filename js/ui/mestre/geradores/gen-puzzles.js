@@ -1,5 +1,6 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — LOTE 7, ENTREGA 7.4: GERADOR DE PUZZLES & ENIGMAS
+   LIVRO DA ALMA v7.2 — LOTE 7, ENTREGA 7.8: GERADOR DE PUZZLES & ENIGMAS
+   COM INTEGRAÇÃO CRUZADA (RECOMPENSA P/ LOOT, 400+ ARMADILHAS & MASMORRAS)
    Arquivo: js/ui/mestre/geradores/gen-puzzles.js
    Exportação Global: window.LIVRO_ALMA_GEN_PUZZLES
    Dependências (lidas dinamicamente):
@@ -8,9 +9,13 @@
      - data/mestre/puzzles/registro-puzzles.js (LIVRO_ALMA_PUZZLES)
      - data/mestre/armadilhas/registro-armadilhas.js (LIVRO_ALMA_ARMADILHAS)
      - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Central de Rolagens 5.5e)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Exclusivo do Mestre)
      - js/core/qr-engine.js (LIVRO_ALMA_QR — LA4:NOTE sem spoiler)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
+   Novidades v7.2 (Lote 7):
+     - Botão "💰 Gerar Recompensa (Loot)" ao destravar o enigma (Patamar I–IV)
+     - Sincronização de Patamar com o contexto compartilhado dos 7 Geradores
+     - Referências atualizadas para Masmorras HiDPI
    ============================================================================ */
 
 (function (global) {
@@ -35,14 +40,30 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS & ESTADO AO VIVO POR PUZZLE
+     1. ACESSORES SEGUROS, SINCRONIZAÇÃO & ESTADO AO VIVO POR PUZZLE
      -------------------------------------------------------------------------- */
-  function getDb()       { return global.LIVRO_ALMA_PUZZLES || null; }
-  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getQr()       { return global.LIVRO_ALMA_QR || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getTraps()    { return global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100 || null; }
+  function getDb()        { return global.LIVRO_ALMA_PUZZLES || null; }
+  function getSearch()    { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()      { return global.LIVRO_ALMA_DICE || null; }
+  function getQr()        { return global.LIVRO_ALMA_QR || null; }
+  function getGlossary()  { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getTraps()     { return global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100 || null; }
+  function getGeradores() { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+
+  function tierNumToLootTierId(tierNum) {
+    const n = Math.max(1, Math.min(4, parseInt(tierNum, 10) || 1));
+    if (n === 1) return "0_4";
+    if (n === 2) return "5_10";
+    if (n === 3) return "11_16";
+    return "17_30";
+  }
+
+  function syncTierToShared(tierNum) {
+    const ger = getGeradores();
+    if (ger && typeof ger.setSharedContext === "function") {
+      ger.setSharedContext({ tierNum: Math.max(1, Math.min(4, parseInt(tierNum, 10) || 1)) });
+    }
+  }
 
   function destroyProgressiveList() {
     if (activeListRenderer && typeof activeListRenderer.destroy === "function") {
@@ -96,7 +117,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. QR SEM SPOILER, CÓPIA DO ENUNCIADO & PROJEÇÃO LIMPA PARA JOGADORES
+     2. QR SEM SPOILER, CÓPIA DO ENUNCIADO, PROJEÇÃO LIMPA & RECOMPENSA (LOOT)
      -------------------------------------------------------------------------- */
   function emitPuzzleRiddleQr(puzzle, hub, hintTextOverride) {
     if (!puzzle) return;
@@ -131,9 +152,25 @@
     }
   }
 
+  function openLootForPuzzleReward(puzzle, hub) {
+    const ger = getGeradores();
+    if (!puzzle || !ger || typeof ger.sendToLoot !== "function") {
+      if (hub) hub.toast("⚠️ Gerador de Loot indisponível.");
+      return;
+    }
+    const isHard = puzzle.difficulty === "dificil" || puzzle.difficulty === "mortal";
+    ger.sendToLoot({
+      scale: isHard ? "hoard" : "individual",
+      tierId: tierNumToLootTierId(ui.tierNum),
+      title: `Recompensa do Puzzle — ${puzzle.name}`,
+      note: `Tesouro destravado por "${puzzle.name}" (Patamar ${ui.tierNum})`,
+      openTab: true
+    }, hub);
+  }
+
   /**
    * Abre janela de projeção limpa para os jogadores (reutilizada também pelo
-   * Gerador de Dungeon SVG 2.0 ao clicar em "Projetar Puzzle" na sala!).
+   * Gerador de Masmorras HiDPI ao clicar em "Projetar" na sala).
    */
   function openPlayerProjectionModal(puzzle, opts) {
     const db = getDb();
@@ -324,6 +361,7 @@
             <button type="button" class="btn btn-gold btn-sm" data-puz-roll-fail="1">💥 Consequência (${hub.esc(scaled.dmgExpr)})</button>
             <button type="button" class="btn btn-ink btn-sm" data-puz-roll-trap="1" title="Dispara uma armadilha aleatória do catálogo de 400+ pelo erro">🪤 Armadilha</button>
             <button type="button" class="btn ${live.solved ? "btn-emerald" : "btn-ink"} btn-sm" data-puz-solve="1">${live.solved ? "✅ Resolvido!" : "✓ Marcar Resolvido"}</button>
+            <button type="button" class="btn ${live.solved ? "btn-gold" : "btn-steel"} btn-sm" data-puz-reward-loot="1" title="Gera recompensa deste enigma direto no Gerador de Loot">💰 Gerar Recompensa (Patamar ${ui.tierNum})</button>
           </div>
         </div>
 
@@ -378,7 +416,11 @@
               <strong>💥 Consequência de Erro:</strong> ${hub.esc(p.failConsequence)} (${hub.esc(p.failSave)} CD ${scaled.saveDC} • ${hub.esc(scaled.dmgExpr)} ${hub.esc(p.failDmgType)})
             </div>
             <div class="feature-card" style="border-left-color:var(--gold); margin:0;">
-              <strong>🎁 Recompensa / Destrave:</strong> ${hub.esc(p.rewardHook)}
+              <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
+                <strong>🎁 Recompensa / Destrave:</strong>
+                <button type="button" class="btn btn-gold btn-sm" data-puz-reward-loot="1">💰 Sortear Loot</button>
+              </div>
+              <div>${hub.esc(p.rewardHook)}</div>
             </div>
           </div>
         </details>
@@ -391,7 +433,7 @@
               <button type="button" class="btn btn-gold btn-sm" data-puz-edit="1">✏️ Editar</button>
               <button type="button" class="btn btn-wax btn-sm" data-puz-del="1">🗑️ Apagar</button>` : ""}
           </div>
-          <span class="muted-note" style="font-size:0.74rem;">Integrado ao Gerador de Dungeon SVG 2.0</span>
+          <span class="muted-note" style="font-size:0.74rem;">Integrado às Masmorras HiDPI &amp; Gerador de Loot</span>
         </div>
       </div>`;
   }
@@ -405,6 +447,10 @@
 
     scope.querySelectorAll("[data-puz-project]").forEach((b) => {
       b.onclick = () => openPlayerProjectionModal(p, { hub, tierNum: ui.tierNum, onStateChange: () => refreshDetail() });
+    });
+
+    scope.querySelectorAll("[data-puz-reward-loot]").forEach((b) => {
+      b.onclick = () => openLootForPuzzleReward(p, hub);
     });
 
     const bCopy = scope.querySelector("[data-puz-copy]");
@@ -470,7 +516,6 @@
       };
     }
 
-    // Monta o Mini-Tabuleiro Interativo embutido (se houver)
     const boardHost = scope.querySelector("[data-puz-inline-board]");
     if (boardHost && p.interactiveBoard) {
       db.mountInteractiveBoard(boardHost, p, {
@@ -566,7 +611,7 @@
         </div>
 
         <div>
-          <span class="mini-label">Temas de Dungeon Compatíveis:</span>
+          <span class="mini-label">Temas de Masmorra Compatíveis:</span>
           <div class="tactical-checks" style="margin-top:0.2rem;">
             ${Object.values(db.THEMES).map((tm) => `
               <label class="check-pill" for="pz-ed-th-${tm.id}">
@@ -709,9 +754,9 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--arcane); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🧩 Gerador de Puzzles &amp; Enigmas v7.0 (${allPuzzles.length} enigmas • ${interCount} Interativos SVG)</h3>
+            <h3>🧩 Gerador de Puzzles &amp; Enigmas v7.2 (${allPuzzles.length} enigmas • ${interCount} Interativos SVG)</h3>
             <div class="muted-note" style="font-size:0.77rem;">
-              Enunciados prontos, 3 dicas com CDs escaláveis, tentativas ao vivo, projeção limpa sem spoiler para jogadores e QR <code>LA4:NOTE</code>.
+              Enunciados prontos, 3 dicas com CDs escaláveis, projeção limpa sem spoiler, QR <code>LA4:NOTE</code> e integração direta com Masmorras HiDPI, 400+ Armadilhas e Loot.
             </div>
           </div>
           <div class="inline-controls wrap">
@@ -815,7 +860,11 @@
     };
 
     hub.bindSearchKeepFocus("#puz-search", (v) => { ui.query = v; }, rootRender);
-    container.querySelector("#puz-tier").onchange = (e) => { ui.tierNum = parseInt(e.target.value, 10) || 1; renderDetailCol(); };
+    container.querySelector("#puz-tier").onchange = (e) => {
+      ui.tierNum = parseInt(e.target.value, 10) || 1;
+      syncTierToShared(ui.tierNum);
+      renderDetailCol();
+    };
     container.querySelector("#puz-type").onchange = (e) => { ui.type = e.target.value; rootRender(); };
     container.querySelector("#puz-diff").onchange = (e) => { ui.difficulty = e.target.value; rootRender(); };
     container.querySelector("#puz-theme").onchange = (e) => { ui.theme = e.target.value; rootRender(); };
@@ -852,7 +901,7 @@
   }
 
   const API = {
-    VERSION: "7.0.0",
+    VERSION: "7.2.0",
     applyFocus,
     emitPuzzleRiddleQr,
     openPlayerProjectionModal,

@@ -1,22 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.5: DESPERTAR & RELÍQUIAS (GRAUS I–V)
+   LIVRO DA ALMA v7.2 — LOTE 4, ENTREGA 4.3: DESPERTAR & RELÍQUIAS (GRAUS I–V)
    Arquivo: js/ui/reliquias-ui.js
    Exportação Global: window.LIVRO_ALMA_RELIQUIAS_UI
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — 128×128 HiDPI)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/encumbrance-engine.js (LIVRO_ALMA_ENCUMBRANCE)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - js/ui/inventario.js (LIVRO_ALMA_INVENTARIO)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
      - data/oficina/modificacoes.js (GRIMORIO_MODS / GRIMORIO_MODIFICACOES)
-   Novidades v6.0:
-     - Atalho direto "🔨 Levar à Oficina NPC" (com alerta quando há desgaste)
-     - Registro de uso/recarga de Cargas da Trilha na Central de Rolagens 5.5e
-     - Glossário Vivo clicável nos painéis de Grau, Trilha e Propriedades
-     - Cartão PNG atualizado para Livro da Alma v6.0
+   Novidades v7.2:
+     - Arte Procedural HiDPI 128×128 (prateleira, visor evolutivo e Cartão PNG)
+       integrada ao motor unificado LIVRO_ALMA_ART
+     - Remoção total de vínculos com dice-engine.js e view-oficina do jogador
+     - Atalho direto para reparo de desgaste na Forja do Jogador
+     - Respeito à trava de mochila largada e à proficiência em Armas de Fogo
    ============================================================================ */
 
 (function (global) {
@@ -96,8 +98,9 @@
      1. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getArt()      { return global.LIVRO_ALMA_ART || null; }
   function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
+  function getEncumb()   { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getInv()      { return global.LIVRO_ALMA_INVENTARIO || null; }
@@ -143,13 +146,6 @@
     }
   }
 
-  function recordInDice(payload) {
-    const dice = getDice();
-    if (dice && typeof dice.recordExternalRoll === "function") {
-      dice.recordExternalRoll(payload);
-    }
-  }
-
   function isGm() {
     const st = getStore();
     return Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
@@ -163,6 +159,19 @@
   function grauGrantsAttribute(grau) {
     if (grau === 1 || grau === 3 || grau === 5) return true;
     if ((grau === 2 || grau === 4) && !isHighLoot()) return true;
+    return false;
+  }
+
+  function isItemDropped(prof, invItem) {
+    if (!prof || !invItem) return false;
+    const enc = getEncumb();
+    if (enc && typeof enc.isItemInDroppedContainer === "function") {
+      return enc.isItemInDroppedContainer(invItem, prof);
+    }
+    const inv = getInv();
+    if (inv && typeof inv.isItemInDroppedPack === "function") {
+      return inv.isItemInDroppedPack(prof, invItem);
+    }
     return false;
   }
 
@@ -208,7 +217,7 @@
   }
 
   function isItemEquipped(prof, invItem) {
-    if (!prof || !invItem) return false;
+    if (!prof || !invItem || isItemDropped(prof, invItem)) return false;
     if (invItem.equipped) return true;
     const lo = (prof.inventory && prof.inventory.loadout) || {};
     return Object.values(lo).includes(invItem.id);
@@ -223,177 +232,100 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. ARTE PROCEDURAL 64×64 DO EQUIPAMENTO / RELÍQUIA & EXPORTAÇÃO PNG
+     2. ARTE HiDPI 128×128 VIA LIVRO_ALMA_ART & EXPORTAÇÃO DE CARTÃO PNG
      -------------------------------------------------------------------------- */
-  function drawRelicIconCanvas(canvas, kind, matColor, elemColor, grau) {
+  function renderRelicCanvas(canvas, invItem, rec, def, grauOverride, elemOverride) {
     if (!canvas) return;
+    const artApi = getArt();
+    const g = grauOverride != null ? grauOverride : (Number(rec && rec.grau) || 0);
+    const elem = elemOverride || (rec && rec.element) || "";
+
+    if (artApi && typeof artApi.renderToCanvas === "function") {
+      artApi.renderToCanvas(canvas, invItem, {
+        def,
+        relic: Object.assign({}, rec, { grau: g, element: elem }),
+        grau: g,
+        element: elem,
+        darkBg: g >= 1
+      });
+      return;
+    }
+
+    // Fallback mínimo caso art-engine.js não tenha sido carregado
     const ctx = canvas.getContext("2d");
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-
-    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, W * 0.52);
-    if (grau >= 2 && elemColor) {
-      bgGrad.addColorStop(0, elemColor);
-      bgGrad.addColorStop(0.55, "rgba(28, 20, 16, 0.85)");
-      bgGrad.addColorStop(1, "#120c09");
-    } else if (grau >= 1) {
-      bgGrad.addColorStop(0, "rgba(223, 177, 79, 0.45)");
-      bgGrad.addColorStop(1, "#140e0b");
-    } else {
-      bgGrad.addColorStop(0, "#2b211b");
-      bgGrad.addColorStop(1, "#140e0b");
-    }
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    const primary = matColor || "#a8b4c4";
-    const accent = grau >= 1 ? "#dfb14f" : "#7c5c38";
-
-    ctx.save();
-    ctx.translate(W / 2, H / 2);
-
-    if (kind === "shield") {
-      ctx.beginPath();
-      ctx.moveTo(0, -21);
-      ctx.lineTo(18, -14);
-      ctx.lineTo(15, 7);
-      ctx.lineTo(0, 22);
-      ctx.lineTo(-15, 7);
-      ctx.lineTo(-18, -14);
-      ctx.closePath();
-      ctx.fillStyle = primary;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = accent;
-      ctx.stroke();
-      ctx.fillStyle = elemColor || accent;
-      ctx.beginPath();
-      ctx.arc(0, 0, 5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (kind === "armor") {
-      ctx.fillStyle = primary;
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-14, -18);
-      ctx.lineTo(14, -18);
-      ctx.lineTo(19, -4);
-      ctx.lineTo(13, 18);
-      ctx.lineTo(-13, 18);
-      ctx.lineTo(-19, -4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = elemColor || accent;
-      ctx.fillRect(-3, -12, 6, 22);
-    } else if (kind === "focus") {
-      ctx.strokeStyle = "#8a5a2b";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(-14, 20);
-      ctx.lineTo(10, -8);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(12, -11, 9, 0, Math.PI * 2);
-      ctx.fillStyle = elemColor || "#a855f7";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#fef08a";
-      ctx.stroke();
-    } else {
-      ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = primary;
-      ctx.fillRect(-4, -24, 8, 32);
-      ctx.beginPath();
-      ctx.moveTo(-4, -24);
-      ctx.lineTo(0, -31);
-      ctx.lineTo(4, -24);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = accent;
-      ctx.fillRect(-13, 7, 26, 5);
-      ctx.fillStyle = "#5c3a21";
-      ctx.fillRect(-2.5, 12, 5, 11);
-      ctx.fillStyle = elemColor || accent;
-      ctx.beginPath();
-      ctx.arc(0, 24, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.restore();
-
-    if (grau > 0) {
-      ctx.fillStyle = "#facc15";
-      ctx.font = "bold 9px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("★".repeat(Math.min(5, grau)), W / 2, H - 4);
-    }
+    if (!ctx) return;
+    ctx.fillStyle = "#1b130e";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#dfb14f";
+    ctx.font = "bold 28px serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("✨", canvas.width / 2, canvas.height / 2);
   }
 
   function exportRelicCardPng(prof, invItem, rec, def, statsSummary) {
     const cv = global.document.createElement("canvas");
-    cv.width = 560;
-    cv.height = 360;
+    cv.width = 620;
+    cv.height = 390;
     const ctx = cv.getContext("2d");
 
-    const bg = ctx.createLinearGradient(0, 0, 0, 360);
+    const bg = ctx.createLinearGradient(0, 0, 0, 390);
     bg.addColorStop(0, "#f9f1de");
     bg.addColorStop(1, "#e4cfa3");
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 560, 360);
+    ctx.fillRect(0, 0, 620, 390);
 
     ctx.strokeStyle = "#8f1d24";
     ctx.lineWidth = 6;
-    ctx.strokeRect(10, 10, 540, 340);
+    ctx.strokeRect(10, 10, 600, 370);
     ctx.strokeStyle = "#b58328";
     ctx.lineWidth = 2;
-    ctx.strokeRect(18, 18, 524, 324);
+    ctx.strokeRect(18, 18, 584, 354);
 
+    // Arte HiDPI 128×128 do motor unificado
     const iconCv = global.document.createElement("canvas");
-    iconCv.width = 84;
-    iconCv.height = 84;
-    const mat = getMaterialInfo((rec.materials && rec.materials[0]) || invItem.materialId || "ferro");
-    const elemMeta = ELEMENTS.find((e) => e.id === rec.element);
-    drawRelicIconCanvas(iconCv, inferItemKind(invItem, def), mat.palette && mat.palette.base, elemMeta && elemMeta.color, rec.grau || 0);
-    ctx.drawImage(iconCv, 34, 36);
+    iconCv.width = 128;
+    iconCv.height = 128;
+    renderRelicCanvas(iconCv, invItem, rec, def);
+    ctx.drawImage(iconCv, 32, 32, 112, 112);
     ctx.strokeStyle = "#b58328";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(34, 36, 84, 84);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(32, 32, 112, 112);
 
+    const mat = getMaterialInfo((rec.materials && rec.materials[0]) || invItem.materialId || "ferro");
     const title = rec.customName || invItem.name || "Relíquia";
     ctx.fillStyle = "#24180e";
-    ctx.font = "bold 22px Georgia, serif";
-    ctx.fillText(title.slice(0, 32), 134, 62);
+    ctx.font = "bold 24px Georgia, serif";
+    ctx.fillText(title.slice(0, 30), 162, 62);
 
     ctx.fillStyle = "#8f1d24";
-    ctx.font = "bold 14px sans-serif";
+    ctx.font = "bold 15px sans-serif";
     const sub = `Grau ${GRAU_ROMAN[rec.grau || 0]}${rec.trilhaName ? ` • ${rec.trilhaName}` : ""}${rec.element ? ` (${rec.element})` : ""}`;
-    ctx.fillText(sub, 134, 86);
+    ctx.fillText(sub.slice(0, 44), 162, 90);
 
     ctx.fillStyle = "#4c3623";
     ctx.font = "13px sans-serif";
-    ctx.fillText(`Portador: ${(prof.character && prof.character.name) || "Herói"} • Material: ${mat.name} (Tier ${mat.tier})`, 134, 110);
+    ctx.fillText(`Portador: ${(prof.character && prof.character.name) || "Herói"}`, 162, 114);
+    ctx.fillText(`Material: ${mat.name} (Tier ${mat.tier})`, 162, 134);
 
     ctx.strokeStyle = "#bfa273";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(34, 136);
-    ctx.lineTo(526, 136);
+    ctx.moveTo(32, 162);
+    ctx.lineTo(588, 162);
     ctx.stroke();
 
     ctx.fillStyle = "#24180e";
     ctx.font = "14px sans-serif";
-    let y = 164;
+    let y = 192;
     statsSummary.forEach((line) => {
-      ctx.fillText(String(line).slice(0, 68), 36, y);
-      y += 24;
+      ctx.fillText(String(line).slice(0, 74), 34, y);
+      y += 26;
     });
 
-    const sh = getShell();
-    const verShort = (sh && typeof sh.getVersionShort === "function") ? sh.getVersionShort() : "v6.0";
     ctx.fillStyle = "#6e543b";
     ctx.font = "italic 12px Georgia, serif";
-    ctx.fillText(`Livro da Alma ${verShort} • D&D 5.5e`, 36, 326);
+    ctx.fillText("Livro da Alma v7.2 • Edição Mesa Presencial • D&D 5.5e", 34, 356);
 
     const a = global.document.createElement("a");
     a.href = cv.toDataURL("image/png");
@@ -404,7 +336,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. CÁLCULO DE STATUS REAIS DO ITEM SELECIONADO
+     3. CÁLCULO DE STATUS REAIS DO ITEM SELECIONADO (INCL. ARMAS DE FOGO)
      -------------------------------------------------------------------------- */
   function computeItemStats(prof, invItem, rec, def) {
     const st = getStore();
@@ -442,37 +374,48 @@
 
     if (kind === "weapon") {
       const pNorm = props.map(norm);
+      const isFirearm = prereq && typeof prereq.isFirearmItem === "function"
+        ? prereq.isFirearmItem(invItem, def)
+        : Boolean(def && norm(def.group) === "fogo");
+      const proficient = prereq && typeof prereq.isProficientWithItem === "function"
+        ? prereq.isProficientWithItem(prof, invItem)
+        : !isFirearm;
+
       const isFinesse = pNorm.some((p) => p.includes("acuidade"));
-      const isRanged = (def && def.category === "Distância") || pNorm.some((p) => p.includes("municao"));
+      const isRanged = isFirearm || (def && def.category === "Distância") || pNorm.some((p) => p.includes("municao"));
       const attrKey = isRanged ? "DES" : (isFinesse && getMod(finals.DES) > getMod(finals.FOR) ? "DES" : "FOR");
       const attrMod = getMod(finals[attrKey]);
+      const profAdd = proficient ? bp : 0;
       const matAtk = matCombat ? (Number(matCombat.weapon.attackBonus) || 0) : 0;
       const matDmg = matCombat ? (Number(matCombat.weapon.damageBonus) || 0) : 0;
       const dmgDie = (modApi && def && typeof modApi.getEffectiveDamageDie === "function")
         ? modApi.getEffectiveDamageDie(def, mods, false)
         : ((def && (def.damageDie || def.dmg)) || "1d6");
       const dmgType = (def && (def.damageType || def.dmgType)) || "Cortante";
-      const atkTotal = attrMod + bp + meta.magic + matAtk + durPen;
+      const atkTotal = attrMod + profAdd + meta.magic + matAtk + durPen;
       const dmgTotal = attrMod + meta.magic + matDmg + durPen;
 
       return {
         kind,
+        proficient,
+        isFirearm,
         primaryMat,
         matIds,
         mods: modLabels,
         props,
         durPen,
-        mastery: (def && def.baseMastery) || "",
+        mastery: proficient ? ((def && def.baseMastery) || "") : "",
         badges: [
-          { cls: "badge-wax",     text: `🎯 Acerto ${fmtMod(atkTotal)} (${attrKey})` },
+          { cls: "badge-wax",     text: `🎯 Acerto ${fmtMod(atkTotal)} (${attrKey}${proficient ? "" : " • s/ BP"})` },
           { cls: "badge-gold",    text: `💥 Dano ${dmgDie}${fmtMod(dmgTotal)} ${dmgType}` },
           ...(meta.elemDie && rec.element ? [{ cls: "badge-arcane", text: `+${meta.elemDie} ${rec.element}` }] : []),
-          ...(meta.magic > 0 ? [{ cls: "badge-emerald", text: `Mágico +${meta.magic}` }] : [])
+          ...(meta.magic > 0 ? [{ cls: "badge-emerald", text: `Mágico +${meta.magic}` }] : []),
+          ...(!proficient ? [{ cls: "badge-wax", text: isFirearm ? "⚠️ Sem Prof. (Armas de Fogo)" : "⚠️ Sem Proficiência" }] : [])
         ],
         summaryLines: [
-          `Ataque: ${fmtMod(atkTotal)} (${attrKey} + BP +${bp}${meta.magic ? ` + Mágico +${meta.magic}` : ""})`,
+          `Ataque: ${fmtMod(atkTotal)} (${attrKey}${proficient ? ` + BP +${bp}` : " • Sem Proficiência"}${meta.magic ? ` + Mágico +${meta.magic}` : ""})`,
           `Dano: ${dmgDie}${fmtMod(dmgTotal)} ${dmgType}${meta.elemDie && rec.element ? ` + ${meta.elemDie} ${rec.element}` : ""}`,
-          `Maestria: ${(def && def.baseMastery) || "—"} • Propriedades: ${props.join(", ") || "Padrão"}`,
+          `Maestria: ${proficient ? ((def && def.baseMastery) || "—") : "Inativa (Sem Prof.)"} • Propriedades: ${props.join(", ") || "Padrão"}`,
           `Modificações: ${modLabels.length ? modLabels.join(", ") : "Nenhuma"} • Desgaste: ${durPen}`
         ]
       };
@@ -483,6 +426,8 @@
       const acLabel = kind === "shield" ? `+${baseAc + meta.magic} CA` : `CA Base ${baseAc + meta.magic}`;
       return {
         kind,
+        proficient: true,
+        isFirearm: false,
         primaryMat,
         matIds,
         mods: modLabels,
@@ -504,6 +449,8 @@
 
     return {
       kind: "focus",
+      proficient: true,
+      isFirearm: false,
       primaryMat,
       matIds,
       mods: modLabels,
@@ -528,6 +475,7 @@
   function render(profOverride) {
     const st = getStore();
     const sh = getShell();
+    const artApi = getArt();
     const invApi = getInv();
     const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
 
@@ -599,16 +547,21 @@
         const rec = st && typeof st.getRelicRecord === "function" ? st.getRelicRecord(it.id, prof) : null;
         const g = Number((rec && rec.grau) || 0);
         const isSel = prof.relics.activeItemId === it.id;
+        const dropped = isItemDropped(prof, it);
         const eq = isItemEquipped(prof, it);
         const kind = inferItemKind(it, def);
-        const glyph = kind === "armor" ? "🛡️" : (kind === "shield" ? "🔰" : (kind === "focus" ? "🔮" : "⚔️"));
+        const fallbackGlyph = kind === "armor" ? "🛡️" : (kind === "shield" ? "🔰" : (kind === "focus" ? "🔮" : "⚔️"));
+        const thumbHtml = artApi && typeof artApi.renderThumbHtml === "function"
+          ? artApi.renderThumbHtml(it, { def, relic: rec, size: 42, darkBg: g >= 1 })
+          : `<span style="font-size:1.25rem;">${fallbackGlyph}</span>`;
+
         return `
-          <button type="button" class="shelf-item ${isSel ? "active" : ""}" data-rel-pick="${esc(it.id)}">
-            <span style="font-size:1.25rem;">${glyph}</span>
-            <span class="shelf-name">${esc((rec && rec.customName) || it.name)}</span>
+          <button type="button" class="shelf-item ${isSel ? "active" : ""}" data-rel-pick="${esc(it.id)}" style="${dropped ? "opacity:0.65;" : ""}">
+            ${thumbHtml}
+            <span class="shelf-name">${dropped ? "🔒 " : ""}${esc((rec && rec.customName) || it.name)}</span>
             <span class="shelf-sub">
               ${g > 0 ? `<strong style="color:var(--wax);">Grau ${GRAU_ROMAN[g]}</strong>` : esc(inferItemGroup(it, def))}
-              ${eq ? " • Equip." : ""}
+              ${dropped ? " • No chão" : (eq ? " • Equip." : "")}
             </span>
           </button>`;
       }).join("");
@@ -640,7 +593,8 @@
       return;
     }
 
-    if (btnEquip) btnEquip.disabled = false;
+    const activeDropped = isItemDropped(prof, activeItem);
+    if (btnEquip) btnEquip.disabled = activeDropped;
     if (btnPng) btnPng.disabled = false;
     if (btnSaveV) btnSaveV.disabled = false;
 
@@ -670,14 +624,16 @@
             <span class="muted-note" style="font-size:0.74rem;">${isHighLoot() ? "⚡ High Loot (+1 Atrib. em G. I, III, V)" : "Padrão (+1 Atrib. em G. I–V)"}</span>
           </div>
           ${otherG2Item ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;">⚠️ <strong>Regra Anti-Combo:</strong> <em>${esc(otherG2Item.name)}</em> já está em Grau II+. Este equipamento só pode ir até o Grau I.</div>` : ""}
+          ${activeDropped ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;">🔒 <strong>Mochila Largada:</strong> este item está inacessível no chão. Recolha a mochila no Inventário para equipar ou sintonizar.</div>` : ""}
         </div>`;
     }
 
+    const previewElem = rec.element || ui.elemDraftByItem[activeItem.id] || "";
     const elemMeta = ELEMENTS.find((e) => e.id === rec.element);
     showEl.innerHTML = `
-      <div class="canvas-frame">
-        <canvas id="relic-icon-canvas" class="pixel-canvas" width="64" height="64"></canvas>
-        <span class="tier-ribbon tier-${esc(stats.primaryMat.tier)}" style="margin-top:0.25rem;">T${esc(stats.primaryMat.tier)}</span>
+      <div class="canvas-frame" style="display:flex; flex-direction:column; align-items:center;">
+        <canvas id="relic-icon-canvas" width="128" height="128" style="width:92px; height:92px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.28);"></canvas>
+        <span class="tier-ribbon tier-${esc(stats.primaryMat.tier)}" style="margin-top:0.3rem;">T${esc(stats.primaryMat.tier)}</span>
       </div>
       <div style="display:flex; flex-direction:column; gap:0.35rem; min-width:0;">
         <div class="inline-controls wrap">
@@ -691,20 +647,14 @@
           ${elemMeta ? `<span class="badge badge-arcane">${elemMeta.icon} ${esc(elemMeta.id)}</span>` : ""}
         </div>
         <div class="inline-controls wrap">
-          <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}">
+          <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" ${activeDropped && !isAttuned ? "disabled title='Recolha a mochila primeiro'" : ""}>
             ${isAttuned ? `🔮 Sintonizado (${(prof.inventory.attunedIds || []).length}/${maxAttune})` : `○ Sintonizar (${(prof.inventory.attunedIds || []).length}/${maxAttune})`}
           </button>
-          <span class="muted-note" style="font-size:0.75rem;">${equippedNow ? "✅ Equipado no Loadout" : "Na mochila"}</span>
+          <span class="muted-note" style="font-size:0.75rem;">${activeDropped ? "🔒 Na mochila largada" : (equippedNow ? "✅ Equipado no Loadout" : "Na mochila")}</span>
         </div>
       </div>`;
 
-    drawRelicIconCanvas(
-      showEl.querySelector("#relic-icon-canvas"),
-      stats.kind,
-      stats.primaryMat.palette && stats.primaryMat.palette.base,
-      elemMeta && elemMeta.color,
-      curGrau
-    );
+    renderRelicCanvas(showEl.querySelector("#relic-icon-canvas"), activeItem, rec, def, curGrau, previewElem);
 
     const nameInp = showEl.querySelector("#relic-custom-name");
     if (nameInp) {
@@ -718,14 +668,19 @@
     const btnAtt = showEl.querySelector("#btn-rel-attune");
     if (btnAtt) {
       btnAtt.onclick = () => {
-        if (typeof st.toggleAttunement === "function") {
+        if (activeDropped && !isAttuned) {
+          playSfx("jam");
+          toast("🔒 Recolha a mochila antes de sintonizar este item.");
+          return;
+        }
+        if (invApi && typeof invApi.toggleItemAttunement === "function") {
+          invApi.toggleItemAttunement(prof, activeItem.id);
+          render(prof);
+        } else if (typeof st.toggleAttunement === "function") {
           const res = st.toggleAttunement(activeItem.id, prof);
           if (!res.ok) { playSfx("jam"); toast(`⚠️ ${esc(res.reason)}`); return; }
           playSfx(res.attuned ? "unlock" : "click");
           if (sh) sh.renderHeaderAndChrome();
-          render(prof);
-        } else if (invApi && typeof invApi.toggleItemAttunement === "function") {
-          invApi.toggleItemAttunement(prof, activeItem.id);
           render(prof);
         }
       };
@@ -746,19 +701,23 @@
             ${rec.isMasterwork || activeItem.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
             ${rec.oilProtected || (Number(rec.oilActiveUntilDay) > 0) ? `<span class="badge badge-emerald">🧴 Óleo de Linhaça</span>` : ""}
           </div>
-          <button type="button" id="btn-rel-goto-oficina" class="btn btn-sm ${stats.durPen < 0 ? "btn-wax" : "btn-ink"}" title="Abrir Oficina NPC para reforjar, modificar, encantar ou reparar">
-            🔨 ${stats.durPen < 0 ? "Reparar na Oficina" : "Oficina NPC"}
-          </button>
+          ${stats.durPen < 0 ? `
+            <button type="button" id="btn-rel-goto-forja" class="btn btn-sm btn-wax" title="Ir para a Forja do Jogador para reparo de campanha">
+              🔧 Reparar na Forja
+            </button>` : ""}
         </div>
         ${stats.props.length ? `<div class="muted-note" style="margin-top:0.2rem;">Propriedades: ${esc(stats.props.join(", "))}</div>` : ""}
-        ${stats.mods.length ? `<div class="muted-note" style="margin-top:0.15rem;">Modificações NPC: <strong>${esc(stats.mods.join(", "))}</strong></div>` : ""}
+        ${stats.mods.length ? `<div class="muted-note" style="margin-top:0.15rem;">Modificações Estruturais: <strong>${esc(stats.mods.join(", "))}</strong></div>` : ""}
       </div>`;
 
-    const btnOfic = physEl.querySelector("#btn-rel-goto-oficina");
-    if (btnOfic && sh) {
-      btnOfic.onclick = () => {
+    const btnForja = physEl.querySelector("#btn-rel-goto-forja");
+    if (btnForja && sh) {
+      btnForja.onclick = () => {
         playSfx("click");
-        sh.switchView("view-oficina");
+        sh.switchArsenalSub("sub-arsenal-bancada");
+        if (global.LIVRO_ALMA_BANCADAS_UI && typeof global.LIVRO_ALMA_BANCADAS_UI.setActiveBench === "function") {
+          global.LIVRO_ALMA_BANCADAS_UI.setActiveBench("forja");
+        }
       };
     }
 
@@ -775,13 +734,22 @@
     enhanceScope(grauPanel);
 
     if (btnEquip) {
-      btnEquip.textContent = equippedNow ? "✓ Equipado" : "⚔️ Equipar";
-      btnEquip.className = `btn btn-sm ${equippedNow ? "btn-ink" : "btn-emerald"}`;
+      btnEquip.textContent = activeDropped ? "🔒 No Chão" : (equippedNow ? "✓ Equipado" : "⚔️ Equipar");
+      btnEquip.className = `btn btn-sm ${activeDropped || equippedNow ? "btn-ink" : "btn-emerald"}`;
       btnEquip.onclick = () => {
+        if (activeDropped) {
+          playSfx("jam");
+          toast("🔒 Recolha a mochila no Inventário para equipar este item.");
+          return;
+        }
+        if (invApi && typeof invApi.equipInventoryItem === "function") {
+          invApi.equipInventoryItem(prof, activeItem);
+          render(prof);
+          return;
+        }
         activeItem.equipped = !equippedNow;
-        const slot = stats.kind === "armor" ? "armorId" : (stats.kind === "shield" ? "shieldId" : (stats.kind === "focus" ? "focusId" : "mainHandId"));
+        const slot = stats.kind === "armor" ? "armorId" : (stats.kind === "shield" ? "shieldId" : (stats.kind === "focus" ? "focusItemId" : "mainHandId"));
         if (typeof st.equipItemToSlot === "function") st.equipItemToSlot(slot, activeItem.equipped ? activeItem.id : null, prof);
-        if (invApi && typeof invApi.syncLoadoutFromEquipped === "function") invApi.syncLoadoutFromEquipped(prof);
         st.save("relic:equip");
         st.notifyVitalsRecalc(prof, "relic:equip");
         playSfx("click");
@@ -993,7 +961,6 @@
     }
     const spent = Math.max(0, Math.min(maxCh, Number(rec.chargesSpent) || 0));
     const rem = maxCh - spent;
-    const relicLabel = rec.customName || activeItem.name;
 
     chargesEl.innerHTML = `
       <div class="feature-card" style="border-left-color:var(--gold);">
@@ -1015,13 +982,6 @@
     chargesEl.querySelector("#btn-rel-use-chg").onclick = () => {
       rec.chargesSpent = Math.min(maxCh, spent + 1);
       st.save("relic:charge-use");
-      recordInDice({
-        label: `Carga de Relíquia: ${relicLabel}`,
-        source: "Despertar & Relíquias",
-        expression: rec.trilhaName || `Grau ${GRAU_ROMAN[curGrau]}`,
-        total: `${maxCh - rec.chargesSpent}/${maxCh}`,
-        breakdown: `Gastou 1 Carga (${rec.element || "Elemental"})`
-      });
       playSfx("focus");
       render(prof);
     };

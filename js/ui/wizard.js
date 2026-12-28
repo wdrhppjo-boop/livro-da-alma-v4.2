@@ -1,9 +1,11 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.8: FORJA DE PERSONAGEM (7 PASSOS)
+   LIVRO DA ALMA v7.2 — LOTE 4, ENTREGA 4.4: FORJA DE PERSONAGEM (7 PASSOS)
    Arquivo: js/ui/wizard.js
+   Exportação Global: window.LIVRO_ALMA_WIZARD
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — Miniaturas HiDPI em Cache)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
@@ -13,23 +15,14 @@
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/armas/titulos-escudos.js (GRIMORIO_DEFESAS)
      - data/oficina/registro-oficina.js (LIVRO_ALMA_OFICINA_DATA)
-   Correções & Evoluções v4.3:
-     - V43-001 (Fix ASI da Origem): lê `bg.attrs` (e fallback `bg.abilityOptions`)
-       liberando os 3 atributos reais de cada Origem + suporte completo à Origem
-       Personalizada (6 atributos com +2/+1 ou 3 escolhas de +1 e escolha livre
-       de Talento de Origem, seguindo a regra oficial de conversão 5e → 5.5e)
-     - Q28 (Espécies 5.5e + 30 Espécies Extras): seletor de Tamanho, Linhagem/
-       Variante e Atributo de Conjuração Racial (INT/SAB/CAR) sem aplicar bônus
-       de atributo pela espécie (regra 5.5e)
-     - V43-012 (Ferramentas & Kits): remove entrega física automática por mera
-       proficiência; kits físicos só entram se vierem do equipamento inicial da
-       Classe/Origem escolhida ou se comprados na Loja Inicial (Passo 7)
-     - V43-013 & Q12.1 (Passo 7 — Loja Mundana Inicial 100%): permite vender
-       itens recebidos da Classe/Origem por 100% do valor de tabela e comprar
-       qualquer arma, armadura, escudo, foco, ferramenta (incl. kits das 6
-       bancadas), instrumento musical, munição ou item mundano básico
-     - Persistência 100% alinhada ao `store.js` v4.3 (`originBonuses`, `hpMax`,
-       `skills`, 5 moedas exatas, decisões seladas Nv. 1 e Desabrochar inicial)
+   Novidades v7.2:
+     - Miniaturas procedurais estáticas do LIVRO_ALMA_ART no Passo 7 (Mochila
+       Inicial & Loja Mundana 100%)
+     - Remoção do rolador digital 4d6 no Passo 4 (substituído por entrada
+       manual dos dados rolados fisicamente na mesa)
+     - Buscas rápidas com preservação de foco para 40 Espécies e 50 Origens
+     - Alinhamento total às 50 Origens, 50 Talentos de Origem, Suplementos de
+       Detonação, munições de pólvora e Proficiência em Armas de Fogo
    ============================================================================ */
 
 (function (global) {
@@ -56,7 +49,6 @@
     "Leal e Mau", "Neutro e Mau", "Caótico e Mau"
   ];
 
-  // Espécies que permitem escolher INT / SAB / CAR como atributo de conjuração racial
   const SPECIES_CAST_ATTR_IDS = new Set([
     "elfo", "gnomo", "tiefling", "aarakocra", "duergar", "eladrin", "fada",
     "firbolg", "genasi_agua", "genasi_ar", "genasi_fogo", "genasi_terra",
@@ -72,6 +64,7 @@
       playerName: "",
       alignment: "Neutro e Bom",
       speciesId: "humano",
+      speciesSearch: "",
       subraceId: "",
       speciesSize: "Médio",
       speciesCastAttr: "CAR",
@@ -79,14 +72,14 @@
       classId: "guerreiro",
       classLevel1Choices: {},
       backgroundId: "soldado",
+      bgSearch: "",
       customOriginFeatId: "alerta",
       asiMode: "2_1",         // "2_1" | "1_1_1"
       asiPlus2: "FOR",
       asiPlus1: "CON",
       asiTriple: ["FOR", "DES", "CON"],
-      attrMethod: "standard", // "standard" | "pointbuy" | "roll"
+      attrMethod: "standard", // "standard" | "pointbuy" | "manual"
       baseAttrs: { FOR: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 },
-      rolledPool: null,
       skillPicksByPool: {},
       toolPicksByPool: {},
       classEquipMode: "kit",  // "kit" | "wealth"
@@ -107,6 +100,7 @@
      -------------------------------------------------------------------------- */
   function getStore()   { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy() { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getArt()     { return global.LIVRO_ALMA_ART || null; }
   function getShell()   { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getSpecies() { return global.LIVRO_ALMA_ESPECIES || null; }
   function getClasses() { return global.LIVRO_ALMA_CLASSES || null; }
@@ -150,12 +144,6 @@
     return `${val} pc`;
   }
 
-  function rollDie(sides) {
-    const st = getStore();
-    if (st && typeof st.rollDie === "function") return st.rollDie(sides);
-    return Math.floor(Math.random() * sides) + 1;
-  }
-
   function playSfx(name) {
     const sh = getShell();
     if (sh && typeof sh.playSfx === "function") sh.playSfx(name);
@@ -164,6 +152,14 @@
   function toast(html) {
     const sh = getShell();
     if (sh && typeof sh.toast === "function") sh.toast(html);
+  }
+
+  function renderItemThumb(itemObj, size) {
+    const art = getArt();
+    if (art && typeof art.renderThumbHtml === "function") {
+      return art.renderThumbHtml(itemObj, { size: size || 38 });
+    }
+    return "";
   }
 
   function getOriginFeatsList() {
@@ -189,7 +185,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. RESOLUÇÃO REAL DE ASI DA ORIGEM (FIX V43-001) & ATRIBUTOS FINAIS
+     2. RESOLUÇÃO REAL DE ASI DA ORIGEM & ATRIBUTOS FINAIS
      -------------------------------------------------------------------------- */
   function getBgAllowedAttrs(bg) {
     if (!bg) return ["FOR", "DES", "CON"];
@@ -209,7 +205,6 @@
     if (allowed.length === 3) {
       draft.asiTriple = allowed.slice();
     } else {
-      // Origem Personalizada (6 atributos): preserva até 3 distintos válidos
       const validTriple = (draft.asiTriple || []).filter((a, idx, arr) => allowed.includes(a) && arr.indexOf(a) === idx);
       while (validTriple.length < 3) {
         const next = allowed.find((a) => !validTriple.includes(a));
@@ -280,17 +275,23 @@
     }
 
     if (rawIt.toolId || rawIt.instrumentId) {
-      const tDef = origApi && origApi.getToolById ? origApi.getToolById(rawIt.toolId || rawIt.instrumentId) : null;
+      const tid = rawIt.toolId || rawIt.instrumentId;
+      const tDef = origApi && origApi.getToolById ? origApi.getToolById(tid) : null;
       if (tDef && Number(tDef.costPo) > 0) return Math.round(Number(tDef.costPo) * 100);
+      if (norm(tid) === "suplementos_detonacao") return 5000;
     }
+
+    if (rawIt.subType === "ammo_firearm") return 30;
+    if (rawIt.subType === "powder" || rawIt.powderId) return 100;
 
     if (rawIt.ammoTypeId && oficApi && Array.isArray(oficApi.AMMO_BASE_DB)) {
       const am = oficApi.AMMO_BASE_DB.find((a) => a.id === rawIt.ammoTypeId);
       if (am) return Math.max(1, Math.round((Number(am.costPo) * 100) / Math.max(1, Number(am.qty) || 20)));
     }
 
-    // Fallback por nome normalizado no catálogo mundano unificado
     const nm = norm(rawIt.name);
+    if (nm.includes("detonac")) return 5000;
+
     if (econ && typeof econ.getMundaneShopCatalog === "function") {
       const cat = econ.getMundaneShopCatalog();
       const found = cat.find((c) => c && (norm(c.name) === nm || norm(c.name).startsWith(nm) || nm.includes(norm(c.name))));
@@ -300,9 +301,8 @@
       }
     }
 
-    // Valores padrão PHB para itens narrativos comuns de pacote
     if (nm.includes("traje fino")) return 1500;
-    if (nm.includes("traje")) return 200;
+    if (nm.includes("traje") || nm.includes("capa")) return 200;
     if (nm.includes("manto")) return 100;
     if (nm.includes("livro")) return 2500;
     if (nm.includes("barraca")) return 200;
@@ -310,7 +310,7 @@
     if (nm.includes("bolsa")) return 50;
     if (nm.includes("pa")) return 200;
     if (nm.includes("perfume")) return 500;
-    return 100; // 1 po padrão para itens diversos de pacote
+    return 100;
   }
 
   function findPickedOriginToolId(pack) {
@@ -325,10 +325,6 @@
     return bg.tool || (Array.isArray(bg.toolProfsFixed) && bg.toolProfsFixed[0]) || null;
   }
 
-  /**
-   * V43-012: Monta ESTRITAMENTE o ouro e os itens físicos vindos da Classe e
-   * da Origem (sem entregar kits físicos por mera proficiência).
-   */
   function buildRawStartingPackage() {
     const clsApi = getClasses();
     const origApi = getOrigins();
@@ -344,7 +340,6 @@
       if (!rawIt) return;
       let resolved = Object.assign({}, rawIt);
 
-      // Resolve placeholder `fromChoice: "bg_tool"` usando a ferramenta/instrumento escolhida na Origem
       if (resolved.fromChoice === "bg_tool") {
         const pickedId = findPickedOriginToolId(pack);
         const built = origApi && typeof origApi.createPhysicalToolItem === "function"
@@ -376,7 +371,6 @@
       });
     };
 
-    // 1. Equipamento da Classe (apenas se escolheu Kit; se escolheu Ouro, só entra ouro)
     const eq = pack.classEquipment || {};
     if (draft.classEquipMode === "wealth") {
       goldPo += Number(eq.wealthOptionPo) || 75;
@@ -393,7 +387,6 @@
       });
     }
 
-    // 2. Equipamento da Origem (apenas se escolheu Pacote; se escolheu 50 PO, só entra ouro)
     const bgEq = pack.backgroundEquipment || { goldPo: 50, items: [] };
     if (draft.bgEquipMode === "wealth") {
       goldPo += Number(pack.backgroundWealthPo) || 50;
@@ -515,6 +508,9 @@
     if (!sizeOpts.includes(draft.speciesSize)) draft.speciesSize = sizeOpts[0];
     const showCastChoice = speciesUsesCastAttrChoice(sp);
 
+    const qSp = norm(draft.speciesSearch);
+    const filteredSp = list.filter((s) => !qSp || norm(`${s.name} ${s.summary || ""} ${(s.traits || []).map((t) => t.name).join(" ")}`).includes(qSp));
+
     bodyEl.innerHTML = `
       <div class="field-pair">
         <label for="wiz-char-name">Nome do Personagem *
@@ -538,18 +534,21 @@
       </div>
 
       <div class="box-header" style="margin:0.8rem 0 0.4rem;">
-        <h3>🧬 Escolha sua Espécie (${list.length} disponíveis • Regra 5.5e)</h3>
+        <h3>🧬 Escolha sua Espécie (${filteredSp.length}/${list.length} • Regra 5.5e)</h3>
         <span class="badge badge-ink">Atributos vêm da Origem</span>
       </div>
-      <div class="card-grid" style="max-height:310px; overflow-y:auto; padding-right:2px;">
-        ${list.map((s) => `
+      <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
+        <input type="text" id="wiz-species-search" name="wizardSpeciesSearch" placeholder="🔍 Filtrar espécies por nome ou traço..." value="${esc(draft.speciesSearch)}">
+      </div>
+      <div class="card-grid" style="max-height:290px; overflow-y:auto; padding-right:2px;">
+        ${filteredSp.map((s) => `
           <button type="button" class="service-card ${s.id === draft.speciesId ? "selected" : ""}" data-wiz-species="${esc(s.id)}">
             <div class="service-card-head">
               <strong>${esc(s.icon || "🧬")} ${esc(s.name)}</strong>
               <span class="badge badge-ink">🧭 ${s.speedMeters || s.speed || 9} m</span>
             </div>
             <p style="font-size:0.78rem;">${esc(s.summary || (s.traits && s.traits[0] ? s.traits[0].name : ""))}</p>
-          </button>`).join("")}
+          </button>`).join("") || `<div class="muted-note">Nenhuma espécie encontrada para esta busca.</div>`}
       </div>
 
       ${sp ? `
@@ -577,7 +576,7 @@
               </select>
             </label>` : ""}
           ${isHuman && originFeats.length ? `
-            <label for="wiz-human-feat" class="mini-label" style="display:block; margin-top:0.5rem;">Versátil (Humano) — Talento de Origem Extra:
+            <label for="wiz-human-feat" class="mini-label" style="display:block; margin-top:0.5rem;">Versátil (Humano) — Talento de Origem Extra (${originFeats.length} opções):
               <select id="wiz-human-feat" name="wizardHumanBonusFeat" style="width:100%; margin-top:0.2rem;">
                 ${originFeats.map((ft) => `<option value="${esc(ft.id)}" ${draft.humanBonusFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} — ${esc(ft.summary || "")}</option>`).join("")}
               </select>
@@ -589,6 +588,16 @@
     bodyEl.querySelector("#wiz-player-name").oninput = (e) => { draft.playerName = e.target.value; };
     bodyEl.querySelector("#wiz-alignment").onchange = (e) => { draft.alignment = e.target.value; };
     bodyEl.querySelector("#wiz-size").onchange = (e) => { draft.speciesSize = e.target.value; };
+    const spSearchEl = bodyEl.querySelector("#wiz-species-search");
+    if (spSearchEl) {
+      spSearchEl.oninput = (e) => {
+        const pos = e.target.selectionStart;
+        draft.speciesSearch = e.target.value;
+        renderStep1(bodyEl);
+        const re = bodyEl.querySelector("#wiz-species-search");
+        if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+      };
+    }
     const subSel = bodyEl.querySelector("#wiz-subrace");
     if (subSel) subSel.onchange = (e) => { draft.subraceId = e.target.value; };
     const castSel = bodyEl.querySelector("#wiz-sp-cast");
@@ -705,13 +714,21 @@
     const originFeats = getOriginFeatsList();
     const needsCustomFeat = Boolean(bg && !bg.originFeatId);
 
+    const qBg = norm(draft.bgSearch);
+    const filteredBgs = list.filter((b) =>
+      !qBg || norm(`${b.name} ${b.originFeatName || b.originFeat || ""} ${(b.skills || []).join(" ")} ${b.flavor || ""} ${b.tool || ""}`).includes(qBg)
+    );
+
     bodyEl.innerHTML = `
       <div class="box-header">
-        <h3>📜 Escolha sua Origem / Antecedente (${list.length} opções)</h3>
+        <h3>📜 Escolha sua Origem / Antecedente (${filteredBgs.length}/${list.length} opções)</h3>
         <span class="badge badge-gold">Talento de Origem + ASI (+2/+1 ou +1/+1/+1)</span>
       </div>
-      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height:310px; overflow-y:auto; padding-right:2px;">
-        ${list.map((b) => {
+      <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
+        <input type="text" id="wiz-bg-search" name="wizardBgSearch" placeholder="🔍 Filtrar origens por nome, talento, perícia ou ferramenta (ex.: detonacao, fogo)..." value="${esc(draft.bgSearch)}">
+      </div>
+      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height:290px; overflow-y:auto; padding-right:2px;">
+        ${filteredBgs.map((b) => {
           const bAttrs = getBgAllowedAttrs(b);
           const attrTxt = bAttrs.length >= 6 ? "Livre (6)" : bAttrs.join("/");
           return `
@@ -722,7 +739,7 @@
               </div>
               <p style="font-size:0.76rem;">Talento: <strong>${esc(b.originFeatName || b.originFeat || "À escolha")}</strong>${(b.skills && b.skills.length) ? ` • ${b.skills.join(", ")}` : ""}</p>
             </button>`;
-        }).join("")}
+        }).join("") || `<div class="muted-note">Nenhuma origem encontrada para esta busca.</div>`}
       </div>
 
       ${bg ? `
@@ -766,7 +783,7 @@
             <p class="muted-note">Todos os 3 atributos da Origem recebem +1: <strong>+1 ${allowed.join(", +1 ")}</strong>.</p>`)}
 
           ${needsCustomFeat && originFeats.length ? `
-            <label for="wiz-custom-orig-feat" class="mini-label" style="display:block; margin-top:0.55rem;">Escolha 1 Talento de Origem:
+            <label for="wiz-custom-orig-feat" class="mini-label" style="display:block; margin-top:0.55rem;">Escolha 1 Talento de Origem (${originFeats.length} disponíveis):
               <select id="wiz-custom-orig-feat" name="wizardCustomOriginFeat" style="width:100%; margin-top:0.2rem;">
                 ${originFeats.map((ft) => `<option value="${esc(ft.id)}" ${draft.customOriginFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} — ${esc(ft.summary || "")}</option>`).join("")}
               </select>
@@ -774,6 +791,17 @@
             <p class="muted-note" style="margin-top:0.45rem;"><strong>Talento de Origem incluído:</strong> ${esc(bg.originFeatName || bg.originFeat || "")}</p>`}
         </div>` : ""}
     `;
+
+    const bgSearchEl = bodyEl.querySelector("#wiz-bg-search");
+    if (bgSearchEl) {
+      bgSearchEl.oninput = (e) => {
+        const pos = e.target.selectionStart;
+        draft.bgSearch = e.target.value;
+        renderStep3(bodyEl);
+        const re = bodyEl.querySelector("#wiz-bg-search");
+        if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+      };
+    }
 
     bodyEl.querySelectorAll("[data-wiz-bg]").forEach((btn) => {
       btn.onclick = () => {
@@ -827,20 +855,19 @@
 
     bodyEl.innerHTML = `
       <div class="box-header">
-        <div class="segmented">
-          <button type="button" class="seg-btn ${draft.attrMethod === "standard" ? "active" : ""}" data-attr-m="standard">📊 Matriz Padrão</button>
+        <div class="segmented wrap">
+          <button type="button" class="seg-btn ${draft.attrMethod === "standard" ? "active" : ""}" data-attr-m="standard">📊 Matriz Padrão (15..8)</button>
           <button type="button" class="seg-btn ${draft.attrMethod === "pointbuy" ? "active" : ""}" data-attr-m="pointbuy">⚖️ Compra de Pontos (27)</button>
-          <button type="button" class="seg-btn ${draft.attrMethod === "roll" ? "active" : ""}" data-attr-m="roll">🎲 Rolar 4d6 (−menor)</button>
+          <button type="button" class="seg-btn ${draft.attrMethod === "manual" ? "active" : ""}" data-attr-m="manual">🎲 Rolados na Mesa (Manual)</button>
         </div>
         <span class="badge ${draft.attrMethod === "pointbuy" && spent > 27 ? "badge-wax" : "badge-emerald"}">
           ${draft.attrMethod === "pointbuy" ? `Pontos: ${spent}/27` : `PV Inicial Estimado: ${hpPreview}`}
         </span>
       </div>
 
-      ${draft.attrMethod === "roll" ? `
-        <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
-          <button type="button" id="btn-wiz-roll-4d6" class="btn btn-gold btn-sm">🎲 Rolar 6 Valores (CSPRNG 4d6−menor)</button>
-          ${draft.rolledPool ? `<span class="badge badge-ink">Rolados: ${draft.rolledPool.join(", ")}</span>` : ""}
+      ${draft.attrMethod === "manual" ? `
+        <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem; font-size:0.8rem;">
+          🎲 <strong>Modo Mesa Presencial:</strong> role 4d6 (descartando o menor) fisicamente na mesa 6 vezes e digite os valores base obtidos abaixo (3 a 18). Os bônus da Origem são somados automaticamente.
         </div>` : ""}
 
       <div class="three-col-layout">
@@ -880,22 +907,6 @@
         render();
       };
     });
-
-    const btnRoll = bodyEl.querySelector("#btn-wiz-roll-4d6");
-    if (btnRoll) {
-      btnRoll.onclick = () => {
-        const pool = [];
-        for (let i = 0; i < 6; i++) {
-          const r = [rollDie(6), rollDie(6), rollDie(6), rollDie(6)].sort((a, b) => a - b);
-          pool.push(r[1] + r[2] + r[3]);
-        }
-        pool.sort((a, b) => b - a);
-        draft.rolledPool = pool;
-        ATTR_KEYS.forEach((k, i) => { draft.baseAttrs[k] = pool[i]; });
-        playSfx("dice");
-        render();
-      };
-    }
 
     bodyEl.querySelectorAll("[data-attr-inp]").forEach((el) => {
       el.onchange = () => {
@@ -1064,7 +1075,7 @@
 
           <div class="feature-card" style="margin-top:0.7rem; border-left-color:var(--gold);">
             <strong>🛒 Próximo Passo — Loja Mundana Inicial (100%):</strong>
-            <p class="muted-note" style="margin:0.2rem 0 0;">No Passo 7 você poderá <strong>vender qualquer item recebido acima por 100% do valor de tabela</strong> e comprar armas, armaduras, escudos, instrumentos e ferramentas (inclusive kits para desbloquear suas Bancadas)!</p>
+            <p class="muted-note" style="margin:0.2rem 0 0;">No Passo 7 você poderá <strong>vender qualquer item recebido acima por 100% do valor de tabela</strong> e comprar armas, armaduras, escudos, instrumentos e ferramentas (inclusive kits das 9 Bancadas, como Suplementos de Detonação)!</p>
           </div>
         </div>
       </div>
@@ -1080,7 +1091,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     PASSO 7: LOJA MUNDANA INICIAL (100% COMPRA & 100% VENDA — V43-013 / Q12.1)
+     PASSO 7: LOJA MUNDANA INICIAL (100% TABELA + ARTE HiDPI LIVRO_ALMA_ART)
      -------------------------------------------------------------------------- */
   function renderStep7(bodyEl) {
     const pack = ensureStep7ShopInitialized(false);
@@ -1127,8 +1138,10 @@
               ? `<div class="muted-note" style="padding:0.75rem; text-align:center;">Sua mochila está vazia. Compre itens na Loja Inicial ao lado!</div>`
               : draft.shopBag.map((entry) => {
                   const totalCp = entry.unitCopper * entry.qty;
+                  const thumb = renderItemThumb(entry.itemData || entry, 38);
                   return `
-                    <div class="vault-item" style="gap:0.5rem;">
+                    <div class="vault-item" style="gap:0.5rem; align-items:center;">
+                      ${thumb}
                       <div style="min-width:0; flex:1;">
                         <strong>${entry.qty}× ${esc(entry.name)}</strong>
                         <div class="muted-note" style="font-size:0.75rem;">${esc(entry.source)} • Unit.: ${fmtCopper(entry.unitCopper)}${entry.qty > 1 ? ` (Total: ${fmtCopper(totalCp)})` : ""}</div>
@@ -1158,8 +1171,10 @@
             ${filtered.slice(0, 90).map((cat) => {
               const costCp = Math.round((Number(cat.costPo) || 0) * 100);
               const canBuy = draft.shopCopper >= costCp;
+              const thumb = renderItemThumb(cat, 38);
               return `
-                <div class="vault-item" style="gap:0.5rem;">
+                <div class="vault-item" style="gap:0.5rem; align-items:center;">
+                  ${thumb}
                   <div style="min-width:0; flex:1;">
                     <strong>${esc(cat.name)}</strong> <span class="badge badge-ink" style="font-size:0.68rem;">${esc(cat.shopGroup)}</span>
                     <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")} • ${cat.weightKg || 0} kg</div>
@@ -1188,17 +1203,17 @@
     const searchInp = bodyEl.querySelector("#wiz-shop-search");
     if (searchInp) {
       searchInp.oninput = (e) => {
+        const pos = e.target.selectionStart;
         draft.shopSearch = e.target.value;
         renderStep7(bodyEl);
         const again = bodyEl.querySelector("#wiz-shop-search");
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+        if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} }
       };
     }
 
     const grpSel = bodyEl.querySelector("#wiz-shop-group");
     if (grpSel) grpSel.onchange = (e) => { draft.shopGroupFilter = e.target.value; renderStep7(bodyEl); };
 
-    // Vender 1 unidade (100% tabela)
     bodyEl.querySelectorAll("[data-sell-one]").forEach((btn) => {
       btn.onclick = () => {
         const entry = draft.shopBag.find((x) => x.uid === btn.dataset.sellOne);
@@ -1211,7 +1226,6 @@
       };
     });
 
-    // Vender lote inteiro (100% tabela)
     bodyEl.querySelectorAll("[data-sell-all]").forEach((btn) => {
       btn.onclick = () => {
         const entry = draft.shopBag.find((x) => x.uid === btn.dataset.sellAll);
@@ -1223,7 +1237,6 @@
       };
     });
 
-    // Comprar item mundano (100% tabela)
     bodyEl.querySelectorAll("[data-buy-cat]").forEach((btn) => {
       btn.onclick = () => {
         const cat = catalog.find((c) => c.id === btn.dataset.buyCat);
@@ -1256,7 +1269,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. FINALIZAÇÃO: CONSTRÓI E PERSISTE O PERFIL REAL NO STORE v4.3
+     6. FINALIZAÇÃO: CONSTRÓI E PERSISTE O PERFIL REAL NO STORE v7.2
      -------------------------------------------------------------------------- */
   function finalizeCharacter() {
     const st = getStore();
@@ -1274,7 +1287,6 @@
     const finals = computeFinalAttrs();
     const asi = computeOriginAsiMap();
 
-    // Perícias finais (map `{ sid: 1 }` + array `skillProfs`)
     const skillSet = new Set(pack.fixedSkills || []);
     Object.keys(draft.skillPicksByPool).forEach((pid) => {
       (draft.skillPicksByPool[pid] || []).forEach((sid) => skillSet.add(sid));
@@ -1282,22 +1294,28 @@
     const skillsMap = {};
     skillSet.forEach((sid) => { skillsMap[sid] = 1; });
 
-    // Proficiências em Ferramentas e Instrumentos (SEM entregar kits físicos automaticamente — V43-012)
     const toolSet = new Set(pack.fixedTools || []);
     Object.keys(draft.toolPicksByPool).forEach((pid) => {
       (draft.toolPicksByPool[pid] || []).forEach((tid) => toolSet.add(tid));
     });
-    const allTools = Array.from(toolSet);
-    const instIds = allTools.filter((id) => String(id).startsWith("inst_") || (origApi && origApi.isInstrumentId && origApi.isInstrumentId(id)));
 
-    // Talentos de Origem (Antecedente + Personalizado + Versátil do Humano)
     const feats = [];
+    let hasFirearmFromFeat = false;
     const pushFeatByIdOrName = (ref, sourceLabel) => {
       if (!ref) return;
       const def = featApi && typeof featApi.getById === "function" ? featApi.getById(ref) : null;
       const fid = def ? def.id : String(ref);
       if (feats.some((f) => f.id === fid)) return;
       feats.push({ id: fid, name: def ? def.name : String(ref), category: "origem", source: sourceLabel, level: 1 });
+      if (def && def.mechanical) {
+        if (def.mechanical.grantsFirearmProf) hasFirearmFromFeat = true;
+        if (Array.isArray(def.mechanical.grantTools)) {
+          def.mechanical.grantTools.forEach((t) => toolSet.add(t));
+        }
+      }
+      if (["atirador_de_polvora", "pistoleiro_de_fronteira"].includes(norm(fid))) {
+        hasFirearmFromFeat = true;
+      }
     };
     if (bg) {
       const origFeatRef = bg.originFeatId || draft.customOriginFeatId || bg.originFeat;
@@ -1307,7 +1325,9 @@
       pushFeatByIdOrName(draft.humanBonusFeatId, "Espécie (Humano — Versátil)");
     }
 
-    // PV Inicial Nv. 1
+    const allTools = Array.from(toolSet);
+    const instIds = allTools.filter((id) => String(id).startsWith("inst_") || (origApi && origApi.isInstrumentId && origApi.isInstrumentId(id)));
+
     const hasTough = feats.some((f) => norm(f.id) === "vigoroso" || norm(f.id) === "tough");
     const hpMax = Math.max(
       1,
@@ -1317,7 +1337,6 @@
       (hasTough ? 2 : 0)
     );
 
-    // Converte saldo remanescente em cobre do Passo 7 nas 5 moedas exatas (PO/PP/PC)
     let remCp = Math.max(0, Math.round(draft.shopCopper || 0));
     const finalCurrencies = {
       pl: 0,
@@ -1327,7 +1346,6 @@
       pc: remCp % 10
     };
 
-    // Cria perfil canônico no store v4.3
     const prof = st.createProfile({
       name: draft.name.trim(),
       playerName: draft.playerName.trim(),
@@ -1345,8 +1363,11 @@
       wizardCompleted: true
     });
 
+    const baseWeaponProf = cls ? `${cls.armorProf || ""}; ${cls.weaponProf || ""}` : "";
     prof.character.saveProfs = Array.isArray(cls && cls.saves) ? cls.saves.slice() : [];
-    prof.character.armorWeaponProfs = cls ? `${cls.armorProf || ""}; ${cls.weaponProf || ""}` : "";
+    prof.character.armorWeaponProfs = hasFirearmFromFeat && !norm(baseWeaponProf).includes("fogo")
+      ? `${baseWeaponProf}; Armas de Fogo`
+      : baseWeaponProf;
     prof.character.skills = skillsMap;
     prof.character.skillProfs = Array.from(skillSet);
     prof.character.expertiseSkills = [];
@@ -1358,7 +1379,6 @@
     prof.character.preferredThemeClass = draft.classId;
     prof.character.xp = 0;
 
-    // Sela escolhas obrigatórias de Nível 1 da Classe
     Object.keys(draft.classLevel1Choices || {}).forEach((ck) => {
       const val = draft.classLevel1Choices[ck];
       if (val) {
@@ -1373,7 +1393,6 @@
       }
     });
 
-    // Salva moedas e itens finais vindos do Passo 7 (Loja Inicial)
     prof.inventory.currencies = finalCurrencies;
     prof.inventory.items = [];
 
@@ -1388,7 +1407,6 @@
       st.addItemToInventory(rawIt, prof);
     });
 
-    // Sincroniza compatibilidade, avalia Desabrochar inicial silenciosamente e persiste
     st.syncCharacterCompatibility(prof);
     st.evaluateBloomUnlocks(prof, { silent: true });
     st.setActiveProfile(prof.id);

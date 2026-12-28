@@ -1,19 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 2: CASCA, MODO MOBILE DEDICADO, OMNIBOX & PWA
+   LIVRO DA ALMA v8.0.0 — LOTE 3, ENTREGA 3.2: CASCA DUAL-UX (GRIMÓRIO CLÁSSICO)
+   SIDEBAR EM COURO, FAIXA ENROLADA, CABEÇALHO MOBILE & FOTO DO PERSONAGEM
    Arquivo: js/ui/shell.js
-   Novidades v6.0 (Lotes 0 + 1 + 2):
-     - Fonte única de versão (LIVRO_ALMA_VERSION / LIVRO_ALMA_STORE)
-     - Painel de Diagnóstico PWA, Banner de Atualização & 3 Auto-Backups
-     - Trava Rápida do Mestre em 1 clique (#btn-hdr-gm-lock)
-     - Omnibox (Ctrl+K), Central de Rolagens 5.5e (Alt+D) & Ações 2024
-     - Seletor Visual de Interface nas Configurações (Auto / Desktop / Celular)
-       e Densidade/Fonte (Compacta / Padrão / Grande) — Itens 19 e 21
-     - Navegação Inferior fixa (Zona do Polegar) + Gaveta "Mais" — Item 20
-     - Atalho direto para Modo Combate Compacto e Calculadora de Dano
+   Exportação Global: window.LIVRO_ALMA_SHELL
+   Novidades v8.0.0:
+     - Arquitetura Dual-UX real (Proposta 1): Sidebar lateral fixa em couro
+       escuro + faixa de pergaminho enrolada com lacre de cera e brasão no PC;
+       cabeçalho de 1 linha + barra inferior em pergaminho (5 abas) no Celular
+     - Integração nativa com `js/core/portrait-photo.js` (upload/recorte
+       circular de foto do personagem exibido no aro duplo dourado em todo app)
+     - Recolhimento persistente da Sidebar Desktop (`data-sidebar-collapsed`)
+     - Compatibilidade total com saves SCHEMA_VERSION 9, Descanso Curto/Longo
+       5.5e, Central de Dados exclusiva do Mestre, Omnibox, Trava Rápida e PWA
    ============================================================================ */
 
 (function (global) {
   "use strict";
+
+  const SHELL_VERSION = "8.0.0";
+  const SHELL_SHORT_VERSION = "v8.0";
 
   const PREFS_KEY = "livro_alma_v43_ui_prefs";
   const LEGACY_PREFS_KEY = "livro_alma_v42_ui_prefs";
@@ -52,12 +57,34 @@
   const OPTIONAL_RULES_META = [
     { key: "allowMulticlass",        defaultVal: true,  label: "Permitir Multiclasse (5.5e)" },
     { key: "highLoot",               defaultVal: true,  label: "High Loot (Relíquias sem +1 Atrib. em II/IV)" },
-    { key: "optCriticosBrutais",     defaultVal: true,  label: "Críticos Brutais (5 Neutros + 13 Tabelas d100)" },
+    { key: "optCriticosBrutais",     defaultVal: true,  label: "Críticos Brutais (Tabelas Informativas d100)" },
     { key: "optCondicoesHumanoides", defaultVal: true,  label: "11 Condições Humanoides Opcionais" },
     { key: "optRegra50",             defaultVal: false, label: "Regra dos 50% (Ensanguentado → Vulnerável)" },
     { key: "optAtaqueRaspao",        defaultVal: true,  label: "Ataque de Raspão (igualar CA = ½ dano)" },
     { key: "optPesoMoedas",          defaultVal: true,  label: "Peso Físico das Moedas (100 moedas = 1 kg)" }
   ];
+
+  const HERO_CLASS_ROLE_HINTS = {
+    barbaro:     "barbaro berserker",
+    bardo:       "bardo menestrel",
+    bruxo:       "bruxo ocultista",
+    clerigo:     "clerigo sacerdote",
+    druida:      "druida xama",
+    feiticeiro:  "feiticeiro mago",
+    guerreiro:   "cavaleiro guarda soldado",
+    ladino:      "ladino assassino",
+    mago:        "mago arquimago",
+    monge:       "monge asceta",
+    paladino:    "paladino cavaleiro",
+    patrulheiro: "patrulheiro arqueiro",
+    artifice:    "artifice alquimista",
+    martir:      "sacerdote clerigo",
+    xama:        "xama druida",
+    shinobi:     "shinobi assassino",
+    curandeiro:  "curandeiro sacerdote",
+    cozinheiro:  "alquimista mercador",
+    lutador:     "gladiador barbaro"
+  };
 
   const uiState = {
     activeView: "view-home",
@@ -65,9 +92,9 @@
     activeArsenalSub: "sub-arsenal-forja",
     themeMode: "parchment",   // parchment | class-light | class-dark
     highContrast: false,
-    treeLayout: "arvore",     // "arvore" (Experiência SVG Global) | "lista" (Blocos & Listas)
     layoutMode: "auto",       // "auto" | "desktop" | "mobile"
     mobileDensity: "normal",  // "compact" | "normal" | "large"
+    sidebarCollapsed: false,
     booted: false,
     unlockModalShowing: false
   };
@@ -86,48 +113,89 @@
   let resizeTimer = null;
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, VERSÃO CENTRALIZADA & UTILITÁRIOS SEGUROS
+     1. ACESSORES, RETRATO UNIFICADO v8.0, VERSÃO & UTILITÁRIOS SEGUROS
      -------------------------------------------------------------------------- */
-  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
-  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
-  function getTime()     { return global.LIVRO_ALMA_TIME || null; }
-  function getAudio()    { return global.LIVRO_ALMA_AUDIO || global.GRIMORIO_VISUAL_AUDIO || null; }
-  function getQr()       { return global.LIVRO_ALMA_QR || null; }
-  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getDamage()   { return global.LIVRO_ALMA_DAMAGE || null; }
-  function getClasses()  { return global.LIVRO_ALMA_CLASSES || null; }
-  function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
-  function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getStore()         { return global.LIVRO_ALMA_STORE || null; }
+  function getEconomy()       { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getPrereq()        { return global.LIVRO_ALMA_PREREQ || null; }
+  function getTime()          { return global.LIVRO_ALMA_TIME || null; }
+  function getAudio()         { return global.LIVRO_ALMA_AUDIO || global.GRIMORIO_VISUAL_AUDIO || null; }
+  function getQr()            { return global.LIVRO_ALMA_QR || null; }
+  function getSearch()        { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()          { return global.LIVRO_ALMA_DICE || null; }
+  function getClasses()       { return global.LIVRO_ALMA_CLASSES || null; }
+  function getSpecies()       { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getFeats()         { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getGlossary()      { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getArtSuite()      { return global.LIVRO_ALMA_ART_SUITE || null; }
+  function getArt()           { return global.LIVRO_ALMA_ART || null; }
+  function getCreatureArt()   { return global.LIVRO_ALMA_CREATURE_ART || null; }
+  function getEmblemArt()     { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+  function getPortraitPhoto() { return global.LIVRO_ALMA_PORTRAIT_PHOTO || null; }
+
+  function getArtSuiteReport(silent) {
+    const suite = getArtSuite();
+    if (suite && typeof suite.runDiagnostics === "function") {
+      return suite.runDiagnostics({ silent: silent !== false });
+    }
+    const iApi = getArt();
+    const cApi = getCreatureArt();
+    const eApi = getEmblemArt();
+    const itemStats = iApi && typeof iApi.getStats === "function" ? iApi.getStats() : null;
+    const cStats = cApi && typeof cApi.getStats === "function" ? cApi.getStats() : null;
+    const eStats = eApi && typeof eApi.getStats === "function" ? eApi.getStats() : null;
+    const cCount = cStats ? (Number(cStats.archetypeCount) || 0) : 0;
+    const packsLoaded = cStats && Array.isArray(cStats.packs) ? cStats.packs.length : 0;
+    return {
+      version: SHELL_VERSION,
+      ok: Boolean(iApi && cApi && eApi && cCount >= 180),
+      items: { loaded: Boolean(iApi), stats: itemStats },
+      creatures: {
+        loaded: Boolean(cApi),
+        archetypeCount: cCount,
+        expectedCount: 180,
+        packsLoaded,
+        expectedPacks: 8,
+        missingPacks: [],
+        cacheSize: cStats ? (Number(cStats.cacheSize) || 0) : 0
+      },
+      emblems: {
+        loaded: Boolean(eApi),
+        frameCount: eStats ? (Number(eStats.frameCount) || 0) : 0,
+        divisionCount: eStats ? (Number(eStats.divisionCount) || 0) : 0,
+        nativeChargeCount: eStats ? (Number(eStats.nativeChargeCount) || 0) : 0,
+        creatureBridgeActive: Boolean(eStats && eStats.creatureBridgeActive),
+        cacheSize: eStats ? (Number(eStats.cacheSize) || 0) : 0
+      }
+    };
+  }
 
   function getVersionInfo() {
     const st = getStore();
+    const schemaVersion = (st && st.SCHEMA_VERSION) || 9;
     if (global.LIVRO_ALMA_VERSION && global.LIVRO_ALMA_VERSION.short) {
       return global.LIVRO_ALMA_VERSION;
     }
-    if (st && st.VERSION_INFO && st.VERSION_INFO.short) {
-      return st.VERSION_INFO;
-    }
-    const ver = (st && st.APP_VERSION) || "6.0.0";
-    const shortVer = (st && st.APP_DISPLAY_VERSION) || "v6.0";
+    const baseVer = (st && st.APP_VERSION) || SHELL_VERSION;
+    const isLegacy = /^([0-7]\.)/.test(String(baseVer));
+    const ver = isLegacy ? SHELL_VERSION : baseVer;
+    const shortVer = isLegacy ? SHELL_SHORT_VERSION : ((st && st.APP_DISPLAY_VERSION) || SHELL_SHORT_VERSION);
     return {
       version: ver,
       short: shortVer,
-      build: (st && st.APP_BUILD_TAG) || ver,
-      schemaVersion: (st && st.SCHEMA_VERSION) || 6,
+      build: isLegacy ? SHELL_VERSION : ((st && st.APP_BUILD_TAG) || ver),
+      schemaVersion,
       label: `Livro da Alma ${shortVer}`,
       fullLabel: `Livro da Alma ${shortVer} (${ver})`
     };
   }
 
   function getVersionShort() {
-    return getVersionInfo().short || "v6.0";
+    return getVersionInfo().short || SHELL_SHORT_VERSION;
   }
 
   function getVersionSlug() {
-    return String(getVersionShort() || "v6.0").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return String(getVersionShort() || SHELL_SHORT_VERSION).toLowerCase().replace(/[^a-z0-9]+/g, "");
   }
 
   function esc(str) {
@@ -158,6 +226,124 @@
     if (a && typeof a.playSfx === "function") a.playSfx(name);
   }
 
+  function renderProceduralHeroThumb(prof, sizePx) {
+    const cArt = getCreatureArt();
+    if (!cArt || typeof cArt.renderThumbHtml !== "function" || !prof || !prof.character) return "";
+    const ch = prof.character;
+    const ws = ch.classState && ch.classState.activeWildShape;
+    if (ws && ws.name) {
+      return cArt.renderThumbHtml({
+        id: ws.monsterId || `ws_${ws.name}`,
+        name: ws.speciesName || ws.name,
+        type: ws.type || "Besta",
+        size: ws.size || "Médio",
+        cr: ws.cr || "1/4",
+        ac: Number(ws.ac) || 12,
+        speed: ws.speed || "9 m"
+      }, { size: sizePx || 64, round: true });
+    }
+
+    const spName = getProfileSpeciesName(prof);
+    const spIdNorm = norm(ch.speciesId || spName);
+    const primaryClass = (Array.isArray(ch.classes) && ch.classes[0]) || { classId: "guerreiro", level: 1 };
+    const clsNorm = norm(primaryClass.classId);
+    const roleHint = HERO_CLASS_ROLE_HINTS[clsNorm] || "guerreiro";
+    const focus = ["auto", "species", "class"].includes(ch.portraitFocus) ? ch.portraitFocus : "auto";
+    const isHumanLike = !spIdNorm || spIdNorm === "humano" || norm(spName) === "humano" || norm(spName) === "humana";
+
+    let resolvedName = roleHint;
+    let resolvedType = "humanoide";
+    if (focus === "class") {
+      resolvedName = roleHint;
+    } else if (focus === "species" || !isHumanLike) {
+      if (spIdNorm === "aasimar") { resolvedName = "anjo deva"; resolvedType = "celestial"; }
+      else if (spIdNorm === "fada") { resolvedName = "pixie sprite"; resolvedType = "fada"; }
+      else if (spIdNorm === "tortuga") { resolvedName = "tartaruga"; }
+      else if (spIdNorm === "tritao") { resolvedName = "tritao"; }
+      else if (spIdNorm === "laparlonj") { resolvedName = "lebre coelho"; }
+      else if (spIdNorm === "morfos") { resolvedName = "lobisomem licantropo"; }
+      else if (isHumanLike) { resolvedName = roleHint; }
+      else { resolvedName = spName; }
+    }
+
+    const v = computeQuickVitals(prof);
+    return cArt.renderThumbHtml({
+      id: `hero_${prof.id || ch.name || "heroi"}_${focus}_${spIdNorm}_${clsNorm}`,
+      name: resolvedName,
+      tag: ch.subraceId || primaryClass.subclass || "",
+      type: resolvedType,
+      size: "Médio",
+      cr: getTotalLevelSafe(prof),
+      ac: Number(v.ac) || 12
+    }, { size: sizePx || 64, round: true });
+  }
+
+  function renderHeroAvatarUnified(prof, opts) {
+    const o = opts || {};
+    const size = Math.max(32, parseInt(o.size, 10) || 84);
+    const photoApi = getPortraitPhoto();
+    const fallbackHtml = prof ? renderProceduralHeroThumb(prof, size) : `<span class="la-avatar-placeholder">📖</span>`;
+    const pidAttr = prof && prof.id ? ` data-la-photo-prof="${esc(prof.id)}"` : "";
+    const actionAttr = `data-la-open-photo="1"${pidAttr}`;
+
+    if (photoApi && typeof photoApi.renderHeroAvatarHtml === "function") {
+      // Se o druida estiver em Forma Selvagem e o chamador pedir respeito à forma, prioriza a fera
+      const wsActive = Boolean(o.respectWildShape && prof && prof.character && prof.character.classState && prof.character.classState.activeWildShape);
+      if (!wsActive) {
+        return photoApi.renderHeroAvatarHtml(prof, Object.assign({}, o, {
+          size,
+          fallbackHtml,
+          actionAttr
+        }));
+      }
+    }
+
+    return `
+      <div class="la-avatar-wrap" style="width:${size}px; height:${size}px;">
+        <div class="la-avatar-ring"${o.clickableFrame ? ` ${actionAttr} role="button" tabindex="0"` : ""}>
+          <div class="la-avatar-inner">${fallbackHtml}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderHeroCrestHtml(prof, sizePx) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function") return "";
+    const size = Math.max(36, parseInt(sizePx, 10) || 58);
+    if (!prof || !prof.character) {
+      return emb.renderThumbHtml({
+        id: "crest_livro_alma_default",
+        name: "Livro da Alma",
+        kind: "reino",
+        motto: ""
+      }, { frame: "shield_heater", ribbon: false, size });
+    }
+    const ch = prof.character;
+    const motto = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
+    return emb.renderThumbHtml({
+      id: `crest_${prof.id || ch.name || "heroi"}`,
+      name: ch.name || "Herói",
+      kind: getProfileClassSummary(prof),
+      subtitle: `${getProfileSpeciesName(prof)} ${ch.backgroundId || ""} ${ch.alignment || ""}`,
+      motto: motto ? motto.slice(0, 14) : ""
+    }, { frame: "shield_heater", ribbon: false, size });
+  }
+
+  function openHeroPhotoModal(profOverride) {
+    const st = getStore();
+    const photoApi = getPortraitPhoto();
+    const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
+    if (!prof) {
+      toast("⚠️ Abra ou crie um personagem no Capítulo 0 para importar uma foto.");
+      return;
+    }
+    if (photoApi && typeof photoApi.openPhotoImportModal === "function") {
+      photoApi.openPhotoImportModal(prof, { onChanged: () => renderAll() });
+      return;
+    }
+    toast("⚠️ Motor de importação de foto não carregado.");
+  }
+
   function loadPrefs() {
     try {
       const raw = global.localStorage.getItem(PREFS_KEY) || global.localStorage.getItem(LEGACY_PREFS_KEY);
@@ -167,9 +353,6 @@
           if (["parchment", "class-light", "class-dark"].includes(parsed.themeMode)) {
             uiState.themeMode = parsed.themeMode;
           }
-          if (["arvore", "lista"].includes(parsed.treeLayout)) {
-            uiState.treeLayout = parsed.treeLayout;
-          }
           if (["auto", "desktop", "mobile"].includes(parsed.layoutMode)) {
             uiState.layoutMode = parsed.layoutMode;
           }
@@ -177,6 +360,7 @@
             uiState.mobileDensity = parsed.mobileDensity;
           }
           uiState.highContrast = Boolean(parsed.highContrast);
+          uiState.sidebarCollapsed = Boolean(parsed.sidebarCollapsed);
         }
       }
     } catch (_) {}
@@ -190,6 +374,9 @@
       if (["compact", "normal", "large"].includes(sp.mobileDensity) && uiState.mobileDensity === "normal") {
         uiState.mobileDensity = sp.mobileDensity;
       }
+      if (typeof sp.sidebarCollapsed === "boolean") {
+        uiState.sidebarCollapsed = sp.sidebarCollapsed;
+      }
     }
   }
 
@@ -198,9 +385,9 @@
       global.localStorage.setItem(PREFS_KEY, JSON.stringify({
         themeMode: uiState.themeMode,
         highContrast: uiState.highContrast,
-        treeLayout: uiState.treeLayout,
         layoutMode: uiState.layoutMode,
-        mobileDensity: uiState.mobileDensity
+        mobileDensity: uiState.mobileDensity,
+        sidebarCollapsed: uiState.sidebarCollapsed
       }));
     } catch (_) {}
     const st = getStore();
@@ -208,33 +395,16 @@
       const prefs = (typeof st.getUiPrefs === "function" ? st.getUiPrefs() : null) || {};
       if (prefs.themeMode !== uiState.themeMode) st.setUiPref("themeMode", uiState.themeMode);
       if (prefs.highContrast !== uiState.highContrast) st.setUiPref("highContrast", uiState.highContrast);
-      if (prefs.treeLayout !== uiState.treeLayout) st.setUiPref("treeLayout", uiState.treeLayout);
       if (prefs.layoutMode !== uiState.layoutMode) st.setUiPref("layoutMode", uiState.layoutMode);
       if (prefs.mobileDensity !== uiState.mobileDensity) st.setUiPref("mobileDensity", uiState.mobileDensity);
+      if (prefs.sidebarCollapsed !== uiState.sidebarCollapsed) st.setUiPref("sidebarCollapsed", uiState.sidebarCollapsed);
     }
   }
 
-  function getTreeLayout() {
-    return uiState.treeLayout === "lista" ? "lista" : "arvore";
-  }
-
-  function isSvgExperience() {
-    return getTreeLayout() === "arvore";
-  }
-
-  function setTreeLayout(mode, opts) {
-    const next = mode === "lista" ? "lista" : "arvore";
-    uiState.treeLayout = next;
-    savePrefs();
-    if (!(opts && opts.silent)) playSfx("click");
-    renderActiveView();
-    if (opts && opts.notify) {
-      toast(next === "arvore"
-        ? "🌳 Modo Visual alterado para <strong>Experiência SVG Global</strong> (Árvore, Grimórios & Bancadas)."
-        : "📋 Modo Visual alterado para <strong>Blocos & Listas</strong>.");
-    }
-    return next;
-  }
+  // Stubs de compatibilidade segura
+  function getTreeLayout()   { return "lista"; }
+  function isSvgExperience() { return false; }
+  function setTreeLayout()   { return "lista"; }
 
   function getLayoutMode() {
     return ["auto", "desktop", "mobile"].includes(uiState.layoutMode) ? uiState.layoutMode : "auto";
@@ -252,12 +422,26 @@
     uiState.layoutMode = next;
     savePrefs();
     applyLayoutPreferences();
+    renderAll();
     if (!(opts && opts.silent)) playSfx("click");
     if (opts && opts.notify) {
-      const lbl = next === "mobile" ? "Celular (Forçado)" : (next === "desktop" ? "Desktop (Forçado)" : `Automático (${getResolvedLayout() === "mobile" ? "Celular" : "Desktop"})`);
+      const lbl = next === "mobile" ? "Celular (Forçado)" : (next === "desktop" ? "Computador (Forçado)" : `Automático (${getResolvedLayout() === "mobile" ? "Celular" : "Computador"})`);
       toast(`📱 Interface alterada para <strong>${esc(lbl)}</strong>.`);
     }
     return next;
+  }
+
+  function setSidebarCollapsed(collapsed, opts) {
+    uiState.sidebarCollapsed = Boolean(collapsed);
+    savePrefs();
+    applyLayoutPreferences();
+    renderHeaderAndChrome();
+    if (!(opts && opts.silent)) playSfx("click");
+    return uiState.sidebarCollapsed;
+  }
+
+  function toggleSidebarCollapsed() {
+    return setSidebarCollapsed(!uiState.sidebarCollapsed);
   }
 
   function getMobileDensity() {
@@ -287,6 +471,13 @@
     root.dataset.layoutMode = mode;
     root.dataset.layoutResolved = resolved;
     root.dataset.mobileDensity = density;
+    root.dataset.sidebarCollapsed = uiState.sidebarCollapsed ? "true" : "false";
+
+    const btnCol = global.document.getElementById("btn-sb-collapse");
+    if (btnCol) {
+      btnCol.textContent = uiState.sidebarCollapsed ? "›" : "‹";
+      btnCol.title = uiState.sidebarCollapsed ? "Expandir barra lateral" : "Recolher barra lateral";
+    }
     syncMobileBottomNav();
   }
 
@@ -473,7 +664,7 @@
       if (typeof audio.isMuted === "function") return Boolean(audio.isMuted());
       if (typeof audio.muted === "boolean") return audio.muted;
     }
-    const btn = global.document && global.document.getElementById("btn-hdr-audio");
+    const btn = global.document && (global.document.getElementById("btn-sb-audio") || global.document.getElementById("btn-hdr-audio"));
     if (btn && (btn.textContent || "").includes("🔇")) return true;
     return false;
   }
@@ -519,7 +710,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. ESTILOS AUTO-INJETADOS DO LIVRO VIVO & BOTÕES DINÂMICOS (LOTE 0–2)
+     2. ESTILOS AUTO-INJETADOS DO LIVRO VIVO & BOTÕES DINÂMICOS
      -------------------------------------------------------------------------- */
   function injectLivingBookStyles() {
     if (!global.document || global.document.getElementById("la-living-book-v43-style")) return;
@@ -527,7 +718,7 @@
     style.id = "la-living-book-v43-style";
     style.textContent = `
       .btn-ascend-pulse {
-        background: linear-gradient(135deg, #d99b26, #f5c84c, #c27d14);
+        background: linear-gradient(135deg, #d99b26, #f5c84c, #c27d14) !important;
         color: #1c1005 !important;
         border: 1.5px solid #fff2b2 !important;
         font-weight: 800;
@@ -561,15 +752,6 @@
         border-color: #dc2626 !important;
         background: rgba(220, 38, 38, 0.16) !important;
       }
-      html[data-book-tier="ferro_prata"] .app-header { border-bottom: 2px solid #94a3b8; }
-      html[data-book-tier="grimorio_ouro"] .app-header {
-        border-bottom: 2px solid #d4a64a;
-        box-shadow: 0 3px 16px rgba(212, 166, 74, 0.25);
-      }
-      html[data-book-tier="codice_estelar"] .app-header {
-        border-bottom: 2px solid #c084fc;
-        box-shadow: 0 4px 20px rgba(192, 132, 252, 0.32);
-      }
       .ascension-hero-banner {
         text-align: center;
         padding: 0.85rem;
@@ -587,13 +769,27 @@
         border-radius: 4px;
         text-align: left;
       }
+      .la-scroll-ascend-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        margin-left: 0.3rem;
+        padding: 0.1rem 0.5rem;
+        border-radius: 999px;
+        border: 1px solid #8e6c2e;
+        background: linear-gradient(135deg, #f3ce6c, #d4a13a);
+        color: #241508;
+        font-family: var(--la-font-display);
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
     `;
     global.document.head.appendChild(style);
   }
 
   function ensureHeaderDynamicButtons() {
     if (!global.document) return;
-
     const vitalsWrap = global.document.getElementById("hdr-quick-vitals");
     if (vitalsWrap && !global.document.getElementById("btn-hdr-ascend")) {
       const btn = global.document.createElement("button");
@@ -604,84 +800,6 @@
       btn.textContent = "✨ Ascender";
       btn.onclick = () => openAscensionModal();
       vitalsWrap.appendChild(btn);
-    }
-
-    const actionsWrap = global.document.querySelector("#app-header .header-actions");
-    if (!actionsWrap) return;
-
-    const firstAction = actionsWrap.firstChild;
-
-    if (!global.document.getElementById("btn-hdr-search")) {
-      const sBtn = global.document.createElement("button");
-      sBtn.type = "button";
-      sBtn.id = "btn-hdr-search";
-      sBtn.className = "btn btn-gold btn-sm";
-      sBtn.title = "Busca Global Omnibox (Ctrl+K)";
-      sBtn.textContent = "🔍";
-      actionsWrap.insertBefore(sBtn, firstAction);
-    }
-
-    if (!global.document.getElementById("btn-hdr-dice")) {
-      const dBtn = global.document.createElement("button");
-      dBtn.type = "button";
-      dBtn.id = "btn-hdr-dice";
-      dBtn.className = "btn btn-emerald btn-sm";
-      dBtn.title = "Central de Rolagens 5.5e (Alt+D)";
-      dBtn.textContent = "🎲";
-      const sRef = global.document.getElementById("btn-hdr-search");
-      if (sRef && sRef.nextSibling) actionsWrap.insertBefore(dBtn, sRef.nextSibling);
-      else actionsWrap.insertBefore(dBtn, actionsWrap.firstChild);
-    }
-
-    if (!global.document.getElementById("btn-hdr-actions24")) {
-      const aBtn = global.document.createElement("button");
-      aBtn.type = "button";
-      aBtn.id = "btn-hdr-actions24";
-      aBtn.className = "btn btn-ink btn-sm";
-      aBtn.title = "Guia Rápido de Ações de Combate 2024";
-      aBtn.textContent = "⚔️";
-      const dRef = global.document.getElementById("btn-hdr-dice");
-      if (dRef && dRef.nextSibling) actionsWrap.insertBefore(aBtn, dRef.nextSibling);
-      else actionsWrap.insertBefore(aBtn, actionsWrap.firstChild);
-    }
-
-    if (!global.document.getElementById("btn-hdr-qr")) {
-      const qrBtn = global.document.createElement("button");
-      qrBtn.type = "button";
-      qrBtn.id = "btn-hdr-qr";
-      qrBtn.className = "btn btn-ink btn-sm";
-      qrBtn.title = "Ler QR Code ou colar código LA4";
-      qrBtn.textContent = "📷";
-      qrBtn.onclick = () => {
-        const qr = getQr();
-        if (qr && typeof qr.openScannerModal === "function") { playSfx("click"); qr.openScannerModal(); }
-        else toast("⚠️ Motor QR não carregado.");
-      };
-      const timeBtn = global.document.getElementById("btn-hdr-time");
-      if (timeBtn && timeBtn.nextSibling) actionsWrap.insertBefore(qrBtn, timeBtn.nextSibling);
-      else actionsWrap.appendChild(qrBtn);
-    }
-
-    if (!global.document.getElementById("btn-hdr-settings")) {
-      const cfgBtn = global.document.createElement("button");
-      cfgBtn.type = "button";
-      cfgBtn.id = "btn-hdr-settings";
-      cfgBtn.className = "btn btn-ink btn-sm";
-      cfgBtn.title = "Configurações, Layout Mobile, Experiência SVG, Tema, Áudio, Regras, Backup & Diagnóstico PWA";
-      cfgBtn.textContent = "⚙ Config.";
-      const gmBtn = global.document.getElementById("btn-hdr-gm");
-      if (gmBtn) actionsWrap.insertBefore(cfgBtn, gmBtn);
-      else actionsWrap.appendChild(cfgBtn);
-    }
-
-    if (!global.document.getElementById("btn-hdr-gm-lock")) {
-      const lockBtn = global.document.createElement("button");
-      lockBtn.type = "button";
-      lockBtn.id = "btn-hdr-gm-lock";
-      lockBtn.className = "btn btn-wax btn-sm gm-quicklock-btn hidden";
-      lockBtn.title = "Trava Rápida: trancar Hub do Mestre com PIN em 1 clique";
-      lockBtn.textContent = "🔒 Trancar";
-      actionsWrap.appendChild(lockBtn);
     }
   }
 
@@ -783,16 +901,27 @@
       }
     }
 
-    const btnTheme = global.document.getElementById("btn-hdr-theme");
-    if (btnTheme) {
-      const labels = { parchment: "📜", "class-light": "☀️", "class-dark": "🌙" };
-      btnTheme.textContent = labels[uiState.themeMode] || "🎨";
-      btnTheme.title = `Tema: ${getThemeLabel(uiState.themeMode)}`;
-    }
+    const labels = { parchment: "📜", "class-light": "☀️", "class-dark": "🌙" };
+    const themeIcon = labels[uiState.themeMode] || "📜";
+    const themeTitle = `Tema: ${getThemeLabel(uiState.themeMode)}`;
+
+    ["btn-hdr-theme", "btn-sb-theme"].forEach((id) => {
+      const el = global.document.getElementById(id);
+      if (el) {
+        el.textContent = themeIcon;
+        el.title = themeTitle;
+      }
+    });
 
     const audio = getAudio();
     if (audio && typeof audio.syncHeaderAudioBtn === "function") {
       audio.syncHeaderAudioBtn();
+    }
+    const sbAudio = global.document.getElementById("btn-sb-audio");
+    if (sbAudio) {
+      const muted = isAudioMutedSafe();
+      sbAudio.textContent = muted ? "🔇" : "🔊";
+      sbAudio.title = muted ? "Som Silenciado (clique p/ ativar; botão direito abre Mesa de Som)" : "Som Ativo (botão direito abre Mesa de Som)";
     }
   }
 
@@ -986,7 +1115,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. PAINEL UNIFICADO DE CONFIGURAÇÕES, MODO MOBILE, DIAGNÓSTICO & BACKUPS
+     6. PAINEL UNIFICADO DE CONFIGURAÇÕES, DUAL-UX, ARTE v8, PWA & BACKUPS
      -------------------------------------------------------------------------- */
   function openSettingsModal() {
     const st = getStore();
@@ -996,13 +1125,14 @@
     const renderSettingsBody = (body) => {
       if (!body) return;
       const vInfo = getVersionInfo();
+      const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
       const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
       const muted = isAudioMutedSafe();
       const hasMixer = Boolean(audio && typeof audio.openModal === "function");
-      const curTree = getTreeLayout();
       const curLayout = getLayoutMode();
       const resolvedLayout = getResolvedLayout();
       const curDensity = getMobileDensity();
+      const photoApi = getPortraitPhoto();
 
       const diag = (st && typeof st.getStorageDiagnostics === "function")
         ? st.getStorageDiagnostics()
@@ -1017,25 +1147,33 @@
       const autoBackups = (st && typeof st.getAutoBackups === "function") ? st.getAutoBackups() : [];
       const meterCls = diag.usedPct >= 80 ? "danger" : (diag.usedPct >= 55 ? "warn" : "");
 
+      const artRep = getArtSuiteReport(true);
+      const itemStats = artRep.items && artRep.items.stats;
+      const itemCountTxt = itemStats && (itemStats.archetypeCount || itemStats.silhouetteCount || itemStats.totalDrawers)
+        ? `${itemStats.archetypeCount || itemStats.silhouetteCount || itemStats.totalDrawers} silhuetas`
+        : (artRep.items.loaded ? "Ativo (133+)" : "Ausente");
+      const itemCache = itemStats && Number.isFinite(Number(itemStats.cacheSize)) ? Number(itemStats.cacheSize) : 0;
+      const totalArtCache = itemCache + (artRep.creatures.cacheSize || 0) + (artRep.emblems.cacheSize || 0);
+
       body.innerHTML = `
         <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.75rem;">
-          <!-- SELETOR DE INTERFACE: AUTO / DESKTOP / CELULAR + DENSIDADE (ITENS 19 & 21) -->
+          <!-- SELETOR DUAL-UX: AUTO / COMPUTADOR / CELULAR + DENSIDADE -->
           <div class="parchment-box" style="border-color:var(--wax);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>📱 Layout da Interface &amp; Leitura</strong>
+              <strong>📱 Arquitetura Dual-UX (Computador vs. Celular)</strong>
               <span class="badge ${resolvedLayout === "mobile" ? "badge-wax" : "badge-steel"}">
-                Ativo: ${resolvedLayout === "mobile" ? "📱 Celular" : "🖥️ Desktop"}
+                Ativo: ${resolvedLayout === "mobile" ? "📱 Celular" : "🖥️ Computador"}
               </span>
             </div>
             <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
-              Altera apenas a apresentação visual (barra inferior na zona do polegar, gavetas deslizantes e botões maiores no modo <strong>Celular</strong>) sem mudar nada nos seus dados.
+              Alterne livremente entre o <strong>Grimório de Computador</strong> (Sidebar de couro + Ficha 3 colunas) e o <strong>Grimório de Celular</strong> (Cabeçalho fino + Card de PV com rosetas + Barra inferior) sem mexer nos seus dados.
             </p>
             <div class="segmented wrap" style="margin-bottom:0.5rem;">
               <button type="button" class="seg-btn ${curLayout === "auto" ? "active" : ""}" data-cfg-layout="auto">✨ Auto (Tela)</button>
-              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">🖥️ Desktop</button>
+              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">🖥️ Computador</button>
               <button type="button" class="seg-btn ${curLayout === "mobile" ? "active" : ""}" data-cfg-layout="mobile">📱 Celular</button>
             </div>
-            <div class="mini-label" style="margin-bottom:0.25rem;">Densidade &amp; Tamanho da Fonte (Mesa com pouca luz)</div>
+            <div class="mini-label" style="margin-bottom:0.25rem;">Densidade &amp; Tamanho da Fonte</div>
             <div class="segmented wrap">
               <button type="button" class="seg-btn ${curDensity === "compact" ? "active" : ""}" data-cfg-density="compact">Compacta</button>
               <button type="button" class="seg-btn ${curDensity === "normal" ? "active" : ""}" data-cfg-density="normal">Padrão</button>
@@ -1043,29 +1181,15 @@
             </div>
           </div>
 
-          <!-- MODO VISUAL GLOBAL: EXPERIÊNCIA SVG vs BLOCOS & LISTAS -->
-          <div class="parchment-box" style="border-color:var(--gold);">
-            <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>🌳 Experiência Visual do Livro da Alma</strong>
-              <span class="badge badge-gold">${curTree === "arvore" ? "Experiência SVG" : "Blocos & Listas"}</span>
-            </div>
-            <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
-              Escolha entre a <strong>Experiência SVG Interativa</strong> (árvores e constelações com pan/zoom na Jornada, Grimórios e 6 Bancadas) ou a visão tradicional em <strong>Blocos &amp; Listas</strong>.
-            </p>
-            <div class="segmented wrap">
-              <button type="button" class="seg-btn ${curTree === "arvore" ? "active" : ""}" data-cfg-tree="arvore">🌳 Experiência SVG Global</button>
-              <button type="button" class="seg-btn ${curTree === "lista" ? "active" : ""}" data-cfg-tree="lista">📋 Blocos &amp; Listas</button>
-            </div>
-          </div>
-
-          <!-- APARÊNCIA, ACESSIBILIDADE & ÁUDIO -->
+          <!-- APARÊNCIA, FOTO DO HERÓI, ACESSIBILIDADE & ÁUDIO -->
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Aparência, Acessibilidade &amp; Áudio</strong>
+              <strong>Aparência, Foto do Herói &amp; Áudio</strong>
               <span class="badge badge-ink">${esc(vInfo.label)}</span>
             </div>
             <div class="inline-controls wrap" style="gap:0.45rem;">
-              <button type="button" id="cfg-btn-theme" class="btn btn-ink btn-sm">Tema: <strong>${esc(getThemeLabel(uiState.themeMode))}</strong> (alternar)</button>
+              ${prof && photoApi ? `<button type="button" id="cfg-btn-hero-photo" class="btn btn-gold btn-sm">🖼️ Foto de ${esc((prof.character && prof.character.name) || "Herói")}</button>` : ""}
+              <button type="button" id="cfg-btn-theme" class="btn btn-ink btn-sm">Tema: <strong>${esc(getThemeLabel(uiState.themeMode))}</strong></button>
               <button type="button" id="cfg-btn-contrast" class="btn ${uiState.highContrast ? "btn-gold" : "btn-ink"} btn-sm">Alto Contraste: <strong>${uiState.highContrast ? "ON" : "OFF"}</strong></button>
               <button type="button" id="cfg-btn-mute" class="btn ${muted ? "btn-wax" : "btn-emerald"} btn-sm">${muted ? "🔇 Som Silenciado" : "🔊 Som Ativo"}</button>
               ${hasMixer ? `<button type="button" id="cfg-btn-mixer" class="btn btn-ink btn-sm">Mesa de Som</button>` : ""}
@@ -1096,6 +1220,40 @@
             ${!isGm ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.3rem;">Regras da campanha ficam somente leitura para jogadores. Destrave o Modo Mestre para alterá-las.</div>` : ""}
           </div>
 
+          <!-- SUÍTE DE ARTE PROCEDURAL HiDPI & MOTOR DE FOTO -->
+          <div class="parchment-box" style="border-color:var(--gold);">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>🎨 Suíte de Arte HiDPI &amp; Retratos (${esc(vInfo.short)})</strong>
+              <span class="badge ${artRep.ok ? "badge-emerald" : "badge-wax"}">${artRep.ok ? "✅ 100% Ativa" : "⚠️ Parcial"}</span>
+            </div>
+            <div class="diag-grid">
+              <div class="diag-stat-card">
+                <span class="diag-label">Itens (256×256)</span>
+                <span class="diag-value">${esc(itemCountTxt)}</span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Criaturas (8 Packs)</span>
+                <span class="diag-value">${artRep.creatures.archetypeCount}/${artRep.creatures.expectedCount} <small class="muted-note">(${artRep.creatures.packsLoaded}/${artRep.creatures.expectedPacks})</small></span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Emblemas &amp; Foto</span>
+                <span class="diag-value">${artRep.emblems.frameCount} mold. • Foto ${photoApi ? "OK" : "OFF"}</span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Ponte / Cache RAM</span>
+                <span class="diag-value">${artRep.emblems.creatureBridgeActive ? "Ativa" : "Inativa"} • ${totalArtCache} PNG</span>
+              </div>
+            </div>
+            ${artRep.creatures.missingPacks && artRep.creatures.missingPacks.length ? `
+              <div class="muted-note" style="font-size:0.74rem; color:var(--wax-dark); margin:0.35rem 0;">
+                ⚠️ Packs ausentes: ${esc(artRep.creatures.missingPacks.join(", "))}
+              </div>` : ""}
+            <div class="inline-controls wrap" style="gap:0.45rem; margin-top:0.45rem;">
+              <button type="button" id="cfg-btn-art-diag" class="btn btn-gold btn-sm">🩺 Revalidar Suíte</button>
+              <button type="button" id="cfg-btn-art-clear" class="btn btn-ink btn-sm">🧹 Limpar Cache de Arte</button>
+            </div>
+          </div>
+
           <!-- PAINEL DE DIAGNÓSTICO PWA & ATUALIZAÇÃO ASSISTIDA -->
           <div class="parchment-box" style="border-color:var(--steel);">
             <div class="box-header" style="margin-bottom:0.35rem;">
@@ -1108,7 +1266,7 @@
             <div class="diag-grid">
               <div class="diag-stat-card">
                 <span class="diag-label">Versão / Schema</span>
-                <span class="diag-value">${esc(diag.displayVersion)} <small class="muted-note">(S${diag.schemaVersion})</small></span>
+                <span class="diag-value">${esc(vInfo.short)} <small class="muted-note">(S${diag.schemaVersion})</small></span>
               </div>
               <div class="diag-stat-card">
                 <span class="diag-label">Cache Ativo (SW)</span>
@@ -1186,12 +1344,13 @@
         };
       });
 
-      body.querySelectorAll("[data-cfg-tree]").forEach((btn) => {
-        btn.onclick = () => {
-          setTreeLayout(btn.dataset.cfgTree, { notify: true });
-          renderSettingsBody(body);
+      const bHeroPhoto = body.querySelector("#cfg-btn-hero-photo");
+      if (bHeroPhoto) {
+        bHeroPhoto.onclick = () => {
+          closeDialog();
+          openHeroPhotoModal(prof);
         };
-      });
+      }
 
       body.querySelector("#cfg-btn-theme").onclick = () => { cycleThemeMode(); renderSettingsBody(body); };
       body.querySelector("#cfg-btn-contrast").onclick = () => { toggleHighContrast(); renderSettingsBody(body); };
@@ -1219,6 +1378,33 @@
           toast(`Regra <strong>${esc(chk.dataset.cfgRule)}</strong> ${chk.checked ? "ativada" : "desativada"}.`);
         };
       });
+
+      body.querySelector("#cfg-btn-art-diag").onclick = () => {
+        const rep = getArtSuiteReport(false);
+        playSfx(rep.ok ? "unlock" : "jam");
+        toast(rep.ok
+          ? `🎨 Suíte v${esc(rep.version)} OK — <strong>${rep.creatures.archetypeCount} criat.</strong> (${rep.creatures.packsLoaded}/8 packs) e <strong>${rep.emblems.frameCount} molduras</strong>.`
+          : `⚠️ Suíte parcial: ${rep.creatures.archetypeCount}/${rep.creatures.expectedCount} criaturas carregadas.`);
+        renderSettingsBody(body);
+      };
+
+      body.querySelector("#cfg-btn-art-clear").onclick = () => {
+        const suite = getArtSuite();
+        if (suite && typeof suite.clearAllCaches === "function") {
+          suite.clearAllCaches();
+        } else {
+          const iApi = getArt();
+          const cApi = getCreatureArt();
+          const eApi = getEmblemArt();
+          if (iApi && typeof iApi.clearCache === "function") iApi.clearCache();
+          if (cApi && typeof cApi.clearCache === "function") cApi.clearCache();
+          if (eApi && typeof eApi.clearCache === "function") eApi.clearCache();
+        }
+        playSfx("click");
+        toast("🧹 Cache em RAM da Suíte de Arte limpo! As imagens serão redesenhadas em HiDPI sob demanda.");
+        renderActiveView();
+        renderSettingsBody(body);
+      };
 
       body.querySelector("#cfg-btn-check-update").onclick = async () => {
         playSfx("click");
@@ -1287,7 +1473,7 @@
 
   /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     7. NAVEGAÇÃO INFERIOR MOBILE (ZONA DO POLEGAR) & GAVETA "MAIS" (ITEM 20)
+     7. NAVEGAÇÃO INFERIOR MOBILE (5 BOTÕES — PROPOSTA 1) & GAVETA "MENU"
      -------------------------------------------------------------------------- */
   function getMobileThirdSlotTarget() {
     const st = getStore();
@@ -1300,9 +1486,6 @@
 
     if (prof && (map.grimorio || isGm)) {
       return { kind: "grimorio", icon: "🔮", label: "Magias" };
-    }
-    if (map.arsenal || isGm) {
-      return { kind: "arsenal", icon: "⚒️", label: "Arsenal" };
     }
     if (prof) {
       return { kind: "inventario", icon: "🎒", label: "Mochila" };
@@ -1333,7 +1516,7 @@
         if (third.kind === "inventario" && uiState.activeFichaSub === "sub-ficha-inventario") return "magias";
         return "ficha";
       }
-      if (third.kind === "arsenal" && uiState.activeView === "view-arsenal") return "magias";
+      if (uiState.activeView === "view-arsenal") return "arsenal";
       if (third.kind === "home" && uiState.activeView === "view-home") return "magias";
       return "mais";
     })();
@@ -1350,27 +1533,28 @@
     const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
     const map = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
       ? prereq.getProgressiveUnlockMap(prof)
-      : { arsenal: true, oficina: true, arena: true, codex: true };
+      : { arsenal: true, codex: true };
     const muted = isAudioMutedSafe();
 
     playSfx("click");
 
     const tiles = [
-      { id: "home",      ico: "📖", label: "Capítulo 0 (Perfis)" },
-      ...(map.arsenal || isGm ? [{ id: "arsenal", ico: "⚔️", label: "Arsenal & Bancadas" }] : []),
-      ...(map.oficina || isGm ? [{ id: "oficina", ico: "🔨", label: "Oficina NPC" }] : []),
-      ...(map.arena || isGm   ? [{ id: "arena",   ico: "🎯", label: "Arena 2D" }] : []),
-      { id: "codex",     ico: "📚", label: "Códex Vivo" },
-      ...(prof ? [{ id: "dmgcalc", ico: "🩸", label: "Calc. Dano" }] : []),
-      { id: "dice",      ico: "🎲", label: "Central de Dados" },
-      { id: "actions24", ico: "⚔️", label: "Ações 2024" },
-      { id: "qr",        ico: "📷", label: "Central QR (LA4)" },
-      { id: "settings",  ico: "⚙",  label: "Configurações" },
-      { id: "theme",     ico: "🎨", label: `Tema: ${uiState.themeMode === "parchment" ? "Perg." : (uiState.themeMode === "class-dark" ? "Escuro" : "Claro")}` },
-      { id: "contrast",  ico: "👁️", label: uiState.highContrast ? "Contraste: ON" : "Alto Contraste" },
-      { id: "audio",     ico: muted ? "🔇" : "🔊", label: muted ? "Som: Mudo" : "Som: Ativo" },
+      { id: "home",       ico: "📖", label: "Capítulo 0 (Perfis)" },
+      ...(prof ? [{ id: "hero_photo", ico: "🖼️", label: "Foto do Herói" }] : []),
+      ...(prof ? [{ id: "gold",       ico: "💰", label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
+      ...(map.arsenal || isGm ? [{ id: "arsenal", ico: "⚒️", label: "Arsenal & Forja" }] : []),
+      { id: "codex",      ico: "📚", label: "Códex Vivo" },
+      ...(prof ? [{ id: "short_rest", ico: "⛺", label: "Descanso Curto" }] : []),
+      ...(prof ? [{ id: "long_rest",  ico: "🌙", label: "Descanso Longo" }] : []),
+      ...(isGm ? [{ id: "dice",       ico: "🎲", label: "Dados (Mestre)" }] : []),
+      { id: "actions24",  ico: "⚔️", label: "Ações 2024" },
+      { id: "qr",         ico: "📷", label: "Central QR (LA4)" },
+      { id: "settings",   ico: "⚙",  label: "Configurações" },
+      { id: "theme",      ico: "🎨", label: `Tema: ${uiState.themeMode === "parchment" ? "Perg." : (uiState.themeMode === "class-dark" ? "Escuro" : "Claro")}` },
+      { id: "contrast",   ico: "👁️", label: uiState.highContrast ? "Contraste: ON" : "Alto Contraste" },
+      { id: "audio",      ico: muted ? "🔇" : "🔊", label: muted ? "Som: Mudo" : "Som: Ativo" },
       isGm
-        ? { id: "mestre",   ico: "👑", label: "Hub do Mestre" }
+        ? { id: "mestre",    ico: "👑", label: "Hub do Mestre" }
         : { id: "gm_unlock", ico: "🔒", label: "Modo Mestre (PIN)" }
     ];
 
@@ -1397,13 +1581,14 @@
         const act = btn.dataset.mmAct;
         closeDialog();
         if (act === "home") switchView("view-home");
+        else if (act === "hero_photo") openHeroPhotoModal(prof);
+        else if (act === "gold") openGoldModal();
         else if (act === "arsenal") switchView("view-arsenal");
-        else if (act === "oficina") switchView("view-oficina");
-        else if (act === "arena") switchView("view-arena");
         else if (act === "codex") switchView("view-codex");
         else if (act === "mestre") switchView("view-mestre");
         else if (act === "gm_unlock") openGmPinModal();
-        else if (act === "dmgcalc") openDamageCalculator();
+        else if (act === "short_rest") openShortRestModal();
+        else if (act === "long_rest") openLongRestModal();
         else if (act === "dice") openDiceDrawer();
         else if (act === "actions24") openActions2024Modal();
         else if (act === "qr") {
@@ -1428,7 +1613,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. DESABROCHAR PROGRESSIVO
+     8. DESABROCHAR PROGRESSIVO (SIDEBAR DESKTOP + ABAS LEGADAS + SUB-ABAS)
      -------------------------------------------------------------------------- */
   function setBadgeOnButton(btn, unseen) {
     if (!btn) return;
@@ -1453,7 +1638,7 @@
 
     const map = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
       ? prereq.getProgressiveUnlockMap(prof)
-      : { gmBypass: isGm, ficha: Boolean(prof), grimorio: true, companheiros: true, arsenal: true, reliquias: true, bancadas: true, oficina: true, arena: true, codex: true, mestre: isGm };
+      : { gmBypass: isGm, ficha: Boolean(prof), grimorio: true, companheiros: true, arsenal: true, reliquias: true, bancadas: true, codex: true, mestre: isGm };
 
     const relBud = (prof && st && typeof st.getRelicAwakeningBudget === "function")
       ? st.getRelicAwakeningBudget(prof)
@@ -1466,18 +1651,34 @@
       "view-home":    true,
       "view-ficha":   Boolean(prof || isGm),
       "view-arsenal": Boolean(map.arsenal || showRelicsSub),
-      "view-oficina": Boolean(map.oficina),
-      "view-arena":   Boolean(map.arena),
-      "view-codex":   Boolean(map.codex),
+      "view-codex":   Boolean(map.codex !== false),
       "view-mestre":  Boolean(isGm)
     };
 
+    // Abas legadas (mantidas sincronizadas)
     global.document.querySelectorAll("#main-nav .nav-tab").forEach((tab) => {
       const vid = tab.dataset.view;
       if (vid in navRules) tab.classList.toggle("hidden", !navRules[vid]);
       const unseen = prof && st && typeof st.isBadgeUnseen === "function" && st.isBadgeUnseen(prof, `tab:${vid}`);
       setBadgeOnButton(tab, Boolean(unseen && navRules[vid]));
     });
+
+    // Itens da Sidebar Desktop v8 (Hub do Mestre fica visível p/ abrir PIN)
+    global.document.querySelectorAll("#la-sb-nav .la-sb-item[data-sb-view]").forEach((btn) => {
+      const vid = btn.dataset.sbView;
+      const visible = vid === "view-mestre" ? true : (vid in navRules ? navRules[vid] : true);
+      btn.classList.toggle("hidden", !visible);
+      if (vid !== "view-mestre" && btn.dataset.sbCombat !== "1") {
+        const unseen = prof && st && typeof st.isBadgeUnseen === "function" && st.isBadgeUnseen(prof, `tab:${vid}`);
+        setBadgeOnButton(btn, Boolean(unseen && visible));
+      }
+    });
+
+    // Botão Arsenal na barra inferior mobile
+    const mbnArsenal = global.document.querySelector('#mobile-bottom-nav .mbn-btn[data-mbn="arsenal"]');
+    if (mbnArsenal) {
+      mbnArsenal.style.opacity = navRules["view-arsenal"] ? "1" : "0.5";
+    }
 
     const fichaSubRules = {
       "sub-ficha-status":       true,
@@ -1519,7 +1720,30 @@
       uiState.activeArsenalSub = showRelicsSub ? "sub-arsenal-forja" : "sub-arsenal-bancada";
     }
 
+    syncDesktopSidebarActive();
     syncMobileBottomNav();
+  }
+
+  function syncDesktopSidebarActive() {
+    const nav = global.document && global.document.getElementById("la-sb-nav");
+    if (!nav) return;
+    const isCompact = Boolean(
+      global.LIVRO_ALMA_STATUS &&
+      typeof global.LIVRO_ALMA_STATUS.isCombatCompactMode === "function" &&
+      global.LIVRO_ALMA_STATUS.isCombatCompactMode()
+    );
+    nav.querySelectorAll(".la-sb-item[data-sb-view]").forEach((btn) => {
+      const vid = btn.dataset.sbView;
+      const combatFlag = btn.dataset.sbCombat;
+      let isAct = false;
+      if (vid === "view-ficha" && uiState.activeView === "view-ficha") {
+        if (combatFlag === "1") isAct = uiState.activeFichaSub === "sub-ficha-status" && isCompact;
+        else isAct = !(uiState.activeFichaSub === "sub-ficha-status" && isCompact);
+      } else {
+        isAct = uiState.activeView === vid;
+      }
+      btn.classList.toggle("active", isAct);
+    });
   }
 
   function flushPendingUnlockModals() {
@@ -1553,7 +1777,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. RITUAL DE ASCENSÃO COMPLETO (TODAS AS ESCOLHAS DE CADA NÍVEL)
+     9. RITUAL DE ASCENSÃO COMPLETO (MÉDIA FIXA OU DADO FÍSICO DA MESA)
      -------------------------------------------------------------------------- */
   function getClassSubclassesList(clsDef) {
     if (!clsDef) return [];
@@ -1640,13 +1864,15 @@
     });
 
     const primaryEntry = (prof.character.classes && prof.character.classes[0]) || { classId: "guerreiro", level: 1, subclass: "" };
+    const primaryDef = clsApi && clsApi.getClassById ? clsApi.getClassById(primaryEntry.classId) : null;
+    const initialHitDie = Number(primaryDef && primaryDef.hitDie) || 8;
     const allClasses = clsApi && typeof clsApi.getAllClasses === "function" ? clsApi.getAllClasses() : [];
     const allowMulticlass = Boolean((typeof st.isRuleEnabled === "function" && st.isRuleEnabled("allowMulticlass")) || isGm);
 
     const modalState = {
       selectedClassId: primaryEntry.classId,
       hpMethod: "average",
-      rolledHpByClass: {},
+      manualHpRoll: Math.floor(initialHitDie / 2) + 1,
       chosenSubclass: "",
       pickedExpertise: [],
       pickedStyleId: "",
@@ -1671,6 +1897,8 @@
       const nextClassLvl = existingEntry ? (parseInt(existingEntry.level, 10) || 0) + 1 : 1;
       const clsDef = clsApi && clsApi.getClassById ? clsApi.getClassById(modalState.selectedClassId) : null;
       const hitDie = Number(clsDef && clsDef.hitDie) || 8;
+      modalState.manualHpRoll = Math.max(1, Math.min(hitDie, parseInt(modalState.manualHpRoll, 10) || (Math.floor(hitDie / 2) + 1)));
+
       const subclassGate = getSubclassGateLevel(clsDef);
       const needsSubclass = Boolean((!existingEntry || !existingEntry.subclass) && nextClassLvl >= subclassGate);
       const subclasses = getClassSubclassesList(clsDef);
@@ -1686,8 +1914,7 @@
         : [];
 
       const avgPreview = st.rollLevelUpHp(hitDie, conMod, { method: "average", isDwarf, hasTough });
-      const rolledForClass = modalState.rolledHpByClass[modalState.selectedClassId] || null;
-      const activeHpPreview = modalState.hpMethod === "roll" ? rolledForClass : avgPreview;
+      const manualPreview = st.rollLevelUpHp(hitDie, conMod, { method: "manual", manualRoll: modalState.manualHpRoll, isDwarf, hasTough });
 
       const curBp = getBpSafe(prog.level);
       const nextBp = getBpSafe(prog.nextLevel);
@@ -1802,7 +2029,7 @@
               <strong>❤️ 2. Pontos de Vida do Nível (d${hitDie} • CON ${conMod >= 0 ? "+" : ""}${conMod})</strong>
               <div class="segmented">
                 <button type="button" class="seg-btn ${modalState.hpMethod === "average" ? "active" : ""}" id="btn-asc-hp-avg">📊 Média (+${avgPreview.gained})</button>
-                <button type="button" class="seg-btn ${modalState.hpMethod === "roll" ? "active" : ""}" id="btn-asc-hp-roll">🎲 Rolar 1d${hitDie}</button>
+                <button type="button" class="seg-btn ${modalState.hpMethod === "manual" ? "active" : ""}" id="btn-asc-hp-manual">🎲 Dado Físico</button>
               </div>
             </div>
 
@@ -1812,14 +2039,16 @@
                 (Máx.: ${curHpMax} → <strong>${curHpMax + avgPreview.gained}</strong>).
               </p>` : `
               <div>
-                <p class="muted-note" style="margin:0 0 0.4rem; font-size:0.78rem;">Se cair <strong>1</strong> na primeira rolagem, o Livro faz <strong>1 rerrolagem automática</strong>.</p>
-                ${rolledForClass ? `
-                  <div class="feature-card" style="border-left-color:var(--emerald);">
-                    <strong>🎲 1d${hitDie} = ${rolledForClass.finalRoll}</strong>
-                    ${rolledForClass.rerolledOne ? ` <span class="badge badge-gold">✨ Caiu 1 → Rerrolado!</span>` : ""}
-                    <span class="muted-note"> → <strong>+${rolledForClass.gained} PV</strong> (Máx.: ${curHpMax} → <strong>${curHpMax + rolledForClass.gained}</strong>)</span>
-                  </div>` : `
-                  <button type="button" id="btn-asc-do-roll" class="btn btn-gold full-width">🎲 Rolar Dado de Vida (1d${hitDie})</button>`}
+                <p class="muted-note" style="margin:0 0 0.4rem; font-size:0.78rem;">Role seu <strong>1d${hitDie}</strong> físico na mesa e informe abaixo o número obtido (sem somar CON):</p>
+                <div class="inline-controls wrap" style="align-items:center;">
+                  <label for="inp-asc-hp-manual" class="inline-field">
+                    Resultado do d${hitDie}:
+                    <input type="number" id="inp-asc-hp-manual" name="ascManualHpRoll" min="1" max="${hitDie}" value="${modalState.manualHpRoll}" style="width:74px;">
+                  </label>
+                  <span id="lbl-asc-manual-preview" class="badge badge-emerald">
+                    +${manualPreview.gained} PV (Máx.: ${curHpMax} → ${curHpMax + manualPreview.gained})
+                  </span>
+                </div>
               </div>`}
           </div>
 
@@ -1927,12 +2156,12 @@
                 </div>` : ""}
 
               ${modalState.milestoneKind === "defer" ? `
-                <p class="muted-note" style="font-size:0.79rem; margin:0;">Você acumulará <strong>+1 Ponto de Evolução</strong> livre e poderá gastá-lo depois em <strong>Jornada → Talentos &amp; ASI</strong> ou em <strong>Arsenal → Despertar &amp; Relíquias</strong>.</p>` : ""}
+                <p class="muted-note" style="font-size:0.79rem; margin:0;">Você acumulará <strong>+1 Ponto de Evolução</strong> livre e poderá gastá-lo depois em <strong>Árvore &amp; Jornada</strong> ou em <strong>Arsenal → Despertar &amp; Relíquias</strong>.</p>` : ""}
             </div>` : ""}
 
           <div class="inline-controls" style="justify-content:space-between;">
             <button type="button" id="btn-asc-cancel" class="btn btn-ink">Depois</button>
-            <button type="button" id="btn-asc-confirm" class="btn btn-wax" ${!activeHpPreview ? "disabled" : ""}>
+            <button type="button" id="btn-asc-confirm" class="btn btn-wax">
               ✨ Confirmar Ascensão ao Nível ${prog.nextLevel}
             </button>
           </div>
@@ -1945,6 +2174,9 @@
       if (clsSel) {
         clsSel.onchange = (e) => {
           modalState.selectedClassId = e.target.value;
+          const nextDef = clsApi && clsApi.getClassById ? clsApi.getClassById(modalState.selectedClassId) : null;
+          const nextDie = Number(nextDef && nextDef.hitDie) || 8;
+          modalState.manualHpRoll = Math.floor(nextDie / 2) + 1;
           modalState.chosenSubclass = "";
           modalState.pickedExpertise = [];
           modalState.pickedClassChoices = {};
@@ -1959,19 +2191,18 @@
       if (subInp) subInp.oninput = (e) => { modalState.chosenSubclass = e.target.value; };
 
       const btnAvg = body.querySelector("#btn-asc-hp-avg");
-      const btnRollTab = body.querySelector("#btn-asc-hp-roll");
+      const btnManualTab = body.querySelector("#btn-asc-hp-manual");
       if (btnAvg) btnAvg.onclick = () => { modalState.hpMethod = "average"; playSfx("click"); renderAscensionStep(); };
-      if (btnRollTab) btnRollTab.onclick = () => { modalState.hpMethod = "roll"; playSfx("click"); renderAscensionStep(); };
+      if (btnManualTab) btnManualTab.onclick = () => { modalState.hpMethod = "manual"; playSfx("click"); renderAscensionStep(); };
 
-      const btnDoRoll = body.querySelector("#btn-asc-do-roll");
-      if (btnDoRoll) {
-        btnDoRoll.onclick = () => {
-          if (!modalState.rolledHpByClass[modalState.selectedClassId]) {
-            const rolled = st.rollLevelUpHp(hitDie, conMod, { method: "roll", isDwarf, hasTough });
-            modalState.rolledHpByClass[modalState.selectedClassId] = rolled;
-            playSfx(rolled && rolled.rerolledOne ? "crit" : "dice");
-          }
-          renderAscensionStep();
+      const inpManual = body.querySelector("#inp-asc-hp-manual");
+      const lblManual = body.querySelector("#lbl-asc-manual-preview");
+      if (inpManual) {
+        inpManual.oninput = (e) => {
+          const val = Math.max(1, Math.min(hitDie, parseInt(e.target.value, 10) || 1));
+          modalState.manualHpRoll = val;
+          const pv = st.rollLevelUpHp(hitDie, conMod, { method: "manual", manualRoll: val, isDwarf, hasTough });
+          if (lblManual) lblManual.textContent = `+${pv.gained} PV (Máx.: ${curHpMax} → ${curHpMax + pv.gained})`;
         };
       }
 
@@ -2031,7 +2262,9 @@
 
       body.querySelector("#btn-asc-cancel").onclick = closeDialog;
       body.querySelector("#btn-asc-confirm").onclick = () => {
-        if (!activeHpPreview) { playSfx("jam"); toast("⚠️ Role o Dado de Vida ou escolha a Média Fixa."); return; }
+        const finalHpPreview = modalState.hpMethod === "manual"
+          ? st.rollLevelUpHp(hitDie, conMod, { method: "manual", manualRoll: modalState.manualHpRoll, isDwarf, hasTough })
+          : avgPreview;
 
         if (!existingEntry && !isGm) {
           if (!allowMulticlass) { playSfx("jam"); toast("⚠️ Multiclasse desativada nesta campanha."); return; }
@@ -2109,7 +2342,8 @@
           classId: modalState.selectedClassId,
           subclass: needsSubclass ? modalState.chosenSubclass.trim() : "",
           hpMethod: modalState.hpMethod,
-          preRolledHp: activeHpPreview,
+          manualRoll: modalState.manualHpRoll,
+          preRolledHp: finalHpPreview,
           expertiseSkills: modalState.pickedExpertise.slice(),
           fightingStyleFeat,
           classChoices: classChoicesPayload,
@@ -2203,7 +2437,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. CABEÇALHO REATIVO & TRAVA RÁPIDA DO MESTRE (1 CLIQUE)
+     10. SINCRONIZAÇÃO DUAL-UX (SIDEBAR COURO, FAIXA ENROLADA & HEADER MOBILE)
      -------------------------------------------------------------------------- */
   function computeQuickVitals(prof) {
     if (!prof || !prof.character) return { hpCur: "—", hpMax: "—", hpTemp: 0, ac: "—", speedM: "—", isBloodied: false };
@@ -2241,13 +2475,142 @@
     return { hpCur, hpMax, hpTemp, ac, speedM, isBloodied };
   }
 
+  function renderDesktopSidebarAndScroll(prof, isGm, v, xpProg) {
+    const byId = (id) => global.document.getElementById(id);
+
+    // 1) Avatar & Identidade na Sidebar de Couro
+    const sbAvatar = byId("la-sb-avatar-slot");
+    const sbName = byId("la-sb-hero-name");
+    const sbSub = byId("la-sb-hero-sub");
+    const sbGoldLbl = byId("sb-gold-label");
+    const sbShortBtn = byId("btn-sb-short-rest");
+    const sbLongBtn = byId("btn-sb-long-rest");
+    const sbAscBtn = byId("btn-sb-ascend");
+    const sbAscLbl = byId("sb-ascend-label");
+    const sbDiceBtn = byId("btn-sb-dice");
+    const sbGmLockBtn = byId("btn-sb-gm-lock");
+
+    if (sbAvatar) {
+      const avSize = uiState.sidebarCollapsed ? 44 : 88;
+      sbAvatar.innerHTML = renderHeroAvatarUnified(prof, {
+        size: avSize,
+        showEditBadge: Boolean(prof && !uiState.sidebarCollapsed),
+        clickableFrame: Boolean(prof),
+        respectWildShape: false
+      });
+    }
+
+    if (prof && prof.character) {
+      const totalLvl = getTotalLevelSafe(prof);
+      const spName = getProfileSpeciesName(prof);
+      const clsSum = getProfileClassSummary(prof);
+      const goldStr = fmtPo(getProfileTotalGoldPo(prof));
+
+      if (sbName) sbName.textContent = prof.character.name || "Sem Nome";
+      if (sbSub) sbSub.textContent = `${spName} • Nv. ${totalLvl}`;
+      if (sbGoldLbl) sbGoldLbl.textContent = `Bolsa (${goldStr})`;
+      if (sbShortBtn) sbShortBtn.disabled = false;
+      if (sbLongBtn) sbLongBtn.disabled = false;
+      if (sbAscBtn) {
+        const ready = Boolean(xpProg && xpProg.canLevelUp);
+        sbAscBtn.classList.toggle("hidden", !ready);
+        if (ready && sbAscLbl) sbAscLbl.textContent = `Ascender Nv.${xpProg.nextLevel}`;
+      }
+
+      // 2) Faixa de Pergaminho Enrolada no Topo Desktop
+      const scTitle = byId("la-scroll-title");
+      const scSub = byId("la-scroll-sub");
+      const scCrest = byId("la-scroll-crest-slot");
+      if (scTitle) scTitle.textContent = "LIVRO DA ALMA — D&D 5.5e";
+      if (scSub) {
+        const ascendInline = xpProg && xpProg.canLevelUp
+          ? ` <button type="button" id="btn-scroll-ascend-inline" class="la-scroll-ascend-link">Ascensão Nv.${xpProg.nextLevel} ✨</button>`
+          : "";
+        scSub.innerHTML = `${esc(prof.character.name || "Herói")} • ${esc(spName)} ${esc(clsSum)} • Nível ${totalLvl}${ascendInline}`;
+        const bAscInline = scSub.querySelector("#btn-scroll-ascend-inline");
+        if (bAscInline) bAscInline.onclick = () => openAscensionModal(prof);
+      }
+      if (scCrest) {
+        scCrest.innerHTML = renderHeroCrestHtml(prof, 62);
+      }
+    } else {
+      if (sbName) sbName.textContent = "Livro da Alma";
+      if (sbSub) sbSub.textContent = `${getVersionShort()} • D&D 5.5e`;
+      if (sbGoldLbl) sbGoldLbl.textContent = "Bolsa (0 po)";
+      if (sbShortBtn) sbShortBtn.disabled = true;
+      if (sbLongBtn) sbLongBtn.disabled = true;
+      if (sbAscBtn) sbAscBtn.classList.add("hidden");
+
+      const scTitle = byId("la-scroll-title");
+      const scSub = byId("la-scroll-sub");
+      const scCrest = byId("la-scroll-crest-slot");
+      if (scTitle) scTitle.textContent = "LIVRO DA ALMA — D&D 5.5e";
+      if (scSub) scSub.textContent = "Selecione ou crie um personagem no Capítulo 0";
+      if (scCrest) scCrest.innerHTML = renderHeroCrestHtml(null, 58);
+    }
+
+    if (sbDiceBtn) sbDiceBtn.classList.toggle("hidden", !isGm);
+    if (sbGmLockBtn) {
+      sbGmLockBtn.textContent = isGm ? "🔓" : "🔒";
+      sbGmLockBtn.classList.toggle("active", isGm);
+      sbGmLockBtn.title = isGm ? "Modo Mestre ATIVO — Clique para Trancar (PIN)" : "Desbloquear Modo Mestre (PIN)";
+    }
+
+    syncDesktopSidebarActive();
+  }
+
+  function renderMobileHeader(prof, v, xpProg) {
+    const byId = (id) => global.document.getElementById(id);
+    const mhAvatar = byId("la-mh-avatar-slot");
+    const mhName = byId("la-mh-name");
+    const mhHp = byId("btn-mh-hp");
+    const mhAc = byId("btn-mh-ac");
+    const mhAsc = byId("btn-mh-ascend");
+
+    if (mhAvatar) {
+      mhAvatar.innerHTML = renderHeroAvatarUnified(prof, {
+        size: 42,
+        showEditBadge: false,
+        clickableFrame: Boolean(prof),
+        respectWildShape: true
+      });
+    }
+
+    if (prof && prof.character) {
+      const totalLvl = getTotalLevelSafe(prof);
+      if (mhName) mhName.textContent = `${prof.character.name || "Herói"} • Nv. ${totalLvl}`;
+      if (mhHp) {
+        mhHp.textContent = `❤️ ${v.hpCur}/${v.hpMax} PV`;
+        mhHp.classList.toggle("bloodied", v.isBloodied);
+      }
+      if (mhAc) mhAc.textContent = `🛡️ CA ${v.ac}`;
+      if (mhAsc) {
+        const ready = Boolean(xpProg && xpProg.canLevelUp);
+        mhAsc.classList.toggle("hidden", !ready);
+        if (ready) mhAsc.textContent = `✨ Nv.${xpProg.nextLevel}`;
+      }
+    } else {
+      if (mhName) mhName.textContent = getVersionInfo().label;
+      if (mhHp) mhHp.textContent = "❤️ —/— PV";
+      if (mhAc) mhAc.textContent = "🛡️ CA —";
+      if (mhAsc) mhAsc.classList.add("hidden");
+    }
+  }
+
   function renderHeaderAndChrome() {
     ensureHeaderDynamicButtons();
     const st = getStore();
-    const timeApi = getTime();
     const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
     const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
 
+    const v = prof && prof.character ? computeQuickVitals(prof) : { hpCur: "—", hpMax: "—", hpTemp: 0, ac: "—", speedM: "—", isBloodied: false };
+    const xpProg = prof && prof.character ? getXpProgressSafe(prof) : null;
+
+    // 1) Atualiza Casca Desktop v8 + Casca Mobile v8
+    renderDesktopSidebarAndScroll(prof, isGm, v, xpProg);
+    renderMobileHeader(prof, v, xpProg);
+
+    // 2) Mantém cabeçalho legado sincronizado para qualquer script auxiliar
     const nameEl   = global.document.getElementById("hdr-hero-name");
     const subEl    = global.document.getElementById("hdr-hero-sub");
     const hpEl     = global.document.getElementById("hdr-hp-chip");
@@ -2257,27 +2620,19 @@
     const ascendEl = global.document.getElementById("btn-hdr-ascend");
 
     if (prof && prof.character) {
-      const v = computeQuickVitals(prof);
-      const xpProg = getXpProgressSafe(prof);
-
       if (nameEl) nameEl.textContent = prof.character.name || "Sem Nome";
       if (subEl)  subEl.textContent  = `${getProfileSpeciesName(prof)} • ${getProfileClassSummary(prof)}`;
       if (hpEl) {
         hpEl.textContent = `❤️ ${v.hpCur}/${v.hpMax}${v.hpTemp > 0 ? ` (+${v.hpTemp})` : ""}`;
         hpEl.classList.toggle("bloodied", v.isBloodied);
-        hpEl.title = v.isBloodied ? "Pontos de Vida (≤ 50% — Ensanguentado / Vulnerável)" : "Pontos de Vida";
       }
       if (acEl)   acEl.textContent   = `🛡️ CA ${v.ac}`;
       if (spdEl)  spdEl.textContent  = `🧭 ${v.speedM} m`;
       if (goldEl) goldEl.textContent = `💰 ${fmtPo(getProfileTotalGoldPo(prof))}`;
-
       if (ascendEl) {
         const ready = Boolean(xpProg && xpProg.canLevelUp);
         ascendEl.classList.toggle("hidden", !ready);
-        if (ready) {
-          ascendEl.textContent = `✨ Ascender Nv.${xpProg.nextLevel}`;
-          ascendEl.title = `XP/Marco pronto! Clique para iniciar o Ritual de Ascensão (${xpProg.pendingLevels} nível[is] pendente[s]).`;
-        }
+        if (ready) ascendEl.textContent = `✨ Ascender Nv.${xpProg.nextLevel}`;
       }
     } else {
       if (nameEl) nameEl.textContent = "Nenhum Personagem";
@@ -2289,30 +2644,23 @@
       if (ascendEl) ascendEl.classList.add("hidden");
     }
 
-    const timeBtn = global.document.getElementById("btn-hdr-time");
-    if (timeBtn) {
-      if (timeApi && typeof timeApi.getFormattedClock === "function") {
-        timeBtn.textContent = `⏳ ${timeApi.getFormattedClock()}`;
-      } else {
-        const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
-        const d = (camp && camp.time && camp.time.day) || 1;
-        const h = String((camp && camp.time && camp.time.hour) || 8).padStart(2, "0");
-        timeBtn.textContent = `⏳ Dia ${d} • ${h}:00`;
-      }
-    }
+    const shortRestBtn = global.document.getElementById("btn-hdr-short-rest");
+    const longRestBtn = global.document.getElementById("btn-hdr-long-rest");
+    if (shortRestBtn) shortRestBtn.disabled = !prof;
+    if (longRestBtn) longRestBtn.disabled = !prof;
+
+    const diceBtn = global.document.getElementById("btn-hdr-dice");
+    if (diceBtn) diceBtn.classList.toggle("hidden", !isGm);
 
     const gmBtn = global.document.getElementById("btn-hdr-gm");
     if (gmBtn) {
       gmBtn.textContent = isGm ? "👑" : "🔒";
       gmBtn.classList.toggle("btn-gold", isGm);
       gmBtn.classList.toggle("btn-wax", !isGm);
-      gmBtn.title = isGm ? "Abrir Hub do Mestre" : "Desbloquear Modo Mestre (PIN)";
     }
 
     const gmQuickLockBtn = global.document.getElementById("btn-hdr-gm-lock");
-    if (gmQuickLockBtn) {
-      gmQuickLockBtn.classList.toggle("hidden", !isGm);
-    }
+    if (gmQuickLockBtn) gmQuickLockBtn.classList.toggle("hidden", !isGm);
 
     applyVisualPreferences();
     applyProgressiveBloom();
@@ -2331,7 +2679,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. MODAIS RÁPIDOS DO CABEÇALHO (OMNIBOX, DADOS, DANO, AÇÕES, MOEDAS, GM)
+     11. MODAIS RÁPIDOS (OMNIBOX, DADOS MESTRE, DESCANSO 5.5e, MOEDAS, GM PIN)
      -------------------------------------------------------------------------- */
   function openOmnibox(initialQuery, initialCategory) {
     const sr = getSearch();
@@ -2344,24 +2692,17 @@
   }
 
   function openDiceDrawer() {
+    const st = getStore();
+    if (!(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked())) {
+      toast("🔒 A Central de Dados digital é exclusiva do <strong>Modo Mestre</strong>. Jogadores usam dados físicos na mesa.");
+      return false;
+    }
     const dice = getDice();
     if (dice && typeof dice.toggleDrawer === "function") {
       dice.toggleDrawer();
       return true;
     }
-    toast("⚠️ Central de Rolagens 5.5e não carregada.");
-    return false;
-  }
-
-  function openDamageCalculator(profOverride, opts) {
-    const dmgApi = getDamage();
-    const st = getStore();
-    const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
-    if (dmgApi && typeof dmgApi.openDamageCalculatorModal === "function") {
-      dmgApi.openDamageCalculatorModal(prof, opts);
-      return true;
-    }
-    toast("⚠️ Calculadora de Dano não carregada.");
+    toast("⚠️ Central de Rolagens do Mestre não carregada.");
     return false;
   }
 
@@ -2376,6 +2717,162 @@
       return true;
     }
     return false;
+  }
+
+  function openShortRestModal(profOverride) {
+    const st = getStore();
+    const timeApi = getTime();
+    const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
+    if (!prof || !prof.character) { toast("⚠️ Selecione ou crie um personagem primeiro."); return; }
+
+    if (timeApi && typeof timeApi.openShortRestModal === "function") {
+      timeApi.openShortRestModal(prof);
+      return;
+    }
+
+    const totalLvl = getTotalLevelSafe(prof);
+    const spentVal = typeof prof.character.hitDiceSpent === "object"
+      ? Object.values(prof.character.hitDiceSpent || {}).reduce((s, n) => s + (Number(n) || 0), 0)
+      : (Number(prof.character.vitals && prof.character.vitals.hitDiceSpent) || 0);
+    const availHd = Math.max(0, totalLvl - spentVal);
+    const v = computeQuickVitals(prof);
+
+    const body = openDialog("⛺ Descanso Curto (5.5e)", `
+      <div class="no-glossary">
+        <p class="muted-note" style="margin-top:0;">
+          Recupere PV gastando <strong>Dados de Vida</strong> (rolados fisicamente na mesa) e recarregue recursos de Descanso Curto (Magia de Pacto, Retomar Fôlego, Ki/Foco, Canalizar Divindade etc.).
+        </p>
+        <div class="tag-list" style="margin-bottom:0.6rem;">
+          <span class="badge badge-wax">❤️ PV: ${v.hpCur}/${v.hpMax}</span>
+          <span class="badge badge-emerald">🎲 Dados de Vida disponíveis: ${availHd}/${totalLvl}</span>
+        </div>
+        <div class="field-pair" style="margin-bottom:0.7rem;">
+          <label for="sr-hd-spend">Dados de Vida gastos
+            <input type="number" id="sr-hd-spend" name="shortRestHdSpend" min="0" max="${availHd}" value="0">
+          </label>
+          <label for="sr-hp-heal">PV recuperados (dado físico + CON)
+            <input type="number" id="sr-hp-heal" name="shortRestHpHeal" min="0" max="${Math.max(0, v.hpMax - v.hpCur)}" value="0">
+          </label>
+        </div>
+        <div class="inline-controls" style="justify-content:flex-end;">
+          <button type="button" id="btn-sr-cancel" class="btn btn-ink btn-sm">Cancelar</button>
+          <button type="button" id="btn-sr-confirm" class="btn btn-emerald">⛺ Concluir Descanso Curto</button>
+        </div>
+      </div>
+    `, "modal-sm");
+    if (!body) return;
+
+    body.querySelector("#btn-sr-cancel").onclick = closeDialog;
+    body.querySelector("#btn-sr-confirm").onclick = () => {
+      const hdSpend = Math.max(0, Math.min(availHd, parseInt(body.querySelector("#sr-hd-spend").value, 10) || 0));
+      const hpHeal = Math.max(0, parseInt(body.querySelector("#sr-hp-heal").value, 10) || 0);
+
+      if (hpHeal > 0) prof.character.hpCurrent = Math.min(v.hpMax, v.hpCur + hpHeal);
+      if (hdSpend > 0 && prof.character.vitals) {
+        prof.character.vitals.hitDiceSpent = Math.min(totalLvl, (Number(prof.character.vitals.hitDiceSpent) || 0) + hdSpend);
+      }
+      if (prof.spells) prof.spells.pactSlotsUsed = 0;
+
+      if (timeApi && typeof timeApi.performShortRest === "function") {
+        timeApi.performShortRest(prof, { hitDiceSpent: hdSpend, hpHealed: hpHeal, skipModal: true });
+      } else {
+        st.syncCharacterCompatibility(prof);
+        if (typeof st.recordRestHistory === "function") {
+          st.recordRestHistory({ kind: "short", profileId: prof.id, summary: `+${hpHeal} PV, ${hdSpend} DV gasto(s)` });
+        } else {
+          st.save("rest:short");
+        }
+      }
+
+      playSfx("rest_short");
+      closeDialog();
+      renderAll();
+      toast(`⛺ <strong>Descanso Curto</strong> concluído!${hpHeal > 0 ? ` (+${hpHeal} PV)` : ""}`);
+    };
+  }
+
+  function openLongRestModal(profOverride) {
+    const st = getStore();
+    const timeApi = getTime();
+    const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
+    if (!prof || !prof.character) { toast("⚠️ Selecione ou crie um personagem primeiro."); return; }
+
+    if (timeApi && typeof timeApi.openLongRestModal === "function") {
+      timeApi.openLongRestModal(prof);
+      return;
+    }
+
+    const v = computeQuickVitals(prof);
+    const curExh = Math.max(0, Number(prof.character.exhaustion) || 0);
+
+    const body = openDialog("🌙 Descanso Longo (D&D 5.5e • 2024)", `
+      <div class="no-glossary">
+        <p class="muted-note" style="margin-top:0;">Ao concluir um <strong>Descanso Longo</strong> pelas regras de 2024:</p>
+        <ul style="margin:0.35rem 0 0.7rem 1.15rem; font-size:0.84rem; line-height:1.5;">
+          <li>❤️ Restaura <strong>PV ao máximo</strong> (${v.hpCur} → <strong>${v.hpMax}</strong>) e zera testes contra morte.</li>
+          <li>🎲 Recupera <strong>todos os Dados de Vida</strong> gastos (regra 5.5e).</li>
+          <li>🔮 Recarrega <strong>espaços de magia</strong>, magia de pacto, usos inatos e recursos de classe.</li>
+          ${curExh > 0 ? `<li>😮‍💨 Reduz <strong>1 nível de Exaustão</strong> (${curExh} → ${curExh - 1}).</li>` : `<li>😮‍💨 Exaustão atual: <strong>0</strong>.</li>`}
+        </ul>
+        <label class="check-pill" for="chk-lr-day" style="margin-bottom:0.7rem;">
+          <input type="checkbox" id="chk-lr-day" name="longRestAdvanceDay" checked>
+          <span>📅 Avançar +1 dia no contador da Crônica</span>
+        </label>
+        <div class="inline-controls" style="justify-content:flex-end;">
+          <button type="button" id="btn-lr-cancel" class="btn btn-ink btn-sm">Cancelar</button>
+          <button type="button" id="btn-lr-confirm" class="btn btn-gold">🌙 Concluir Descanso Longo</button>
+        </div>
+      </div>
+    `, "modal-sm");
+    if (!body) return;
+
+    body.querySelector("#btn-lr-cancel").onclick = closeDialog;
+    body.querySelector("#btn-lr-confirm").onclick = () => {
+      const advanceDay = Boolean(body.querySelector("#chk-lr-day") && body.querySelector("#chk-lr-day").checked);
+
+      if (timeApi && typeof timeApi.performLongRest === "function") {
+        timeApi.performLongRest(prof, { advanceDay, skipModal: true });
+      } else {
+        prof.character.hpCurrent = v.hpMax;
+        prof.character.hpTemp = 0;
+        prof.character.deathSaves = { succ: 0, fail: 0 };
+        prof.character.hitDiceSpent = {};
+        if (prof.character.vitals) prof.character.vitals.hitDiceSpent = 0;
+        if (curExh > 0) prof.character.exhaustion = Math.max(0, curExh - 1);
+        if (prof.spells) {
+          prof.spells.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          prof.spells.pactSlotsUsed = 0;
+          prof.spells.arcanumUsed = {};
+          prof.spells.innateUsesSpent = {};
+          if (prof.spells.byClass && typeof prof.spells.byClass === "object") {
+            Object.keys(prof.spells.byClass).forEach((cid) => {
+              if (prof.spells.byClass[cid]) {
+                prof.spells.byClass[cid].slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+                prof.spells.byClass[cid].pactSlotsUsed = 0;
+              }
+            });
+          }
+        }
+        if (advanceDay) {
+          const camp = st.getCampaign();
+          if (camp) {
+            if (!camp.time) camp.time = { day: 1 };
+            camp.time.day = (Number(camp.time.day) || 1) + 1;
+          }
+        }
+        st.syncCharacterCompatibility(prof);
+        if (typeof st.recordRestHistory === "function") {
+          st.recordRestHistory({ kind: "long", profileId: prof.id, summary: `PV cheios (${v.hpMax}), todos DV e magias restaurados` });
+        } else {
+          st.save("rest:long");
+        }
+      }
+
+      playSfx("rest_long");
+      closeDialog();
+      renderAll();
+      toast("🌙 <strong>Descanso Longo</strong> concluído! PV, Dados de Vida e recursos restaurados.");
+    };
   }
 
   function openGoldModal() {
@@ -2445,63 +2942,6 @@
     };
   }
 
-  function openTimeModal() {
-    const timeApi = getTime();
-    if (timeApi && typeof timeApi.openTempoModal === "function") { timeApi.openTempoModal(); return; }
-
-    const st = getStore();
-    const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
-    const clock = (timeApi && typeof timeApi.getFormattedClock === "function") ? timeApi.getFormattedClock() : "Dia 1 • 08:00";
-
-    const body = openDialog("⏳ Relógio da Campanha & Descansos", `
-      <div class="no-glossary">
-        <div class="box-header">
-          <strong>🕒 Agora: ${esc(clock)}</strong>
-          <span class="badge badge-gold">Integrado a Encomendas &amp; Validade 24h</span>
-        </div>
-        <div class="inline-controls wrap" style="margin-bottom:0.65rem;">
-          <button type="button" id="btn-tm-1h" class="btn btn-ink btn-sm">+1 Hora</button>
-          <button type="button" id="btn-tm-4h" class="btn btn-ink btn-sm">+4 Horas</button>
-          <button type="button" id="btn-tm-8h" class="btn btn-ink btn-sm">+8 Horas</button>
-          <button type="button" id="btn-tm-24h" class="btn btn-ink btn-sm">+1 Dia (24h)</button>
-        </div>
-        <div class="field-pair">
-          <button type="button" id="btn-tm-short" class="btn btn-emerald" ${!prof ? "disabled" : ""}>⛺ Descanso Curto (1h)</button>
-          <button type="button" id="btn-tm-long" class="btn btn-gold" ${!prof ? "disabled" : ""}>🌙 Descanso Longo (8h)</button>
-        </div>
-      </div>
-    `, "modal-sm");
-    if (!body) return;
-
-    const adv = (hrs) => {
-      if (timeApi && typeof timeApi.advanceHours === "function") timeApi.advanceHours(hrs, { reason: "shell:clock" });
-      playSfx("click");
-      closeDialog();
-      renderAll();
-      toast(`⏳ Tempo avançado em <strong>+${hrs}h</strong>.`);
-    };
-    body.querySelector("#btn-tm-1h").onclick = () => adv(1);
-    body.querySelector("#btn-tm-4h").onclick = () => adv(4);
-    body.querySelector("#btn-tm-8h").onclick = () => adv(8);
-    body.querySelector("#btn-tm-24h").onclick = () => adv(24);
-    body.querySelector("#btn-tm-short").onclick = () => {
-      if (timeApi && typeof timeApi.performShortRest === "function") timeApi.performShortRest(prof);
-      else adv(1);
-      playSfx("heal");
-      closeDialog();
-      renderAll();
-      toast("⛺ <strong>Descanso Curto (1h)</strong> concluído!");
-    };
-    body.querySelector("#btn-tm-long").onclick = () => {
-      if (timeApi && typeof timeApi.performLongRest === "function") timeApi.performLongRest(prof);
-      else adv(8);
-      playSfx("heal");
-      closeDialog();
-      renderAll();
-      toast("🌙 <strong>Descanso Longo (8h)</strong> concluído!");
-    };
-  }
-
   function openGmPinModal() {
     const st = getStore();
     if (!st) return;
@@ -2513,7 +2953,7 @@
 
     const body = openDialog("👑 Acesso ao Modo Mestre", `
       <div class="no-glossary">
-        <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário completo, Tesouros, 150 Títulos e controles da campanha (padrão inicial: <strong>1234</strong>).</p>
+        <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário completo, Calculadora de Encomendas, Dados do Mestre, 7 Geradores, 150 Títulos e controles da campanha (padrão inicial: <strong>1234</strong>).</p>
         <div class="inline-controls" style="margin-top:0.55rem;">
           <label for="gm-pin-input" class="inline-field" style="flex:1;">
             PIN:
@@ -2538,7 +2978,7 @@
       playSfx("unlock");
       closeDialog();
       renderAll();
-      toast("👑 <strong>Modo Mestre desbloqueado!</strong> Use <strong>🔒 Trancar</strong> no topo para travar em 1 clique.");
+      toast("👑 <strong>Modo Mestre desbloqueado!</strong> Clique no cadeado <strong>🔓</strong> na barra lateral para trancar em 1 clique.");
     };
     body.querySelector("#btn-gm-pin-submit").onclick = submit;
     inp.onkeydown = (e) => { if (e.key === "Enter") submit(); };
@@ -2546,10 +2986,11 @@
   }
 
   /* --------------------------------------------------------------------------
-     12. CAPÍTULO 0 — PERFIS & BACKUP / COMPARTILHAMENTO ANDROID
+     12. CAPÍTULO 0 — PERFIS COM FOTO/RETRATO DOURADO & BACKUPS
      -------------------------------------------------------------------------- */
   function renderHomeView() {
     const st = getStore();
+    const photoApi = getPortraitPhoto();
     const grid = global.document.getElementById("home-profiles-grid");
     const countBadge = global.document.getElementById("home-profile-count");
     const titleEl = global.document.getElementById("home-title");
@@ -2574,17 +3015,28 @@
       const v = computeQuickVitals(p);
       const tier = getBookTierSafe(p);
       const xpProg = getXpProgressSafe(p);
+      const avatarHtml = renderHeroAvatarUnified(p, {
+        size: 54,
+        showEditBadge: true,
+        clickableFrame: true,
+        editTitle: `Alterar foto de ${(p.character && p.character.name) || "personagem"}`
+      });
       return `
         <article class="profile-card ${isAct ? "active-profile" : ""}">
-          <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>${esc(tier.icon)} ${esc((p.character && p.character.name) || "Sem Nome")}</strong>
+          <div class="box-header" style="margin-bottom:0.25rem; align-items:center;">
+            <div style="display:flex; align-items:center; gap:0.6rem; min-width:0; flex:1;">
+              ${avatarHtml}
+              <div style="min-width:0; flex:1;">
+                <strong>${esc(tier.icon)} ${esc((p.character && p.character.name) || "Sem Nome")}</strong>
+                <div class="muted-note" style="font-size:0.78rem;">${esc(getProfileSpeciesName(p))} • ${esc(getProfileClassSummary(p))}</div>
+                <div class="muted-note" style="font-size:0.73rem;">${esc(tier.name)}</div>
+              </div>
+            </div>
             <div class="inline-controls">
               ${xpProg && xpProg.canLevelUp ? `<span class="badge badge-gold">✨ Nv.${xpProg.nextLevel}!</span>` : ""}
               ${isAct ? `<span class="badge badge-wax">Ativo</span>` : `<span class="badge badge-ink">Salvo</span>`}
             </div>
           </div>
-          <div class="muted-note">${esc(getProfileSpeciesName(p))} • ${esc(getProfileClassSummary(p))}</div>
-          <div class="muted-note" style="font-size:0.75rem; margin-top:0.12rem;">${esc(tier.name)}</div>
           <div class="tag-list" style="margin-top:0.35rem;">
             <span class="tag-chip">❤️ ${v.hpCur}/${v.hpMax}</span>
             <span class="tag-chip">🛡️ CA ${v.ac}</span>
@@ -2609,7 +3061,16 @@
       btn.onclick = () => shareOrExportBackup(btn.dataset.shareProfile);
     });
     grid.querySelectorAll("[data-dup-profile]").forEach((btn) => {
-      btn.onclick = () => { st.duplicateProfile(btn.dataset.dupProfile); playSfx("click"); renderHomeView(); toast("📄 Perfil duplicado com sucesso!"); };
+      btn.onclick = () => {
+        const srcProf = list.find((x) => x.id === btn.dataset.dupProfile);
+        const dup = st.duplicateProfile(btn.dataset.dupProfile);
+        if (dup && dup.id && srcProf && photoApi && typeof photoApi.duplicatePhotoForProfile === "function") {
+          photoApi.duplicatePhotoForProfile(srcProf, dup.id);
+        }
+        playSfx("click");
+        renderHomeView();
+        toast("📄 Perfil duplicado com sucesso!");
+      };
     });
     grid.querySelectorAll("[data-del-profile]").forEach((btn) => {
       btn.onclick = () => {
@@ -2628,6 +3089,9 @@
         if (!body) return;
         body.querySelector("#btn-del-cancel").onclick = closeDialog;
         body.querySelector("#btn-del-confirm").onclick = () => {
+          if (target && photoApi && typeof photoApi.clearPhoto === "function") {
+            photoApi.clearPhoto(target, { silent: true });
+          }
           st.deleteProfile(pid);
           playSfx("click");
           closeDialog();
@@ -2722,18 +3186,19 @@
       renderFichaSubpanel(prof);
     } else if (uiState.activeView === "view-arsenal") {
       renderArsenalSubpanel(prof);
-    } else if (uiState.activeView === "view-oficina") {
-      if (global.LIVRO_ALMA_OFICINA_UI && typeof global.LIVRO_ALMA_OFICINA_UI.render === "function") global.LIVRO_ALMA_OFICINA_UI.render(prof);
-    } else if (uiState.activeView === "view-arena") {
-      if (global.LIVRO_ALMA_ARENA && typeof global.LIVRO_ALMA_ARENA.render === "function") global.LIVRO_ALMA_ARENA.render(prof);
     } else if (uiState.activeView === "view-codex") {
       if (global.LIVRO_ALMA_CODEX_UI && typeof global.LIVRO_ALMA_CODEX_UI.render === "function") global.LIVRO_ALMA_CODEX_UI.render(prof);
     } else if (uiState.activeView === "view-mestre") {
       if (global.LIVRO_ALMA_MESTRE_HUB && typeof global.LIVRO_ALMA_MESTRE_HUB.render === "function") global.LIVRO_ALMA_MESTRE_HUB.render(prof);
     }
 
+    syncDesktopSidebarActive();
     syncMobileBottomNav();
-    if (viewEl) enhanceGlossary(viewEl);
+    if (viewEl) {
+      const suite = getArtSuite();
+      if (suite && typeof suite.hydrateElements === "function") suite.hydrateElements(viewEl);
+      enhanceGlossary(viewEl);
+    }
   }
 
   function renderFichaSubpanel(prof) {
@@ -2769,6 +3234,23 @@
     } else if (global.LIVRO_ALMA_BANCADAS_UI && typeof global.LIVRO_ALMA_BANCADAS_UI.render === "function") {
       global.LIVRO_ALMA_BANCADAS_UI.render(prof);
     }
+  }
+
+  function openFichaInMode(compactCombat) {
+    const st = getStore();
+    const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+    if (!prof) {
+      switchView("view-home");
+      toast("⚠️ Abra ou crie um personagem primeiro.");
+      return;
+    }
+    if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
+      global.LIVRO_ALMA_STATUS.setCombatCompactMode(Boolean(compactCombat), { silent: true });
+    }
+    uiState.activeFichaSub = "sub-ficha-status";
+    global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-status"));
+    global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-status"));
+    switchView("view-ficha");
   }
 
   function switchView(viewId) {
@@ -2823,17 +3305,106 @@
   }
 
   /* --------------------------------------------------------------------------
-     14. BINDING DE EVENTOS ESTÁTICOS, RESIZE MOBILE & BOOTSTRAP
+     14. BINDING DUAL-UX (SIDEBAR COURO, HEADER MOBILE, FOTO & BOOTSTRAP)
      -------------------------------------------------------------------------- */
   function bindEvents() {
     const byId = (id) => global.document.getElementById(id);
 
+    // ---- 1) SIDEBAR DESKTOP v8 ----
+    if (byId("btn-sb-collapse")) byId("btn-sb-collapse").onclick = () => toggleSidebarCollapsed();
+
+    global.document.querySelectorAll("#la-sb-nav .la-sb-item[data-sb-view]").forEach((btn) => {
+      btn.onclick = () => {
+        const vid = btn.dataset.sbView;
+        const combatFlag = btn.dataset.sbCombat;
+        playSfx("click");
+        if (vid === "view-ficha" && combatFlag != null) {
+          openFichaInMode(combatFlag === "1");
+          return;
+        }
+        switchView(vid);
+      };
+    });
+
+    if (byId("btn-sb-gold")) byId("btn-sb-gold").onclick = openGoldModal;
+    if (byId("btn-sb-short-rest")) byId("btn-sb-short-rest").onclick = () => openShortRestModal();
+    if (byId("btn-sb-long-rest")) byId("btn-sb-long-rest").onclick = () => openLongRestModal();
+    if (byId("btn-sb-ascend")) byId("btn-sb-ascend").onclick = () => openAscensionModal();
+
+    if (byId("btn-sb-search")) byId("btn-sb-search").onclick = () => openOmnibox();
+    if (byId("btn-sb-qr")) {
+      byId("btn-sb-qr").onclick = () => {
+        const qr = getQr();
+        if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
+        else toast("⚠️ Motor QR não carregado.");
+      };
+    }
+    if (byId("btn-sb-theme")) byId("btn-sb-theme").onclick = cycleThemeMode;
+    if (byId("btn-sb-settings")) byId("btn-sb-settings").onclick = openSettingsModal;
+    if (byId("btn-sb-actions24")) byId("btn-sb-actions24").onclick = () => openActions2024Modal();
+    if (byId("btn-sb-dice")) byId("btn-sb-dice").onclick = () => openDiceDrawer();
+    if (byId("btn-sb-gm-lock")) byId("btn-sb-gm-lock").onclick = () => openGmPinModal();
+
+    const sbAudioBtn = byId("btn-sb-audio");
+    if (sbAudioBtn) {
+      sbAudioBtn.onclick = () => {
+        const audio = getAudio();
+        if (audio && typeof audio.toggleMute === "function") {
+          const mutedNow = audio.toggleMute();
+          applyVisualPreferences();
+          toast(mutedNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
+        }
+      };
+      sbAudioBtn.oncontextmenu = (e) => {
+        e.preventDefault();
+        const audio = getAudio();
+        if (audio && typeof audio.openModal === "function") audio.openModal();
+      };
+    }
+
+    // Brasão na faixa enrolada Desktop
+    const scrollCrestBtn = byId("la-scroll-crest-slot");
+    if (scrollCrestBtn) {
+      scrollCrestBtn.onclick = () => {
+        const st = getStore();
+        const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+        if (!prof) { switchView("view-home"); return; }
+        playSfx("page");
+        if (global.LIVRO_ALMA_CRONICA && typeof global.LIVRO_ALMA_CRONICA.openChronicleCrestModal === "function") {
+          const titApi = global.LIVRO_ALMA_TITULOS || null;
+          const activeTitles = titApi && typeof titApi.getActiveTitles === "function" ? titApi.getActiveTitles(prof) : [];
+          global.LIVRO_ALMA_CRONICA.openChronicleCrestModal(prof, activeTitles);
+        } else {
+          openHeroPhotoModal(prof);
+        }
+      };
+    }
+
+    // ---- 2) CABEÇALHO MOBILE v8 ----
+    if (byId("btn-mh-hp")) byId("btn-mh-hp").onclick = () => { playSfx("click"); openFichaInMode(true); };
+    if (byId("btn-mh-ac")) {
+      byId("btn-mh-ac").onclick = () => {
+        const st = getStore();
+        const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+        playSfx("click");
+        if (prof && global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openDefensesModal === "function") {
+          global.LIVRO_ALMA_STATUS.openDefensesModal(prof, () => renderAll());
+        } else {
+          openFichaInMode(false);
+        }
+      };
+    }
+    if (byId("btn-mh-ascend")) byId("btn-mh-ascend").onclick = () => openAscensionModal();
+    if (byId("btn-mh-search")) byId("btn-mh-search").onclick = () => openOmnibox();
+
+    // ---- 3) CABEÇALHO LEGADO (COMPATIBILIDADE) ----
     if (byId("btn-brand-home")) byId("btn-brand-home").onclick = () => switchView("view-home");
     if (byId("btn-hdr-search")) byId("btn-hdr-search").onclick = () => openOmnibox();
     if (byId("btn-hdr-dice")) byId("btn-hdr-dice").onclick = () => openDiceDrawer();
     if (byId("btn-hdr-actions24")) byId("btn-hdr-actions24").onclick = () => openActions2024Modal();
     if (byId("btn-hdr-gold")) byId("btn-hdr-gold").onclick = openGoldModal;
-    if (byId("btn-hdr-time")) byId("btn-hdr-time").onclick = openTimeModal;
+    if (byId("btn-hdr-short-rest")) byId("btn-hdr-short-rest").onclick = () => openShortRestModal();
+    if (byId("btn-hdr-long-rest")) byId("btn-hdr-long-rest").onclick = () => openLongRestModal();
     if (byId("btn-hdr-theme")) byId("btn-hdr-theme").onclick = cycleThemeMode;
     if (byId("btn-hdr-contrast")) byId("btn-hdr-contrast").onclick = toggleHighContrast;
     if (byId("btn-hdr-settings")) byId("btn-hdr-settings").onclick = openSettingsModal;
@@ -2850,49 +3421,24 @@
       };
     }
 
-    if (byId("btn-hdr-gm-lock")) {
-      byId("btn-hdr-gm-lock").onclick = () => quickLockGm();
-    }
+    if (byId("btn-hdr-gm-lock")) byId("btn-hdr-gm-lock").onclick = () => quickLockGm();
+    if (byId("btn-pwa-reload")) byId("btn-pwa-reload").onclick = () => applyPwaUpdate(false);
+    if (byId("btn-pwa-dismiss")) byId("btn-pwa-dismiss").onclick = () => hidePwaUpdateBanner(true);
 
-    if (byId("btn-pwa-reload")) {
-      byId("btn-pwa-reload").onclick = () => applyPwaUpdate(false);
-    }
-    if (byId("btn-pwa-dismiss")) {
-      byId("btn-pwa-dismiss").onclick = () => hidePwaUpdateBanner(true);
-    }
-
-    // Barra de Navegação Inferior Mobile (Zona do Polegar)
+    // ---- 4) BARRA DE NAVEGAÇÃO INFERIOR MOBILE (5 DESTINOS — PROPOSTA 1) ----
     global.document.querySelectorAll("#mobile-bottom-nav .mbn-btn[data-mbn]").forEach((btn) => {
       btn.onclick = () => {
         const slot = btn.dataset.mbn;
-        const st = getStore();
-        const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
         playSfx("click");
 
         if (slot === "ficha") {
-          if (!prof) { switchView("view-home"); return; }
-          if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
-            global.LIVRO_ALMA_STATUS.setCombatCompactMode(false, { silent: true });
-          }
-          uiState.activeFichaSub = "sub-ficha-status";
-          global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-status"));
-          global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-status"));
-          switchView("view-ficha");
+          openFichaInMode(false);
           return;
         }
-
         if (slot === "combate") {
-          if (!prof) { switchView("view-home"); toast("⚠️ Abra ou crie um personagem para entrar no Modo Combate."); return; }
-          if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
-            global.LIVRO_ALMA_STATUS.setCombatCompactMode(true, { silent: true });
-          }
-          uiState.activeFichaSub = "sub-ficha-status";
-          global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-status"));
-          global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-status"));
-          switchView("view-ficha");
+          openFichaInMode(true);
           return;
         }
-
         if (slot === "magias") {
           const third = getMobileThirdSlotTarget();
           if (third.kind === "grimorio") {
@@ -2900,8 +3446,6 @@
             global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-grimorio"));
             global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-grimorio"));
             switchView("view-ficha");
-          } else if (third.kind === "arsenal") {
-            switchView("view-arsenal");
           } else if (third.kind === "inventario") {
             uiState.activeFichaSub = "sub-ficha-inventario";
             global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-inventario"));
@@ -2912,12 +3456,10 @@
           }
           return;
         }
-
-        if (slot === "busca") {
-          openOmnibox();
+        if (slot === "arsenal") {
+          switchView("view-arsenal");
           return;
         }
-
         if (slot === "mais") {
           openMobileMoreSheet();
         }
@@ -2930,6 +3472,7 @@
         const audio = getAudio();
         if (audio && typeof audio.toggleMute === "function") {
           const mutedNow = audio.toggleMute();
+          applyVisualPreferences();
           toast(mutedNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
         }
       };
@@ -2966,18 +3509,52 @@
       };
     }
 
+    // ---- 5) DELEGADO GLOBAL PARA IMPORTAÇÃO DE FOTO DO PERSONAGEM ----
+    const triggerPhotoFromTarget = (triggerEl) => {
+      const st = getStore();
+      const pid = triggerEl.getAttribute("data-la-photo-prof");
+      let targetProf = null;
+      if (pid && st && typeof st.getProfiles === "function") {
+        targetProf = st.getProfiles().find((p) => p && p.id === pid) || null;
+      }
+      if (!targetProf && st && typeof st.getActiveProfile === "function") {
+        targetProf = st.getActiveProfile();
+      }
+      if (targetProf) openHeroPhotoModal(targetProf);
+    };
+
+    global.document.addEventListener("click", (ev) => {
+      const trigger = ev.target && ev.target.closest ? ev.target.closest("[data-la-open-photo]") : null;
+      if (!trigger) return;
+      ev.stopPropagation();
+      triggerPhotoFromTarget(trigger);
+    });
+
+    global.document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && isDialogOpen()) {
+        closeDialog();
+        return;
+      }
+      if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-la-open-photo")) {
+        ev.preventDefault();
+        triggerPhotoFromTarget(ev.target);
+      }
+    });
+
     if (byId("btn-app-modal-close")) byId("btn-app-modal-close").onclick = closeDialog;
     if (byId("app-modal-backdrop")) {
       byId("app-modal-backdrop").onclick = (e) => { if (e.target === byId("app-modal-backdrop")) closeDialog(); };
     }
-    global.document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && isDialogOpen()) closeDialog();
-    });
 
     global.addEventListener("resize", () => {
       if (getLayoutMode() !== "auto") return;
       if (resizeTimer) global.clearTimeout(resizeTimer);
-      resizeTimer = global.setTimeout(() => applyLayoutPreferences(), 90);
+      resizeTimer = global.setTimeout(() => {
+        const prev = global.document.documentElement.dataset.layoutResolved;
+        applyLayoutPreferences();
+        const next = global.document.documentElement.dataset.layoutResolved;
+        if (prev !== next) renderAll();
+      }, 110);
     });
   }
 
@@ -2986,8 +3563,6 @@
       global.LIVRO_ALMA_WIZARD,
       global.LIVRO_ALMA_RELIQUIAS_UI,
       global.LIVRO_ALMA_BANCADAS_UI,
-      global.LIVRO_ALMA_OFICINA_UI,
-      global.LIVRO_ALMA_ARENA,
       global.LIVRO_ALMA_CODEX_UI,
       global.LIVRO_ALMA_MESTRE_HUB
     ];
@@ -3009,15 +3584,20 @@
     const st = getStore();
     if (st && typeof st.on === "function") {
       [
-        "vitals:updated", "vitals:recalc", "economy:changed", "time:changed",
+        "vitals:updated", "vitals:recalc", "economy:changed", "rest:recorded",
         "gm:changed", "titles:changed", "spells:changed", "inventory:changed",
         "xp:changed", "bloom:badge-changed", "relic:updated"
       ].forEach((ev) => {
         st.on(ev, () => renderHeaderAndChrome());
       });
 
+      st.on("profile:portrait-changed", () => { renderAll(); });
+
       st.on("ui:prefs-changed", (ev) => {
-        if (ev && ev.key === "combatCompactMode") syncMobileBottomNav();
+        if (ev && ev.key === "combatCompactMode") {
+          syncDesktopSidebarActive();
+          syncMobileBottomNav();
+        }
       });
 
       st.on("store:ready", () => { renderAll(); });
@@ -3028,7 +3608,7 @@
         renderHeaderAndChrome();
         playSfx("xp_ready");
         if (ev) {
-          toast(`✨ <strong>Ascensão disponível!</strong> Toque em <strong>✨ Ascender Nv.${ev.nextLevel}</strong> no topo quando estiver pronto.`, 5000);
+          toast(`✨ <strong>Ascensão disponível!</strong> Clique em <strong>✨ Ascender Nv.${ev.nextLevel}</strong> para evoluir.`, 5000);
         }
       });
 
@@ -3060,11 +3640,13 @@
   }
 
   /* --------------------------------------------------------------------------
-     15. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_SHELL` v6.0)
+     15. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_SHELL` v8.0.0)
      -------------------------------------------------------------------------- */
   const API = {
+    VERSION: SHELL_VERSION,
     getVersionInfo,
     getVersionShort,
+    getArtSuiteReport,
     getActiveView: () => uiState.activeView,
     getActiveFichaSub: () => uiState.activeFichaSub,
     getActiveArsenalSub: () => uiState.activeArsenalSub,
@@ -3074,8 +3656,14 @@
     getLayoutMode,
     getResolvedLayout,
     setLayoutMode,
+    setSidebarCollapsed,
+    toggleSidebarCollapsed,
     getMobileDensity,
     setMobileDensity,
+    renderHeroAvatarUnified,
+    renderHeroCrestHtml,
+    openHeroPhotoModal,
+    openFichaInMode,
     openMobileMoreSheet,
     switchView,
     switchFichaSub,
@@ -3088,8 +3676,10 @@
     openSettingsModal,
     openOmnibox,
     openDiceDrawer,
-    openDamageCalculator,
     openActions2024Modal,
+    openShortRestModal,
+    openLongRestModal,
+    openTimeModal: openShortRestModal,
     quickLockGm,
     checkPwaUpdates,
     applyPwaUpdate,
@@ -3099,7 +3689,6 @@
     openDialog,
     closeDialog,
     openGoldModal,
-    openTimeModal,
     openGmPinModal,
     toast,
     enhanceGlossary,

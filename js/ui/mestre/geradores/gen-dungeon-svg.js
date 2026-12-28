@@ -1,15 +1,18 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — LOTE 7, ENTREGA 7.8: INTERFACE INTERATIVA DA DUNGEON 2.0
+   LIVRO DA ALMA v7.2 — LOTE 6, ENTREGA 6.2: INTERFACE INTERATIVA DE MASMORRAS
+   EM <canvas> 2D HiDPI (BATTLEMAP ILUMINADO + CARTOGRAFIA HACHURADA)
    Arquivo: js/ui/mestre/geradores/gen-dungeon-svg.js
    Exportação Global: window.LIVRO_ALMA_GEN_DUNGEON
    Dependências (lidas dinamicamente):
+     - js/core/canvas-viewport.js (LIVRO_ALMA_CANVAS_VIEWPORT)
      - data/mestre/dungeon/temas-dungeon.js (LIVRO_ALMA_DUNGEON_TEMAS)
      - js/ui/mestre/geradores/dungeon-engine.js (LIVRO_ALMA_DUNGEON_ENGINE)
-     - js/ui/mestre/geradores/dungeon-svg-renderer.js (LIVRO_ALMA_DUNGEON_RENDERER)
+     - js/ui/mestre/geradores/dungeon-canvas-renderer.js (LIVRO_ALMA_DUNGEON_RENDERER)
+     - data/monstros/registro-monstros.js (LIVRO_ALMA_MONSTROS)
      - data/mestre/puzzles/registro-puzzles.js (LIVRO_ALMA_PUZZLES)
      - js/ui/mestre/geradores/gen-puzzles.js (LIVRO_ALMA_GEN_PUZZLES)
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — exclusivo do Mestre)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
    ============================================================================ */
@@ -38,6 +41,12 @@
     { kind: "pista",    icon: "❗", label: "Pista / Alerta" }
   ];
 
+  const VISUAL_STYLE_UI = [
+    { id: "tatico",      icon: "🔥", label: "Battlemap Iluminado",   title: "Textura de pedra, oclusão de paredes e iluminação radial dinâmica" },
+    { id: "cartografia", icon: "🖋️", label: "Cartografia Hachurada", title: "Papel pergaminho a bico-de-pena com hachuras ortogonais clássicas" },
+    { id: "blueprint",   icon: "📐", label: "Blueprint Arcano",      title: "Prancha técnica azul-marinho com linhas ciano" }
+  ];
+
   const ui = {
     sizeId: "media",
     typeId: "cripta",
@@ -63,9 +72,7 @@
     showDossier: false,
     advanceClockOnTurn: true,
 
-    camX: 0,
-    camY: 0,
-    zoom: 1,
+    savedCam: null,
     needsFit: true,
     ruler: null,
 
@@ -80,7 +87,8 @@
      -------------------------------------------------------------------------- */
   function getTemas()    { return global.LIVRO_ALMA_DUNGEON_TEMAS || null; }
   function getEngine()   { return global.LIVRO_ALMA_DUNGEON_ENGINE || null; }
-  function getRenderer() { return global.LIVRO_ALMA_DUNGEON_RENDERER || null; }
+  function getRenderer() { return global.LIVRO_ALMA_DUNGEON_CANVAS || global.LIVRO_ALMA_DUNGEON_RENDERER || null; }
+  function getMonsters() { return global.LIVRO_ALMA_MONSTROS || null; }
   function getPuzDb()    { return global.LIVRO_ALMA_PUZZLES || null; }
   function getPuzUi()    { return global.LIVRO_ALMA_GEN_PUZZLES || null; }
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
@@ -119,6 +127,7 @@
     return Object.assign({
       visualStyle: ui.visualStyle || (dng && dng.visualStyle) || "tatico",
       playerMode: ui.playerMode,
+      tool: ui.tool,
       showGrid: ui.showGrid,
       showNumbers: ui.showNumbers,
       showSecrets: ui.showSecrets,
@@ -126,195 +135,127 @@
       showProps: ui.showProps,
       showLegend: ui.showLegend,
       selectedRoomId: ui.selectedRoomId,
-      ruler: ui.ruler
+      ruler: ui.ruler,
+      initialCam: ui.needsFit ? null : ui.savedCam,
+      autoFit: ui.needsFit
     }, overrides || {});
   }
 
   /* --------------------------------------------------------------------------
-     2. VIEWPORT INTERATIVO (PAN, ZOOM, RÉGUA 60 FPS, PINOS, PORTAS & ANDARES)
+     2. VIEWPORT MULTI-TOQUE HiDPI (<canvas> 2D via LIVRO_ALMA_CANVAS_VIEWPORT)
      -------------------------------------------------------------------------- */
   function mountInteractiveViewport(hostEl, dng, floorIdx, callbacks, opts) {
     const rend = getRenderer();
     const fl = dng && dng.floors && dng.floors[floorIdx];
     if (!hostEl || !rend || !fl) return null;
 
-    const C = rend.CELL_PX || 26;
-    const svgW = fl.gridW * C;
-    const svgH = fl.gridH * C;
-    const heightPx = (opts && opts.heightPx) || 500;
-    const cursorStyle = ui.tool === "ruler" ? "crosshair" : (ui.tool === "pin" || ui.tool === "party" ? "cell" : "grab");
+    if (typeof rend.mountFloorViewport !== "function") {
+      hostEl.innerHTML = `<div class="lock-notice">Renderizador <code>dungeon-canvas-renderer.js</code> ou <code>canvas-viewport.js</code> não carregado.</div>`;
+      return null;
+    }
 
-    hostEl.innerHTML = `
-      <div class="dng-pan-stage no-glossary" style="position:relative; width:100%; height:${heightPx}px; overflow:hidden; border-radius:8px; border:1.5px solid var(--border-strong); background:#0b0c12; cursor:${cursorStyle}; touch-action:none;">
-        <div class="dng-pan-inner" style="transform-origin:0 0; will-change:transform; display:inline-block;">
-          ${rend.buildFloorSvgString(dng, floorIdx, opts)}
-        </div>
-      </div>`;
-
-    const stage = hostEl.querySelector(".dng-pan-stage");
-    const inner = hostEl.querySelector(".dng-pan-inner");
-    const svgEl = inner ? inner.querySelector("svg") : null;
-
-    const applyTransform = () => {
-      if (inner) inner.style.transform = `translate(${ui.camX}px, ${ui.camY}px) scale(${ui.zoom})`;
-    };
-
-    const fitCenter = () => {
-      const rect = stage.getBoundingClientRect();
-      const sw = rect.width || 680;
-      const sh = rect.height || heightPx;
-      ui.zoom = Math.max(0.38, Math.min(1.18, Math.min((sw - 18) / svgW, (sh - 18) / svgH)));
-      ui.camX = Math.round((sw - svgW * ui.zoom) / 2);
-      ui.camY = Math.round((sh - svgH * ui.zoom) / 2);
-      ui.needsFit = false;
-      applyTransform();
-    };
-
-    if (opts && opts.autoFit) global.setTimeout(fitCenter, 12);
-    else applyTransform();
-
-    const toSvgCoords = (clientX, clientY) => {
-      const rect = stage.getBoundingClientRect();
-      return {
-        x: (clientX - rect.left - ui.camX) / ui.zoom,
-        y: (clientY - rect.top - ui.camY) / ui.zoom
-      };
-    };
-
-    const drawLiveRulerOverlay = (r) => {
-      if (!svgEl) return;
-      let g = svgEl.querySelector("#dng-live-ruler");
-      if (!r || r.x1 == null || r.x2 == null) {
-        if (g) g.remove();
-        return;
-      }
-      if (!g) {
-        g = global.document.createElementNS("http://www.w3.org/2000/svg", "g");
-        g.setAttribute("id", "dng-live-ruler");
-        g.setAttribute("pointer-events", "none");
-        svgEl.appendChild(g);
-      }
-      const dxC = (r.x2 - r.x1) / C;
-      const dyC = (r.y2 - r.y1) / C;
-      const distC = Math.hypot(dxC, dyC);
-      const distM = (distC * 1.5).toFixed(1).replace(".0", "");
-      const mx = (r.x1 + r.x2) / 2;
-      const my = (r.y1 + r.y2) / 2;
-      g.innerHTML = `
-        <line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}" stroke="#facc15" stroke-width="2.6" stroke-dasharray="6 4"/>
-        <circle cx="${r.x1}" cy="${r.y1}" r="4.5" fill="#facc15" stroke="#1e1b2e" stroke-width="1.5"/>
-        <circle cx="${r.x2}" cy="${r.y2}" r="4.5" fill="#facc15" stroke="#1e1b2e" stroke-width="1.5"/>
-        <rect x="${mx - 50}" y="${my - 23}" width="100" height="20" rx="5" fill="rgba(15,23,42,0.92)" stroke="#facc15" stroke-width="1.2"/>
-        <text x="${mx}" y="${my - 9.5}" text-anchor="middle" fill="#fef08a" font-family="sans-serif" font-size="10.5" font-weight="800">${distM} m (${distC.toFixed(1)} q.)</text>`;
-    };
-
-    let dragging = false;
-    let moved = false;
-    let sx = 0, sy = 0, ox = 0, oy = 0;
-
-    stage.onpointerdown = (e) => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
-      dragging = true;
-      moved = false;
-      sx = e.clientX;
-      sy = e.clientY;
-      ox = ui.camX;
-      oy = ui.camY;
-
-      if (ui.tool === "ruler") {
-        const pt = toSvgCoords(e.clientX, e.clientY);
-        ui.ruler = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
-        drawLiveRulerOverlay(ui.ruler);
-      }
-    };
-
-    stage.onpointermove = (e) => {
-      if (!dragging) return;
-      if (ui.tool === "ruler") {
-        moved = true;
-        const pt = toSvgCoords(e.clientX, e.clientY);
-        if (ui.ruler) {
-          ui.ruler.x2 = pt.x;
-          ui.ruler.y2 = pt.y;
-          drawLiveRulerOverlay(ui.ruler);
+    const wrappedCb = Object.assign({}, callbacks || {}, {
+      onCameraChange: (cam) => {
+        if (!(opts && opts.ignoreSavedCam)) {
+          ui.savedCam = cam;
+          ui.needsFit = false;
         }
-        return;
+        if (callbacks && typeof callbacks.onCameraChange === "function") {
+          callbacks.onCameraChange(cam);
+        }
+      },
+      onRulerChange: (r) => {
+        ui.ruler = r;
+        if (callbacks && typeof callbacks.onRulerChange === "function") {
+          callbacks.onRulerChange(r);
+        }
       }
-      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true;
-      ui.camX = ox + e.clientX - sx;
-      ui.camY = oy + e.clientY - sy;
-      applyTransform();
-    };
-
-    const endDrag = (e) => {
-      if (!dragging) return;
-      dragging = false;
-      if (ui.tool === "ruler") return;
-      if (!moved && e && (ui.tool === "pin" || ui.tool === "party")) {
-        const pt = toSvgCoords(e.clientX, e.clientY);
-        const gx = Math.max(0, Math.min(fl.gridW - 1, Math.floor(pt.x / C)));
-        const gy = Math.max(0, Math.min(fl.gridH - 1, Math.floor(pt.y / C)));
-        if (ui.tool === "pin" && callbacks.onPlacePin) callbacks.onPlacePin(gx, gy);
-        else if (ui.tool === "party" && callbacks.onMovePartyCell) callbacks.onMovePartyCell(gx, gy);
-      }
-    };
-
-    stage.onpointerup = endDrag;
-    stage.onpointerleave = () => { dragging = false; };
-
-    stage.onwheel = (e) => {
-      e.preventDefault();
-      const rect = stage.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const prevZoom = ui.zoom;
-      const factor = e.deltaY < 0 ? 1.13 : 0.88;
-      ui.zoom = Math.max(0.32, Math.min(2.8, prevZoom * factor));
-      ui.camX = mx - ((mx - ui.camX) * ui.zoom) / prevZoom;
-      ui.camY = my - ((my - ui.camY) * ui.zoom) / prevZoom;
-      applyTransform();
-    };
-
-    // Cliques dedicados nos elementos SVG (quando não houve arraste nem ferramenta de régua/pino)
-    inner.querySelectorAll("[data-dng-trans]").forEach((g) => {
-      g.onclick = (e) => {
-        if (moved || ui.tool === "ruler" || ui.tool === "pin") return;
-        e.stopPropagation();
-        const [fStr, rStr] = String(g.dataset.dngTrans || "").split(":");
-        if (callbacks.onTransitionClick) callbacks.onTransitionClick(parseInt(fStr, 10) || 0, parseInt(rStr, 10) || 1);
-      };
     });
 
-    inner.querySelectorAll("[data-dng-door]").forEach((g) => {
-      g.onclick = (e) => {
-        if (moved || ui.tool === "ruler" || ui.tool === "pin") return;
-        e.stopPropagation();
-        if (callbacks.onDoorClick) callbacks.onDoorClick(g.dataset.dngDoor);
-      };
-    });
-
-    inner.querySelectorAll("[data-dng-gmpin]").forEach((g) => {
-      g.onclick = (e) => {
-        if (moved || ui.tool === "ruler") return;
-        e.stopPropagation();
-        if (callbacks.onPinClick) callbacks.onPinClick(g.dataset.dngGmpin, e.shiftKey);
-      };
-    });
-
-    inner.querySelectorAll("[data-dng-room]").forEach((g) => {
-      g.onclick = (e) => {
-        if (moved || ui.tool === "ruler" || ui.tool === "pin" || ui.tool === "party") return;
-        e.stopPropagation();
-        if (callbacks.onRoomClick) callbacks.onRoomClick(parseInt(g.dataset.dngRoom, 10));
-      };
-    });
-
-    return { fitCenter, applyTransform };
+    const ctrl = rend.mountFloorViewport(hostEl, dng, floorIdx, wrappedCb, opts);
+    if (ctrl && opts && opts.autoFit && !(opts && opts.ignoreSavedCam)) {
+      ui.needsFit = false;
+    }
+    return ctrl;
   }
 
   /* --------------------------------------------------------------------------
-     3. MODAIS AUXILIARES (EDITAR SALA, QR SENSORIAL & MAPA EM TELA CHEIA)
+     3. MODAIS AUXILIARES (STATBLOCK DO MONSTRO, EDITAR SALA, QR & TELA CHEIA)
      -------------------------------------------------------------------------- */
+  function openMonsterQuickStatblockModal(monsterId, fallbackName, hub) {
+    const monApi = getMonsters();
+    let mon = null;
+    if (monApi) {
+      if (typeof monApi.getById === "function" && monsterId) mon = monApi.getById(monsterId);
+      if (!mon && typeof monApi.findByName === "function" && fallbackName) mon = monApi.findByName(fallbackName);
+      if (!mon && Array.isArray(monApi.LIST)) {
+        mon = monApi.LIST.find((m) => m && (m.id === monsterId || m.name === fallbackName)) || null;
+      }
+    }
+
+    if (!mon) {
+      hub.toast(`⚠️ Criatura "${hub.esc(fallbackName || monsterId || "Desconhecida")}" sem ficha completa no Bestiário.`);
+      return;
+    }
+
+    const attrs = mon.attrs || mon.abilities || {};
+    const attrKeys = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
+    const fmtMod = (v) => {
+      const m = Math.floor(((Number(v) || 10) - 10) / 2);
+      return m >= 0 ? `+${m}` : `${m}`;
+    };
+
+    const renderSectionList = (title, arr) => {
+      if (!Array.isArray(arr) || !arr.length) return "";
+      return `
+        <div style="margin-top:0.5rem;">
+          <h4 style="margin:0 0 0.25rem; border-bottom:1px solid var(--border); padding-bottom:0.15rem;">${title}</h4>
+          ${arr.map((it) => {
+            if (typeof it === "string") return `<p style="font-size:0.81rem; margin:0.18rem 0;">${hub.esc(it)}</p>`;
+            return `<p style="font-size:0.81rem; margin:0.2rem 0;"><strong>${hub.esc(it.name || it.n || "Ação")}:</strong> ${hub.esc(it.desc || it.text || it.d || "")}</p>`;
+          }).join("")}
+        </div>`;
+    };
+
+    const html = `
+      <div class="gm-stat-panel">
+        <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
+          <span class="badge badge-wax">ND ${hub.esc(mon.cr != null ? mon.cr : "?")}</span>
+          <span class="badge badge-steel">🛡️ CA ${hub.esc(mon.ac || "?")}</span>
+          <span class="badge badge-emerald">❤️ PV ${hub.esc(mon.hp || "?")}</span>
+          <span class="badge badge-ink">🧭 ${hub.esc(mon.speed || "9 m")}</span>
+          ${mon.type ? `<span class="badge badge-gold">${hub.esc(mon.size || "")} ${hub.esc(mon.type)}</span>` : ""}
+        </div>
+
+        ${Object.keys(attrs).length ? `
+          <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
+            ${attrKeys.map((k) => {
+              const val = attrs[k] != null ? attrs[k] : (attrs[k.toLowerCase()] || 10);
+              return `<span class="tag-chip"><strong>${k}</strong> ${val} (${fmtMod(val)})</span>`;
+            }).join("")}
+          </div>` : ""}
+
+        <div style="font-size:0.79rem; display:flex; flex-direction:column; gap:0.14rem;">
+          ${mon.saves ? `<div><strong>Salvaguardas:</strong> ${hub.esc(mon.saves)}</div>` : ""}
+          ${mon.skills ? `<div><strong>Perícias:</strong> ${hub.esc(mon.skills)}</div>` : ""}
+          ${mon.resistances ? `<div><strong>Resistências:</strong> ${hub.esc(mon.resistances)}</div>` : ""}
+          ${mon.immunities ? `<div><strong>Imunidades:</strong> ${hub.esc(mon.immunities)}</div>` : ""}
+          ${mon.senses ? `<div><strong>Sentidos:</strong> ${hub.esc(mon.senses)}</div>` : ""}
+          ${mon.languages ? `<div><strong>Idiomas:</strong> ${hub.esc(mon.languages)}</div>` : ""}
+        </div>
+
+        ${renderSectionList("✨ Traços & Passivas", mon.traits)}
+        ${renderSectionList("⚔️ Ações", mon.actions)}
+        ${renderSectionList("⚡ Ações Bônus", mon.bonusActions)}
+        ${renderSectionList("🛡️ Reações", mon.reactions)}
+        ${renderSectionList("👑 Ações Lendárias", mon.legendaryActions)}
+      </div>`;
+
+    hub.openExpandedModal(`🐉 ${mon.name} (ND ${mon.cr != null ? mon.cr : "?"})`, html, (mBody) => {
+      enhanceScope(mBody, hub);
+    });
+  }
+
   function emitRoomSensoryQr(dng, fl, rm, hub) {
     const qr = getQr();
     if (!qr || typeof qr.showQrModal !== "function") { hub.toast("⚠️ Motor QR indisponível."); return; }
@@ -403,26 +344,53 @@
 
   function openFullscreenMapModal(dng, floorIdx, hub, rootRender) {
     const fl = dng && dng.floors && dng.floors[floorIdx];
-    if (!fl) return;
+    const rend = getRenderer();
     const engine = getEngine();
+    if (!fl || !rend) return;
 
-    hub.openExpandedModal(`🗺️ ${dng.name} — ${fl.label} (${ui.playerMode ? "Modo Jogador" : "Modo Mestre"})`, `
+    let fsCam = null;
+
+    hub.openExpandedModal(`🗺️ ${dng.name} — ${fl.label} (Projeção Canvas 2D HiDPI)`, `
       <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.45rem;">
         <div class="inline-controls wrap" style="justify-content:space-between;">
-          <div class="inline-controls wrap">
+          <div class="inline-controls wrap" style="gap:0.25rem;">
             <button type="button" id="fs-toggle-mode" class="btn btn-sm ${ui.playerMode ? "btn-emerald" : "btn-wax"}">${ui.playerMode ? "👁️ Modo Jogador" : "👑 Modo Mestre"}</button>
             <button type="button" id="fs-tool-party" class="btn btn-sm ${ui.tool === "party" ? "btn-gold" : "btn-ink"}">🧭 Mover Grupo</button>
             <button type="button" id="fs-tool-fog" class="btn btn-sm ${ui.tool === "fog" ? "btn-gold" : "btn-ink"}">🌫️ Pincel Névoa</button>
             <button type="button" id="fs-tool-ruler" class="btn btn-sm ${ui.tool === "ruler" ? "btn-gold" : "btn-ink"}">📏 Régua</button>
+            <select id="fs-style-sel" style="font-size:0.75rem; padding:0.18rem 0.35rem;">
+              ${VISUAL_STYLE_UI.map((st) => `<option value="${st.id}" ${ui.visualStyle === st.id ? "selected" : ""}>${st.icon} ${hub.esc(st.label)}</option>`).join("")}
+            </select>
           </div>
-          <button type="button" id="fs-fit" class="btn btn-ink btn-sm">⌖ Ajustar</button>
+          <div class="inline-controls wrap" style="gap:0.25rem;">
+            <button type="button" id="fs-png-gm" class="btn btn-ink btn-sm" title="Baixar PNG HiDPI do Mestre">🖼️ PNG Mestre</button>
+            <button type="button" id="fs-png-pl" class="btn btn-emerald btn-sm" title="Baixar PNG HiDPI para Jogadores (com Fog-of-War)">🖼️ PNG Jogadores</button>
+            <button type="button" id="fs-fit" class="btn btn-gold btn-sm">⌖ Ajustar</button>
+          </div>
         </div>
-        <div id="fs-map-host"></div>
+        <div id="fs-map-host" style="width:100%; border-radius:8px; overflow:hidden; border:1.5px solid var(--border-strong);"></div>
       </div>`, (mBody) => {
+      const syncFsButtons = () => {
+        const bMode = mBody.querySelector("#fs-toggle-mode");
+        if (bMode) {
+          bMode.className = `btn btn-sm ${ui.playerMode ? "btn-emerald" : "btn-wax"}`;
+          bMode.textContent = ui.playerMode ? "👁️ Modo Jogador" : "👑 Modo Mestre";
+        }
+        const bParty = mBody.querySelector("#fs-tool-party");
+        const bFog = mBody.querySelector("#fs-tool-fog");
+        const bRuler = mBody.querySelector("#fs-tool-ruler");
+        if (bParty) bParty.className = `btn btn-sm ${ui.tool === "party" ? "btn-gold" : "btn-ink"}`;
+        if (bFog) bFog.className = `btn btn-sm ${ui.tool === "fog" ? "btn-gold" : "btn-ink"}`;
+        if (bRuler) bRuler.className = `btn btn-sm ${ui.tool === "ruler" ? "btn-gold" : "btn-ink"}`;
+      };
+
       const redrawFs = (autoFit) => {
+        syncFsButtons();
         const ctrl = mountInteractiveViewport(mBody.querySelector("#fs-map-host"), dng, ui.activeFloorIdx, {
+          onCameraChange: (cam) => { fsCam = cam; },
           onRoomClick: (rid) => {
-            const rm = dng.floors[ui.activeFloorIdx].rooms.find((r) => r.id === rid);
+            const curFl = dng.floors[ui.activeFloorIdx];
+            const rm = curFl && curFl.rooms.find((r) => r.id === rid);
             if (!rm) return;
             if (ui.tool === "fog") rm.revealed = !rm.revealed;
             else ui.selectedRoomId = rid;
@@ -441,7 +409,7 @@
             const dr = engine.toggleSecretDoor(dng, ui.activeFloorIdx, doorId);
             if (dr && dr.kind === "secret") {
               hub.playSfx("unlock");
-              hub.toast(dr.discovered ? "👁️ Porta Secreta revelada no Modo Jogador!" : "Porta Secreta ocultada novamente.");
+              hub.toast(dr.discovered ? "👁️ Porta Secreta revelada no Modo Jogador!" : "🔒 Porta Secreta ocultada novamente.");
               redrawFs(false);
               rootRender();
             }
@@ -449,20 +417,35 @@
           onTransitionClick: (fIdx, rId) => {
             ui.activeFloorIdx = fIdx;
             ui.selectedRoomId = rId;
+            fsCam = null;
             hub.playSfx("page");
             redrawFs(true);
             rootRender();
           }
-        }, getRenderOpts(dng, { heightPx: Math.max(460, Math.min(720, global.innerHeight - 210)), autoFit }));
+        }, getRenderOpts(dng, {
+          heightPx: Math.max(460, Math.min(720, (global.innerHeight || 720) - 210)),
+          initialCam: autoFit ? null : fsCam,
+          autoFit,
+          ignoreSavedCam: true
+        }));
 
         const bFit = mBody.querySelector("#fs-fit");
         if (bFit && ctrl) bFit.onclick = () => ctrl.fitCenter();
       };
 
-      mBody.querySelector("#fs-toggle-mode").onclick = () => { ui.playerMode = !ui.playerMode; mBody.querySelector("#fs-toggle-mode").textContent = ui.playerMode ? "👁️ Modo Jogador" : "👑 Modo Mestre"; redrawFs(false); rootRender(); };
+      mBody.querySelector("#fs-toggle-mode").onclick = () => { ui.playerMode = !ui.playerMode; redrawFs(false); rootRender(); };
       mBody.querySelector("#fs-tool-party").onclick = () => { ui.tool = ui.tool === "party" ? "select" : "party"; ui.ruler = null; redrawFs(false); rootRender(); };
       mBody.querySelector("#fs-tool-fog").onclick = () => { ui.tool = ui.tool === "fog" ? "select" : "fog"; ui.ruler = null; redrawFs(false); rootRender(); };
       mBody.querySelector("#fs-tool-ruler").onclick = () => { ui.tool = ui.tool === "ruler" ? "select" : "ruler"; ui.ruler = null; redrawFs(false); rootRender(); };
+      mBody.querySelector("#fs-style-sel").onchange = (e) => {
+        ui.visualStyle = e.target.value;
+        dng.visualStyle = ui.visualStyle;
+        redrawFs(false);
+        rootRender();
+      };
+      mBody.querySelector("#fs-png-gm").onclick = () => rend.exportFloorPng(dng, ui.activeFloorIdx, getRenderOpts(dng, { playerMode: false }), hub);
+      mBody.querySelector("#fs-png-pl").onclick = () => rend.exportFloorPng(dng, ui.activeFloorIdx, getRenderOpts(dng, { playerMode: true }), hub);
+
       redrawFs(true);
     });
   }
@@ -473,7 +456,6 @@
   function buildRoomDetailHtml(dng, fl, rm, prof, temas, hub) {
     const dimsM = `${(rm.w * 1.5).toFixed(1).replace(".0", "")}×${(rm.h * 1.5).toFixed(1).replace(".0", "")} m`;
     const shapeLabels = { rect: "Retangular", l_shape: "Em L", t_shape: "Em T", cross: "Em Cruz", octagon: "Octogonal", circle: "Circular", organic: "Orgânica" };
-    const stMeta = (temas.ROOM_STATUSES && temas.ROOM_STATUSES[rm.status]) || temas.ROOM_STATUSES.intacta;
     const connectedDoors = (fl.doors || []).filter((dr) => dr.roomA === rm.id || dr.roomB === rm.id);
     const s = rm.sensory || {};
 
@@ -490,13 +472,13 @@
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-rm-party-here" class="btn btn-gold btn-sm" title="Mover o Pino do Grupo para esta sala (revela Névoa)">🧭 Grupo</button>
-            <button type="button" id="btn-rm-fog" class="btn btn-sm ${rm.revealed ? "btn-emerald" : "btn-ink"}" title="Alternar visibilidade no Modo Jogador">${rm.revealed ? "☀️ Visível" : "🌫️ Oculta"}</button>
+            <button type="button" id="btn-rm-fog" class="btn btn-sm ${rm.revealed ? "btn-emerald" : "btn-ink"}" title="Alternar visibilidade no Modo Jogador (Fog-of-War)">${rm.revealed ? "☀️ Visível" : "🌫️ Oculta"}</button>
             <button type="button" id="btn-rm-edit" class="btn btn-ink btn-sm" title="Editar texto, sentidos e notas desta sala">✏️</button>
             <button type="button" id="btn-rm-reroll-all" class="btn btn-ink btn-sm" title="Rerrolar todo o conteúdo desta sala">🎲</button>
           </div>
         </div>
 
-        <!-- STATUS DA SALA (DECISÃO 14-C) -->
+        <!-- STATUS DA SALA -->
         <div class="inline-controls wrap no-glossary" style="gap:0.25rem; margin-bottom:0.45rem;">
           ${Object.values(temas.ROOM_STATUSES).map((st) => `
             <button type="button" class="btn btn-sm ${rm.status === st.id ? "btn-wax" : "btn-ink"}" style="padding:0.12rem 0.42rem; font-size:0.72rem;" data-rm-status="${st.id}">
@@ -504,14 +486,14 @@
             </button>`).join("")}
         </div>
 
-        <!-- TRANSIÇÕES ENTRE ANDARES (QUANDO PRESENTES) -->
+        <!-- TRANSIÇÕES ENTRE ANDARES -->
         ${(rm.transitionUp || rm.transitionDown) ? `
           <div class="inline-controls wrap no-glossary" style="margin-bottom:0.45rem;">
             ${rm.transitionUp ? `<button type="button" class="btn btn-steel btn-sm" data-rm-jump-floor="${rm.transitionUp.targetFloorIdx}:${rm.transitionUp.targetRoomId}">${rm.transitionUp.icon} ${hub.esc(rm.transitionUp.dirLabel)}: ${hub.esc(rm.transitionUp.label)} (Sala #${rm.transitionUp.targetRoomId})</button>` : ""}
             ${rm.transitionDown ? `<button type="button" class="btn btn-steel btn-sm" data-rm-jump-floor="${rm.transitionDown.targetFloorIdx}:${rm.transitionDown.targetRoomId}">${rm.transitionDown.icon} ${hub.esc(rm.transitionDown.dirLabel)}: ${hub.esc(rm.transitionDown.label)} (Sala #${rm.transitionDown.targetRoomId})</button>` : ""}
           </div>` : ""}
 
-        <!-- DESCRIÇÃO & DETALHES SENSORIAIS COM CD (DECISÃO 3-C & 16-C) -->
+        <!-- DESCRIÇÃO & DETALHES SENSORIAIS COM CD -->
         <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
             <strong>📖 Descrição &amp; Sentidos</strong>
@@ -527,7 +509,7 @@
           </div>
         </div>
 
-        <!-- PERIGO AMBIENTAL & PROPS TÁTICOS (DECISÃO 3-C & 12-C) -->
+        <!-- PERIGO AMBIENTAL & PROPS TÁTICOS -->
         ${(rm.hazard || (rm.props && rm.props.length)) ? `
           <div class="feature-card" style="border-left-color:var(--emerald); margin-bottom:0.45rem; font-size:0.78rem;">
             <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
@@ -538,7 +520,7 @@
             ${(rm.props || []).map((pr) => `<div style="font-size:0.74rem;">• <strong>${hub.esc(pr.label)}:</strong> ${hub.esc(pr.tactical)}</div>`).join("")}
           </div>` : ""}
 
-        <!-- PORTAS & PASSAGENS CONECTADAS (DECISÃO 11-C & 13-C) -->
+        <!-- PORTAS & PASSAGENS CONECTADAS -->
         ${connectedDoors.length ? `
           <div class="feature-card no-glossary" style="border-left-color:var(--border-strong); margin-bottom:0.45rem; font-size:0.77rem;">
             <div class="mini-label" style="margin-bottom:0.2rem;">🚪 Passagens Conectadas (${connectedDoors.length})</div>
@@ -559,7 +541,7 @@
             }).join("")}
           </div>` : ""}
 
-        <!-- ENCONTRO -->
+        <!-- ENCONTRO (STATBLOCK DIRETO DO BESTIÁRIO) -->
         <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
             <strong>⚔️ Encontro</strong>
@@ -573,8 +555,8 @@
             ${(rm.encounter.members || []).length ? `
               <div class="inline-controls wrap no-glossary" style="margin-top:0.25rem; gap:0.25rem;">
                 ${rm.encounter.members.map((m) => `
-                  <button type="button" class="btn btn-ink btn-sm" data-rm-arena-mon="${hub.esc(m.id || "")}" title="Abrir/Testar ${hub.esc(m.name)} na Arena 2D">
-                    ⚔️ ${m.qty}× ${hub.esc(m.name)} (ND ${hub.esc(m.cr)})
+                  <button type="button" class="btn btn-ink btn-sm" data-rm-stat-mon="${hub.esc(m.id || "")}" data-rm-stat-name="${hub.esc(m.name || "")}" title="Abrir ficha completa de ${hub.esc(m.name)} no Bestiário">
+                    🐉 ${m.qty}× ${hub.esc(m.name)} (ND ${hub.esc(m.cr)})
                   </button>`).join("")}
               </div>` : ""}
           ` : `<div class="muted-note">Nenhum combate ativo — clique em 🎲 para popular.</div>`}
@@ -613,7 +595,7 @@
           ` : `<div class="muted-note">Nenhuma armadilha — clique em 🎲 para inserir.</div>`}
         </div>
 
-        <!-- PUZZLE & ENIGMA DA SALA (DECISÃO 5-B, 18-B & 20-B) -->
+        <!-- PUZZLE & ENIGMA DA SALA -->
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
             <strong>🧩 Puzzle / Enigma</strong>
@@ -627,7 +609,7 @@
           ${rm.puzzle ? `
             <div>
               <strong>#${String(rm.puzzle.num).padStart(3, "0")} ${hub.esc(rm.puzzle.name)}</strong>
-              ${rm.puzzle.hasBoard ? `<span class="badge badge-arcane">🎮 Tabuleiro SVG</span>` : ""}
+              ${rm.puzzle.hasBoard ? `<span class="badge badge-arcane">🎮 Tabuleiro</span>` : ""}
               <span class="badge ${rm.puzzle.solved ? "badge-emerald" : "badge-gold"}">${rm.puzzle.solved ? "✅ Resolvido" : `Erros: ${rm.puzzle.errors || 0}/${rm.puzzle.maxAttempts || 3}`}</span>
             </div>
             <div style="font-size:0.76rem; font-style:italic; margin:0.18rem 0;">“${hub.esc(rm.puzzle.readAloud)}”</div>
@@ -665,8 +647,9 @@
       </div>`;
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DO GERADOR DE DUNGEON SVG 2.0
+     5. RENDER PRINCIPAL DO GERADOR DE MASMORRAS (<canvas> 2D HiDPI • v7.2)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
@@ -675,7 +658,7 @@
     const rend = getRenderer();
 
     if (!temas || !engine || !rend) {
-      container.innerHTML = `<div class="muted-note">Módulos da Dungeon 2.0 não carregados (temas-dungeon.js / dungeon-engine.js / dungeon-svg-renderer.js).</div>`;
+      container.innerHTML = `<div class="muted-note">Módulos da Masmorra HiDPI não carregados (temas-dungeon.js / dungeon-engine.js / dungeon-canvas-renderer.js).</div>`;
       return;
     }
 
@@ -692,13 +675,13 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--arcane); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🗺️ Gerador de Dungeon SVG 2.0 (12 Biomas • 1–5 Andares • 3 Estilos • Puzzles)</h3>
+            <h3>🗺️ Gerador Cartográfico de Masmorras HiDPI (&lt;canvas&gt; 2D • 12 Biomas • 1–5 Andares)</h3>
             <div class="muted-note" style="font-size:0.76rem;">
-              Salas geométricas &amp; orgânicas, 19 adereços táticos, 7 tipos de portas, Seed reproduzível, Pino do Grupo com Névoa Inteligente, Régua e Exportação PDF A4.
+              Battlemap Iluminado + Cartografia Hachurada a bico-de-pena, Fog-of-War clicável, Pinch-to-Zoom multi-toque, Régua 60 fps, Puzzles e Exportação PNG (Mestre &amp; Jogadores).
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-dng-gen" class="btn btn-arcane">🎲 Gerar Dungeon</button>
+            <button type="button" id="btn-dng-gen" class="btn btn-arcane">🎲 Gerar Masmorra</button>
           </div>
         </div>
 
@@ -750,7 +733,7 @@
 
       ${dng && fl ? `
         <div class="parchment-box">
-          <!-- CABEÇALHO DA DUNGEON ATIVA + EXPORTAÇÕES + TURNO DE EXPLORAÇÃO -->
+          <!-- CABEÇALHO DA DUNGEON ATIVA + EXPORTAÇÕES PNG (MESTRE / JOGADORES) + TURNO -->
           <div class="box-header no-glossary" style="margin-bottom:0.45rem;">
             <div style="flex:1; min-width:220px;">
               <input type="text" id="dng-edit-name" value="${hub.esc(dng.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:340px;">
@@ -766,8 +749,9 @@
               <button type="button" id="btn-dng-save" class="btn btn-emerald btn-sm">💾 Salvar</button>
               <button type="button" id="btn-dng-copy-md" class="btn btn-ink btn-sm" title="Copiar Chave Completa em Markdown">📋 MD</button>
               <button type="button" id="btn-dng-print" class="btn btn-ink btn-sm" title="Abrir Dossiê A4 pronto para imprimir / salvar PDF">🖨️ PDF A4</button>
-              <button type="button" id="btn-dng-png-cur" class="btn btn-ink btn-sm" title="Baixar PNG do andar atual (${ui.playerMode ? "Jogador" : "Mestre"})">🖼️ PNG</button>
-              ${dng.floors.length > 1 ? `<button type="button" id="btn-dng-png-all" class="btn btn-ink btn-sm" title="Baixar PNG de todos os ${dng.floors.length} andares">🖼️ Todos (${dng.floors.length})</button>` : ""}
+              <button type="button" id="btn-dng-png-gm" class="btn btn-wax btn-sm" title="Baixar PNG HiDPI do Mestre (com segredos, números e ícones)">🖼️ PNG Mestre</button>
+              <button type="button" id="btn-dng-png-pl" class="btn btn-emerald btn-sm" title="Baixar PNG HiDPI dos Jogadores (com Fog-of-War opaco e sem spoilers)">🖼️ PNG Jogadores</button>
+              ${dng.floors.length > 1 ? `<button type="button" id="btn-dng-png-all" class="btn btn-ink btn-sm" title="Baixar PNG de todos os ${dng.floors.length} andares no modo atual (${ui.playerMode ? "Jogadores" : "Mestre"})">🖼️ Todos (${dng.floors.length})</button>` : ""}
             </div>
           </div>
 
@@ -801,7 +785,7 @@
             </div>
           </details>
 
-          <!-- BARRA DE ANDARES + SELETOR DE ESTILO VISUAL -->
+          <!-- BARRA DE ANDARES + SELETOR DE ESTILO VISUAL (BATTLEMAP / HACHURADO / BLUEPRINT) -->
           <div class="box-header no-glossary" style="margin-bottom:0.4rem; gap:0.4rem;">
             <div class="segmented wrap">
               ${dng.floors.map((f, idx) => `
@@ -809,9 +793,9 @@
                   ${dng.verticalMode === "tower" ? "🏛️" : "⬇️"} ${hub.esc(f.label)} (${f.rooms.length})
                 </button>`).join("")}
             </div>
-            <div class="segmented">
-              ${Object.values(temas.VISUAL_STYLES).map((st) => `
-                <button type="button" class="seg-btn ${ui.visualStyle === st.id ? "active" : ""}" data-dng-style="${st.id}" title="Trocar estilo visual do mapa">
+            <div class="segmented wrap">
+              ${VISUAL_STYLE_UI.map((st) => `
+                <button type="button" class="seg-btn ${ui.visualStyle === st.id ? "active" : ""}" data-dng-style="${st.id}" title="${hub.esc(st.title)}">
                   ${st.icon} ${hub.esc(st.label)}
                 </button>`).join("")}
             </div>
@@ -821,10 +805,10 @@
           <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-bottom:0.4rem; padding:0.35rem 0.45rem; border-radius:6px; border:1px solid var(--border); background:rgba(148,163,184,0.08);">
             <div class="inline-controls wrap" style="gap:0.25rem;">
               <button type="button" class="btn btn-sm ${ui.tool === "select" ? "btn-gold" : "btn-ink"}" data-dng-tool="select">👆 Selecionar</button>
-              <button type="button" class="btn btn-sm ${ui.tool === "party" ? "btn-gold" : "btn-ink"}" data-dng-tool="party" title="Clique no mapa para mover o Pino do Grupo e revelar Névoa automaticamente">🧭 Mover Grupo</button>
-              <button type="button" class="btn btn-sm ${ui.tool === "fog" ? "btn-gold" : "btn-ink"}" data-dng-tool="fog" title="Clique em qualquer sala para revelar/ocultar Névoa">🌫️ Pincel Névoa</button>
+              <button type="button" class="btn btn-sm ${ui.tool === "party" ? "btn-gold" : "btn-ink"}" data-dng-tool="party" title="Toque no mapa para mover o Pino do Grupo e revelar Névoa automaticamente">🧭 Mover Grupo</button>
+              <button type="button" class="btn btn-sm ${ui.tool === "fog" ? "btn-gold" : "btn-ink"}" data-dng-tool="fog" title="Toque em qualquer sala para revelar/ocultar Fog-of-War">🌫️ Pincel Névoa</button>
               <button type="button" class="btn btn-sm ${ui.tool === "ruler" ? "btn-gold" : "btn-ink"}" data-dng-tool="ruler" title="Arraste entre dois pontos do mapa para medir em metros">📏 Régua</button>
-              <button type="button" class="btn btn-sm ${ui.tool === "pin" ? "btn-gold" : "btn-ink"}" data-dng-tool="pin" title="Clique no mapa para colocar um Pino do Mestre">📌 Pinos</button>
+              <button type="button" class="btn btn-sm ${ui.tool === "pin" ? "btn-gold" : "btn-ink"}" data-dng-tool="pin" title="Toque no mapa para colocar um Pino do Mestre">📌 Pinos</button>
               ${ui.tool === "pin" ? `
                 <select id="dng-pin-preset" style="font-size:0.74rem; padding:0.16rem 0.3rem;">
                   ${GM_PIN_PRESETS.map((pp) => `<option value="${pp.kind}" ${ui.pinPresetKind === pp.kind ? "selected" : ""}>${pp.icon} ${hub.esc(pp.label)}</option>`).join("")}
@@ -854,12 +838,12 @@
             <label class="check-pill" for="dng-l-clk"><input type="checkbox" id="dng-l-clk" ${ui.advanceClockOnTurn ? "checked" : ""}><span>⏳ Turno avança Relógio</span></label>
           </div>
 
-          <!-- MAPA SVG + CHAVE DA SALA -->
+          <!-- MAPA CANVAS 2D HiDPI + CHAVE DA SALA -->
           <div class="gm-split-layout" style="grid-template-columns: minmax(0, 1.48fr) minmax(300px, 1fr);">
             <div style="display:flex; flex-direction:column; gap:0.45rem;">
-              <div id="dng-svg-viewport"></div>
+              <div id="dng-canvas-viewport" style="border-radius:8px; overflow:hidden; border:1.5px solid var(--border-strong);"></div>
               <div class="muted-note no-glossary" style="font-size:0.73rem;">
-                💡 <strong>Dicas:</strong> Arraste para mover • Roda do mouse para zoom • Clique numa <strong>Porta Secreta (S)</strong> para revelar/ocultar • Clique em <strong>⬆/⬇</strong> para trocar de andar • Shift+Clique num <strong>Pino do Mestre</strong> para remover.
+                💡 <strong>Dicas:</strong> Pinça ou roda do mouse para Zoom (até 400%) • Arraste com inércia • Toque numa <strong>Porta Secreta (S)</strong> para revelar/ocultar • Toque em <strong>⬆/⬇</strong> para trocar de andar • Use <strong>🌫️ Pincel Névoa</strong> para clicar sala a sala • Shift+Clique num <strong>Pino</strong> para remover.
               </div>
               ${ui.log.length ? `
                 <div class="parchment-box no-glossary" style="margin:0;">
@@ -874,13 +858,13 @@
             </div>
 
             <div id="dng-room-detail" class="gm-detail-col">
-              ${selRoom ? buildRoomDetailHtml(dng, fl, selRoom, prof, temas, hub) : `<div class="muted-note">Clique em qualquer sala do mapa para inspecionar sua chave completa.</div>`}
+              ${selRoom ? buildRoomDetailHtml(dng, fl, selRoom, prof, temas, hub) : `<div class="muted-note">Toque em qualquer sala do mapa para inspecionar sua chave completa.</div>`}
             </div>
           </div>
         </div>
       ` : `
         <div class="feature-card no-glossary" style="border-left-color:var(--arcane); text-align:center; padding:1.25rem;">
-          <p class="muted-note" style="margin:0;">Escolha o <strong>Tema (12 biomas)</strong>, quantidade de <strong>Andares (1–5)</strong>, <strong>Densidade</strong> e (opcionalmente) uma <strong>Seed</strong> acima e clique em <strong>🎲 Gerar Dungeon</strong>.</p>
+          <p class="muted-note" style="margin:0;">Escolha o <strong>Tema (12 biomas)</strong>, quantidade de <strong>Andares (1–5)</strong>, <strong>Densidade</strong> e (opcionalmente) uma <strong>Seed</strong> acima e clique em <strong>🎲 Gerar Masmorra</strong>.</p>
         </div>`}
     `;
 
@@ -925,11 +909,12 @@
       ui.playerMode = false;
       ui.tool = "select";
       ui.ruler = null;
+      ui.savedCam = null;
       ui.needsFit = true;
-      pushLog(`🗺️ Nova dungeon gerada: <strong>${hub.esc(next.name)}</strong> (${next.floors.length} andar(es) • Seed <code>${hub.esc(next.seed)}</code>).`, "log-hit");
+      pushLog(`🗺️ Nova masmorra gerada: <strong>${hub.esc(next.name)}</strong> (${next.floors.length} andar(es) • Seed <code>${hub.esc(next.seed)}</code>).`, "log-hit");
       recordInDice({
-        label: `Dungeon Gerada: ${next.name}`,
-        source: "Dungeon SVG 2.0",
+        label: `Masmorra Gerada: ${next.name}`,
+        source: "Masmorras HiDPI",
         expression: `Seed ${next.seed}`,
         total: `${next.floors.length} andar(es)`,
         breakdown: `${next.typeLabel} • ${next.tierLabel} • ${next.densityLabel}`
@@ -947,6 +932,7 @@
         ui.visualStyle = ui.activeDungeon.visualStyle || "tatico";
         ui.selectedRoomId = 1;
         ui.ruler = null;
+        ui.savedCam = null;
         ui.needsFit = true;
         hub.playSfx("page");
         rootRender();
@@ -966,8 +952,8 @@
 
     if (!dng || !fl) return;
 
-    /* ==================== EVENTOS DO MAPA & VIEWPORT ==================== */
-    const viewportCtrl = mountInteractiveViewport(container.querySelector("#dng-svg-viewport"), dng, ui.activeFloorIdx, {
+    /* ==================== EVENTOS DO MAPA CANVAS 2D HiDPI ==================== */
+    const viewportCtrl = mountInteractiveViewport(container.querySelector("#dng-canvas-viewport"), dng, ui.activeFloorIdx, {
       onRoomClick: (rid) => {
         const rm = fl.rooms.find((r) => r.id === rid);
         if (!rm) return;
@@ -1034,12 +1020,13 @@
         ui.activeFloorIdx = targetFloorIdx;
         ui.selectedRoomId = targetRoomId;
         ui.ruler = null;
+        ui.savedCam = null;
         ui.needsFit = true;
         if (ui.tool === "party") engine.movePartyToRoom(dng, targetFloorIdx, targetRoomId);
         hub.playSfx("page");
         rootRender();
       }
-    }, getRenderOpts(dng, { heightPx: 500, autoFit: ui.needsFit }));
+    }, getRenderOpts(dng, { heightPx: 520, autoFit: ui.needsFit }));
 
     /* ==================== EVENTOS DE BARRA SUPERIOR & ANDARES ==================== */
     container.querySelector("#dng-edit-name").oninput = (e) => { dng.name = e.target.value; };
@@ -1077,7 +1064,7 @@
         const ev = tbl[r - 1] || tbl[0];
         const msg = `🎲 <strong>Tabela Errante (1d${tbl.length}=${r}):</strong> ${hub.esc(ev.text)}`;
         pushLog(msg, "log-warn");
-        recordInDice({ label: `Evento Errante (${dng.name})`, source: "Dungeon SVG 2.0", expression: `1d${tbl.length}`, total: r, breakdown: ev.text });
+        recordInDice({ label: `Evento Errante (${dng.name})`, source: "Masmorras HiDPI", expression: `1d${tbl.length}`, total: r, breakdown: ev.text });
         hub.playSfx("dice");
         hub.toast(msg, 4800);
         rootRender();
@@ -1090,7 +1077,7 @@
       if (saved) {
         ui.activeDungeon.id = saved.id;
         hub.playSfx("unlock");
-        hub.toast(`💾 Dungeon <strong>${hub.esc(dng.name)}</strong> (${dng.floors.length} andar(es)) salva no Backup .json!`);
+        hub.toast(`💾 Masmorra <strong>${hub.esc(dng.name)}</strong> (${dng.floors.length} andar(es)) salva no Backup .json!`);
         rootRender();
       }
     };
@@ -1100,7 +1087,7 @@
       if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
         global.navigator.clipboard.writeText(md).then(() => {
           hub.playSfx("coin");
-          hub.toast("📋 Chave completa da Dungeon copiada em Markdown!");
+          hub.toast("📋 Chave completa da Masmorra copiada em Markdown!");
         }).catch(() => hub.openExpandedModal(`📋 Markdown — ${dng.name}`, `<textarea rows="14" style="width:100%;">${hub.esc(md)}</textarea>`));
       } else {
         hub.openExpandedModal(`📋 Markdown — ${dng.name}`, `<textarea rows="14" style="width:100%;">${hub.esc(md)}</textarea>`);
@@ -1108,7 +1095,8 @@
     };
 
     container.querySelector("#btn-dng-print").onclick = () => rend.openPrintDossier(dng, { visualStyle: ui.visualStyle }, hub);
-    container.querySelector("#btn-dng-png-cur").onclick = () => rend.exportFloorPng(dng, ui.activeFloorIdx, getRenderOpts(dng), hub);
+    container.querySelector("#btn-dng-png-gm").onclick = () => rend.exportFloorPng(dng, ui.activeFloorIdx, getRenderOpts(dng, { playerMode: false }), hub);
+    container.querySelector("#btn-dng-png-pl").onclick = () => rend.exportFloorPng(dng, ui.activeFloorIdx, getRenderOpts(dng, { playerMode: true }), hub);
     const bPngAll = container.querySelector("#btn-dng-png-all");
     if (bPngAll) bPngAll.onclick = () => rend.exportAllFloorsPng(dng, getRenderOpts(dng), hub);
 
@@ -1117,6 +1105,7 @@
         ui.activeFloorIdx = parseInt(b.dataset.dngFloor, 10) || 0;
         ui.selectedRoomId = 1;
         ui.ruler = null;
+        ui.savedCam = null;
         ui.needsFit = true;
         hub.playSfx("page");
         rootRender();
@@ -1149,8 +1138,8 @@
     container.querySelector("#btn-dng-player-mode").onclick = () => { ui.playerMode = !ui.playerMode; hub.playSfx("click"); rootRender(); };
     container.querySelector("#btn-dng-reveal-all").onclick = () => { fl.rooms.forEach((r) => { r.revealed = true; }); hub.playSfx("unlock"); rootRender(); };
     container.querySelector("#btn-dng-hide-all").onclick = () => { fl.rooms.forEach((r, i) => { r.revealed = i === 0; }); hub.playSfx("click"); rootRender(); };
-    container.querySelector("#btn-dng-zoom-in").onclick = () => { ui.zoom = Math.min(2.8, ui.zoom * 1.18); if (viewportCtrl) viewportCtrl.applyTransform(); };
-    container.querySelector("#btn-dng-zoom-out").onclick = () => { ui.zoom = Math.max(0.32, ui.zoom * 0.84); if (viewportCtrl) viewportCtrl.applyTransform(); };
+    container.querySelector("#btn-dng-zoom-in").onclick = () => { if (viewportCtrl) viewportCtrl.zoomIn(); };
+    container.querySelector("#btn-dng-zoom-out").onclick = () => { if (viewportCtrl) viewportCtrl.zoomOut(); };
     container.querySelector("#btn-dng-fit").onclick = () => { if (viewportCtrl) viewportCtrl.fitCenter(); };
     container.querySelector("#btn-dng-full").onclick = () => openFullscreenMapModal(dng, ui.activeFloorIdx, hub, rootRender);
 
@@ -1193,6 +1182,7 @@
           const [fIdx, rId] = b.dataset.rmJumpFloor.split(":").map((x) => parseInt(x, 10) || 0);
           ui.activeFloorIdx = fIdx;
           ui.selectedRoomId = rId || 1;
+          ui.savedCam = null;
           ui.needsFit = true;
           hub.playSfx("page");
           rootRender();
@@ -1216,16 +1206,13 @@
         };
       });
 
-      // Encontro
+      // Encontro (statblock completo do Bestiário)
       container.querySelector("#btn-rm-reroll-enc").onclick = () => { engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "encounter"); hub.playSfx("dice"); rootRender(); };
       const bClrEnc = container.querySelector("#btn-rm-clr-enc");
       if (bClrEnc) bClrEnc.onclick = () => { selRoom.encounter = null; hub.playSfx("click"); rootRender(); };
-      container.querySelectorAll("[data-rm-arena-mon]").forEach((b) => {
+      container.querySelectorAll("[data-rm-stat-mon]").forEach((b) => {
         b.onclick = () => {
-          const mid = b.dataset.rmArenaMon;
-          if (!mid) { hub.toast("⚠️ Criatura genérica sem ficha vinculada."); return; }
-          if (typeof hub.sendMonsterToArena === "function") hub.sendMonsterToArena(mid);
-          else if (global.LIVRO_ALMA_ARENA && typeof global.LIVRO_ALMA_ARENA.openWithMonster === "function") global.LIVRO_ALMA_ARENA.openWithMonster(mid);
+          openMonsterQuickStatblockModal(b.dataset.rmStatMon, b.dataset.rmStatName, hub);
         };
       });
 
@@ -1244,14 +1231,14 @@
             const dr = hub.rollFormula(tr.dmgExpr || "2d6", isCrit);
             const msg = `⚔️ <strong>${hub.esc(tr.name)}</strong> (Sala #${selRoom.num}) — Atk <strong>${total}</strong> (d20=${d20}+${tr.atkBonus || 6}${isCrit ? " 🌟CRIT" : ""}) → <strong>${dr.total} ${hub.esc(tr.dmgType || "")}</strong> [${dr.text}]`;
             pushLog(msg, "log-warn");
-            recordInDice({ label: `Dungeon #${selRoom.num}: ${tr.name}`, source: "Dungeon SVG 2.0", expression: `1d20+${tr.atkBonus || 6}`, total, breakdown: `[${d20}] • Dano ${dr.total} ${tr.dmgType || ""}`, isCrit, damageType: tr.dmgType });
+            recordInDice({ label: `Masmorra #${selRoom.num}: ${tr.name}`, source: "Masmorras HiDPI", expression: `1d20+${tr.atkBonus || 6}`, total, breakdown: `[${d20}] • Dano ${dr.total} ${tr.dmgType || ""}`, isCrit, damageType: tr.dmgType });
             hub.playSfx(isCrit ? "crit" : "bomb");
             hub.toast(msg, 4800);
           } else {
             const dr = hub.rollFormula(tr.dmgExpr || "2d6", false);
             const msg = `💥 <strong>${hub.esc(tr.name)}</strong> (Sala #${selRoom.num} • ${hub.esc(tr.mode)} CD ${tr.saveDC}) → <strong>${dr.total} ${hub.esc(tr.dmgType || "")}</strong> [${dr.text}]`;
             pushLog(msg, "log-warn");
-            recordInDice({ label: `Dungeon #${selRoom.num}: ${tr.name}`, source: "Dungeon SVG 2.0", expression: tr.dmgExpr || "2d6", total: dr.total, breakdown: `${dr.text} ${tr.dmgType || ""} (${tr.mode} CD ${tr.saveDC})`, damageType: tr.dmgType });
+            recordInDice({ label: `Masmorra #${selRoom.num}: ${tr.name}`, source: "Masmorras HiDPI", expression: tr.dmgExpr || "2d6", total: dr.total, breakdown: `${dr.text} ${tr.dmgType || ""} (${tr.mode} CD ${tr.saveDC})`, damageType: tr.dmgType });
             hub.playSfx("bomb");
             hub.toast(msg, 4800);
           }
@@ -1321,7 +1308,7 @@
           const dr = hub.rollFormula(selRoom.puzzle.dmgExpr || "2d8", false);
           const msg = `💥 Erro #${selRoom.puzzle.errors} no Puzzle <strong>${hub.esc(selRoom.puzzle.name)}</strong> (${hub.esc(selRoom.puzzle.failSave)} CD ${selRoom.puzzle.saveDC}): <strong>${dr.total} ${hub.esc(selRoom.puzzle.failDmgType)}</strong> [${dr.text}]`;
           pushLog(msg, "log-warn");
-          recordInDice({ label: `Erro Puzzle Sala #${selRoom.num}: ${selRoom.puzzle.name}`, source: "Dungeon SVG 2.0", expression: selRoom.puzzle.dmgExpr || "2d8", total: dr.total, breakdown: `${dr.text} ${selRoom.puzzle.failDmgType}`, damageType: selRoom.puzzle.failDmgType });
+          recordInDice({ label: `Erro Puzzle Sala #${selRoom.num}: ${selRoom.puzzle.name}`, source: "Masmorras HiDPI", expression: selRoom.puzzle.dmgExpr || "2d8", total: dr.total, breakdown: `${dr.text} ${selRoom.puzzle.failDmgType}`, damageType: selRoom.puzzle.failDmgType });
           hub.playSfx("bomb");
           hub.toast(msg, 4800);
           rootRender();
@@ -1361,7 +1348,7 @@
      6. EXPORTAÇÃO PÚBLICA RETROCOMPATÍVEL (`LIVRO_ALMA_GEN_DUNGEON`)
      -------------------------------------------------------------------------- */
   const API = {
-    VERSION: "7.0.0",
+    VERSION: "7.2.0",
     get SIZES()         { const t = getTemas(); return t ? t.SIZES : {}; },
     get DUNGEON_TYPES() { const t = getTemas(); return t ? t.THEMES : {}; },
     generateDungeon: (cfg) => { const e = getEngine(); return e ? e.generateDungeon(cfg) : null; },
@@ -1375,7 +1362,7 @@
       const r = getRenderer();
       const e = getEngine();
       const normDng = e ? e.normalizeLegacyDungeon(dng) : dng;
-      if (r) r.exportFloorPng(normDng, ui.activeFloorIdx || 0, { playerMode: Boolean(asPlayerView) }, hub);
+      if (r) r.exportFloorPng(normDng, ui.activeFloorIdx || 0, getRenderOpts(normDng, { playerMode: Boolean(asPlayerView) }), hub);
     },
     render
   };

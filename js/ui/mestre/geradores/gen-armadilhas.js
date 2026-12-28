@@ -1,23 +1,21 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — LOTE 3, ENTREGA 3.4A: COMPÊNDIO DE 400+ ARMADILHAS &
-   COMBINADOR MODULAR
+   LIVRO DA ALMA v7.2 — LOTE 7, ENTREGA 7.7: COMPÊNDIO DE 400+ ARMADILHAS,
+   COMBINADOR MODULAR & INTEGRAÇÃO CRUZADA COM LOOT/CAMPANHA
    Arquivo: js/ui/mestre/geradores/gen-armadilhas.js
    Exportação Global: window.LIVRO_ALMA_GEN_ARMADILHAS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
      - js/core/store.js (LIVRO_ALMA_STORE — campaign.savedTraps & regras)
      - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico & Críticos Brutais)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Exclusivo do Mestre)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - data/mestre/armadilhas/registro-armadilhas.js (LIVRO_ALMA_ARMADILHAS)
-   Novidades v7.0 (Lote 3):
-     - Suporte integral às 400 armadilhas únicas (300 Simples + 100 Complexas)
-       + armadilhas customizadas salvas na campanha
-     - Lista progressiva (lotes de 60) com filtros de 13 Biomas/Locais,
-       Complexidade (Simples/Complexas) e 11 Condições Humanoides
-     - Ficha tática de Armadilhas Complexas (Iniciativa, Elementos Ativos,
-       Dinâmicos, Constantes, Contramedidas e contador de rodadas)
-     - Aba "🧩 Combinador Modular" para gerar, testar e salvar variações
+   Novidades v7.2 (Lote 7):
+     - Ponte pós-desarme: enviar peças/reagentes recuperados direto para o Loot
+     - Gerar Tesouro temático no Patamar I–IV da armadilha (via barramento)
+     - Sincronização de Patamar com o contexto compartilhado dos 7 Geradores
+     - Botão de cópia rápida da ficha escalada da armadilha
    ============================================================================ */
 
 (function (global) {
@@ -66,11 +64,31 @@
     combPreview: null
   };
 
-  function getDb()       { return global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100 || null; }
-  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
-  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getDb()        { return global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100 || null; }
+  function getStore()     { return global.LIVRO_ALMA_STORE || null; }
+  function getSearch()    { return global.LIVRO_ALMA_SEARCH || null; }
+  function getDice()      { return global.LIVRO_ALMA_DICE || null; }
+  function getGlossary()  { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getGeradores() { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+
+  function norm(str) {
+    return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  }
+
+  function tierNumToLootTierId(tierNum) {
+    const n = Math.max(1, Math.min(4, parseInt(tierNum, 10) || 1));
+    if (n === 1) return "0_4";
+    if (n === 2) return "5_10";
+    if (n === 3) return "11_16";
+    return "17_30";
+  }
+
+  function syncTierToShared(tierNum) {
+    const ger = getGeradores();
+    if (ger && typeof ger.setSharedContext === "function") {
+      ger.setSharedContext({ tierNum: Math.max(1, Math.min(4, parseInt(tierNum, 10) || 1)) });
+    }
+  }
 
   function destroyProgressiveList() {
     if (activeListRenderer && typeof activeListRenderer.destroy === "function") {
@@ -149,7 +167,110 @@
   }
 
   /* --------------------------------------------------------------------------
-     1. CARTÃO COMPLETO DE ARMADILHA (SIMPLES OU COMPLEXA COM INICIATIVA)
+     1. PONTES CRUZADAS (PEÇAS RECUPERADAS -> LOOT, TESOURO & CÓPIA RÁPIDA)
+     -------------------------------------------------------------------------- */
+  function buildSalvageEntryForTrap(tr, scaled) {
+    const dmgNorm = norm(tr.dmgType || "");
+    const typeNorm = norm(tr.type || "");
+    const tierMult = Math.max(1, Number(ui.tierNum) || 1);
+    const basePo = (tr.isComplex ? 60 : 25) * tierMult;
+
+    let name = `Mecanismo Recuperado (${tr.name})`;
+    let subType = "trap_salvage";
+    let category = "material";
+    let desc = `Molas, engrenagens e lâminas recuperadas ao desarmar "${tr.name}". Pode ser vendido ou reaproveitado em Bancadas.`;
+
+    if (dmgNorm.includes("veneno")) {
+      name = `Frasco de Toxina Extraída (${tr.name})`;
+      subType = "poison_ingredient";
+      desc = `Dose bruta de veneno recolhida do reservatório de "${tr.name}" (${scaled.dmgExpr} ${tr.dmgType}). Útil na Bancada de Venenos.`;
+    } else if (dmgNorm.includes("fogo") || dmgNorm.includes("trovej")) {
+      name = `Carga Incendiária / Pólvora (${tr.name})`;
+      subType = "powder";
+      category = "consumable";
+      desc = `Carga volátil recuperada intacta ao desarmar "${tr.name}". Útil na Bancada de Bombas & Munição.`;
+    } else if (typeNorm.includes("mag") || dmgNorm.includes("energia") || dmgNorm.includes("necrot") || dmgNorm.includes("radiant") || dmgNorm.includes("psiqu")) {
+      name = `Núcleo Rúnico Desativado (${tr.name})`;
+      subType = "arcane_salvage";
+      desc = `Cristal/selo arcano extraído de "${tr.name}" (${tr.dmgType}). Valorizado por Artífices, Alquimistas e Empórios Arcanos.`;
+    }
+
+    return {
+      uid: `tr_salv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      included: true,
+      kind: "material",
+      name,
+      subtitle: `Desarme de Armadilha (Patamar ${tierMult}) • ~${basePo} po`,
+      desc,
+      qty: 1,
+      badge: "🔩 Peças",
+      badgeCls: "badge-steel",
+      payload: {
+        name,
+        category,
+        subType,
+        qty: 1,
+        weightKg: tr.isComplex ? 1.5 : 0.6,
+        valuePo: basePo,
+        desc
+      }
+    };
+  }
+
+  function salvageTrapToLoot(tr, scaled, hub) {
+    const ger = getGeradores();
+    if (!ger || typeof ger.sendToLoot !== "function") {
+      if (hub) hub.toast("⚠️ Gerador de Loot indisponível.");
+      return;
+    }
+    const entry = buildSalvageEntryForTrap(tr, scaled);
+    ger.sendToLoot({
+      entries: [entry],
+      tierId: tierNumToLootTierId(ui.tierNum),
+      note: `Peças de "${tr.name}" adicionadas ao Loot`,
+      openTab: false
+    }, hub);
+  }
+
+  function openLootForTrapTier(tr, hub) {
+    const ger = getGeradores();
+    if (!ger || typeof ger.sendToLoot !== "function") {
+      if (hub) hub.toast("⚠️ Gerador de Loot indisponível.");
+      return;
+    }
+    ger.sendToLoot({
+      scale: tr.isComplex ? "hoard" : "individual",
+      tierId: tierNumToLootTierId(ui.tierNum),
+      title: `Tesouro Protegido — ${tr.name}`,
+      note: `Loot gerado para a armadilha "${tr.name}" (Patamar ${ui.tierNum})`,
+      openTab: true
+    }, hub);
+  }
+
+  function copyTrapSummary(tr, scaled, db, hub) {
+    if (!tr || !scaled) return;
+    const locM = (db.LOCATIONS && db.LOCATIONS[tr.location]) || { label: tr.location };
+    const lines = [
+      `🪤 *#${String(tr.num).padStart(3, "0")} ${tr.name}* (${tr.isComplex ? `Complexa • Inic. ${tr.initiative || 20}` : "Simples"} • ${scaled.tierLabel})`,
+      `📍 Local: ${locM.label} | 👁️ Detectar: CD ${scaled.detectDC} (${tr.detectSkill}) | 🛠️ Desarmar: CD ${scaled.disarmDC}`,
+      `🎯 ${scaled.isAttack ? `Ataque +${scaled.atkBonus}` : `${tr.mode} CD ${scaled.saveDC}`} | 💥 Dano: ${scaled.dmgExpr} (méd. ${scaled.avgDmg}) ${tr.dmgType}`,
+      `⚡ Gatilho: ${tr.trigger}`,
+      `💥 Efeito: ${tr.effect}`,
+      `🛠️ Desarme: ${tr.disarm}`
+    ];
+    const txt = lines.join("\n");
+    if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
+      global.navigator.clipboard.writeText(txt).then(() => {
+        hub.playSfx("page");
+        hub.toast("📋 Ficha da armadilha copiada!");
+      }).catch(() => hub.toast("⚠️ Não foi possível copiar automaticamente."));
+    } else {
+      hub.openExpandedModal(`📋 ${tr.name}`, `<textarea rows="9" style="width:100%;">${hub.esc(txt)}</textarea>`);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     2. CARTÃO COMPLETO DE ARMADILHA (SIMPLES OU COMPLEXA COM INICIATIVA)
      -------------------------------------------------------------------------- */
   function buildTrapCardHtml(tr, scaled, db, hub, opts) {
     const o = opts || {};
@@ -171,6 +292,7 @@
           <div class="inline-controls wrap">
             ${tr.isComplex ? `<span class="badge badge-arcane">⏱️ Complexa (Inic. ${tr.initiative || 20})</span>` : `<span class="badge badge-ink">Simples</span>`}
             <span class="badge ${sevM.badge}">${sevM.icon} ${hub.esc(sevM.label)}</span>
+            <button type="button" class="btn btn-ink btn-sm" data-tr-copy="1" title="Copiar resumo escalado da armadilha">📋</button>
             ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-tr-exp="1">⛶ Expandir</button>` : ""}
           </div>
         </div>
@@ -227,6 +349,13 @@
           <div style="margin-top:0.2rem;"><strong>🛡️ Contramedida / Dica:</strong> ${hub.esc(tr.counter)}</div>
         </div>
 
+        <!-- INTEGRAÇÃO CRUZADA PÓS-DESARME -->
+        <div class="inline-controls wrap no-glossary" style="margin-bottom:0.45rem; padding-top:0.35rem; border-top:1px dashed var(--border);">
+          <span class="mini-label">🔗 Pós-Desarme:</span>
+          <button type="button" class="btn btn-steel btn-sm" data-tr-salvage="1" title="Adiciona peças/reagentes recuperados ao espólio no Gerador de Loot">🔩 Peças p/ Loot</button>
+          <button type="button" class="btn btn-gold btn-sm" data-tr-loot="1" title="Gera um tesouro protegido por esta armadilha no Gerador de Loot">💰 Gerar Tesouro (Patamar ${ui.tierNum})</button>
+        </div>
+
         <div class="inline-controls wrap no-glossary" style="justify-content:space-between; padding-top:0.4rem; border-top:1px dashed var(--border);">
           <div class="inline-controls wrap">
             ${o.allowSaveButton ? `<button type="button" class="btn btn-emerald btn-sm" data-tr-save-custom="1">💾 Salvar na Campanha</button>` : ""}
@@ -244,6 +373,15 @@
 
   function bindTrapCardActions(scope, tr, scaled, db, hub, refreshDetail, rootRender) {
     if (!scope || !tr) return;
+
+    const bCopy = scope.querySelector("[data-tr-copy]");
+    if (bCopy) bCopy.onclick = () => copyTrapSummary(tr, scaled, db, hub);
+
+    const bSalv = scope.querySelector("[data-tr-salvage]");
+    if (bSalv) bSalv.onclick = () => salvageTrapToLoot(tr, scaled, hub);
+
+    const bLoot = scope.querySelector("[data-tr-loot]");
+    if (bLoot) bLoot.onclick = () => openLootForTrapTier(tr, hub);
 
     const bResetR = scope.querySelector("[data-tr-round-reset]");
     if (bResetR) {
@@ -381,7 +519,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. SUB-ABA: COMBINADOR MODULAR (1.600+ VARIAÇÕES)
+     3. SUB-ABA: COMBINADOR MODULAR (1.600+ VARIAÇÕES)
      -------------------------------------------------------------------------- */
   function renderCombinerView(bodyEl, db, hub, rootRender) {
     const parts = db.COMBINER_PARTS || {};
@@ -519,7 +657,11 @@
     bodyEl.querySelector("#comb-cnt").onchange = (e) => { ui.combCounterId = e.target.value; };
     bodyEl.querySelector("#comb-sev").onchange = (e) => { ui.combSeverity = e.target.value; };
     bodyEl.querySelector("#comb-loc").onchange = (e) => { ui.combLocation = e.target.value; };
-    bodyEl.querySelector("#comb-tier").onchange = (e) => { ui.tierNum = parseInt(e.target.value, 10) || 1; rootRender(); };
+    bodyEl.querySelector("#comb-tier").onchange = (e) => {
+      ui.tierNum = parseInt(e.target.value, 10) || 1;
+      syncTierToShared(ui.tierNum);
+      rootRender();
+    };
     bodyEl.querySelector("#comb-complex").onchange = (e) => { ui.combIsComplex = e.target.checked; };
     bodyEl.querySelector("#btn-comb-build").onclick = () => rebuildPreview(false);
     bodyEl.querySelector("#btn-comb-rand-all").onclick = () => rebuildPreview(true);
@@ -532,7 +674,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RENDER PRINCIPAL (COMPÊNDIO 400+ COM LISTA PROGRESSIVA + COMBINADOR)
+     4. RENDER PRINCIPAL (COMPÊNDIO 400+ COM LISTA PROGRESSIVA + COMBINADOR)
      -------------------------------------------------------------------------- */
   function renderRowHtml(tr, db, hub) {
     const sevM = db.SEVERITIES[tr.severity] || { icon: "⚠️", label: tr.severity, badge: "badge-gold" };
@@ -566,9 +708,9 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🪤 Compêndio de Armadilhas v7.0 (${allTraps.length} cadastradas)</h3>
+            <h3>🪤 Compêndio de Armadilhas v7.2 (${allTraps.length} cadastradas)</h3>
             <div class="muted-note" style="font-size:0.77rem;">
-              ${allTraps.length - complexTotal} Simples + <strong>${complexTotal} Complexas (Iniciativa)</strong> em 13 Localizações/Biomas • Escalonamento automático Patamar I–IV.
+              ${allTraps.length - complexTotal} Simples + <strong>${complexTotal} Complexas (Iniciativa)</strong> em 13 Biomas • Escalonamento Patamar I–IV &amp; integração pós-desarme com Loot.
             </div>
           </div>
           <div class="inline-controls wrap">
@@ -719,7 +861,11 @@
     hostEl.querySelector("#tr-type").onchange = (e) => { ui.type = e.target.value; rootRender(); };
     hostEl.querySelector("#tr-comp").onchange = (e) => { ui.complexity = e.target.value; rootRender(); };
     hostEl.querySelector("#tr-cond").onchange = (e) => { ui.conditionId = e.target.value; rootRender(); };
-    hostEl.querySelector("#tr-tier").onchange = (e) => { ui.tierNum = parseInt(e.target.value, 10) || 1; renderDetailCol(); };
+    hostEl.querySelector("#tr-tier").onchange = (e) => {
+      ui.tierNum = parseInt(e.target.value, 10) || 1;
+      syncTierToShared(ui.tierNum);
+      renderDetailCol();
+    };
 
     const chkSaved = hostEl.querySelector("#tr-only-saved");
     if (chkSaved) chkSaved.onchange = (e) => { ui.onlySaved = e.target.checked; rootRender(); };
@@ -753,7 +899,11 @@
     renderDetailCol();
   }
 
-  const API = { render };
+  const API = {
+    VERSION: "7.2.0",
+    render
+  };
+
   global.LIVRO_ALMA_GEN_ARMADILHAS = API;
   if (global.LIVRO_ALMA_MESTRE_GERADORES && typeof global.LIVRO_ALMA_MESTRE_GERADORES.registerGenerator === "function") {
     global.LIVRO_ALMA_MESTRE_GERADORES.registerGenerator("armadilhas", API);

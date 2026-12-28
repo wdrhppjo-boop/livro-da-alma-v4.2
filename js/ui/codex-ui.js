@@ -1,12 +1,14 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 4, ENTREGA 4.3: GRANDE CÓDEX VIVO (PROGRESSIVO,
-   MARCADORES PESSOAIS, CRÍTICOS NA CENTRAL 5.5e & GLOSSÁRIO VIVO)
+   LIVRO DA ALMA v7.4.0 — LOTE 4: GRANDE CÓDEX VIVO (MESA PRESENCIAL,
+   SUÍTE DE ARTE PROCEDURAL HiDPI 256×256, MARCADORES & GLOSSÁRIO VIVO)
    Arquivo: js/ui/codex-ui.js
    Exportação Global: window.LIVRO_ALMA_CODEX_UI
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/art-engine.js (LIVRO_ALMA_ART v7.4.0 + 3 Packs de Itens)
+     - js/core/creature-art-engine.js (LIVRO_ALMA_CREATURE_ART v7.4.0 + 8 Packs)
+     - js/core/emblem-art-engine.js (LIVRO_ALMA_EMBLEM_ART v7.4.0)
      - js/core/search-engine.js (LIVRO_ALMA_SEARCH — Listas Progressivas & Omnibox)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Críticos Brutais)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário & Ações 2024)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/codex/glossario-iniciante.js (LIVRO_ALMA_GLOSSARIO)
@@ -19,12 +21,12 @@
      - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
-   Novidades v6.0 (Lote 4):
-     - Listas progressivas (lotes de 36) removendo cortes fixos em Magias e Armas
-     - Sistema de ⭐ Marcadores persistentes para montar seu escudo rápido
-     - Rolador 1d100 das 13 Tabelas de Críticos Brutais gravando na Central 5.5e
-     - Atalhos rápidos no topo para Omnibox (Ctrl+K) e Guia de Ações 2024
-     - Glossário Vivo clicável aplicado em todas as seções e lotes carregados
+   Novidades v7.4.0:
+     - Retratos anatômicos HiDPI (256×256) clicáveis nas 40 Espécies (Packs 4 & 8)
+     - Medalhões heráldicos procedurais (`guild_medallion`) nas 50 Origens
+     - Miniaturas HiDPI dos 133+ itens em Equipamentos de Aventura (PHB 2024),
+       além de Materiais e Armas & Defesas
+     - Preservada consulta presencial d100 nas 13 Tabelas de Críticos Brutais
    ============================================================================ */
 
 (function (global) {
@@ -51,27 +53,29 @@
     spellCircle: "all",
     featCategory: "all",
     bcDamageType: "cortante",
-    bcLastResult: null
+    bcLookupD100: ""
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS & UTILITÁRIOS
+     1. ACESSORES SEGUROS, SUÍTE DE ARTE PROCEDURAL v7.4 & UTILITÁRIOS
      -------------------------------------------------------------------------- */
-  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
-  function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
-  function getSearch()   { return global.LIVRO_ALMA_SEARCH || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getGloss()    { return global.LIVRO_ALMA_GLOSSARIO || null; }
-  function getPhb()      { return global.LIVRO_ALMA_PHB_REGRAS || null; }
-  function getCamp()     { return global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.LIVRO_ALMA_REGRAS_CAMPANHA || null; }
-  function getRegras()   { return global.GRIMORIO_REGRAS || null; }
-  function getMats()     { return global.GRIMORIO_MATERIAIS || null; }
-  function getArmas()    { return global.GRIMORIO_ARMAS || null; }
-  function getSpells()   { return global.LIVRO_ALMA_MAGIAS || null; }
-  function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
-  function getSpecies()  { return global.LIVRO_ALMA_ESPECIES || null; }
-  function getOrigins()  { return global.LIVRO_ALMA_ORIGENS || null; }
+  function getStore()       { return global.LIVRO_ALMA_STORE || null; }
+  function getArt()         { return global.LIVRO_ALMA_ART || null; }
+  function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
+  function getEmblemArt()   { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+  function getShell()       { return shellRef || global.LIVRO_ALMA_SHELL || null; }
+  function getSearch()      { return global.LIVRO_ALMA_SEARCH || null; }
+  function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getGloss()       { return global.LIVRO_ALMA_GLOSSARIO || null; }
+  function getPhb()         { return global.LIVRO_ALMA_PHB_REGRAS || null; }
+  function getCamp()        { return global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.LIVRO_ALMA_REGRAS_CAMPANHA || null; }
+  function getRegras()      { return global.GRIMORIO_REGRAS || null; }
+  function getMats()        { return global.GRIMORIO_MATERIAIS || null; }
+  function getArmas()       { return global.GRIMORIO_ARMAS || null; }
+  function getSpells()      { return global.LIVRO_ALMA_MAGIAS || null; }
+  function getFeats()       { return global.LIVRO_ALMA_TALENTOS || null; }
+  function getSpecies()     { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getOrigins()     { return global.LIVRO_ALMA_ORIGENS || null; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -102,6 +106,128 @@
   function toast(html, ms) {
     const sh = getShell();
     if (sh && typeof sh.toast === "function") sh.toast(html, ms);
+  }
+
+  function renderThumb(itemObj, opts) {
+    const art = getArt();
+    if (art && typeof art.renderThumbHtml === "function") {
+      return art.renderThumbHtml(itemObj, opts || { size: 40 });
+    }
+    return "";
+  }
+
+  function buildSpeciesPortraitDescriptor(sp, modes) {
+    const spIdNorm = norm((sp && sp.id) || (sp && sp.name) || "");
+    const spName = (sp && sp.name) || "Espécie";
+    const enName = (sp && sp.enName) || "";
+    const walk = (modes && modes.walk) || (sp && sp.speed) || 9;
+    const fly = (modes && modes.fly) || 0;
+    const swim = (modes && modes.swim) || 0;
+
+    let resolvedName = spName;
+    let resolvedType = (sp && sp.creatureType) || "Humanoide";
+
+    if (spIdNorm === "humano") {
+      resolvedName = "guerreiro aventureiro";
+    } else if (spIdNorm === "aasimar") {
+      resolvedName = "anjo deva";
+      resolvedType = "Celestial";
+    } else if (spIdNorm === "fada") {
+      resolvedName = "pixie sprite";
+      resolvedType = "Fada";
+    } else if (spIdNorm === "tortuga") {
+      resolvedName = "tartaruga";
+    } else if (spIdNorm === "laparlonj") {
+      resolvedName = "lebre coelho";
+    } else if (spIdNorm === "morfos") {
+      resolvedName = "lobisomem licantropo";
+    } else if (spIdNorm === "duplicantes") {
+      resolvedName = "doppelganger";
+      resolvedType = "Monstruosidade";
+    } else if (spIdNorm === "reptante") {
+      resolvedName = "homem-lagarto lizardfolk";
+    } else if (spIdNorm === "bugurso") {
+      resolvedName = "bugbear bugurso";
+    } else if (spIdNorm === "gnomo-das-profundezas") {
+      resolvedName = "svirfneblin gnomo";
+    } else if (spIdNorm === "elfo-marinho") {
+      resolvedName = "elfo marinho tritao";
+    } else if (spIdNorm === "shadar-kai") {
+      resolvedName = "shadar-kai elfo sombrio";
+    }
+
+    const speedParts = [`${walk} m`];
+    if (fly > 0) speedParts.push(`Voo ${fly} m`);
+    if (swim > 0) speedParts.push(`Natação ${swim} m`);
+
+    return {
+      id: `cdx_sp_${spIdNorm || "esp"}`,
+      name: resolvedName,
+      en: enName,
+      type: resolvedType,
+      size: (sp && sp.size) || "Médio",
+      cr: 2,
+      ac: 14,
+      speed: speedParts.join(", ")
+    };
+  }
+
+  function renderSpeciesPortrait(sp, modes, sizePx) {
+    const cApi = getCreatureArt();
+    if (!cApi || typeof cApi.renderThumbHtml !== "function" || !sp) return "";
+    return cApi.renderThumbHtml(buildSpeciesPortraitDescriptor(sp, modes), { size: sizePx || 48 });
+  }
+
+  function openSpeciesPortraitModal(sp) {
+    const sh = getShell();
+    const cApi = getCreatureArt();
+    const spApi = getSpecies();
+    if (!sh || !cApi || typeof cApi.renderToCanvas !== "function" || !sp) return;
+
+    const modes = spApi && typeof spApi.getMovementModes === "function"
+      ? spApi.getMovementModes(sp.id)
+      : { walk: sp.speed || 9, fly: 0, swim: 0, climb: 0 };
+    const desc = buildSpeciesPortraitDescriptor(sp, modes);
+
+    let archLbl = "";
+    if (typeof cApi.extractCreatureTraits === "function") {
+      const tr = cApi.extractCreatureTraits(desc);
+      if (tr) {
+        const map = cApi.ARCHETYPE_LABELS || {};
+        archLbl = (typeof cApi.getArchetypeLabel === "function" ? cApi.getArchetypeLabel(tr.archetype) : map[tr.archetype])
+          || String(tr.archetype || "").replace(/_/g, " ");
+      }
+    }
+
+    const body = sh.openDialog(`${sp.icon || "🧬"} ${sp.name}`, `
+      <div class="no-glossary" style="display:flex; flex-direction:column; align-items:center; gap:0.55rem; text-align:center; padding:0.25rem 0;">
+        <canvas id="cdx-sp-zoom-cv" width="256" height="256" style="width:220px; height:220px; border-radius:14px; box-shadow:0 8px 22px rgba(0,0,0,0.42); background:#18100c;"></canvas>
+        <div>
+          <h3 style="margin:0;">${esc(sp.name)}</h3>
+          <div class="muted-note" style="font-size:0.8rem;">
+            ${sp.enName ? `<em>${esc(sp.enName)}</em> • ` : ""}${esc(sp.creatureType || "Humanoide")} • ${esc(sp.source || "D&D 5.5e")}
+          </div>
+        </div>
+        ${archLbl ? `<span class="badge badge-ink">🎨 ${esc(archLbl)}</span>` : ""}
+        ${(sp.summary || sp.flavor) ? `<p style="font-size:0.81rem; margin:0; text-align:left;">${esc(sp.summary || sp.flavor)}</p>` : ""}
+      </div>
+    `, "modal-sm");
+    if (!body) return;
+    const cv = body.querySelector("#cdx-sp-zoom-cv");
+    if (cv) cApi.renderToCanvas(cv, desc);
+  }
+
+  function renderOriginEmblem(o, sizePx) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function" || !o) return "";
+    const toolTxt = (o.toolProfsChoice && o.toolProfsChoice.label) || o.tool || "";
+    return emb.renderThumbHtml({
+      id: `cdx_orig_${o.id || norm(o.name)}`,
+      name: o.name || "Origem",
+      kind: "guilda",
+      subtitle: `${(o.skills || []).join(" ")} ${toolTxt} ${o.originFeat || ""}`,
+      desc: o.flavor || ""
+    }, { frame: "guild_medallion", laurel: false, ribbon: false, size: sizePx || 44 });
   }
 
   function enhanceScope(el) {
@@ -175,8 +301,9 @@
   function getAllOriginsList() {
     const origApi = getOrigins();
     if (!origApi) return [];
-    if (typeof origApi.getAll === "function") return origApi.getAll();
     if (typeof origApi.getAllBackgrounds === "function") return origApi.getAllBackgrounds();
+    if (typeof origApi.getAll === "function") return origApi.getAll();
+    if (Array.isArray(origApi.BACKGROUNDS_55E)) return origApi.BACKGROUNDS_55E;
     if (Array.isArray(origApi.BACKGROUNDS)) return origApi.BACKGROUNDS;
     if (Array.isArray(origApi.LIST)) return origApi.LIST;
     return [];
@@ -441,11 +568,20 @@
                 <div><strong>[${esc(s.kind)}] ${esc(s.name)}</strong><div class="muted-note" style="font-size:0.74rem;">${esc(s.note)}</div></div>
                 <span class="badge badge-gold">${esc(s.costPo)} po</span>
               </div>`).join("")}
-            ${gear.map((g) => `
-              <div class="vault-item" style="margin-bottom:0.25rem;">
-                <div><strong>${esc(g.name)}</strong> <small class="muted-note">(${esc(g.weightKg)} kg)</small><div class="muted-note" style="font-size:0.74rem;">${esc(g.desc)}</div></div>
-                <span class="badge badge-ink">${esc(g.costPo)} po</span>
-              </div>`).join("")}
+            ${gear.map((g) => {
+              const gThumb = renderThumb({ name: g.name, category: "aventura", desc: g.desc || "" }, { size: 32 });
+              return `
+                <div class="vault-item" style="margin-bottom:0.25rem; gap:0.45rem;">
+                  <div style="display:flex; align-items:center; gap:0.4rem; min-width:0; flex:1;">
+                    ${gThumb ? `<div class="no-glossary" style="flex-shrink:0;">${gThumb}</div>` : ""}
+                    <div style="min-width:0; flex:1;">
+                      <strong>${esc(g.name)}</strong> <small class="muted-note">(${esc(g.weightKg)} kg)</small>
+                      <div class="muted-note" style="font-size:0.74rem;">${esc(g.desc)}</div>
+                    </div>
+                  </div>
+                  <span class="badge badge-ink">${esc(g.costPo)} po</span>
+                </div>`;
+            }).join("")}
           </div>
         </div>
       </div>`;
@@ -475,7 +611,7 @@
         </div>` : ""}
 
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar regras da campanha (Relíquias, Oficina, Ajudante, Entregador, Mercado, Títulos)..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar regras da campanha (Relíquias, Suplementos de Detonação, Armas de Fogo, Mercado, Títulos)..." value="${esc(ui.query)}">
       </div>
       <div style="display:flex; flex-direction:column; gap:0.6rem;">
         ${visible.length ? visible.map((ch) => {
@@ -525,6 +661,14 @@
       ? extra.getBrutalCritTable(ui.bcDamageType)
       : { id: "cortante", meta: { name: "Cortante", icon: "🗡️", group: "Físico" }, rows: [] };
 
+    const d100Val = ui.bcLookupD100 !== "" ? Math.max(1, Math.min(100, parseInt(ui.bcLookupD100, 10) || 0)) : 0;
+    const hitRow = d100Val > 0
+      ? (activeTable.rows || []).find((row) => d100Val >= row.min && d100Val <= row.max) || null
+      : null;
+    const hitCondObj = hitRow && hitRow.condition
+      ? (extra.HUMANOID_CONDITIONS || []).find((c) => norm(c.id) === norm(hitRow.condition) || norm(c.name) === norm(hitRow.condition)) || null
+      : null;
+
     const optHum = isRuleOn("optCondicoesHumanoides");
     const optCrit = isRuleOn("optCriticosBrutais");
     const optRasp = isRuleOn("optAtaqueRaspao");
@@ -546,18 +690,21 @@
         </div>
       </div>
 
-      <!-- ROLADOR INTERATIVO DAS 13 TABELAS d100 DE CRÍTICOS BRUTAIS -->
+      <!-- CONSULTA PRESENCIAL DAS 13 TABELAS d100 DE CRÍTICOS BRUTAIS -->
       <div class="parchment-box" style="border-color:var(--wax); margin-bottom:0.75rem;">
         <div class="box-header no-glossary" style="margin-bottom:0.4rem;">
           <div>
-            <h3>💥 Rolador das ${dmgTypes.length || 13} Tabelas de Críticos Brutais (1d100)</h3>
-            <p class="muted-note" style="font-size:0.77rem;">Em um 20 natural, escolha 1 Efeito Neutro ou role 1d100 na tabela do tipo de dano causado (gravado na Central de Rolagens 5.5e).</p>
+            <h3>💥 Consulta das ${dmgTypes.length || 13} Tabelas de Críticos Brutais (d100 físico)</h3>
+            <p class="muted-note" style="font-size:0.77rem;">Em um 20 natural, escolha 1 Efeito Neutro ou role 1d100 fisicamente na mesa e informe o valor abaixo para localizar o efeito.</p>
           </div>
           <div class="inline-controls wrap">
             <select id="cdx-bc-type" name="codexBrutalCritType" aria-label="Escolher tipo de dano">
               ${dmgTypes.map((t) => `<option value="${esc(t.id)}" ${t.id === activeTable.id ? "selected" : ""}>${t.icon} ${esc(t.name)} (${esc(t.group)})</option>`).join("")}
             </select>
-            <button type="button" id="btn-cdx-roll-bc" class="btn btn-wax btn-sm">🎲 Rolar 1d100</button>
+            <label for="cdx-bc-d100-inp" class="inline-field" style="font-size:0.78rem;">🎲 d100:
+              <input type="number" id="cdx-bc-d100-inp" name="codexBrutalCritD100" min="1" max="100" value="${esc(ui.bcLookupD100)}" placeholder="1–100" style="width:74px; text-align:center;">
+            </label>
+            ${ui.bcLookupD100 !== "" ? `<button type="button" id="btn-cdx-clear-bc" class="btn btn-ink btn-sm" title="Limpar número">✕</button>` : ""}
           </div>
         </div>
 
@@ -568,22 +715,19 @@
             </button>`).join("")}
         </div>
 
-        ${ui.bcLastResult && ui.bcLastResult.damageTypeId === activeTable.id ? `
+        ${hitRow ? `
           <div class="feature-card" style="border-left-color:var(--wax); background:rgba(143,29,36,0.1); margin-bottom:0.55rem;">
             <div class="box-header" style="margin-bottom:0.15rem;">
-              <strong>${ui.bcLastResult.damageTypeIcon} ${esc(ui.bcLastResult.title)}</strong>
-              <span class="badge badge-gold">d100 = ${ui.bcLastResult.roll} (${esc(ui.bcLastResult.range)})</span>
+              <strong>${(activeTable.meta && activeTable.meta.icon) || "💥"} ${esc(hitRow.title)}</strong>
+              <span class="badge badge-gold">d100 = ${d100Val} (${String(hitRow.min).padStart(2, "0")}–${String(hitRow.max).padStart(2, "0")})</span>
             </div>
-            <p style="font-size:0.84rem; margin:0;">${esc(ui.bcLastResult.effect)}</p>
-            ${ui.bcLastResult.conditionObj ? `<div class="muted-note" style="font-size:0.76rem; margin-top:0.2rem;">Condição associada: <strong>${ui.bcLastResult.conditionObj.icon} ${esc(ui.bcLastResult.conditionObj.name)}</strong></div>` : ""}
+            <p style="font-size:0.84rem; margin:0;">${esc(hitRow.effect)}</p>
+            ${hitCondObj ? `<div class="muted-note" style="font-size:0.76rem; margin-top:0.2rem;">Condição associada: <strong>${hitCondObj.icon} ${esc(hitCondObj.name)}</strong> — ${esc(hitCondObj.summary || "")}</div>` : ""}
           </div>` : ""}
 
         <div style="display:flex; flex-direction:column; gap:0.28rem;">
-          ${activeTable.rows.map((row) => {
-            const isHit = ui.bcLastResult &&
-              ui.bcLastResult.damageTypeId === activeTable.id &&
-              ui.bcLastResult.roll >= row.min &&
-              ui.bcLastResult.roll <= row.max;
+          ${(activeTable.rows || []).map((row) => {
+            const isHit = d100Val > 0 && d100Val >= row.min && d100Val <= row.max;
             const rangeTxt = `${String(row.min).padStart(2, "0")}–${String(row.max).padStart(2, "0")}`;
             return `
               <div class="vault-item" style="margin:0; align-items:flex-start; ${isHit ? "border-color:var(--wax); background:rgba(184,138,53,0.18);" : ""}">
@@ -657,9 +801,8 @@
       </div>`;
   }
 
-  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     4. SUB-RENDERIZADORES — PARTE B (MATERIAIS, EQUIPAMENTOS & ACERVO PROGRESSIVO)
+     4. SUB-RENDERIZADORES — PARTE B (MATERIAIS, EQUIPAMENTOS & ACERVO HiDPI)
      -------------------------------------------------------------------------- */
   function renderMateriaisHtml(prof) {
     const matApi = getMats();
@@ -684,6 +827,7 @@
       emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum material visível encontrado para estes filtros.</div>`,
       renderItemHtml: (m) => {
         const effTxt = (m.effects || []).map((ef) => `${ef.scope}: ${ef.text}`).join("\n");
+        const thumb = renderThumb({ name: m.name, subType: "raw_material", materialId: m.id, desc: m.shortDesc || m.description || "" }, { size: 40 });
         const bmBtn = makeBookmarkBtnHtml({
           id: `mat_${m.id || norm(m.name)}`,
           tab: "materiais",
@@ -695,19 +839,24 @@
         });
         return `
           <article class="feature-card" style="border-left-color:${(m.palette && m.palette.base) || "var(--gold)"};">
-            <div class="spell-card-head">
-              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(m.name)}</strong></div>
-              <span class="tier-ribbon tier-${esc(m.tier)}">T${esc(m.tier)} ${fmtMod(m.bonus)}</span>
-            </div>
-            <div class="tag-list">
-              <span class="tag-chip">${esc(m.family)}</span>
-              <span class="tag-chip">Dureza: ${esc(m.hardness)}</span>
-              <span class="tag-chip">${esc(m.costMult)}× PDE</span>
-              ${m.isLiving ? `<span class="badge badge-emerald">Vivo</span>` : ""}
-            </div>
-            <p style="font-size:0.79rem;">${esc(m.description || m.shortDesc)}</p>
-            <div style="font-size:0.76rem; margin-top:0.2rem;">
-              ${(m.effects || []).map((ef) => `<div><strong>${esc(ef.scope)}:</strong> ${esc(ef.text)}</div>`).join("")}
+            <div style="display:flex; gap:0.5rem; align-items:flex-start;">
+              ${thumb}
+              <div style="flex:1; min-width:0;">
+                <div class="spell-card-head">
+                  <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(m.name)}</strong></div>
+                  <span class="tier-ribbon tier-${esc(m.tier)}">T${esc(m.tier)} ${fmtMod(m.bonus)}</span>
+                </div>
+                <div class="tag-list">
+                  <span class="tag-chip">${esc(m.family)}</span>
+                  <span class="tag-chip">Dureza: ${esc(m.hardness)}</span>
+                  <span class="tag-chip">${esc(m.costMult)}× PDE</span>
+                  ${m.isLiving ? `<span class="badge badge-emerald">Vivo</span>` : ""}
+                </div>
+                <p style="font-size:0.79rem;">${esc(m.description || m.shortDesc)}</p>
+                <div style="font-size:0.76rem; margin-top:0.2rem;">
+                  ${(m.effects || []).map((ef) => `<div><strong>${esc(ef.scope)}:</strong> ${esc(ef.text)}</div>`).join("")}
+                </div>
+              </div>
             </div>
           </article>`;
       }
@@ -757,6 +906,7 @@
       emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum equipamento encontrado para estes filtros.</div>`,
       renderItemHtml: (w) => {
         const price = w.costPo != null ? w.costPo : (w.pricePo || 0);
+        const thumb = renderThumb(w, { def: w, size: 42 });
         const bmBtn = makeBookmarkBtnHtml({
           id: `eq_${w.id || norm(w.name)}`,
           tab: "equipamentos",
@@ -776,26 +926,31 @@
         });
         return `
           <article class="feature-card" style="border-left-color:var(--wax);">
-            <div class="spell-card-head">
-              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(w.name)}</strong></div>
-              <span class="badge badge-gold">${price} po</span>
+            <div style="display:flex; gap:0.5rem; align-items:flex-start;">
+              ${thumb}
+              <div style="flex:1; min-width:0;">
+                <div class="spell-card-head">
+                  <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(w.name)}</strong></div>
+                  <span class="badge badge-gold">${price} po</span>
+                </div>
+                <div class="tag-list">
+                  <span class="tag-chip">${esc(w.group || "Equip.")}</span>
+                  ${w.damageDie ? `<span class="badge badge-wax">${esc(w.damageDie)} ${esc(w.damageType || "")}</span>` : ""}
+                  ${w.baseAC ? `<span class="badge badge-steel">CA ${esc(w.baseAC)}</span>` : ""}
+                  ${w.acBonus ? `<span class="badge badge-steel">+${esc(w.acBonus)} CA</span>` : ""}
+                  <span class="tag-chip">⚖️ ${esc(w.weightKg || 1)} kg</span>
+                </div>
+                ${w.baseMastery ? `<div class="muted-note" style="font-size:0.76rem;"><strong>Maestria:</strong> ${esc(w.baseMastery)}</div>` : ""}
+                ${(w.properties && w.properties.length) ? `<div class="muted-note" style="font-size:0.75rem;">Propriedades: ${esc(w.properties.join(", "))}</div>` : ""}
+              </div>
             </div>
-            <div class="tag-list">
-              <span class="tag-chip">${esc(w.group || "Equip.")}</span>
-              ${w.damageDie ? `<span class="badge badge-wax">${esc(w.damageDie)} ${esc(w.damageType || "")}</span>` : ""}
-              ${w.baseAC ? `<span class="badge badge-steel">CA ${esc(w.baseAC)}</span>` : ""}
-              ${w.acBonus ? `<span class="badge badge-steel">+${esc(w.acBonus)} CA</span>` : ""}
-              <span class="tag-chip">⚖️ ${esc(w.weightKg || 1)} kg</span>
-            </div>
-            ${w.baseMastery ? `<div class="muted-note" style="font-size:0.76rem;"><strong>Maestria:</strong> ${esc(w.baseMastery)}</div>` : ""}
-            ${(w.properties && w.properties.length) ? `<div class="muted-note" style="font-size:0.75rem;">Propriedades: ${esc(w.properties.join(", "))}</div>` : ""}
           </article>`;
       }
     });
 
     return `
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar armas, armaduras, escudos e focos..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar armas, armas de fogo, armaduras, escudos e focos..." value="${esc(ui.query)}">
         <select id="cdx-eq-grp" name="codexEquipGroup" aria-label="Filtrar grupo de equipamento">
           <option value="all">Todos Grupos (${all.length})</option>
           ${groups.map((g) => `<option value="${esc(g)}" ${ui.equipGroup === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
@@ -954,8 +1109,10 @@
           const dv = spApi && typeof spApi.getEffectiveDarkvision === "function"
             ? spApi.getEffectiveDarkvision(sp.id)
             : (Number(sp.darkvision) || 0);
+          const spPortrait = renderSpeciesPortrait(sp, modes, 48);
+          const spKey = sp.id || norm(sp.name);
           const bmBtn = makeBookmarkBtnHtml({
-            id: `sp_race_${sp.id || norm(sp.name)}`,
+            id: `sp_race_${spKey}`,
             tab: "consultas",
             badge: sp.creatureType || "Espécie",
             icon: sp.icon || "🧬",
@@ -965,35 +1122,43 @@
           });
           return `
             <article class="feature-card" style="border-left-color:var(--emerald);">
-              <div class="spell-card-head">
-                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(sp.icon || "🧬")} ${esc(sp.name)}</strong></div>
-                <span class="badge badge-emerald">${esc(sp.creatureType || "Humanoide")}</span>
+              <div style="display:flex; gap:0.55rem; align-items:flex-start;">
+                ${spPortrait ? `
+                  <button type="button" class="no-glossary" data-cdx-sp-zoom="${esc(spKey)}" title="Ampliar retrato HiDPI 256×256 de ${esc(sp.name)}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
+                    ${spPortrait}
+                  </button>` : ""}
+                <div style="flex:1; min-width:0;">
+                  <div class="spell-card-head">
+                    <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(sp.icon || "🧬")} ${esc(sp.name)}</strong></div>
+                    <span class="badge badge-emerald">${esc(sp.creatureType || "Humanoide")}</span>
+                  </div>
+                  <div class="tag-list" style="margin-bottom:0.25rem;">
+                    <span class="tag-chip">${esc((sp.sizeOptions || [sp.size || "Médio"]).join(" / "))}</span>
+                    <span class="tag-chip">🧭 ${esc(modes.walk)} m</span>
+                    ${modes.fly > 0 ? `<span class="badge badge-arcane">🦅 Voo ${esc(modes.fly)} m</span>` : ""}
+                    ${modes.swim > 0 ? `<span class="badge badge-steel">🌊 Natação ${esc(modes.swim)} m</span>` : ""}
+                    ${modes.climb > 0 ? `<span class="badge badge-ink">🧗 Escalada ${esc(modes.climb)} m</span>` : ""}
+                    ${dv > 0 ? `<span class="tag-chip">👁️ ${dv} m</span>` : ""}
+                    ${(sp.resistances && sp.resistances.length) ? `<span class="badge badge-gold">Resist.: ${esc(sp.resistances.join(", "))}</span>` : ""}
+                  </div>
+                  <p style="font-size:0.79rem; margin:0 0 0.25rem;">${esc(sp.summary || sp.flavor || "")}</p>
+                  ${(sp.traits && sp.traits.length) ? `
+                    <div style="font-size:0.75rem; margin-top:0.2rem;">
+                      <strong>Traços:</strong> ${esc(sp.traits.map((t) => t.name).join(" • "))}
+                    </div>` : ""}
+                  ${(sp.subraces && sp.subraces.length) ? `
+                    <div class="muted-note" style="font-size:0.74rem; margin-top:0.15rem;">
+                      <strong>${esc(sp.subraceLabel || "Linhagens")}:</strong> ${esc(sp.subraces.map((s) => s.name).join(" • "))}
+                    </div>` : ""}
+                </div>
               </div>
-              <div class="tag-list" style="margin-bottom:0.25rem;">
-                <span class="tag-chip">${esc((sp.sizeOptions || [sp.size || "Médio"]).join(" / "))}</span>
-                <span class="tag-chip">🧭 ${esc(modes.walk)} m</span>
-                ${modes.fly > 0 ? `<span class="badge badge-arcane">🦅 Voo ${esc(modes.fly)} m</span>` : ""}
-                ${modes.swim > 0 ? `<span class="badge badge-steel">🌊 Natação ${esc(modes.swim)} m</span>` : ""}
-                ${modes.climb > 0 ? `<span class="badge badge-ink">🧗 Escalada ${esc(modes.climb)} m</span>` : ""}
-                ${dv > 0 ? `<span class="tag-chip">👁️ ${dv} m</span>` : ""}
-                ${(sp.resistances && sp.resistances.length) ? `<span class="badge badge-gold">Resist.: ${esc(sp.resistances.join(", "))}</span>` : ""}
-              </div>
-              <p style="font-size:0.79rem; margin:0 0 0.25rem;">${esc(sp.summary || sp.flavor || "")}</p>
-              ${(sp.traits && sp.traits.length) ? `
-                <div style="font-size:0.75rem; margin-top:0.2rem;">
-                  <strong>Traços:</strong> ${esc(sp.traits.map((t) => t.name).join(" • "))}
-                </div>` : ""}
-              ${(sp.subraces && sp.subraces.length) ? `
-                <div class="muted-note" style="font-size:0.74rem; margin-top:0.15rem;">
-                  <strong>${esc(sp.subraceLabel || "Linhagens")}:</strong> ${esc(sp.subraces.map((s) => s.name).join(" • "))}
-                </div>` : ""}
             </article>`;
         }
       });
     } else {
       const filtered = allOrigins.filter((o) => {
         if (!q) return true;
-        return norm(`${o.name} ${o.enName || ""} ${o.source || ""} ${o.flavor || ""} ${o.originFeat || ""} ${(o.skills || []).join(" ")}`).includes(q);
+        return norm(`${o.name} ${o.enName || ""} ${o.source || ""} ${o.flavor || ""} ${o.originFeat || ""} ${o.tool || ""} ${(o.skills || []).join(" ")}`).includes(q);
       });
       countLabel = `${filtered.length} origem(ns)`;
 
@@ -1003,6 +1168,7 @@
         batchSize: CODEX_BATCH_SIZE,
         emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhuma origem encontrada.</div>`,
         renderItemHtml: (o) => {
+          const origEmblem = renderOriginEmblem(o, 44);
           const bmBtn = makeBookmarkBtnHtml({
             id: `orig_${o.id || norm(o.name)}`,
             tab: "consultas",
@@ -1014,18 +1180,23 @@
           });
           return `
             <article class="feature-card" style="border-left-color:var(--steel);">
-              <div class="spell-card-head">
-                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(o.icon || "📜")} ${esc(o.name)}</strong></div>
-                <span class="badge badge-ink">${esc(o.source || "PHB 2024")}</span>
+              <div style="display:flex; gap:0.5rem; align-items:flex-start;">
+                ${origEmblem ? `<div class="no-glossary" style="flex-shrink:0;">${origEmblem}</div>` : ""}
+                <div style="flex:1; min-width:0;">
+                  <div class="spell-card-head">
+                    <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(o.icon || "📜")} ${esc(o.name)}</strong></div>
+                    <span class="badge badge-ink">${esc(o.source || "PHB 2024")}</span>
+                  </div>
+                  <div class="tag-list" style="margin-bottom:0.25rem;">
+                    ${(o.attrs && o.attrs.length) ? `<span class="tag-chip">${esc(o.attrs.join(" / "))}</span>` : ""}
+                    ${o.originFeat ? `<span class="badge badge-gold">🌱 ${esc(o.originFeat)}</span>` : ""}
+                    ${o.gold ? `<span class="tag-chip">💰 ${esc(o.gold)} po</span>` : ""}
+                  </div>
+                  <p style="font-size:0.79rem; margin:0 0 0.2rem;">${esc(o.flavor || "")}</p>
+                  ${(o.skills && o.skills.length) ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Perícias:</strong> ${esc(o.skills.join(", "))}</div>` : ""}
+                  ${(o.tool || (o.toolProfsChoice && o.toolProfsChoice.label)) ? `<div class="muted-note" style="font-size:0.74rem;"><strong>Ferramenta:</strong> ${esc((o.toolProfsChoice && o.toolProfsChoice.label) || o.tool)}</div>` : ""}
+                </div>
               </div>
-              <div class="tag-list" style="margin-bottom:0.25rem;">
-                ${(o.attrs && o.attrs.length) ? `<span class="tag-chip">${esc(o.attrs.join(" / "))}</span>` : ""}
-                ${o.originFeat ? `<span class="badge badge-gold">🌱 ${esc(o.originFeat)}</span>` : ""}
-                ${o.gold ? `<span class="tag-chip">💰 ${esc(o.gold)} po</span>` : ""}
-              </div>
-              <p style="font-size:0.79rem; margin:0 0 0.2rem;">${esc(o.flavor || "")}</p>
-              ${(o.skills && o.skills.length) ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Perícias:</strong> ${esc(o.skills.join(", "))}</div>` : ""}
-              ${(o.tool || (o.toolProfsChoice && o.toolProfsChoice.label)) ? `<div class="muted-note" style="font-size:0.74rem;"><strong>Ferramenta:</strong> ${esc((o.toolProfsChoice && o.toolProfsChoice.label) || o.tool)}</div>` : ""}
             </article>`;
         }
       });
@@ -1063,7 +1234,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. RENDER PRINCIPAL DO CÓDEX VIVO (v6.0)
+     5. RENDER PRINCIPAL DO CÓDEX VIVO (v7.4.0)
      -------------------------------------------------------------------------- */
   function syncBookmarksTabBadge(root) {
     const btn = root && root.querySelector('[data-cdx-tab="marcadores"]');
@@ -1083,7 +1254,7 @@
     pendingProgressiveMounts = [];
     currentRenderBmMap = {};
 
-    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v6.0";
+    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v7.4";
     const glossCount = (gl && Array.isArray(gl.LIST)) ? gl.LIST.length : 0;
     const matCount = (mats && Array.isArray(mats.LIST)) ? mats.LIST.length : 0;
     const bmCount = loadBookmarks().length;
@@ -1113,7 +1284,7 @@
       <div class="box-header no-glossary" style="margin-bottom:0.55rem;">
         <div>
           <h2>📚 Grande Códex Vivo (D&amp;D 5.5e + Guia da Campanha ${esc(verShort)})</h2>
-          <p class="muted-note">Consulta rápida de regras, 11 condições, 13 tabelas de críticos brutais, espécies, origens, materiais e seus marcadores pessoais.</p>
+          <p class="muted-note">Consulta rápida de regras, 11 condições, 13 tabelas de críticos brutais, 40 espécies ilustradas, 50 origens com medalhões, materiais, equipamentos HiDPI e seus marcadores pessoais.</p>
         </div>
         <div class="inline-controls wrap">
           <button type="button" id="btn-cdx-open-omni" class="btn btn-gold btn-sm" title="Busca Global em todo o aplicativo (Ctrl+K)">🔍 Omnibox</button>
@@ -1133,7 +1304,6 @@
     mountPendingProgressiveLists(root);
     if (!hasProgressive && codexBody) enhanceScope(codexBody);
 
-    // Atalhos rápidos v6.0
     const bOmni = root.querySelector("#btn-cdx-open-omni");
     if (bOmni) {
       bOmni.onclick = () => {
@@ -1150,7 +1320,6 @@
       };
     }
 
-    // Troca de abas
     root.querySelectorAll("[data-cdx-tab]").forEach((btn) => {
       btn.onclick = () => {
         ui.activeTab = btn.dataset.cdxTab;
@@ -1160,7 +1329,6 @@
       };
     });
 
-    // Busca instantânea com preservação de foco/cursor
     const inp = root.querySelector("#cdx-search");
     if (inp) {
       inp.oninput = (e) => {
@@ -1195,9 +1363,19 @@
       };
     });
 
-    // Delegação única para ⭐ Marcadores (preserva rolagem nos lotes progressivos!)
     if (codexBody) {
       codexBody.onclick = (ev) => {
+        const spZoom = ev.target && ev.target.closest ? ev.target.closest("[data-cdx-sp-zoom]") : null;
+        if (spZoom) {
+          const key = spZoom.dataset.cdxSpZoom;
+          const spObj = getAllSpeciesList().find((s) => s && (s.id === key || norm(s.name) === key));
+          if (spObj) {
+            playSfx("page");
+            openSpeciesPortraitModal(spObj);
+          }
+          return;
+        }
+
         const bmBtn = ev.target && ev.target.closest ? ev.target.closest("[data-cdx-bm-id]") : null;
         if (bmBtn) {
           const bmId = bmBtn.dataset.cdxBmId;
@@ -1232,7 +1410,7 @@
       };
     }
 
-    // Eventos do Rolador das 13 Tabelas de Críticos Brutais (integrado à Central 5.5e)
+    // Eventos da Consulta Presencial das 13 Tabelas de Críticos Brutais (d100 físico)
     const bcSel = root.querySelector("#cdx-bc-type");
     if (bcSel) {
       bcSel.onchange = (e) => {
@@ -1250,28 +1428,25 @@
       };
     });
 
-    const btnRollBc = root.querySelector("#btn-cdx-roll-bc");
-    if (btnRollBc) {
-      btnRollBc.onclick = () => {
-        const extra = getCamp();
-        if (!extra || typeof extra.rollBrutalCrit !== "function") return;
-        ui.bcLastResult = extra.rollBrutalCrit(ui.bcDamageType);
-
-        const dice = getDice();
-        if (dice && typeof dice.recordExternalRoll === "function" && ui.bcLastResult) {
-          dice.recordExternalRoll({
-            label: `Crítico Brutal (${ui.bcLastResult.damageTypeName})`,
-            source: "Códex Vivo",
-            expression: "1d100",
-            total: ui.bcLastResult.roll,
-            breakdown: `${ui.bcLastResult.title} (${ui.bcLastResult.range}) — ${ui.bcLastResult.effect}`,
-            isCrit: true,
-            damageType: ui.bcLastResult.damageTypeId
-          });
+    const bcD100Inp = root.querySelector("#cdx-bc-d100-inp");
+    if (bcD100Inp) {
+      bcD100Inp.oninput = (e) => {
+        const pos = e.target.selectionStart;
+        ui.bcLookupD100 = e.target.value;
+        render(prof);
+        const re = root.querySelector("#cdx-bc-d100-inp");
+        if (re) {
+          re.focus();
+          try { re.setSelectionRange(pos, pos); } catch (_) {}
         }
+      };
+    }
 
-        playSfx("crit");
-        toast(`💥 ${esc(ui.bcLastResult.damageTypeName)} — d100 = <strong>${ui.bcLastResult.roll}</strong>: <strong>${esc(ui.bcLastResult.title)}</strong>`);
+    const bcClr = root.querySelector("#btn-cdx-clear-bc");
+    if (bcClr) {
+      bcClr.onclick = () => {
+        ui.bcLookupD100 = "";
+        playSfx("click");
         render(prof);
       };
     }
@@ -1292,9 +1467,11 @@
   }
 
   global.LIVRO_ALMA_CODEX_UI = {
+    VERSION: "7.4.0",
     init,
     render,
     openTab,
+    openSpeciesPortraitModal,
     getBookmarks: loadBookmarks
   };
 })(window);

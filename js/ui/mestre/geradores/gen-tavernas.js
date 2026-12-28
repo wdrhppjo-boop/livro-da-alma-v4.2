@@ -1,24 +1,27 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.0 — LOTE 5, ENTREGA 5.1A (REVISÃO): GERADOR DE TAVERNAS,
-   CARDÁPIOS & HOSPEDAGEM (INTEGRADO ÀS 50 BEBIDAS DE CERVEJEIRO)
+   LIVRO DA ALMA v7.4.0 — LOTE 4: GERADOR DE TAVERNAS, CARDÁPIOS & HOSPEDAGEM
+   (50 BEBIDAS, PLACA PENDURADA, RETRATO DO TAVERNEIRO & ARTE PROCEDURAL HiDPI)
    Arquivo: js/ui/mestre/geradores/gen-tavernas.js
    Exportação Global: window.LIVRO_ALMA_GEN_TAVERNAS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
      - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
      - js/core/store.js (LIVRO_ALMA_STORE — campaign.savedTaverns)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — Miniaturas HiDPI de Bebidas & Pratos)
+     - js/core/creature-art-engine.js (LIVRO_ALMA_CREATURE_ART — Retrato do Taverneiro)
+     - js/core/emblem-art-engine.js (LIVRO_ALMA_EMBLEM_ART — Placa de Madeira & Selo)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY)
      - js/core/time-engine.js (LIVRO_ALMA_TIME)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Exclusivo do Mestre)
      - js/core/qr-engine.js (LIVRO_ALMA_QR — LA4:TAVN & LA4:NOTE)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - data/bancadas/cervejeiro.js (LIVRO_ALMA_CERVEJEIRO — 50 Bebidas)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
-   Recursos:
-     - Formatação imersiva em PO / PP / PC (ex.: 5 pp e 5 pc em vez de 0,55 po)
-     - 24 Climas/Atmosferas, 24 Traços de Taverneiro e 16 Entretenimentos
-     - 8 Pratos do Dia por taverna (60 pratos únicos em 5 padrões)
-     - 5 Ganchos de Aventura / Rumores por taverna (55 rumores no banco)
+   Novidades v7.4.0:
+     - Placa de madeira pendurada em correntes (`tavern_sign`) no cabeçalho,
+       integrada aos 180 arquétipos de criaturas e atualizada ao vivo ao editar
+     - Retrato procedural HiDPI do taverneiro + miniaturas HiDPI nos 8 pratos
+     - Selo de cera decorativo (`wax_seal`) no painel de rumores e ganchos
    ============================================================================ */
 
 (function (global) {
@@ -78,11 +81,11 @@
   };
 
   const LOCATIONS = {
-    estrada:   { id: "estrada",   icon: "🛤️", label: "Beira de Estrada / Encruzilhada" },
-    porto:     { id: "porto",     icon: "⚓", label: "Porto / Distrito das Docas" },
-    urbana:    { id: "urbana",    icon: "🏰", label: "Centro Urbano / Praça Comercial" },
-    fronteira: { id: "fronteira", icon: "🏔️", label: "Fronteira / Mina / Ermos" },
-    arcana:    { id: "arcana",    icon: "🔮", label: "Bairro Arcano / Cidade Alta" }
+    estrada:   { id: "estrada",   icon: "🛤️", label: "Beira de Estrada / Encruzilhada", terrainId: "planicie" },
+    porto:     { id: "porto",     icon: "⚓", label: "Porto / Distrito das Docas",      terrainId: "costa" },
+    urbana:    { id: "urbana",    icon: "🏰", label: "Centro Urbano / Praça Comercial", terrainId: "urbano" },
+    fronteira: { id: "fronteira", icon: "🏔️", label: "Fronteira / Mina / Ermos",        terrainId: "montanha" },
+    arcana:    { id: "arcana",    icon: "🔮", label: "Bairro Arcano / Cidade Alta",     terrainId: "planos" }
   };
 
   const NAME_A = [
@@ -341,19 +344,26 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, FORMATAÇÃO EM PO/PP/PC & PERSISTÊNCIA
+     1. ACESSORES, SUÍTE DE ARTE PROCEDURAL v7.4.0, PO/PP/PC & PERSISTÊNCIA
      -------------------------------------------------------------------------- */
-  function getStore()    { return global.LIVRO_ALMA_STORE || null; }
-  function getCervApi()  { return global.LIVRO_ALMA_CERVEJEIRO || null; }
-  function getEcon()     { return global.LIVRO_ALMA_ECONOMY || null; }
-  function getTime()     { return global.LIVRO_ALMA_TIME || null; }
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getQr()       { return global.LIVRO_ALMA_QR || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getStore()       { return global.LIVRO_ALMA_STORE || null; }
+  function getArt()         { return global.LIVRO_ALMA_ART || null; }
+  function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
+  function getEmblemArt()   { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+  function getCervApi()     { return global.LIVRO_ALMA_CERVEJEIRO || null; }
+  function getEcon()        { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getTime()        { return global.LIVRO_ALMA_TIME || null; }
+  function getDice()        { return global.LIVRO_ALMA_DICE || null; }
+  function getQr()          { return global.LIVRO_ALMA_QR || null; }
+  function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getGeradores()   { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+
+  function norm(str) {
+    return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  }
 
   /**
    * Converte valores em PO para exibição imersiva em moedas reais (po, pp, pc).
-   * Exemplos: 0.55 -> "5 pp e 5 pc" | 0.06 -> "6 pc" | 1.5 -> "1 po e 5 pp" | 1.25 -> "1 po, 2 pp e 5 pc"
    */
   function fmtCoins(valPo) {
     const totalPc = Math.max(0, Math.round((Number(valPo) || 0) * 100));
@@ -372,6 +382,66 @@
     if (parts.length === 1) return parts[0];
     if (parts.length === 2) return `${parts[0]} e ${parts[1]}`;
     return `${parts[0]}, ${parts[1]} e ${parts[2]}`;
+  }
+
+  function renderTavernSign(tav, size) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function" || !tav) return "";
+    return emb.renderThumbHtml({
+      id: tav.id,
+      name: tav.name || "Taverna",
+      kind: "taverna",
+      desc: tav.atmosphere || ""
+    }, { frame: "tavern_sign", size: size || 72 });
+  }
+
+  function renderRumorWaxSeal(tav) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function" || !tav) return "";
+    return emb.renderThumbHtml({
+      id: `${tav.id || "tavn"}_rumors`,
+      name: `Selo de ${tav.name || "Taverna"}`,
+      kind: "selo"
+    }, { frame: "wax_seal", size: 28 });
+  }
+
+  function renderKeeperPortrait(tav) {
+    const cArt = getCreatureArt();
+    if (!cArt || typeof cArt.renderThumbHtml !== "function" || !tav || !tav.keeper) return "";
+    const sp = String(tav.keeper.species || "Humano").trim();
+    const spNorm = norm(sp);
+    const isHuman = !spNorm || spNorm === "humano" || spNorm === "humana";
+    return cArt.renderThumbHtml({
+      id: `tv_keeper_${tav.keeper.name || "anon"}_${spNorm}`,
+      name: isHuman ? "taverneiro mercador" : sp,
+      type: "humanoide",
+      cr: 1
+    }, { size: 50, round: true });
+  }
+
+  function renderDrinkThumb(dr) {
+    const art = getArt();
+    if (!art || typeof art.renderThumbHtml !== "function" || !dr) return "";
+    const rarity = dr.grade >= 5 ? "Raro" : (dr.grade >= 3 ? "Incomum" : "Comum");
+    return art.renderThumbHtml({
+      name: dr.name || "Bebida",
+      category: "consumable",
+      subType: "alcoholic_drink",
+      rarity,
+      drinkId: dr.drinkId || null
+    }, { size: 38 });
+  }
+
+  function renderDishThumb(dish, tierId) {
+    const art = getArt();
+    if (!art || typeof art.renderThumbHtml !== "function" || !dish) return "";
+    const rarity = tierId === "aristocratica" ? "Raro" : (tierId === "abastada" ? "Incomum" : "Comum");
+    return art.renderThumbHtml({
+      name: dish.name || "Refeição",
+      category: "consumable",
+      subType: "food",
+      rarity
+    }, { size: 34 });
   }
 
   function enhanceScope(el, hub) {
@@ -414,6 +484,12 @@
       if (sp && sp.name) return sp.name;
     }
     return pick(["Humano", "Anão", "Halfling", "Elfo", "Gnomo", "Tiefling", "Orc", "Draconato", "Tabaxi"], hub);
+  }
+
+  function preparePreset(opts) {
+    const o = opts || {};
+    if (o.tierId && TIERS[o.tierId]) ui.tierId = o.tierId;
+    if (o.locId && LOCATIONS[o.locId]) ui.locId = o.locId;
   }
 
   function getSavedTaverns() {
@@ -536,7 +612,6 @@
     const rumors = [];
     const want = Math.max(1, count || 5);
 
-    // Garante pelo menos 3 rumores específicos da localização + 2 genéricos (total 5)
     while (rumors.length < Math.min(3, want) && locPool.length) {
       const idx = d(locPool.length, hub) - 1;
       rumors.push(locPool.splice(idx, 1)[0]);
@@ -576,8 +651,81 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. AÇÕES DE MESA (SERVIR/BEBER, HOSPEDAR, PRATOS, APOSTAS & QR TAVN)
+     3. AÇÕES DE MESA & PONTES CRUZADAS (BEBIDAS -> LOOT/LOJA, RUMOR -> ENCONTRO)
      -------------------------------------------------------------------------- */
+  function buildDrinkInventoryPayload(drinkEntry) {
+    return {
+      name: drinkEntry.name,
+      category: "consumable",
+      subType: "alcoholic_drink",
+      drinkId: drinkEntry.drinkId || null,
+      alcoholGrade: drinkEntry.grade,
+      saveDC: drinkEntry.saveDC,
+      maturation: drinkEntry.maturation || "jovem",
+      qty: 1,
+      weightKg: drinkEntry.weightKg || 0.4,
+      valuePo: drinkEntry.pricePo,
+      containerId: "cont_cinto",
+      desc: `[Grau ${drinkEntry.gradeRoman} • CD Embriaguez ${drinkEntry.saveDC}] EFEITO (${drinkEntry.duration}): ${drinkEntry.effect} | CONSEQUÊNCIA: ${drinkEntry.consequence}`
+    };
+  }
+
+  function sendDrinkToLoot(tav, dr, hub) {
+    const ger = getGeradores();
+    if (!ger || typeof ger.sendToLoot !== "function") return;
+    ger.sendToLoot({
+      entries: [{
+        uid: `lt_tv_${Date.now().toString(36)}_${d(9999, hub).toString(36)}`,
+        included: true,
+        kind: "drink",
+        name: dr.name,
+        subtitle: `Taverna ${tav.name} • Grau ${dr.gradeRoman} (TR CON CD ${dr.saveDC}) • ${fmtCoins(dr.pricePo)}`,
+        desc: `EFEITO (${dr.duration}): ${dr.effect} | CONSEQUÊNCIA: ${dr.consequence}`,
+        qty: 1,
+        badge: `Grau ${dr.gradeRoman}`,
+        badgeCls: "badge-gold",
+        payload: buildDrinkInventoryPayload(dr)
+      }],
+      note: `${dr.name} (de ${tav.name}) adicionado ao Loot`,
+      openTab: false
+    }, hub);
+  }
+
+  function sendDrinkToShop(tav, dr, hub) {
+    const ger = getGeradores();
+    if (!ger || typeof ger.sendToShop !== "function") return;
+    ger.sendToShop({
+      item: {
+        uid: dr.uid,
+        id: dr.drinkId || dr.uid,
+        name: dr.name,
+        category: "cervejeiro",
+        subType: `${dr.categoryLabel} • Grau ${dr.gradeRoman}`,
+        rarity: dr.grade >= 5 ? "Raro" : (dr.grade >= 3 ? "Incomum" : "Comum"),
+        valuePo: dr.pricePo,
+        desc: `EFEITO (${dr.duration}): ${dr.effect}`,
+        qty: 2,
+        payload: buildDrinkInventoryPayload(dr)
+      },
+      openTab: false
+    }, hub);
+  }
+
+  function sendRumorToEncounter(tav, rumorText, hub, rootRender) {
+    const ger = getGeradores();
+    const locCfg = LOCATIONS[tav.locId] || LOCATIONS.estrada;
+    const terrainId = locCfg.terrainId || "planicie";
+    if (ger && typeof ger.setSharedContext === "function") {
+      ger.setSharedContext({ terrainId });
+    }
+    if (ger && typeof ger.switchGenerator === "function") {
+      ger.switchGenerator("encontros");
+    }
+    hub.playSfx("page");
+    hub.toast(`⚔️ Abrindo <strong>Encontros</strong> para o gancho: “${hub.esc(rumorText.slice(0, 85))}…”`, 4500);
+    if (typeof rootRender === "function") rootRender();
+  }
+
   function chargeHero(amountPo, prof, label, hub) {
     if (!prof) { hub.toast("⚠️ Selecione um personagem ativo no Capítulo 0."); return false; }
     const econ = getEcon();
@@ -596,20 +744,7 @@
     const st = getStore();
     const cerv = getCervApi();
     const priceStr = fmtCoins(drinkEntry.pricePo);
-    const spec = {
-      name: drinkEntry.name,
-      category: "consumable",
-      subType: "alcoholic_drink",
-      drinkId: drinkEntry.drinkId || null,
-      alcoholGrade: drinkEntry.grade,
-      saveDC: drinkEntry.saveDC,
-      maturation: drinkEntry.maturation || "jovem",
-      qty: 1,
-      weightKg: drinkEntry.weightKg || 0.4,
-      valuePo: drinkEntry.pricePo,
-      containerId: "cont_cinto",
-      desc: `[Grau ${drinkEntry.gradeRoman} • CD Embriaguez ${drinkEntry.saveDC}] EFEITO (${drinkEntry.duration}): ${drinkEntry.effect} | CONSEQUÊNCIA: ${drinkEntry.consequence}`
-    };
+    const spec = buildDrinkInventoryPayload(drinkEntry);
 
     const added = st ? st.addItemToInventory(spec, prof) : null;
     if (st) st.save("mestre:tavern-drink");
@@ -756,25 +891,29 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DO GERADOR DE TAVERNAS (v7.0)
+     4. RENDER PRINCIPAL DO GERADOR DE TAVERNAS (v7.4.0 — PLACA, RETRATO & MENU)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
     const savedTaverns = getSavedTaverns();
     const tav = ui.activeTavern;
     const cerv = getCervApi();
+    const ger = getGeradores();
     const intox = prof && cerv && typeof cerv.getIntoxicationState === "function" ? cerv.getIntoxicationState(prof) : null;
 
     container.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🍺 Gerador de Tavernas, Cardápios &amp; Hospedagem</h3>
+            <h3>🍺 Gerador de Tavernas, Cardápios &amp; Hospedagem v7.4</h3>
             <div class="muted-note" style="font-size:0.77rem;">
-              Integrado às <strong>50 Bebidas de Cervejeiro</strong> (Graus I–V &amp; Embriaguez), <strong>8 Pratos do Dia</strong>, <strong>5 Rumores</strong> e preços reais em <strong>po, pp e pc</strong>.
+              Integrado às <strong>50 Bebidas de Cervejeiro</strong>, placa pendurada procedural, retrato do taverneiro, <strong>8 Pratos do Dia</strong> com arte HiDPI, <strong>5 Rumores</strong> conectados aos Encontros, Lojas e preços reais em <strong>po, pp e pc</strong>.
             </div>
           </div>
-          <button type="button" id="btn-tv-gen" class="btn btn-gold">🎲 Gerar Nova Taverna</button>
+          <div class="inline-controls wrap">
+            <button type="button" id="btn-tv-open-shop" class="btn btn-ink btn-sm" title="Abrir Gerador de Lojas para o mesmo assentamento">🏪 Loja Local</button>
+            <button type="button" id="btn-tv-gen" class="btn btn-gold">🎲 Gerar Nova Taverna</button>
+          </div>
         </div>
 
         <div class="shelf-controls-row" style="margin-bottom:0.35rem;">
@@ -804,14 +943,17 @@
 
       ${tav ? `
         <div class="gm-stat-panel">
-          <!-- CABEÇALHO DA TAVERNA -->
-          <div class="box-header no-glossary" style="margin-bottom:0.45rem;">
-            <div style="flex:1; min-width:210px;">
-              <input type="text" id="tv-name-inp" value="${hub.esc(tav.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:360px;">
-              <div class="tag-list" style="margin-top:0.2rem;">
-                <span class="badge badge-gold">${hub.esc(tav.tierLabel)}</span>
-                <span class="badge badge-ink">${hub.esc(tav.locLabel)}</span>
-                <span class="badge badge-emerald">${tav.drinks.length} bebidas • ${tav.dishes.length} pratos</span>
+          <!-- CABEÇALHO DA TAVERNA COM PLACA PROCEDURAL PENDURADA -->
+          <div class="box-header no-glossary" style="margin-bottom:0.45rem; align-items:center;">
+            <div style="display:flex; align-items:center; gap:0.65rem; flex:1; min-width:220px;">
+              <div id="tv-sign-slot" style="flex-shrink:0;">${renderTavernSign(tav, 72)}</div>
+              <div style="flex:1; min-width:160px;">
+                <input type="text" id="tv-name-inp" value="${hub.esc(tav.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:360px;">
+                <div class="tag-list" style="margin-top:0.2rem;">
+                  <span class="badge badge-gold">${hub.esc(tav.tierLabel)}</span>
+                  <span class="badge badge-ink">${hub.esc(tav.locLabel)}</span>
+                  <span class="badge badge-emerald">${tav.drinks.length} bebidas • ${tav.dishes.length} pratos</span>
+                </div>
               </div>
             </div>
             <div class="inline-controls wrap">
@@ -821,23 +963,28 @@
             </div>
           </div>
 
-          <!-- TAVERNEIRO, ATMOSFERA & ENTRETENIMENTO -->
+          <!-- TAVERNEIRO (COM RETRATO PROCEDURAL), ATMOSFERA & ENTRETENIMENTO -->
           <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.81rem;">
-            <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
-              <strong>🧙 Taverneiro: ${hub.esc(tav.keeper.name)} (${hub.esc(tav.keeper.species)})</strong>
-              <div class="inline-controls wrap">
-                <button type="button" id="btn-tv-reroll-npc" class="btn btn-ink btn-sm">🎲 Taverneiro</button>
-                <button type="button" id="btn-tv-reroll-mood" class="btn btn-ink btn-sm">🎲 Clima</button>
+            <div style="display:flex; align-items:flex-start; gap:0.6rem;">
+              <div class="no-glossary" style="flex-shrink:0;">${renderKeeperPortrait(tav)}</div>
+              <div style="min-width:0; flex:1;">
+                <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
+                  <strong>🧙 Taverneiro: ${hub.esc(tav.keeper.name)} (${hub.esc(tav.keeper.species)})</strong>
+                  <div class="inline-controls wrap">
+                    <button type="button" id="btn-tv-reroll-npc" class="btn btn-ink btn-sm">🎲 Taverneiro</button>
+                    <button type="button" id="btn-tv-reroll-mood" class="btn btn-ink btn-sm">🎲 Clima</button>
+                  </div>
+                </div>
+                <div class="muted-note">${hub.esc(tav.keeper.trait)}</div>
+                <div style="margin-top:0.25rem;"><strong>🕯️ Clima:</strong> ${hub.esc(tav.atmosphere)}</div>
+                <div style="margin-top:0.15rem;"><strong>🎵 Entretenimento:</strong> ${hub.esc(tav.entertainment)}</div>
               </div>
             </div>
-            <div class="muted-note">${hub.esc(tav.keeper.trait)}</div>
-            <div style="margin-top:0.25rem;"><strong>🕯️ Clima:</strong> ${hub.esc(tav.atmosphere)}</div>
-            <div style="margin-top:0.15rem;"><strong>🎵 Entretenimento:</strong> ${hub.esc(tav.entertainment)}</div>
           </div>
 
           <!-- COLUNAS: CARTA DE BEBIDAS (ESQUERDA) + HOSPEDAGEM, PRATOS, RUMORES & JOGOS (DIREITA) -->
           <div class="two-col-layout">
-            <!-- CARTA DE BEBIDAS (50 BEBIDAS DE CERVEJEIRO) -->
+            <!-- CARTA DE BEBIDAS (50 BEBIDAS DE CERVEJEIRO + ARTE HiDPI) -->
             <div class="parchment-box">
               <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
                 <h4>🍻 Carta de Bebidas (${tav.drinks.length})</h4>
@@ -847,7 +994,10 @@
                 ${tav.drinks.map((dr, idx) => `
                   <div class="feature-card" style="border-left-color:${dr.grade >= 4 ? "var(--wax)" : (dr.grade >= 3 ? "var(--gold)" : "var(--emerald)")}; margin:0;">
                     <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
-                      <strong>${dr.icon} ${hub.esc(dr.name)}</strong>
+                      <div class="inline-controls" style="gap:0.4rem; align-items:center;">
+                        ${renderDrinkThumb(dr)}
+                        <strong>${dr.icon} ${hub.esc(dr.name)}</strong>
+                      </div>
                       <span class="badge badge-gold">${hub.esc(fmtCoins(dr.pricePo))}</span>
                     </div>
                     <div class="tag-list no-glossary" style="margin-bottom:0.2rem;">
@@ -863,6 +1013,8 @@
                         <button type="button" class="btn btn-gold btn-sm" data-tv-drink-now="${idx}" title="Cobra ${hub.esc(fmtCoins(dr.pricePo))} e faz o herói beber na hora (TR CON + Embriaguez)">🍻 Servir &amp; Beber</button>
                         <button type="button" class="btn btn-emerald btn-sm" data-tv-drink-bag="${idx}" title="Cobra ${hub.esc(fmtCoins(dr.pricePo))} e adiciona ao Cinto">🎒 Levar</button>
                       ` : ""}
+                      <button type="button" class="btn btn-ink btn-sm" data-tv-drink-loot="${idx}" title="Enviar esta garrafa ao Gerador de Loot">💰</button>
+                      <button type="button" class="btn btn-steel btn-sm" data-tv-drink-shop="${idx}" title="Adicionar esta bebida ao estoque da Loja ativa">🏪</button>
                       <button type="button" class="btn btn-ink btn-sm" data-tv-drink-swap="${idx}" title="Trocar por outra das 50 bebidas">🎲</button>
                     </div>
                   </div>`).join("")}
@@ -890,7 +1042,7 @@
                 </div>
               </div>
 
-              <!-- PRATOS DO DIA (8) -->
+              <!-- PRATOS DO DIA (8) COM ARTE HiDPI -->
               <div class="parchment-box">
                 <div class="box-header no-glossary" style="margin-bottom:0.3rem;">
                   <h4>🍲 Pratos do Dia (${tav.dishes.length})</h4>
@@ -898,10 +1050,13 @@
                 </div>
                 <div style="display:flex; flex-direction:column; gap:0.3rem; max-height:320px; overflow-y:auto;">
                   ${tav.dishes.map((p, idx) => `
-                    <div class="vault-item" style="margin:0;">
-                      <div style="flex:1; min-width:0;">
-                        <strong>${hub.esc(p.name)}</strong>
-                        <div class="muted-note" style="font-size:0.74rem;">${hub.esc(p.desc)}</div>
+                    <div class="vault-item" style="margin:0; gap:0.45rem;">
+                      <div style="display:flex; align-items:center; gap:0.45rem; flex:1; min-width:0;">
+                        <div class="no-glossary" style="flex-shrink:0;">${renderDishThumb(p, tav.tierId)}</div>
+                        <div style="flex:1; min-width:0;">
+                          <strong>${hub.esc(p.name)}</strong>
+                          <div class="muted-note" style="font-size:0.74rem;">${hub.esc(p.desc)}</div>
+                        </div>
                       </div>
                       <div class="inline-controls no-glossary">
                         ${prof
@@ -912,10 +1067,13 @@
                 </div>
               </div>
 
-              <!-- RUMORES & GANCHOS (5) -->
+              <!-- RUMORES & GANCHOS (5) — INTEGRADOS A ENCONTROS, SELO DE CERA & QR -->
               <div class="parchment-box">
                 <div class="box-header no-glossary" style="margin-bottom:0.25rem;">
-                  <h4>🗣️ Rumores &amp; Ganchos de Aventura (${tav.rumors.length})</h4>
+                  <div class="inline-controls" style="gap:0.35rem; align-items:center;">
+                    ${renderRumorWaxSeal(tav)}
+                    <h4>🗣️ Rumores &amp; Ganchos de Aventura (${tav.rumors.length})</h4>
+                  </div>
                   <div class="inline-controls">
                     <button type="button" id="btn-tv-reroll-rumors" class="btn btn-ink btn-sm" title="Sortear 5 novos rumores">🎲 5 Novos</button>
                     <button type="button" id="btn-tv-new-rumor" class="btn btn-ink btn-sm">🎲 +1</button>
@@ -926,7 +1084,10 @@
                     <div class="feature-card" style="border-left-color:var(--arcane); margin:0; font-size:0.78rem;">
                       <div style="display:flex; justify-content:space-between; gap:0.35rem; align-items:flex-start;">
                         <span><strong>#${idx + 1}.</strong> “${hub.esc(r)}”</span>
-                        <button type="button" class="btn btn-ink btn-sm no-glossary" data-tv-rumor-qr="${idx}" title="Enviar este boato como QR (LA4:NOTE)">📷</button>
+                        <div class="inline-controls no-glossary" style="flex-shrink:0;">
+                          <button type="button" class="btn btn-wax btn-sm" data-tv-rumor-enc="${idx}" title="Abrir Gerador de Encontros para este gancho">⚔️</button>
+                          <button type="button" class="btn btn-ink btn-sm" data-tv-rumor-qr="${idx}" title="Enviar este boato como QR (LA4:NOTE)">📷</button>
+                        </div>
                       </div>
                     </div>`).join("")}
                 </div>
@@ -959,10 +1120,15 @@
         </div>`}
     `;
 
-    // Eventos globais de geração / salvos
     container.querySelector("#tv-tier").onchange = (e) => { ui.tierId = e.target.value; };
     container.querySelector("#tv-loc").onchange = (e) => { ui.locId = e.target.value; };
     container.querySelector("#tv-rest-stay").onchange = (e) => { ui.advanceRestOnStay = e.target.checked; };
+
+    container.querySelector("#btn-tv-open-shop").onclick = () => {
+      if (ger && typeof ger.switchGenerator === "function") ger.switchGenerator("lojas");
+      hub.playSfx("page");
+      rootRender();
+    };
 
     container.querySelector("#btn-tv-gen").onclick = () => {
       ui.activeTavern = generateTavern(hub);
@@ -1001,7 +1167,13 @@
     if (!tav) return;
 
     const nameInp = container.querySelector("#tv-name-inp");
-    if (nameInp) nameInp.oninput = (e) => { tav.name = e.target.value; };
+    if (nameInp) {
+      nameInp.oninput = (e) => {
+        tav.name = e.target.value;
+        const signSlot = container.querySelector("#tv-sign-slot");
+        if (signSlot) signSlot.innerHTML = renderTavernSign(tav, 72);
+      };
+    }
 
     container.querySelector("#btn-tv-copy").onclick = () => copyTavernMenuText(tav, hub);
     container.querySelector("#btn-tv-qr").onclick = () => emitTavernQr(tav, hub);
@@ -1058,6 +1230,18 @@
         if (dr) { serveOrBottleDrink(tav, dr, prof, hub, false); rootRender(); }
       };
     });
+    container.querySelectorAll("[data-tv-drink-loot]").forEach((b) => {
+      b.onclick = () => {
+        const dr = tav.drinks[parseInt(b.dataset.tvDrinkLoot, 10)];
+        if (dr) sendDrinkToLoot(tav, dr, hub);
+      };
+    });
+    container.querySelectorAll("[data-tv-drink-shop]").forEach((b) => {
+      b.onclick = () => {
+        const dr = tav.drinks[parseInt(b.dataset.tvDrinkShop, 10)];
+        if (dr) sendDrinkToShop(tav, dr, hub);
+      };
+    });
     container.querySelectorAll("[data-tv-drink-swap]").forEach((b) => {
       b.onclick = () => {
         const idx = parseInt(b.dataset.tvDrinkSwap, 10);
@@ -1100,6 +1284,12 @@
       hub.playSfx("page");
       rootRender();
     };
+    container.querySelectorAll("[data-tv-rumor-enc]").forEach((b) => {
+      b.onclick = () => {
+        const txt = tav.rumors[parseInt(b.dataset.tvRumorEnc, 10)];
+        if (txt) sendRumorToEncounter(tav, txt, hub, rootRender);
+      };
+    });
     container.querySelectorAll("[data-tv-rumor-qr]").forEach((b) => {
       b.onclick = () => {
         const txt = tav.rumors[parseInt(b.dataset.tvRumorQr, 10)];
@@ -1117,9 +1307,11 @@
   }
 
   const API = {
+    VERSION: "7.4.0",
     TIERS,
     LOCATIONS,
     fmtCoins,
+    preparePreset,
     getSavedTaverns,
     saveTavernToCampaign,
     deleteSavedTavern,

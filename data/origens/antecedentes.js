@@ -1,17 +1,16 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 2, ENTREGA 2.7: 40 ORIGENS / ANTECEDENTES (5.5e)
+   LIVRO DA ALMA v7.2 — LOTE 3C, ENTREGA 3.13: 50 ORIGENS / ANTECEDENTES (5.5e)
    Arquivo: data/origens/antecedentes.js
    Dependência: data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
-   Conteúdo:
+   Conteúdo (Total: 50 Origens):
      - 16 Origens Oficiais do PHB 2024
-     - 15 Novas Origens Clássicas de Fantasia (Cavaleiro Errante, Caçador de
-       Recompensas, Espião, Gladiador, Pirata, Herói do Povo, Forasteiro,
-       Investigador, Caçador de Monstros, Contrabandista, Arqueólogo,
-       Mercenário Veterano, Médico de Campo, Cortesão e Órfão de Guerra)
-     - 8 Novas Origens Integradas às Mecânicas do Livro da Alma (Aprendiz de
-       Forjador, Ervanário dos Ramos, Cozinheiro de Monstros, Alquimista
-       Pirotécnico, Boticário Venenoso, Caçador de Relíquias, Menestrel
-       Viajante e Engenheiro de Oficina)
+     - 15 Origens Clássicas de Fantasia
+     - 8 Origens Integradas às Bancadas & Mecânicas do Livro da Alma
+       (Alquimista Pirotécnico atualizado para Suplementos de Detonação)
+     - 10 Novas Origens v7.2 (incluindo Artilheiro de Cerco e Sapador de Minas
+       com Suplementos de Detonação, Pistoleiro de Fronteira, Cervejeiro de
+       Taverna, Vigia de Fronteira, Caravaneiro das Rotas, Alquimista de
+       Laboratório, Arquivista de Tomos, Construtor de Fortalezas e Vidreiro)
      - 1 Origem Personalizada (Livre)
    ============================================================================ */
 
@@ -318,10 +317,10 @@
     },
 
     /* ========================================================================
-       BLOCO 2: 15 NOVAS ORIGENS CLÁSSICAS DE FANTASIA (v4.3)
+       BLOCO 2: 15 ORIGENS CLÁSSICAS DE FANTASIA
        ======================================================================== */
     {
-      id: "cavaleiro_errante", name: "Cavaleiro Errante", enName: "Knight Errant", source: "Livro da Alma v4.3", icon: "🏇",
+      id: "cavaleiro_errante", name: "Cavaleiro Errante", enName: "Knight Errant", source: "Livro da Alma", icon: "🏇",
       flavor: "Formado sob códigos de honra e torneios de justa, percorre estradas defendendo juramentos sem depender de feudos.",
       attrs: ["FOR", "CON", "CAR"],
       originFeat: "Coração Inabalável", originFeatId: "coracao_inabalavel",
@@ -339,7 +338,7 @@
       }
     },
     {
-      id: "cacador_recompensas", name: "Caçador de Recompensas", enName: "Bounty Hunter", source: "Livro da Alma v4.3", icon: "🎯",
+      id: "cacador_recompensas", name: "Caçador de Recompensas", enName: "Bounty Hunter", source: "Livro da Alma", icon: "🎯",
       flavor: "Rastreador urbano e selvagem habituado a capturar foragidos vivos ou mortos por contratos da guilda.",
       attrs: ["DES", "SAB", "CAR"],
       originFeat: "Rastreador Implacável", originFeatId: "rastreador_implacavel",
@@ -358,7 +357,7 @@
       }
     },
     {
-      id: "espiao", name: "Espião", enName: "Spy", source: "Livro da Alma v4.3", icon: "🕵️",
+      id: "espiao", name: "Espião", enName: "Spy", source: "Livro da Alma", icon: "🕵️",
       flavor: "Agente de inteligência treinado em códigos cifrados, infiltrações silenciosas e identidades falsas.",
       attrs: ["DES", "INT", "CAR"],
       originFeat: "Sombra Urbana", originFeatId: "sombra_urbana",
@@ -376,7 +375,7 @@
       }
     },
     {
-      id: "gladiador", name: "Gladiador", enName: "Gladiator", source: "Livro da Alma v4.3", icon: "🏟️",
+      id: "gladiador", name: "Gladiador", enName: "Gladiator", source: "Livro da Alma", icon: "🏟️",
       flavor: "Forjado sob o rugido das arquibancadas, transforma cada combate em espetáculo letal e resistência extrema.",
       attrs: ["FOR", "CON", "CAR"],
       originFeat: "Sangue de Arena", originFeatId: "sangue_de_arena",
@@ -394,7 +393,7 @@
       }
     },
     {
-      id: "pirata", name: "Pirata / Corsário", enName: "Pirate", source: "Livro da Alma v4.3", icon: "🏴‍☠️",
+      id: "pirata", name: "Pirata / Corsário", enName: "Pirate", source: "Livro da Alma", icon: "🏴‍☠️",
       flavor: "Veterano de abordagens em alto-mar, mapas rasgados e rotas fora da lei entre ilhas e portos livres.",
       attrs: ["DES", "CON", "CAR"],
       originFeat: "Lobo do Mar", originFeatId: "lobo_do_mar",
@@ -412,7 +411,7 @@
       }
     },
     {
-      id: "heroi_do_povo", name: "Herói do Povo", enName: "Folk Hero", source: "Livro da Alma v4.3", icon: "🌟",
+      id: "heroi_do_povo", name: "Herói do Povo", enName: "Folk Hero", source: "Livro da Alma", icon: "🌟",
       flavor: "Nascido entre camponeses e trabalhadores, ergueu-se contra um tirano ou monstro e ganhou o respeito do povo.",
       attrs: ["FOR", "CON", "SAB"],
       originFeat: "Esperança do Povo", originFeatId: "esperanca_do_povo",
@@ -432,7 +431,7 @@
       }
     },
     {
-      id: "forasteiro", name: "Forasteiro / Nômade", enName: "Outlander", source: "Livro da Alma v4.3", icon: "🏕️",
+      id: "forasteiro", name: "Forasteiro / Nômade", enName: "Outlander", source: "Livro da Alma", icon: "🏕️",
       flavor: "Criado nas fronteiras indomadas longe de muralhas, lê o tempo nas nuvens e sobrevive em qualquer bioma.",
       attrs: ["FOR", "DES", "SAB"],
       originFeat: "Filho das Estradas", originFeatId: "filho_das_estradas",
@@ -452,7 +451,7 @@
       }
     },
     {
-      id: "investigador", name: "Investigador", enName: "Investigator", source: "Livro da Alma v4.3", icon: "🔍",
+      id: "investigador", name: "Investigador", enName: "Investigator", source: "Livro da Alma", icon: "🔍",
       flavor: "Detetive incansável que desmonta conspirações, rastreia pistas ocultas e desvenda crimes impossíveis.",
       attrs: ["INT", "SAB", "CAR"],
       originFeat: "Olho Clínico", originFeatId: "olho_clinico",
@@ -470,7 +469,7 @@
       }
     },
     {
-      id: "cacador_monstros", name: "Caçador de Monstros", enName: "Monster Hunter", source: "Livro da Alma v4.3", icon: "🐺",
+      id: "cacador_monstros", name: "Caçador de Monstros", enName: "Monster Hunter", source: "Livro da Alma", icon: "🐺",
       flavor: "Treinado para identificar fraquezas de feras, mortos-vivos e abominações antes de entrar em seu covil.",
       attrs: ["FOR", "DES", "SAB"],
       originFeat: "Estudioso de Feras", originFeatId: "estudioso_de_feras",
@@ -489,7 +488,7 @@
       }
     },
     {
-      id: "contrabandista", name: "Contrabandista", enName: "Smuggler", source: "Livro da Alma v4.3", icon: "📦",
+      id: "contrabandista", name: "Contrabandista", enName: "Smuggler", source: "Livro da Alma", icon: "📦",
       flavor: "Conhece postos de alfândega, fundos falsos e rotas noturnas onde mercadorias raras trocam de mãos sem perguntas.",
       attrs: ["DES", "INT", "CAR"],
       originFeat: "Mãos Ligeiras", originFeatId: "maos_ligeiras",
@@ -507,7 +506,7 @@
       }
     },
     {
-      id: "arqueologo", name: "Arqueólogo", enName: "Archaeologist", source: "Livro da Alma v4.3", icon: "🏺",
+      id: "arqueologo", name: "Arqueólogo", enName: "Archaeologist", source: "Livro da Alma", icon: "🏺",
       flavor: "Explorador de tumbas esquecidas, templos soterrados e línguas mortas, acostumado a evitar armadilhas antigas.",
       attrs: ["DES", "INT", "SAB"],
       originFeat: "Desbravador de Ruínas", originFeatId: "desbravador_de_ruinas",
@@ -526,7 +525,7 @@
       }
     },
     {
-      id: "mercenario", name: "Mercenário Veterano", enName: "Mercenary Veteran", source: "Livro da Alma v4.3", icon: "🪙",
+      id: "mercenario", name: "Mercenário Veterano", enName: "Mercenary Veteran", source: "Livro da Alma", icon: "🪙",
       flavor: "Lutou sob bandeiras de companhias livres, aprendendo a negociar soldo, manter aço afiado e sobreviver a cercos.",
       attrs: ["FOR", "DES", "CON"],
       originFeat: "Cicatrizes de Guerra", originFeatId: "cicatrizes_de_guerra",
@@ -544,7 +543,7 @@
       }
     },
     {
-      id: "medico_campo", name: "Médico de Campo", enName: "Field Medic", source: "Livro da Alma v4.3", icon: "🩹",
+      id: "medico_campo", name: "Médico de Campo", enName: "Field Medic", source: "Livro da Alma", icon: "🩹",
       flavor: "Acostumado a estancar hemorragias sob chuva de flechas e manter companheiros vivos no meio do caos.",
       attrs: ["CON", "INT", "SAB"],
       originFeat: "Cirurgião de Batalha", originFeatId: "cirurgiao_de_batalha",
@@ -561,7 +560,7 @@
       }
     },
     {
-      id: "cortesao", name: "Cortesão / Diplomata", enName: "Courtier", source: "Livro da Alma v4.3", icon: "🕊️",
+      id: "cortesao", name: "Cortesão / Diplomata", enName: "Courtier", source: "Livro da Alma", icon: "🕊️",
       flavor: "Navega intrigas de palácio, tratados entre reinos e salões nobres onde uma palavra vale mais que uma espada.",
       attrs: ["INT", "SAB", "CAR"],
       originFeat: "Língua de Prata", originFeatId: "lingua_de_prata",
@@ -578,7 +577,7 @@
       }
     },
     {
-      id: "orfao_guerra", name: "Órfão de Guerra", enName: "War Orphan", source: "Livro da Alma v4.3", icon: "🌑",
+      id: "orfao_guerra", name: "Órfão de Guerra", enName: "War Orphan", source: "Livro da Alma", icon: "🌑",
       flavor: "Cresceu entre ruínas e cidades sitiadas, desenvolvendo reflexos afiados e a determinação de nunca mais ficar indefeso.",
       attrs: ["DES", "CON", "SAB"],
       originFeat: "Instinto de Sobrevivência", originFeatId: "instinto_de_sobrevivencia",
@@ -600,7 +599,7 @@
        BLOCO 3: 8 ORIGENS INTEGRADAS ÀS BANCADAS & MECÂNICAS DO LIVRO DA ALMA
        ======================================================================== */
     {
-      id: "aprendiz_forjador", name: "Aprendiz de Forjador", enName: "Smith's Apprentice", source: "Livro da Alma v4.3", icon: "🔥",
+      id: "aprendiz_forjador", name: "Aprendiz de Forjador", enName: "Smith's Apprentice", source: "Livro da Alma", icon: "🔥",
       flavor: "Passou anos soprando foles e temperando lâminas na bigorna, reconhecendo a dureza de cada metal pelo som do martelo.",
       attrs: ["FOR", "CON", "INT"],
       originFeat: "Olho de Forja", originFeatId: "olho_de_forja",
@@ -617,7 +616,7 @@
       }
     },
     {
-      id: "ervanario_ramos", name: "Ervanário dos Ramos", enName: "Branch Herbalist", source: "Livro da Alma v4.3", icon: "🌱",
+      id: "ervanario_ramos", name: "Ervanário dos Ramos", enName: "Branch Herbalist", source: "Livro da Alma", icon: "🌱",
       flavor: "Coletor especialista nas oito cores de ramos alquímicos, sabendo exatamente onde cada raiz brota após a chuva.",
       attrs: ["CON", "INT", "SAB"],
       originFeat: "Colhedor de Ramos", originFeatId: "colhedor_de_ramos",
@@ -635,7 +634,7 @@
       }
     },
     {
-      id: "cozinheiro_monstros", name: "Cozinheiro de Monstros", enName: "Monster Chef", source: "Livro da Alma v4.3", icon: "🍲",
+      id: "cozinheiro_monstros", name: "Cozinheiro de Monstros", enName: "Monster Chef", source: "Livro da Alma", icon: "🍲",
       flavor: "Mestre do caldeirão de campanha que transforma cortes de criaturas exóticas em banquetes revigorantes.",
       attrs: ["FOR", "CON", "SAB"],
       originFeat: "Iniciado em Cozinha Mágica", originFeatId: "iniciado_cozinha_magica",
@@ -653,24 +652,24 @@
       }
     },
     {
-      id: "pirotecnico", name: "Alquimista Pirotécnico", enName: "Pyrotechnic Alchemist", source: "Livro da Alma v4.3", icon: "💣",
+      id: "pirotecnico", name: "Alquimista Pirotécnico", enName: "Pyrotechnic Alchemist", source: "Livro da Alma v7.2", icon: "💣",
       flavor: "Fascinado por misturas reativas, pólvoras especiais e pavios cronometrados para abrir caminhos e linhas inimigas.",
       attrs: ["DES", "CON", "INT"],
       originFeat: "Manuseio de Pólvora", originFeatId: "manuseio_de_polvora",
       skills: ["arcanismo", "prestidigitacao"],
-      tool: "suprimentos_alquimista", toolProfsFixed: ["suprimentos_alquimista"], toolProfsChoice: null,
+      tool: "suplementos_detonacao", toolProfsFixed: ["suplementos_detonacao"], toolProfsChoice: null,
       gold: 50,
       equipmentPack: {
         goldPo: 8,
         items: [
-          { name: "Suprimentos de Alquimista", toolId: "suprimentos_alquimista", category: "tool", qty: 1, weightKg: 4 },
+          { name: "Suplementos de Detonação", toolId: "suplementos_detonacao", category: "tool", qty: 1, weightKg: 4 },
           { name: "Caixa de Fogo (Pederneira)", category: "quest", qty: 1, weightKg: 0.5 },
           { name: "Traje de Viajante", category: "quest", qty: 1, weightKg: 2 }
         ]
       }
     },
     {
-      id: "boticario_venenoso", name: "Boticário Venenoso", enName: "Venom Apothecary", source: "Livro da Alma v4.3", icon: "☠️",
+      id: "boticario_venenoso", name: "Boticário Venenoso", enName: "Venom Apothecary", source: "Livro da Alma", icon: "☠️",
       flavor: "Estudioso de toxinas naturais e antídotos, treinado para extrair glândulas perigosas sem se envenenar.",
       attrs: ["DES", "INT", "SAB"],
       originFeat: "Aprendiz Toxicólogo", originFeatId: "aprendiz_toxicologo",
@@ -687,7 +686,7 @@
       }
     },
     {
-      id: "cacador_reliquias", name: "Caçador de Relíquias", enName: "Relic Seeker", source: "Livro da Alma v4.3", icon: "💎",
+      id: "cacador_reliquias", name: "Caçador de Relíquias", enName: "Relic Seeker", source: "Livro da Alma", icon: "💎",
       flavor: "Atrai-se pelo eco mágico de armas adormecidas, orbes de essência e artefatos despertos de eras antigas.",
       attrs: ["DES", "INT", "CAR"],
       originFeat: "Sensibilidade a Relíquias", originFeatId: "sensibilidade_a_reliquias",
@@ -705,7 +704,7 @@
       }
     },
     {
-      id: "menestrel_viajante", name: "Menestrel Viajante", enName: "Traveling Minstrel", source: "Livro da Alma v4.3", icon: "🎻",
+      id: "menestrel_viajante", name: "Menestrel Viajante", enName: "Traveling Minstrel", source: "Livro da Alma", icon: "🎻",
       flavor: "Percorre tavernas e estradas coletando crônicas, canções heroicas e rumores de tesouros esquecidos.",
       attrs: ["DES", "SAB", "CAR"],
       originFeat: "Melodia da Estrada", originFeatId: "melodia_da_estrada",
@@ -725,7 +724,7 @@
       }
     },
     {
-      id: "engenheiro_oficina", name: "Engenheiro de Oficina", enName: "Workshop Engineer", source: "Livro da Alma v4.3", icon: "⚙️",
+      id: "engenheiro_oficina", name: "Engenheiro de Oficina", enName: "Workshop Engineer", source: "Livro da Alma", icon: "⚙️",
       flavor: "Inventor prático habituado a molas, engrenagens, armas mecânicas e reparos improvisados em campo.",
       attrs: ["DES", "CON", "INT"],
       originFeat: "Mecânico de Campo", originFeatId: "mecanico_de_campo",
@@ -743,7 +742,188 @@
     },
 
     /* ========================================================================
-       BLOCO 4: ORIGEM PERSONALIZADA (LIVRE — 40ª ORIGEM)
+       BLOCO 4: 10 NOVAS ORIGENS v7.2 (INCL. 2 C/ SUPLEMENTOS DE DETONAÇÃO)
+       ======================================================================== */
+    {
+      id: "artilheiro_cerco", name: "Artilheiro de Cerco", enName: "Siege Gunner", source: "Livro da Alma v7.2", icon: "🔫",
+      flavor: "Serviu em baterias de muralhas e navios de guerra, moldando munição de chumbo e calibrando cargas de pólvora sob fogo cerrado.",
+      attrs: ["FOR", "DES", "INT"],
+      originFeat: "Atirador de Pólvora", originFeatId: "atirador_de_polvora",
+      skills: ["atletismo", "percepcao"],
+      tool: "suplementos_detonacao", toolProfsFixed: ["suplementos_detonacao"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 8,
+        items: [
+          { name: "Suplementos de Detonação", toolId: "suplementos_detonacao", category: "tool", qty: 1, weightKg: 4 },
+          { name: "Balas de Pistola / Mosquete", category: "ammo", subType: "ammo_firearm", qty: 10, weightKg: 0.025 },
+          { name: "Pólvora Negra", category: "ammo", subType: "powder", powderId: "negra", qty: 10, weightKg: 0.04 },
+          { name: "Traje de Viajante", category: "quest", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "sapador_mineiro", name: "Sapador de Minas", enName: "Mine Sapper", source: "Livro da Alma v7.2", icon: "🧨",
+      flavor: "Especialista em abrir túneis em rocha viva, desarmar explosivos subterrâneos e derrubar barricadas com cargas calculadas.",
+      attrs: ["FOR", "CON", "INT"],
+      originFeat: "Sapador de Trincheira", originFeatId: "sapador_de_trincheira",
+      skills: ["investigacao", "sobrevivencia"],
+      tool: "suplementos_detonacao", toolProfsFixed: ["suplementos_detonacao"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 8,
+        items: [
+          { name: "Suplementos de Detonação", toolId: "suplementos_detonacao", category: "tool", qty: 1, weightKg: 4 },
+          { name: "Picareta de Minerador", category: "quest", qty: 1, weightKg: 4.5 },
+          { name: "Lanterna com Capuz", category: "quest", qty: 1, weightKg: 1 },
+          { name: "Traje de Viajante", category: "quest", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "pistoleiro_errante", name: "Pistoleiro de Fronteira", enName: "Frontier Gunslinger", source: "Livro da Alma v7.2", icon: "🤠",
+      flavor: "Percorreu terras sem lei confiando no coldre rápido, na manutenção impecável do cano e no olhar frio em duelos.",
+      attrs: ["DES", "CON", "CAR"],
+      originFeat: "Pistoleiro de Fronteira", originFeatId: "pistoleiro_de_fronteira",
+      skills: ["intimidacao", "percepcao"],
+      tool: "ferramentas_coureiro", toolProfsFixed: ["ferramentas_coureiro"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 24,
+        items: [
+          { name: "Ferramentas de Coureiro", toolId: "ferramentas_coureiro", category: "tool", qty: 1, weightKg: 2.5 },
+          { name: "Balas de Pistola / Mosquete", category: "ammo", subType: "ammo_firearm", qty: 10, weightKg: 0.025 },
+          { name: "Pólvora Negra", category: "ammo", subType: "powder", powderId: "negra", qty: 10, weightKg: 0.04 },
+          { name: "Capa de Poeira & Coldre de Couro", category: "clothing", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "cervejeiro_taverna", name: "Cervejeiro de Taverna", enName: "Tavern Brewer", source: "Livro da Alma v7.2", icon: "🍺",
+      flavor: "Mestre de barris, lúpulos raros e destilados regionais, acostumado a apaziguar ânimos e ouvir segredos no balcão.",
+      attrs: ["CON", "SAB", "CAR"],
+      originFeat: "Mestre Cervejeiro", originFeatId: "mestre_cervejeiro",
+      skills: ["intuicao", "persuasao"],
+      tool: "suprimentos_cervejeiro", toolProfsFixed: ["suprimentos_cervejeiro"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 20,
+        items: [
+          { name: "Suprimentos de Cervejeiro", toolId: "suprimentos_cervejeiro", category: "tool", qty: 1, weightKg: 4.5 },
+          { name: "Cantil Reforçado", category: "quest", qty: 2, weightKg: 1.5 },
+          { name: "Traje de Viajante", category: "quest", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "vigia_fronteira", name: "Vigia de Fronteira", enName: "Border Watchman", source: "Livro da Alma v7.2", icon: "🗼",
+      flavor: "Acostumado a noites gélidas em torres avançadas, detectando fumaça, rastros e batedores a quilômetros de distância.",
+      attrs: ["DES", "CON", "SAB"],
+      originFeat: "Sentinela da Torre", originFeatId: "sentinela_da_torre",
+      skills: ["percepcao", "sobrevivencia"],
+      tool: "ferramentas_cartografo", toolProfsFixed: ["ferramentas_cartografo"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 15,
+        items: [
+          { name: "Ferramentas de Cartógrafo", toolId: "ferramentas_cartografo", category: "tool", qty: 1, weightKg: 3 },
+          { name: "Trombeta de Sinalização", category: "quest", qty: 1, weightKg: 0.5 },
+          { name: "Lanterna Furta-Fogo", category: "quest", qty: 1, weightKg: 1 },
+          { name: "Cobertor de Lã", category: "quest", qty: 1, weightKg: 1.5 }
+        ]
+      }
+    },
+    {
+      id: "caravaneiro", name: "Caravaneiro das Rotas", enName: "Caravan Drover", source: "Livro da Alma v7.2", icon: "🐫",
+      flavor: "Conduziu comboios carregados por desertos, serras e estradas perigosas, dominando logística, carga e trato com animais.",
+      attrs: ["FOR", "CON", "CAR"],
+      originFeat: "Caravaneiro Estradeiro", originFeatId: "caravaneiro_estradeiro",
+      skills: ["adestrar_animais", "persuasao"],
+      tool: "ferramentas_coureiro", toolProfsFixed: ["ferramentas_coureiro"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 24,
+        items: [
+          { name: "Ferramentas de Coureiro", toolId: "ferramentas_coureiro", category: "tool", qty: 1, weightKg: 2.5 },
+          { name: "Corda de Cânhamo (15 m)", category: "quest", qty: 1, weightKg: 2.5 },
+          { name: "Rações de Viagem (1 dia)", category: "consumable", qty: 6, weightKg: 1 },
+          { name: "Traje de Viajante", category: "quest", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "alquimista_real", name: "Alquimista de Laboratório", enName: "Royal Alchemist", source: "Livro da Alma v7.2", icon: "⚗️",
+      flavor: "Formado entre alambiques, tinturas elementais e óleos de têmpera para guildas acadêmicas e hospitais de corte.",
+      attrs: ["CON", "INT", "SAB"],
+      originFeat: "Instinto Arcano", originFeatId: "instinto_arcano",
+      skills: ["arcanismo", "medicina"],
+      tool: "suprimentos_alquimista", toolProfsFixed: ["suprimentos_alquimista"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 8,
+        items: [
+          { name: "Kit de Alquimista", toolId: "suprimentos_alquimista", category: "tool", qty: 1, weightKg: 4 },
+          { name: "Frascos de Vidro Vazios", category: "quest", qty: 5, weightKg: 0.1 },
+          { name: "Manto de Laboratório", category: "clothing", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "arquivista_proibido", name: "Arquivista de Tomos", enName: "Forbidden Archivist", source: "Livro da Alma v7.2", icon: "📜",
+      flavor: "Catalogou grimórios selados, mapas antigos e registros esquecidos em cofres subterrâneos onde a memória vale ouro.",
+      attrs: ["INT", "SAB", "CAR"],
+      originFeat: "Memória Eidética", originFeatId: "memoria_eidetica",
+      skills: ["arcanismo", "investigacao"],
+      tool: "suprimentos_caligrafo", toolProfsFixed: ["suprimentos_caligrafo"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 20,
+        items: [
+          { name: "Suprimentos de Calígrafo", toolId: "suprimentos_caligrafo", category: "tool", qty: 1, weightKg: 2.5 },
+          { name: "Estojo de Pergaminhos", category: "quest", qty: 2, weightKg: 0.5 },
+          { name: "Lâmpada", category: "quest", qty: 1, weightKg: 0.5 },
+          { name: "Traje de Erudito", category: "clothing", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "construtor_fortalezas", name: "Construtor de Fortalezas", enName: "Fortress Mason", source: "Livro da Alma v7.2", icon: "🏰",
+      flavor: "Ergueu bastiões, pontes e muralhas de pedra, conhecendo pontos de suporte, passagens secretas e defesa de posição.",
+      attrs: ["FOR", "CON", "INT"],
+      originFeat: "Escudeiro Disciplinado", originFeatId: "escudeiro_disciplinado",
+      skills: ["atletismo", "historia"],
+      tool: "ferramentas_pedreiro", toolProfsFixed: ["ferramentas_pedreiro"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 24,
+        items: [
+          { name: "Ferramentas de Pedreiro", toolId: "ferramentas_pedreiro", category: "tool", qty: 1, weightKg: 4 },
+          { name: "Giz e Fio de Prumo", category: "quest", qty: 1, weightKg: 0.25 },
+          { name: "Traje de Viajante", category: "quest", qty: 1, weightKg: 2 }
+        ]
+      }
+    },
+    {
+      id: "vidreiro_arcano", name: "Vidreiro de Relíquias", enName: "Arcane Glassblower", source: "Livro da Alma v7.2", icon: "🔮",
+      flavor: "Moldou lentes de observatório, frascos resistentes a ácidos e recipientes de cristal para orbes e focos de conjuração.",
+      attrs: ["DES", "INT", "CAR"],
+      originFeat: "Negociador Nato", originFeatId: "negociador_nato",
+      skills: ["arcanismo", "persuasao"],
+      tool: "ferramentas_vidreiro", toolProfsFixed: ["ferramentas_vidreiro"], toolProfsChoice: null,
+      gold: 50,
+      equipmentPack: {
+        goldPo: 12,
+        items: [
+          { name: "Ferramentas de Vidreiro", toolId: "ferramentas_vidreiro", category: "tool", qty: 1, weightKg: 2.5 },
+          { name: "Lupa de Inspeção", category: "quest", qty: 1, weightKg: 0.1 },
+          { name: "Frascos de Cristal Vazios", category: "quest", qty: 4, weightKg: 0.1 },
+          { name: "Traje Fino", category: "clothing", qty: 1, weightKg: 3 }
+        ]
+      }
+    },
+
+    /* ========================================================================
+       BLOCO 5: ORIGEM PERSONALIZADA (LIVRE — 50ª ORIGEM)
        ======================================================================== */
     {
       id: "personalizado", name: "Personalizado", enName: "Custom", source: "PHB 2024", icon: "✨",

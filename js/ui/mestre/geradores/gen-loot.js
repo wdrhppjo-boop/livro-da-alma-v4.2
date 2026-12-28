@@ -1,12 +1,16 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.1 — GERADOR DE LOOT EDITÁVEL (800+ MÁGICOS & 65 ORBES 12+1)
+   LIVRO DA ALMA v7.4.0 — LOTE 4: GERADOR DE LOOT EDITÁVEL
+   (800+ MÁGICOS, 65 ORBES 12+1, BRASÃO/SELO DE TESOURO & ARTE HiDPI 256×256)
    Arquivo: js/ui/mestre/geradores/gen-loot.js
    Exportação Global: window.LIVRO_ALMA_GEN_LOOT
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
+     - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/art-engine.js (LIVRO_ALMA_ART v7.4.0 + 3 Packs de Itens)
+     - js/core/emblem-art-engine.js (LIVRO_ALMA_EMBLEM_ART — Brasão & Selo)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes 12+1 & po/pp/pc)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Exclusivo do Mestre)
      - js/core/qr-engine.js (LIVRO_ALMA_QR — LA4:LOOT & LA4:UNLK Fórmula)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - data/itens-magicos/registro-itens-magicos.js (LIVRO_ALMA_REGISTRO_ITENS_MAGICOS)
@@ -16,6 +20,11 @@
      - data/bancadas/herbalismo.js (LIVRO_ALMA_HERBALISMO)
      - data/bancadas/bombas.js (LIVRO_ALMA_BOMBAS)
      - data/bancadas/cervejeiro.js (LIVRO_ALMA_CERVEJEIRO)
+   Novidades v7.4.0:
+     - Brasão de tesouro (`shield_heater`) em Covis/Baús e Selo de Cera
+       (`wax_seal`) em Saques Individuais no cabeçalho do espólio
+     - Descritores completos de `itemType`, `subType`, `drinkId` e `poisonId`
+       para acionar as 133+ silhuetas HiDPI dos Packs 1–3 de itens
    ============================================================================ */
 
 (function (global) {
@@ -74,12 +83,15 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, MOEDAS REAIS, GLOSSÁRIO VIVO & UTILITÁRIOS CSPRNG
+     1. ACESSORES, SUÍTE DE ARTE PROCEDURAL v7.4, MOEDAS & UTILITÁRIOS CSPRNG
      -------------------------------------------------------------------------- */
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getQr()       { return global.LIVRO_ALMA_QR || null; }
-  function getMagicReg() { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || null; }
+  function getDice()      { return global.LIVRO_ALMA_DICE || null; }
+  function getArt()       { return global.LIVRO_ALMA_ART || null; }
+  function getEmblemArt() { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+  function getGlossary()  { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getQr()        { return global.LIVRO_ALMA_QR || null; }
+  function getGeradores() { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getMagicReg()  { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || null; }
 
   function norm(str) {
     return String(str || "")
@@ -136,6 +148,65 @@
     return ND_TIERS.find((t) => t.id === tierId) || ND_TIERS[0];
   }
 
+  function renderLootEmblem(pkg) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function" || !pkg) return "";
+    const isHoard = pkg.scale === "hoard";
+    return emb.renderThumbHtml({
+      id: `loot_${pkg.tierId || "0_4"}_${pkg.title || "tesouro"}`,
+      name: pkg.title || (isHoard ? "Tesouro de Covil" : "Saque Individual"),
+      kind: isHoard ? "tesouro" : "selo",
+      theme: ui.theme || ""
+    }, {
+      frame: isHoard ? "shield_heater" : "wax_seal",
+      ribbon: false,
+      size: 56
+    });
+  }
+
+  function renderEntryThumb(entry) {
+    const art = getArt();
+    if (!art || typeof art.renderThumbHtml !== "function" || !entry) return "";
+    const p = entry.payload || {};
+    const raw = entry.rawItem || {};
+
+    let inferredSub = p.subType || "";
+    if (!inferredSub) {
+      if (entry.kind === "orb") inferredSub = "essence_orb";
+      else if (entry.kind === "herb") inferredSub = "herb";
+      else if (entry.kind === "material") inferredSub = "raw_material";
+      else if (entry.kind === "poison_dose") inferredSub = "poison_dose";
+      else if (entry.kind === "poison_ing") inferredSub = "poison_ingredient";
+      else if (entry.kind === "drink") inferredSub = "alcoholic_drink";
+      else if (entry.kind === "recipe") inferredSub = "scroll";
+      else if (entry.kind === "potion") inferredSub = "potion";
+      else if (entry.kind === "gem_art") inferredSub = norm(entry.badge) === "gema" ? "gem" : "art_object";
+    }
+
+    const descriptor = {
+      name: entry.name || p.name || "Tesouro",
+      category: p.category || (entry.isMagic ? "quest" : (entry.kind === "orb" || entry.kind === "material" || entry.kind === "herb" || entry.kind === "poison_ing" ? "material" : "consumable")),
+      subType: inferredSub,
+      itemType: raw.itemType || p.itemType || "",
+      rarity: raw.rarity || p.rarity || entry.badge || "Comum",
+      isMagic: Boolean(entry.isMagic || p.isMagic),
+      desc: entry.desc || p.desc || "",
+      materialId: entry.materialId || p.materialId || null,
+      orbTier: entry.orbTier || p.orbTier || null,
+      orbCategory: entry.orbCategory || p.orbCategory || null,
+      herbId: entry.herbId || p.herbId || null,
+      drinkId: p.drinkId || null,
+      poisonId: p.poisonId || null,
+      weaponId: p.weaponId || null,
+      armorId: p.armorId || null,
+      shieldId: p.shieldId || null,
+      focusId: p.focusId || null,
+      toolId: p.toolId || null,
+      instrumentId: p.instrumentId || null
+    };
+    return art.renderThumbHtml(descriptor, { size: 40, def: raw });
+  }
+
   function formatCoinsSummary(coins) {
     if (!coins) return "";
     return ["pl", "po", "pe", "pp", "pc"]
@@ -161,7 +232,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. SORTEIO DE ITENS MÁGICOS UNIFICADOS & POÇÕES EXPANDIDAS (v7.1)
+     2. SORTEIO DE ITENS MÁGICOS UNIFICADOS & POÇÕES EXPANDIDAS
      -------------------------------------------------------------------------- */
   function getAllMagicItems() {
     const reg = getMagicReg();
@@ -216,7 +287,7 @@
             uid, included: true, kind: "gem_art", name: art.name,
             subtitle: `Obra de Arte DMG • ${fmtPoVal(art.valuePo, hub)}`,
             qty: 1, badge: "Obra de Arte", badgeCls: "badge-gold",
-            payload: { name: art.name, category: "quest", qty: 1, weightKg: art.weightKg || 0.5, valuePo: art.valuePo, desc: art.desc }
+            payload: { name: art.name, category: "quest", subType: "art_object", qty: 1, weightKg: art.weightKg || 0.5, valuePo: art.valuePo, desc: art.desc }
           };
         }
       }
@@ -228,14 +299,14 @@
             uid, included: true, kind: "gem_art", name: gem.name,
             subtitle: `Gema DMG • ${fmtPoVal(gem.valuePo, hub)} cada`,
             qty, badge: "Gema", badgeCls: "badge-gold",
-            payload: { name: gem.name, category: "quest", qty, weightKg: 0.02, valuePo: gem.valuePo, desc: gem.desc }
+            payload: { name: gem.name, category: "quest", subType: "gem", qty, weightKg: 0.02, valuePo: gem.valuePo, desc: gem.desc }
           };
         }
       }
       return {
         uid, included: true, kind: "gem_art", name: `Gema Lapidada (${fmtPoVal(tierMeta.gemTier, hub)})`,
         subtitle: "Tesouro comercial", qty: d(3, hub), badge: "Gema", badgeCls: "badge-gold",
-        payload: { name: `Gema Lapidada (${fmtPoVal(tierMeta.gemTier, hub)})`, category: "quest", qty: 1, weightKg: 0.02, valuePo: tierMeta.gemTier, desc: "Pedra preciosa negociável pelo valor integral." }
+        payload: { name: `Gema Lapidada (${fmtPoVal(tierMeta.gemTier, hub)})`, category: "quest", subType: "gem", qty: 1, weightKg: 0.02, valuePo: tierMeta.gemTier, desc: "Pedra preciosa negociável pelo valor integral." }
       };
     }
 
@@ -266,7 +337,7 @@
         : (pick(tierMeta.orbTiers, hub) || "comum");
       const cats = (econ && Array.isArray(econ.ORB_CATEGORY_ORDER)) ? econ.ORB_CATEGORY_ORDER : FALLBACK_ORB_CATS;
       const specificCats = cats.filter((c) => c !== "universal");
-      let orbCat = ui.orbCatFilter !== "auto" && cats.includes(ui.orbCatFilter)
+      const orbCat = ui.orbCatFilter !== "auto" && cats.includes(ui.orbCatFilter)
         ? ui.orbCatFilter
         : ((d(100, hub) <= 12 || !specificCats.length) ? "universal" : pick(specificCats, hub));
 
@@ -368,7 +439,7 @@
       return {
         uid, included: true, kind: "material", materialId: m.id,
         name: `Lote de ${m.name} (Tier ${m.tier})`,
-        subtitle: `Matéria-Prima (${m.family}) • ~${fmtPoVal(valPo, hub)} • −50% custo na Oficina NPC + Desbloqueia Zero-Spoiler`,
+        subtitle: `Matéria-Prima (${m.family}) • ~${fmtPoVal(valPo, hub)} • −50% custo na Oficina + Desbloqueia Zero-Spoiler`,
         desc: m.shortDesc || m.description || "",
         qty: 1, badge: `Tier ${m.tier}`, badgeCls: "badge-steel",
         payload: { name: `Matéria-Prima: ${m.name} (Tier ${m.tier})`, category: "material", subType: "raw_material", materialId: m.id, qty: 1, weightKg: 2, valuePo: valPo, desc: m.shortDesc || m.description || "" }
@@ -400,7 +471,7 @@
         subtitle: `Pergaminho de ${chosen.tag} • Desbloqueia receita na bancada (QR Fórmula disponível)`,
         desc: chosen.desc,
         qty: 1, badge: "📜 Fórmula", badgeCls: "badge-gold",
-        payload: { name: chosen.name, category: "quest", qty: 1, weightKg: 0.05, valuePo: 50 * tierMeta.num, desc: chosen.desc }
+        payload: { name: chosen.name, category: "quest", subType: "scroll", qty: 1, weightKg: 0.05, valuePo: 50 * tierMeta.num, desc: chosen.desc }
       };
     }
 
@@ -446,7 +517,7 @@
     }
 
     return {
-      title: `${isHoard ? "Tesouro de Covil" : "Saque Individual"} — ${tierMeta.label}`,
+      title: o.title || `${isHoard ? "Tesouro de Covil" : "Saque Individual"} — ${tierMeta.label}`,
       scale,
       tierId: tierMeta.id,
       coins,
@@ -456,8 +527,121 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. HELPER PÚBLICO PARA O GERADOR DE DUNGEON SVG
+     4. PONTES DE INTEGRAÇÃO CRUZADA (ENCONTROS, EXTRAÇÃO, COMPÊNDIO & LOJAS)
      -------------------------------------------------------------------------- */
+  function ensureCurrentLootPackage(opts) {
+    if (ui.currentLoot) return ui.currentLoot;
+    const o = opts || {};
+    const tierMeta = getTierMeta(o.tierId || ui.tierId);
+    ui.currentLoot = {
+      title: o.title || o.sourceLabel || `Espólio Personalizado — ${tierMeta.label}`,
+      scale: o.scale || ui.scale,
+      tierId: tierMeta.id,
+      coins: { pl: 0, po: 0, pe: 0, pp: 0, pc: 0 },
+      entries: [],
+      createdAt: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+    };
+    return ui.currentLoot;
+  }
+
+  function appendEntriesToCurrent(entries, opts) {
+    const list = Array.isArray(entries) ? entries.filter(Boolean) : [];
+    const o = opts || {};
+    const pkg = ensureCurrentLootPackage(o);
+
+    if (o.coins && typeof o.coins === "object") {
+      ["pl", "po", "pe", "pp", "pc"].forEach((u) => {
+        const add = Math.max(0, parseInt(o.coins[u], 10) || 0);
+        if (add > 0) pkg.coins[u] = (Number(pkg.coins[u]) || 0) + add;
+      });
+    }
+
+    list.forEach((raw) => {
+      const normalized = Object.assign({
+        uid: `lt_ext_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        included: true,
+        kind: raw.kind || "custom",
+        name: raw.name || "Item de Espólio",
+        subtitle: raw.subtitle || (o.sourceLabel || "Adicionado manualmente"),
+        desc: raw.desc || "",
+        qty: Math.max(1, parseInt(raw.qty, 10) || 1),
+        badge: raw.badge || "Integrado",
+        badgeCls: raw.badgeCls || "badge-gold"
+      }, raw);
+      pkg.entries.push(normalized);
+    });
+
+    pkg.createdAt = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return pkg;
+  }
+
+  function generateForContext(ctxOpts, hubOverride) {
+    const hub = hubOverride || global.LIVRO_ALMA_MESTRE_HUB || null;
+    const o = ctxOpts || {};
+    if (o.scale === "individual" || o.scale === "hoard") ui.scale = o.scale;
+    if (o.tierId && ND_TIERS.some((t) => t.id === o.tierId)) ui.tierId = o.tierId;
+
+    const pkg = generateLootPackage(hub, {
+      scale: ui.scale,
+      tierId: ui.tierId,
+      title: o.title || undefined
+    });
+
+    if (Array.isArray(o.extraEntries) && o.extraEntries.length) {
+      o.extraEntries.forEach((ex) => { if (ex) pkg.entries.push(ex); });
+    }
+
+    ui.currentLoot = pkg;
+    const coinTxt = formatCoinsSummary(pkg.coins);
+    recordInDice({
+      label: pkg.title,
+      source: "Gerador de Loot",
+      expression: ui.scale === "hoard" ? "Covil" : "Individual",
+      total: `${pkg.entries.length} item(ns)`,
+      breakdown: [coinTxt, pkg.entries.map((e) => `${e.qty > 1 ? `${e.qty}× ` : ""}${e.name}`).join(", ")].filter(Boolean).join(" • ") || "Sem itens"
+    });
+    return pkg;
+  }
+
+  function sendLootEntryToShop(entry, hub) {
+    const ger = getGeradores();
+    if (!entry) return;
+    const raw = entry.rawItem || {};
+    const p = entry.payload || {};
+    const shopItem = {
+      uid: entry.uid,
+      id: raw.id || p.magicItemId || entry.uid,
+      name: entry.name,
+      subType: raw.itemType || entry.badge || "Tesouro",
+      rarity: raw.rarity || p.rarity || "Incomum",
+      valuePo: Number(p.valuePo || raw.valuePo) || 0,
+      desc: entry.desc || p.desc || "",
+      qty: Math.max(1, parseInt(entry.qty, 10) || 1),
+      payload: entry.isMagic && entry.rawItem
+        ? {
+            name: raw.name,
+            magicItemId: raw.id,
+            rarity: raw.rarity,
+            itemType: raw.itemType || "Item Maravilhoso",
+            isMagic: true,
+            isConsumable: Boolean(raw.isConsumable),
+            requiresAttunement: Boolean(raw.attunement),
+            category: raw.isConsumable ? "consumable" : "quest",
+            qty: 1,
+            weightKg: raw.weightKg || 0.5,
+            valuePo: Number(raw.valuePo) || 0,
+            desc: `[${raw.rarity}] ${raw.effect || raw.desc || ""}`
+          }
+        : Object.assign({ name: entry.name, category: "quest", qty: 1, weightKg: 0.5, valuePo: 10, desc: entry.desc || "" }, p)
+    };
+
+    if (ger && typeof ger.sendToShop === "function") {
+      ger.sendToShop({ item: shopItem, openTab: false }, hub);
+    } else if (hub) {
+      hub.toast("ℹ️ Abra uma Loja em Geradores → Lojas & Estoque para receber este item.");
+    }
+  }
+
   function rollQuickLootForDungeon(tierNum) {
     const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
     const tObj = ND_TIERS.find((t) => t.num === Number(tierNum)) || ND_TIERS[0];
@@ -593,7 +777,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. RENDER PRINCIPAL DO GERADOR DE LOOT (v7.1)
+     6. RENDER PRINCIPAL DO GERADOR DE LOOT (v7.4.0 — BRASÃO, SELO & 133+ ITENS)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
@@ -607,8 +791,8 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>💰 Gerador de Loot &amp; Tesouros v7.1 (${totalMagicCount} Mágicos &amp; Poções)</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Unifica DMG 2024, 90 Poções/Bálsamos, 16 Lotes Trevas/Arkanum, Homebrew, <strong>65 Orbes (12 Essências + 🌟 Universal)</strong>, 60 Venenos, 50 Bebidas, Ramos, Materiais e Fórmulas.</div>
+            <h3>💰 Gerador de Loot &amp; Tesouros v7.4 (${totalMagicCount} Mágicos &amp; Poções)</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Integrado aos Encontros, Extração de Criaturas, Compêndio e Lojas • <strong>65 Orbes (12 Essências + 🌟 Universal)</strong>, 90 Poções, Trevas/Arkanum, Homebrew, Venenos, 50 Bebidas, Materiais, Fórmulas e Arte HiDPI 256×256.</div>
           </div>
           <button type="button" id="btn-lt-generate" class="btn btn-gold">🎲 Gerar Novo Loot</button>
         </div>
@@ -653,10 +837,13 @@
 
       ${pkg ? `
         <div id="lt-result-panel" class="gm-stat-panel">
-          <div class="box-header no-glossary" style="margin-bottom:0.45rem;">
-            <div>
-              <h3>📦 ${hub.esc(pkg.title)}</h3>
-              <div class="muted-note" style="font-size:0.76rem;">Edite moedas, desmarque, adicione ou rerrole qualquer item antes de enviar • Gerado às ${pkg.createdAt}</div>
+          <div class="box-header no-glossary" style="margin-bottom:0.45rem; align-items:center;">
+            <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
+              ${renderLootEmblem(pkg)}
+              <div style="min-width:0; flex:1;">
+                <h3>📦 ${hub.esc(pkg.title)}</h3>
+                <div class="muted-note" style="font-size:0.76rem;">Edite moedas, desmarque, adicione, envie à Loja ou rerrole qualquer item antes de entregar • Atualizado às ${pkg.createdAt}</div>
+              </div>
             </div>
             <div class="inline-controls wrap">
               <button type="button" id="btn-lt-copy" class="btn btn-ink btn-sm" title="Copiar texto pronto para o chat do grupo">📋 Copiar</button>
@@ -678,7 +865,7 @@
           </div>
 
           <div class="box-header no-glossary" style="margin-bottom:0.3rem;">
-            <span class="mini-label">🎁 Itens Sorteados (${pkg.entries.filter((e) => e.included).length}/${pkg.entries.length} marcados)</span>
+            <span class="mini-label">🎁 Itens no Espólio (${pkg.entries.filter((e) => e.included).length}/${pkg.entries.length} marcados)</span>
             <div class="inline-controls wrap">
               <button type="button" class="btn btn-ink btn-sm" data-lt-add="magic">+ ✨ Mágico</button>
               <button type="button" class="btn btn-ink btn-sm" data-lt-add="potion">+ 🧪 Poção</button>
@@ -696,8 +883,9 @@
               ${pkg.entries.map((e, idx) => `
                 <div class="vault-item" style="margin:0; opacity:${e.included ? "1" : "0.52"}; border-color:${e.included ? "var(--border-strong)" : "var(--border)"};">
                   <label style="display:flex; align-items:flex-start; gap:0.45rem; flex:1; cursor:pointer; min-width:0;">
-                    <input type="checkbox" data-lt-inc="${idx}" ${e.included ? "checked" : ""} style="margin-top:0.2rem;">
-                    <div style="min-width:0;">
+                    <input type="checkbox" data-lt-inc="${idx}" ${e.included ? "checked" : ""} style="margin-top:0.25rem;">
+                    ${renderEntryThumb(e)}
+                    <div style="min-width:0; flex:1;">
                       <strong>${hub.esc(e.name)}</strong>
                       <span class="badge ${e.badgeCls} no-glossary" style="margin-left:0.25rem;">${hub.esc(e.badge)}</span>
                       <div class="muted-note" style="font-size:0.75rem;">${hub.esc(e.subtitle)}</div>
@@ -707,6 +895,7 @@
                   </label>
                   <div class="inline-controls no-glossary">
                     ${e.formulaDomain && e.formulaId ? `<button type="button" class="btn btn-arcane btn-sm" data-lt-qr-formula="${idx}" title="Emitir QR de Desbloqueio desta Fórmula (LA4:UNLK)">📜</button>` : ""}
+                    <button type="button" class="btn btn-steel btn-sm" data-lt-to-shop="${idx}" title="Enviar este item ao estoque da Loja ativa">🏪</button>
                     <input type="number" data-lt-qty="${idx}" min="1" max="99" value="${e.qty}" style="width:56px;" title="Quantidade">
                     <button type="button" class="btn btn-ink btn-sm" data-lt-reroll="${idx}" title="Rerrolar este item">🎲</button>
                     <button type="button" class="btn btn-wax btn-sm" data-lt-del="${idx}" title="Remover item">✕</button>
@@ -721,7 +910,7 @@
         </div>
       ` : `
         <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
-          <p class="muted-note" style="margin:0;">Configure o patamar de ND e os tipos de recompensa acima e clique em <strong>🎲 Gerar Novo Loot</strong>.</p>
+          <p class="muted-note" style="margin:0;">Configure o patamar de ND e os tipos de recompensa acima e clique em <strong>🎲 Gerar Novo Loot</strong> — ou envie itens direto dos <strong>Encontros</strong>, <strong>Extração</strong> ou <strong>Compêndio</strong>.</p>
         </div>`}
     `;
 
@@ -772,6 +961,12 @@
       container.querySelectorAll("[data-lt-qty]").forEach((inp) => {
         inp.onchange = () => { pkg.entries[parseInt(inp.dataset.ltQty, 10)].qty = Math.max(1, parseInt(inp.value, 10) || 1); };
       });
+      container.querySelectorAll("[data-lt-to-shop]").forEach((b) => {
+        b.onclick = () => {
+          const entry = pkg.entries[parseInt(b.dataset.ltToShop, 10)];
+          if (entry) sendLootEntryToShop(entry, hub);
+        };
+      });
       container.querySelectorAll("[data-lt-qr-formula]").forEach((b) => {
         b.onclick = () => {
           const entry = pkg.entries[parseInt(b.dataset.ltQrFormula, 10)];
@@ -794,7 +989,7 @@
           const i = parseInt(b.dataset.ltReroll, 10);
           const cur = pkg.entries[i];
           if (!cur) return;
-          const next = genSingleEntry(cur.kind, getTierMeta(pkg.tierId), hub);
+          const next = genSingleEntry(cur.kind === "custom" ? "magic" : cur.kind, getTierMeta(pkg.tierId), hub);
           if (next) {
             pkg.entries[i] = next;
             recordInDice({
@@ -836,9 +1031,11 @@
   }
 
   const API = {
-    VERSION: "7.1.0",
+    VERSION: "7.4.0",
     ND_TIERS,
     generateLootPackage,
+    generateForContext,
+    appendEntriesToCurrent,
     rollQuickLootForDungeon,
     render
   };

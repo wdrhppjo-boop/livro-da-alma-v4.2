@@ -1,27 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.2: MOTOR DE PRÉ-REQUISITOS, VITAIS &
-   DESABROCHAR PROGRESSIVO
+   LIVRO DA ALMA v7.2 — LOTE 3C, ENTREGA 3.14b: MOTOR DE PRÉ-REQUISITOS,
+   VITAIS, PROFICIÊNCIA EM ARMAS DE FOGO & DESABROCHAR PROGRESSIVO
    Arquivo: js/core/prereq-engine.js
+   Exportação Global: window.LIVRO_ALMA_PREREQ
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
      - js/core/encumbrance-engine.js (LIVRO_ALMA_ENCUMBRANCE)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
+     - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
      - data/armas/registro.js (GRIMORIO_ARMAS)
      - data/armas/titulos-escudos.js (GRIMORIO_DEFESAS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-   Novidades v4.3:
-     - Aliases diretos esperados pelo shell (`computeArmorClass`, `computeSpeedMeters`)
-     - Automação mecânica das 30 novas espécies 5e → 5.5e (Tortuga CA 17 + trava
-       de armadura + Casco Defensivo, Reptante CA 13+DES, Aarakocra/Fada Voo
-       bloqueado em Armadura Média/Pesada, Laparlonj +BP Iniciativa, Porte
-       Poderoso/Equino, Natação, Escalada, Morfismo e Visão no Escuro)
-     - Mapa de Desabrochar Progressivo (`getProgressiveUnlockMap`): controla
-       visibilidade física de abas, sub-abas, Meditação na Arena e capítulos
-       do Códex do Jogador (Mestre sempre vê tudo)
-     - Estado de Descoberta Progressiva da Oficina NPC (`getWorkshopDiscoveryState`)
-     - Cálculo de Iniciativa unificado (`computeInitiative`) e verificação de
-       condição Ensanguentado / Vulnerável 50% (`getHpThresholdState`)
+   Mudanças v7.2 (Lote 3C):
+     - Bancada de Bombas exige EXCLUSIVAMENTE "Suplementos de Detonação"
+       (`suplementos_detonacao`) em proficiência + posse física acessível
+     - Detecção estrita de Armas de Fogo (`isFirearmItem` / `hasFirearmProficiency`),
+       integrada aos novos Talentos de Origem (`atirador_de_polvora` e
+       `pistoleiro_de_fronteira`) e `mechanical.grantsFirearmProf`
+     - Mantida trava de Mochila Largada e remoção de Arena/Meditação/Oficina NPC
    ============================================================================ */
 
 (function (global) {
@@ -40,7 +37,7 @@
   // Espécies com Porte Poderoso / Equino (dobram capacidade de carga)
   const POWERFUL_BUILD_SPECIES = ["golias", "orc", "bugurso", "centauro", "firbolg"];
 
-  // Espécies com deslocamento especial nativo (além do que vier nos arquivos de espécie)
+  // Espécies com deslocamento especial nativo
   const SPECIES_MOVEMENT_FALLBACK = {
     aarakocra:    { walk: 9,    fly: true,  flyNoMedHeavy: true },
     fada:         { walk: 9,    fly: true,  flyNoMedHeavy: true },
@@ -80,14 +77,27 @@
   const SPELLCASTING_FEATS = [
     "iniciado_em_magia", "iniciado em magia",
     "aprendiz_de_magia", "aprendiz de magia",
-    "iniciado_em_runomancia", "iniciado em runomancia",
     "tocado_pelas_fadas", "tocado_pelas_sombras",
     "conjurador_ritual", "conjurador ritual",
     "telecinetico", "telepata", "atirador_de_magias"
   ];
 
-  // Regras de acesso às 6 Bancadas do Jogador (trava dupla: proficiência + kit físico)
-    // Regras de acesso às 9 Bancadas do Jogador (trava dupla: proficiência + kit físico)
+  // Talentos conhecidos que concedem Proficiência em Armas de Fogo
+  const FIREARM_PROF_FEATS = [
+    "atirador_de_polvora", "atirador de polvora",
+    "pistoleiro_de_fronteira", "pistoleiro de fronteira",
+    "atirador", "gunner", "pistoleiro",
+    "especialista_em_polvora", "especialista em polvora",
+    "mestre_de_armas_de_fogo", "mestre de armas de fogo"
+  ];
+
+  const FIREARM_NAME_TOKENS = [
+    "pistola", "mosquete", "bacamarte", "arcabuz", "canhao",
+    "revolver", "rifle", "escopeta", "espingarda", "garrucha",
+    "trabuco", "carabina", "flintlock", "blunderbuss"
+  ];
+
+  // Regras de acesso às 9 Bancadas do Jogador (trava dupla: proficiência + kit físico acessível)
   const WORKBENCH_REQUIREMENTS = {
     forja: {
       id: "forja",
@@ -112,10 +122,10 @@
     },
     bombas: {
       id: "bombas",
-      name: "Bancada de Bombas",
-      toolIds: ["suprimentos_alquimista", "ferramentas_funileiro"],
-      toolKeywords: ["alquimista", "funileiro"],
-      allowArtificerBypassProf: true
+      name: "Bancada de Bombas & Munição de Fogo",
+      toolIds: ["suplementos_detonacao"],
+      toolKeywords: ["detonacao"],
+      allowArtificerBypassProf: false
     },
     cozinha: {
       id: "cozinha",
@@ -154,7 +164,6 @@
     }
   };
 
-
   let boundReactive = false;
 
   /* --------------------------------------------------------------------------
@@ -164,6 +173,7 @@
   function getEncumbrance() { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
   function getClassesApi()  { return global.LIVRO_ALMA_CLASSES || null; }
   function getSpeciesApi()  { return global.LIVRO_ALMA_ESPECIES || null; }
+  function getTalentosApi() { return global.LIVRO_ALMA_TALENTOS || null; }
   function getArmasApi()    { return global.GRIMORIO_ARMAS || null; }
   function getDefesasApi()  { return global.GRIMORIO_DEFESAS || null; }
   function getMatApi()      { return global.GRIMORIO_MATERIAIS || null; }
@@ -199,12 +209,23 @@
     return Boolean(store && typeof store.isGmUnlocked === "function" && store.isGmUnlocked());
   }
 
+  function isItemAccessible(profile, itemOrId) {
+    const p = resolveProfile(profile);
+    if (!p || !itemOrId) return false;
+    const enc = getEncumbrance();
+    if (enc && typeof enc.isItemAccessible === "function") return enc.isItemAccessible(itemOrId, p);
+    const st = getStore();
+    if (st && typeof st.isItemInDroppedContainer === "function") return !st.isItemInDroppedContainer(itemOrId, p);
+    return true;
+  }
+
   function getClassLevel(profile, classId) {
     const p = resolveProfile(profile);
     if (!p || !p.character || !Array.isArray(p.character.classes)) return 0;
     const target = norm(classId);
-    const entry = p.character.classes.find((c) => c && norm(c.classId) === target);
-    return entry ? Math.max(0, parseInt(entry.level, 10) || 0) : 0;
+    return p.character.classes
+      .filter((c) => c && norm(c.classId) === target)
+      .reduce((acc, c) => acc + Math.max(0, parseInt(c.level, 10) || 0), 0);
   }
 
   function getSubclass(profile, classId) {
@@ -316,7 +337,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. REGRAS AUTOMÁTICAS DAS ESPÉCIES (5.5e + 30 ESPÉCIES DO PDF — Q28)
+     2. REGRAS AUTOMÁTICAS DAS 40 ESPÉCIES & LIMIAR DE 50% PV
      -------------------------------------------------------------------------- */
   function hasPowerfulBuild(profile) {
     const p = resolveProfile(profile);
@@ -343,24 +364,26 @@
 
   function getHpThresholdState(profile) {
     const p = resolveProfile(profile);
-    if (!p || !p.character) return { hpCur: 10, hpMax: 10, pct: 100, isBloodied: false, isVulnerable50: false };
+    if (!p || !p.character) return { hpCur: 10, hpMax: 10, halfThreshold: 5, pct: 100, isBloodied: false, isVulnerable50: false };
     const ch = p.character;
     const hpMax = Math.max(1, Number(ch.hpMax || (ch.vitals && ch.vitals.hpMax)) || 10);
     const hpCur = Math.max(0, Number(ch.hpCurrent != null ? ch.hpCurrent : (ch.vitals && ch.vitals.hpCurrent)) || 0);
     const half = Math.floor(hpMax / 2);
-    const isBloodied = hpCur <= half;
+    const isBloodied = hpCur > 0 && hpCur <= half;
+    const store = getStore();
+    const rule50On = Boolean(store && typeof store.isRuleEnabled === "function" && store.isRuleEnabled("optRegra50"));
     return {
       hpCur,
       hpMax,
       halfThreshold: half,
       pct: Math.round((hpCur / hpMax) * 100),
       isBloodied,
-      isVulnerable50: isBloodied
+      isVulnerable50: isBloodied && rule50On
     };
   }
 
   /* --------------------------------------------------------------------------
-     3. ATRIBUTOS EFETIVOS (REGRA 5.5e: ESPÉCIES 5e SEM BÔNUS DE ATRIBUTO)
+     3. ATRIBUTOS EFETIVOS (REGRA 5.5e)
      -------------------------------------------------------------------------- */
   function getEffectiveAttributes(profile) {
     const p = resolveProfile(profile);
@@ -389,18 +412,19 @@
     const relic = { FOR: 0, DES: 0, CON: 0, INT: 0, SAB: 0, CAR: 0 };
     const epicCaps = { FOR: 20, DES: 20, CON: 20, INT: 20, SAB: 20, CAR: 20 };
 
-    // Talentos com +1 Atributo selecionado
     (ch.feats || []).forEach((f) => {
       if (!f || typeof f !== "object") return;
       if (f.attrChoice && ATTRS.includes(f.attrChoice)) {
         feat[f.attrChoice] += Number(f.attrBonus) || 1;
-        if (f.isEpic || norm(f.category) === "epico" || norm(f.category) === "dadiva epica") {
+        if (f.isEpic || norm(f.category) === "epico" || norm(f.category) === "epica" || norm(f.category) === "dadiva epica") {
           epicCaps[f.attrChoice] = Math.max(epicCaps[f.attrChoice], 30);
         }
       }
+      if (f.asiAttr && ATTRS.includes(f.asiAttr) && (f.isEpic || norm(f.category) === "epica")) {
+        epicCaps[f.asiAttr] = Math.max(epicCaps[f.asiAttr], 30);
+      }
     });
 
-    // Relíquias despertadas presentes no inventário (respeitando High Loot)
     const highLoot = store ? store.isRuleEnabled("highLoot") : true;
     const invItems = (p.inventory && Array.isArray(p.inventory.items)) ? p.inventory.items : [];
     const validIds = new Set(invItems.map((i) => i && i.id));
@@ -428,10 +452,10 @@
       finals[a] = Math.max(1, Math.min(epicCaps[a], raw));
     });
 
-    // Itens mágicos de piso fixo de atributo (se equipados/sintonizados)
     const attunedSet = new Set((p.inventory && p.inventory.attunedIds) || []);
     invItems.forEach((it) => {
       if (!it || !it.attrFloor || typeof it.attrFloor !== "object") return;
+      if (!isItemAccessible(p, it)) return;
       if (it.requiresAttunement && !attunedSet.has(it.id)) return;
       ATTRS.forEach((a) => {
         const floorVal = Number(it.attrFloor[a]) || 0;
@@ -448,7 +472,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. MOTOR DE CA REATIVA INSTANTÂNEA (INCL. TORTUGA, REPTANTE & MORFOS)
+     4. MOTOR DE CA REATIVA INSTANTÂNEA (RESPEITANDO MOCHILA LARGADA)
      -------------------------------------------------------------------------- */
   function computeAC(profile) {
     const p = resolveProfile(profile);
@@ -464,11 +488,18 @@
     const relicsMap = (p.relics && p.relics.byItemId) || {};
 
     const armorCheck = canWearArmor(p);
-    const armorInv = (armorCheck.ok && lo.armorId) ? items.find((i) => i && i.id === lo.armorId) : null;
+    const armorSlotId = lo.armorId || lo.armorItemId || null;
+    const shieldSlotId = lo.shieldId || lo.shieldItemId || null;
+
+    const armorInv = (armorCheck.ok && armorSlotId)
+      ? items.find((i) => i && i.id === armorSlotId && isItemAccessible(p, i))
+      : null;
     const armorDef = armorInv ? resolveCatalogEquipment(armorInv) : null;
     const armorRelic = armorInv ? relicsMap[armorInv.id] : null;
 
-    const shieldInv = lo.shieldId ? items.find((i) => i && i.id === lo.shieldId) : null;
+    const shieldInv = shieldSlotId
+      ? items.find((i) => i && i.id === shieldSlotId && isItemAccessible(p, i))
+      : null;
     const shieldDef = shieldInv ? resolveCatalogEquipment(shieldInv) : null;
     const shieldRelic = shieldInv ? relicsMap[shieldInv.id] : null;
 
@@ -485,7 +516,6 @@
     let armorCategory = null;
     let strPenalty = false;
 
-    // Candidatos alternativos de CA base (incl. Armadura Natural de Tortuga e Reptante)
     const naturalCandidates = [];
     if (spId === "tortuga") {
       naturalCandidates.push({ val: 17, label: "Casco Natural Tortuga (CA fixa 17)" });
@@ -497,7 +527,7 @@
     if (wearingRealArmor) {
       const cat = (armorDef && armorDef.armorCategory) || armorInv.armorCategory || "Leve";
       armorCategory = cat;
-      const acBase = Number((armorDef && armorDef.acBase != null) ? armorDef.acBase : (armorInv.acBase != null ? armorInv.acBase : 11));
+      const acBase = Number((armorDef && armorDef.acBase != null) ? armorDef.acBase : (armorInv.acBase != null ? armorInv.acBase : (armorInv.baseAC != null ? armorInv.baseAC : 11)));
       const strReq = Number((armorDef && armorDef.strReq) || armorInv.strReq || 0);
       if (strReq > 0 && finals.FOR < strReq) strPenalty = true;
 
@@ -515,7 +545,7 @@
 
       const appliedDex = dexCap === 0 ? 0 : (dexCap == null ? mods.DES : Math.min(mods.DES, dexCap));
       const matBonus = getMaterialBonusForItem(armorInv, armorRelic);
-      const magicBonus = Number(armorInv.magicAcBonus) || 0;
+      const magicBonus = Number(armorInv.magicAcBonus || armorInv.magicBonus) || 0;
 
       const armorAcVal = acBase + appliedDex + matBonus + magicBonus;
       const pieces = [`${armorInv.name} (${acBase})`];
@@ -523,7 +553,6 @@
       if (matBonus !== 0) pieces.push(`Mat ${matBonus >= 0 ? "+" : ""}${matBonus}`);
       if (magicBonus !== 0) pieces.push(`Mág +${magicBonus}`);
 
-      // Reptante pode usar Armadura Natural se a armadura vestida der CA menor
       const bestNatural = naturalCandidates.sort((a, b) => b.val - a.val)[0];
       if (bestNatural && bestNatural.val > armorAcVal) {
         baseAc = bestNatural.val;
@@ -588,11 +617,10 @@
     parts.push(baseLabel);
     let totalAc = baseAc;
 
-    // Escudo equipado (também funciona para Tortuga!)
     if (hasShield) {
       const shBase = Number((shieldDef && shieldDef.acBonus) || shieldInv.acBonus || 2);
       const shMat = getMaterialBonusForItem(shieldInv, shieldRelic);
-      const shMag = Number(shieldInv.magicAcBonus) || 0;
+      const shMag = Number(shieldInv.magicAcBonus || shieldInv.magicBonus) || 0;
       const shTotal = shBase + shMat + shMag;
       totalAc += shTotal;
       parts.push(`${shieldInv.name} (+${shTotal})`);
@@ -600,28 +628,25 @@
       if (shStrReq > 0 && finals.FOR < shStrReq) strPenalty = true;
     }
 
-    // Casco Defensivo do Tortuga (+4 CA se recolhido)
     if (spId === "tortuga" && ch.classState && ch.classState.tortugaShellActive) {
       totalAc += 4;
       parts.push("Casco Defensivo (+4)");
     }
 
-    // Morfos — Pele de Fera (+1 CA enquanto morfado)
     if (spId === "morfos" && norm(ch.subraceId).includes("pele") && ch.classState && ch.classState.morfismoActive) {
       totalAc += 1;
       parts.push("Morfismo: Pele de Fera (+1)");
     }
 
-    // Estilo de Luta: Defesa (+1 CA vestindo armadura real)
     if (wearingRealArmor && (hasFeat(p, "estilo_defesa") || hasFeat(p, "Defesa"))) {
       totalAc += 1;
       parts.push("Estilo Defesa (+1)");
     }
 
-    // Bônus de itens sintonizados
     const attunedSet = new Set((p.inventory && p.inventory.attunedIds) || []);
     items.forEach((it) => {
-      if (!it || it.id === lo.armorId || it.id === lo.shieldId) return;
+      if (!it || it.id === armorSlotId || it.id === shieldSlotId) return;
+      if (!isItemAccessible(p, it)) return;
       const extra = Number(it.acBonusMisc) || 0;
       if (extra === 0) return;
       if (it.requiresAttunement && !attunedSet.has(it.id)) return;
@@ -629,7 +654,6 @@
       parts.push(`${it.name} (${extra >= 0 ? "+" : ""}${extra})`);
     });
 
-    // Hooks modulares por classe
     (ch.classes || []).forEach((cEntry) => {
       const clsObj = getClassObj(cEntry && cEntry.classId);
       if (clsObj && typeof clsObj.computeACBonus === "function") {
@@ -675,7 +699,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. MOTOR DE DESLOCAMENTO REAL (INCL. VOO BLOQUEADO, NATAÇÃO & ESCALADA)
+     5. MOTOR DE DESLOCAMENTO REAL (INCL. CONDIÇÕES, EXAUSTÃO & VOO BLOQUEADO)
      -------------------------------------------------------------------------- */
   function computeSpeed(profile) {
     const p = resolveProfile(profile);
@@ -703,7 +727,6 @@
     let speed = baseMeters;
     const acInfo = computeAC(p);
 
-    // Bônus de Classe
     (ch.classes || []).forEach((cEntry) => {
       if (!cEntry) return;
       const cid = norm(cEntry.classId);
@@ -739,22 +762,18 @@
       speed += 3; parts.push("Postura Ágil (+3 m)");
     }
 
-    // Morfos — Passo Ágil (+3 m enquanto morfado)
     if (spId === "morfos" && norm(ch.subraceId).includes("passo") && ch.classState && ch.classState.morfismoActive) {
       speed += 3; parts.push("Morfismo: Passo Ágil (+3 m)");
     }
 
-    // Talento Veloz / Móvel (+3 m)
     if (hasFeat(p, "veloz") || hasFeat(p, "Veloz") || hasFeat(p, "movel") || hasFeat(p, "Móvel")) {
       speed += 3; parts.push("Talento Veloz (+3 m)");
     }
 
-    // Penalidade por FOR insuficiente
     if (acInfo.strPenalty) {
       speed -= 3; parts.push("FOR insuficiente na Armadura (−3 m)");
     }
 
-    // Sobrecarga
     const enc = getEncumbrance();
     const encState = enc && typeof enc.getEncumbranceState === "function" ? enc.getEncumbranceState(p) : null;
     if (encState && encState.isOverloaded) {
@@ -765,24 +784,20 @@
       }
     }
 
-    // Exaustão 5.5e (−1,5 m por nível)
     const exh = Math.max(0, Math.min(6, parseInt(ch.exhaustion, 10) || 0));
     if (exh > 0) {
       const exhPen = exh * 1.5;
       speed -= exhPen; parts.push(`Exaustão Nv.${exh} (−${exhPen} m)`);
     }
 
-    // Condições humanoides opcionais (Manco −1,5 m / Perna Inutilizada ÷2)
     const humConds = (ch.humanoidConditions || []).map(norm);
     if (humConds.includes("manco")) { speed -= 1.5; parts.push("Manco (−1,5 m)"); }
     if (humConds.includes("perna inutilizada")) { speed = Math.floor((speed / 2) * 2) / 2; parts.push("Perna Inutilizada (½)"); }
 
-    // Tabaxi — Agilidade Felina (dobra deslocamento no turno)
     if (spId === "tabaxi" && ch.classState && ch.classState.felineAgilityActive) {
       speed *= 2; parts.push("Agilidade Felina (×2)");
     }
 
-    // Condições que zeram o deslocamento (+ Casco Defensivo Tortuga)
     const activeConds = (ch.conditions || []).map(norm);
     const zeroCond = activeConds.find((c) => ZERO_SPEED_CONDITIONS.includes(c));
     let blocked = false;
@@ -796,7 +811,6 @@
 
     const finalSpeed = Math.max(0, Math.round(speed * 10) / 10);
 
-    // Modos secundários de deslocamento (Voo, Natação, Escalada — Q28)
     const hasFlyTrait = Boolean(fb.fly || (spObj && spObj.mechanics && spObj.mechanics.fly));
     const flyBlockedByArmor = Boolean(
       hasFlyTrait &&
@@ -832,9 +846,6 @@
     };
   }
 
-  /**
-   * Q28: Iniciativa automática (DES + Laparlonj +BP + Alerta +BP + Jack of All Trades Bardo).
-   */
   function computeInitiative(profile) {
     const p = resolveProfile(profile);
     if (!p || !p.character) return { total: 0, breakdown: "DES +0" };
@@ -869,7 +880,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. DESABROCHAR PROGRESSIVO (Q10, Q11 & Q26A — ABAS, BOTÕES & CÓDEX)
+     6. DESABROCHAR PROGRESSIVO (LIMPO v7.2 — SEM ARENA/MEDITAÇÃO/OFICINA)
      -------------------------------------------------------------------------- */
   function hasSpellcastingAccess(profile) {
     const p = resolveProfile(profile);
@@ -878,7 +889,6 @@
 
     const totalLvl = getStore() ? getStore().getProfileTotalLevel(p) : 1;
 
-    // 1. Classe conjuradora (ou subclasse conjuradora no Nv 3+)
     const hasCasterClass = (p.character.classes || []).some((ce) => {
       if (!ce) return false;
       const co = getClassObj(ce.classId);
@@ -891,19 +901,16 @@
     });
     if (hasCasterClass) return true;
 
-    // 2. Espécie com conjuração inata (incluindo novas espécies 5e)
     const spId = norm(p.character.speciesId);
     const minSpLvl = SPECIES_SPELLCASTING_MIN_LEVEL[spId];
     if (minSpLvl && totalLvl >= minSpLvl) return true;
     if (spId === "kobold" && norm(p.character.subraceId).includes("feitic")) return true;
 
-    // 3. Talento que concede magias/truques
     if ((p.character.feats || []).some((f) => {
       const key = norm(typeof f === "string" ? f : (f && (f.id || f.name)));
       return SPELLCASTING_FEATS.some((sf) => key.includes(norm(sf)));
     })) return true;
 
-    // 4. Já possui magias/truques cadastrados manualmente
     if (p.spells && (
       (p.spells.cantripIds && p.spells.cantripIds.length) ||
       (p.spells.preparedIds && p.spells.preparedIds.length) ||
@@ -931,23 +938,6 @@
     });
   }
 
-  function hasAttunableOrAwakenedItem(profile) {
-    const p = resolveProfile(profile);
-    const store = getStore();
-    if (!p) return false;
-    const sum = store ? store.getAwakenedItemsSummary(p) : { countAwakened: 0 };
-    if (sum.countAwakened > 0) return true;
-    if (p.inventory && Array.isArray(p.inventory.attunedIds) && p.inventory.attunedIds.length > 0) return true;
-    if (p.inventory && Array.isArray(p.inventory.items)) {
-      return p.inventory.items.some((it) => it && (it.requiresAttunement || it.isMagic || (it.enchantments && it.enchantments.length > 0)));
-    }
-    return false;
-  }
-
-  /**
-   * Q10: Mapa canônico de Desabrochar Progressivo (visibilidade física de abas e botões).
-   * No Modo Mestre, TUDO fica liberado.
-   */
   function getProgressiveUnlockMap(profile) {
     const p = resolveProfile(profile);
     const gm = isGm();
@@ -968,9 +958,6 @@
         reliquias: true,
         bancadas: true,
         eligibleWorkbenches: Object.keys(WORKBENCH_REQUIREMENTS),
-        oficina: true,
-        arena: true,
-        meditacao: true,
         codex: true,
         mestre: true
       };
@@ -990,9 +977,6 @@
         reliquias: false,
         bancadas: false,
         eligibleWorkbenches: [],
-        oficina: true,
-        arena: true,
-        meditacao: false,
         codex: true,
         mestre: false
       };
@@ -1006,7 +990,6 @@
     const wb = hasEligibleWorkbench(p);
     const bancadas = wb.any || hasGmOverride(p, "tab:bancadas");
     const titulos = (Array.isArray(p.titles) && p.titles.some((t) => t && !t.revoked)) || hasGmOverride(p, "tab:titulos");
-    const meditacao = hasAttunableOrAwakenedItem(p) || totalLvl >= 4 || hasGmOverride(p, "arena:meditacao");
     const arsenal = reliquias || bancadas || hasGmOverride(p, "tab:arsenal");
 
     return {
@@ -1022,10 +1005,7 @@
       reliquias,
       bancadas,
       eligibleWorkbenches: wb.eligible,
-      oficina: true,       // Q10.5: sempre desbloqueada para fluidez na mesa
-      arena: true,         // Q10.7: sempre disponível
-      meditacao,           // Q10.7: apenas com item sintonizável ou 1º despertar
-      codex: true,         // Q10.8: capítulos liberam progressivamente
+      codex: true,
       mestre: false
     };
   }
@@ -1039,52 +1019,61 @@
     return p.bloom.unlockedCodexChapters.includes(chapterId) || hasGmOverride(p, `codex:${chapterId}`);
   }
 
-  /**
-   * Q26A: Progressão de Descoberta na Oficina NPC.
-   * Nv 1–4 vê artesãos conhecidos (Adrik/Brenna) e tiers D–C (+ materiais desbloqueados);
-   * novos tiers e mestres artesãos desabrocham com o nível ou liberação do Mestre.
-   */
-  function getWorkshopDiscoveryState(profile) {
-    const p = resolveProfile(profile);
-    const store = getStore();
-    const gm = isGm();
-    const discoveryOn = store ? store.isRuleEnabled("workshopDiscoveryMode") : true;
+  /* --------------------------------------------------------------------------
+     7. PROFICIÊNCIAS (INCL. ARMAS DE FOGO), POSSE FÍSICA & 9 BANCADAS
+     -------------------------------------------------------------------------- */
+  function isFirearmItem(item, defOverride) {
+    const def = defOverride || resolveCatalogEquipment(item) || item || {};
+    if (def.isFirearm || (item && item.isFirearm)) return true;
+    if (norm(def.group) === "fogo" || norm(def.group) === "armas de fogo") return true;
+    if (norm(def.proficiency).includes("fogo") || norm(def.proficiency).includes("firearm")) return true;
+    if (norm(def.category).includes("fogo")) return true;
 
-    if (gm || !discoveryOn) {
-      return {
-        discoveryActive: false,
-        allowedTiers: ["D", "C", "B", "A", "S"],
-        discoveredArtisanIds: null, // null = todos liberados
-        canSeeEnchanting: true,
-        canSeeAdvancedMods: true
-      };
+    const st = norm(def.spriteType || (item && item.spriteType) || "");
+    if (["pistol", "musket", "cannon", "blunderbuss", "arquebus", "rifle"].some((t) => st.includes(t))) {
+      return true;
     }
 
-    const lvl = store ? store.getProfileTotalLevel(p) : 1;
-    const allowedTiers = ["D", "C"];
-    if (lvl >= 5) allowedTiers.push("B");
-    if (lvl >= 9) allowedTiers.push("A");
-    if (lvl >= 13) allowedTiers.push("S");
-
-    const discoveredArtisanIds = (p && p.bloom && Array.isArray(p.bloom.discoveredArtisanIds) && p.bloom.discoveredArtisanIds.length)
-      ? p.bloom.discoveredArtisanIds.slice()
-      : ["adrik", "brenna"];
-
-    const eco = global.LIVRO_ALMA_ECONOMY;
-    const hasAnyOrb = eco && typeof eco.getTotalOrbsCount === "function" ? eco.getTotalOrbsCount(p) > 0 : false;
-
-    return {
-      discoveryActive: true,
-      allowedTiers,
-      discoveredArtisanIds,
-      canSeeEnchanting: lvl >= 3 || hasAnyOrb || hasGmOverride(p, "oficina:encantar"),
-      canSeeAdvancedMods: lvl >= 3 || hasGmOverride(p, "oficina:mods")
-    };
+    const nm = norm((def && def.name) || (item && item.name) || "");
+    return FIREARM_NAME_TOKENS.some((tok) => nm.includes(tok));
   }
 
-  /* --------------------------------------------------------------------------
-     7. PROFICIÊNCIAS, POSSE FÍSICA DE FERRAMENTAS/INSTRUMENTOS & 6 BANCADAS
-     -------------------------------------------------------------------------- */
+  function hasFirearmProficiency(profile) {
+    const p = resolveProfile(profile);
+    if (!p || !p.character) return false;
+    if (isGm() || hasGmOverride(p, "prof:firearms")) return true;
+
+    const ch = p.character;
+    const classesList = Array.isArray(ch.classes) ? ch.classes : [];
+
+    // Artífice (D&D 5.5e) possui proficiência nativa em Armas de Fogo
+    if (hasClass(p, "artifice", 1)) return true;
+
+    // Proficiências de texto das classes ou registradas manualmente na ficha
+    const clsProfStr = classesList.map((ce) => {
+      const co = getClassObj(ce && ce.classId);
+      if (!co) return "";
+      return norm(`${co.weaponProf || ""} ${(co.extraWeaponProfs || []).join(" ")}`);
+    }).join(" ") + " " + norm(ch.armorWeaponProfs || "");
+
+    if (clsProfStr.includes("fogo") || clsProfStr.includes("firearm")) return true;
+
+    // Talentos conhecidos + leitura dinâmica de mechanical.grantsFirearmProf
+    if (FIREARM_PROF_FEATS.some((fid) => hasFeat(p, fid))) return true;
+
+    const fApi = getTalentosApi();
+    if (Array.isArray(ch.feats) && fApi && typeof fApi.getById === "function") {
+      const viaDef = ch.feats.some((f) => {
+        const fid = typeof f === "string" ? f : (f && f.id);
+        const def = fid ? fApi.getById(fid) : null;
+        return Boolean(def && def.mechanical && def.mechanical.grantsFirearmProf);
+      });
+      if (viaDef) return true;
+    }
+
+    return false;
+  }
+
   function isProficientWithItem(profile, item) {
     const p = resolveProfile(profile);
     if (!p || !p.character || !item) return false;
@@ -1119,10 +1108,12 @@
 
     if (kind === "focus" || def.group === "Focos") return hasSpellcastingAccess(p);
 
-    const wpProf = norm(def.proficiency || "");
-    if (wpProf.includes("fogo") || def.group === "Fogo") {
-      return clsProfStr.includes("fogo") || hasClass(p, "artifice") || hasFeat(p, "atirador") || hasFeat(p, "especialista_em_polvora") || hasFeat(p, "mestre_de_armas_de_fogo");
+    // Regra estrita v7.2: Armas de Fogo exigem proficiência específica em Armas de Fogo
+    if (isFirearmItem(item, def)) {
+      return hasFirearmProficiency(p);
     }
+
+    const wpProf = norm(def.proficiency || "");
     if (wpProf.includes("marcial")) {
       if (clsProfStr.includes("marcia")) return true;
       if (def.hasAcuidade && clsProfStr.includes("acuidade")) return true;
@@ -1149,14 +1140,16 @@
     return list.concat(tools).some((t) => t === q || t.includes(q) || q.includes(t));
   }
 
-  function hasPhysicalTool(profile, toolIds, keywords) {
+  function hasPhysicalTool(profile, toolIds, keywords, opts) {
     const p = resolveProfile(profile);
     if (!p || !p.inventory || !Array.isArray(p.inventory.items)) return false;
     const ids = (Array.isArray(toolIds) ? toolIds : [toolIds]).filter(Boolean).map(norm);
     const kws = (Array.isArray(keywords) ? keywords : [keywords]).filter(Boolean).map(norm);
+    const ignoreDropped = Boolean(opts && opts.ignoreDropped);
 
     return p.inventory.items.some((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return false;
+      if (!ignoreDropped && !isItemAccessible(p, it)) return false;
       const tid = norm(it.toolId || it.instrumentId || "");
       const nm = norm(it.name || "");
       if (tid && ids.includes(tid)) return true;
@@ -1177,7 +1170,7 @@
     if (Array.isArray(req.allowClassesOnly) && req.allowClassesOnly.length) {
       const okClass = req.allowClassesOnly.some((cid) => hasClass(p, cid));
       if (!okClass) {
-        return { ok: false, hasProf: false, hasPhysical: false, reason: "Esta bancada é exclusiva para Artífices ou Xamãs." };
+        return { ok: false, hasProf: false, hasPhysical: false, reason: `Esta bancada é exclusiva para a classe ${req.allowClassesOnly.join(" / ")}.` };
       }
     }
 
@@ -1187,15 +1180,25 @@
       req.toolIds.some((tid) => hasToolProficiency(p, tid)) ||
       req.toolKeywords.some((kw) => hasToolProficiency(p, kw));
 
-    const hasPhysical = hasPhysicalTool(p, req.toolIds, req.toolKeywords);
+    const hasPhysicalNow = hasPhysicalTool(p, req.toolIds, req.toolKeywords);
+    const hasPhysicalInDropped = !hasPhysicalNow && hasPhysicalTool(p, req.toolIds, req.toolKeywords, { ignoreDropped: true });
 
-    if (!hasProf && !hasPhysical) {
+    if (hasProf && hasPhysicalInDropped) {
+      return {
+        ok: false,
+        hasProf: true,
+        hasPhysical: false,
+        blockedByDroppedPack: true,
+        reason: `Seu kit físico para ${req.name} está dentro de uma mochila largada no chão. Recolha a mochila no Inventário para operar a bancada.`
+      };
+    }
+    if (!hasProf && !hasPhysicalNow) {
       return { ok: false, hasProf: false, hasPhysical: false, reason: `Exige proficiência e posse física da ferramenta no Inventário para usar ${req.name}.` };
     }
     if (!hasProf) {
       return { ok: false, hasProf: false, hasPhysical: true, reason: `Você possui a ferramenta na mochila, mas falta proficiência para operar ${req.name}.` };
     }
-    if (!hasPhysical) {
+    if (!hasPhysicalNow) {
       return { ok: false, hasProf: true, hasPhysical: false, reason: `Você tem proficiência, mas precisa portar o kit físico no Inventário para operar ${req.name}.` };
     }
 
@@ -1259,7 +1262,7 @@
     }
 
     const { finals, totalLevel } = getEffectiveAttributes(p);
-    const minLvl = Number(feat.minLevel) || (norm(feat.category).includes("epico") ? 19 : norm(feat.category).includes("geral") ? 4 : 1);
+    const minLvl = Number(feat.minLevel) || (norm(feat.category).includes("epico") || norm(feat.category).includes("epica") ? 19 : norm(feat.category).includes("geral") ? 4 : 1);
     if (totalLevel < minLvl) {
       return { ok: false, reason: `Exige Nível ${minLvl}+ (você está no Nível ${totalLevel}).` };
     }
@@ -1504,7 +1507,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. ASSINATURA REATIVA AUTOMÁTICA & EXPORTAÇÃO GLOBAL (v4.3)
+     11. ASSINATURA REATIVA AUTOMÁTICA & EXPORTAÇÃO GLOBAL (`v7.2`)
      -------------------------------------------------------------------------- */
   function recalcAllVitals(profile) {
     const p = resolveProfile(profile);
@@ -1541,7 +1544,7 @@
     WORKBENCH_REQUIREMENTS,
     POWERFUL_BUILD_SPECIES,
 
-    // Inicialização & recálculo reativo (+ aliases esperados por shell.js)
+    // Inicialização & recálculo reativo
     init: bindReactiveVitals,
     recalcAllVitals,
     computeAC,
@@ -1556,6 +1559,7 @@
     hasPowerfulBuild,
     canWearArmor,
     hasSpellcastingAccess,
+    isItemAccessible,
     getMod,
     getClassLevel,
     getSubclass,
@@ -1565,12 +1569,13 @@
     resolveCatalogEquipment,
     getMaterialBonusForItem,
 
-    // Desabrochar Progressivo (Q10, Q11 & Q26A)
+    // Desabrochar Progressivo
     getProgressiveUnlockMap,
     isCodexChapterUnlocked,
-    getWorkshopDiscoveryState,
 
-    // Proficiências & Bancadas
+    // Proficiências (incl. Armas de Fogo) & Bancadas
+    isFirearmItem,
+    hasFirearmProficiency,
     isProficientWithItem,
     hasToolProficiency,
     hasInstrumentProficiency,

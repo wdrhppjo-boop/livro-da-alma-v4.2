@@ -1,12 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 3, ENTREGA 3.6: ÁRVORE DA ALMA, PRÉVIA DE NÍVEL,
-   FAVORITOS EM TALENTOS & GLOSSÁRIO VIVO
+   LIVRO DA ALMA v7.2 — LOTE 4 (HOTFIX): ÁRVORE DA ALMA UNIFICADA (6 RAMOS,
+   19 TEMAS DE CLASSE, RAÍZES DE EVOLUÇÃO & BLINDAGEM CONTRA NULL/UNDEFINED)
    Arquivo: js/ui/jornada.js
    Exportação Global: window.LIVRO_ALMA_JORNADA
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/canvas-viewport.js (LIVRO_ALMA_CANVAS_VIEWPORT)
+     - js/core/soul-tree-engine.js (LIVRO_ALMA_SOUL_TREE — <canvas> 2D HiDPI)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — Miniaturas nos nós)
+     - js/core/sheet-engine.js (LIVRO_ALMA_SHEET — Conjuração & Vitais)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
-     - js/core/svg-tree-engine.js (LIVRO_ALMA_SVG_TREE)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/classes/registro-classes.js (LIVRO_ALMA_CLASSES)
@@ -14,13 +17,8 @@
      - data/origens/registro-origens.js (LIVRO_ALMA_ORIGENS)
      - data/talentos/registro-talentos.js (LIVRO_ALMA_TALENTOS)
      - data/titulos/registro-titulos.js (LIVRO_ALMA_TITULOS)
+     - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/armas/registro.js (GRIMORIO_ARMAS)
-   Novidades v6.0 (Itens 18 & 34):
-     - Painel "Prévia do Próximo Nível" com cálculo de PV médio, marcos de
-       classe/subclasse/espécie e gatilho direto para o Ritual de Ascensão
-     - Favoritos (⭐) no catálogo de Talentos (salvos no perfil) com filtro e
-       ordenação prioritária para planejamento de build
-     - Glossário Vivo clicável no inspetor da Árvore SVG, Lista e Talentos
    ============================================================================ */
 
 (function (global) {
@@ -46,24 +44,36 @@
     { id: "arcana",     name: "Sábio Arcano", desc: "Foco em canalização mística, CD ampliada e efeitos elementais puros." }
   ];
 
+  const WORKBENCH_META_9 = [
+    { id: "forja",      icon: "⚒️", name: "Forja (D–C)",        tool: "Ferramentas de Ferreiro / Ofício",  artSpec: { toolId: "ferramentas_ferreiro", name: "Ferramentas de Ferreiro", category: "tool" }, desc: "Forja de equipamentos em materiais Tier D e C e reparo de campanha." },
+    { id: "herbalismo", icon: "🌿", name: "Herbalismo",         tool: "Kit de Herbalismo",                  artSpec: { toolId: "kit_herbalismo", name: "Kit de Herbalismo", category: "tool" }, desc: "Coleta de Ramos, receitas herbais e Bálsamos Médicos para as 11 Condições." },
+    { id: "venenos",    icon: "☠️", name: "Venenos",            tool: "Kit de Venenos",                     artSpec: { toolId: "kit_venenos", name: "Kit de Venenos", category: "tool" }, desc: "60 fórmulas de venenos (legais e ilegais), extração pós-combate e toxicologia." },
+    { id: "bombas",     icon: "💣", name: "Bombas & Munição",   tool: "Suplementos de Detonação",           artSpec: { toolId: "suplementos_detonacao", name: "Suplementos de Detonação", category: "tool" }, desc: "18 bombas/bombinhas, 11 pólvoras e produção de munição para armas de fogo." },
+    { id: "cozinha",    icon: "🍲", name: "Cozinha Monstruosa", tool: "Utensílios de Cozinheiro",           artSpec: { toolId: "utensilios_cozinheiro", name: "Utensílios de Cozinheiro", category: "tool" }, desc: "Refeições Mágicas, Petiscos, 21 Mutações Culinárias e 11 Temperos." },
+    { id: "alquimia",   icon: "🧪", name: "Alquimia",           tool: "Kit de Alquimista",                  artSpec: { toolId: "suprimentos_alquimista", name: "Kit de Alquimista", category: "tool" }, desc: "13 Elixires de Resistência, Óleos de Arma/Têmpera e Poções Arcanas." },
+    { id: "cervejeiro", icon: "🍺", name: "Cervejeiro",         tool: "Suprimentos de Cervejeiro",          artSpec: { toolId: "suprimentos_cervejeiro", name: "Suprimentos de Cervejeiro", category: "tool" }, desc: "50 bebidas fermentadas em lote/barrilete, maturação e escala etílica." },
+    { id: "artifice",   icon: "⚙️", name: "Artífice",           tool: "Artífice + Ferramentas Funileiro",   artSpec: { toolId: "ferramentas_funileiro", name: "Ferramentas de Funileiro", category: "tool" }, desc: "55 Planos de Replicação, 31 itens de Funileiro Mágico e Elixires." },
+    { id: "xama",       icon: "🍃", name: "Xamã",               tool: "Xamã + Kit de Herbalismo",           artSpec: { name: "Ramo Verde", subType: "herb" }, desc: "30 Conjurações Herbáceas, 22 Arcanos do Tarô e 6 Possessões de Orixás." }
+  ];
+
   const FEAT_CATEGORIES = [
     { id: "all",    label: "Todas Categorias" },
-    { id: "origem", label: "Origem" },
+    { id: "origem", label: "Origem (50)" },
     { id: "estilo", label: "Estilos de Luta" },
     { id: "geral",  label: "Gerais (Nv. 4+)" },
     { id: "epica",  label: "Dádivas Épicas (Nv. 19+)" }
   ];
 
   const FEAT_SOURCES = [
-    { id: "all",                label: "Todas as Fontes" },
-    { id: "PHB 2024",           label: "PHB 2024" },
-    { id: "Guia da Campanha",   label: "Guia da Campanha" },
-    { id: "Livro da Alma v4.3", label: "Livro da Alma v4.3" }
+    { id: "all",              label: "Todas as Fontes" },
+    { id: "PHB 2024",         label: "PHB 2024" },
+    { id: "Guia da Campanha", label: "Guia da Campanha" },
+    { id: "Livro da Alma",    label: "Livro da Alma (Incl. v7.2)" }
   ];
 
   const ui = {
     activeSection: "arvore",  // arvore | talentos | proficiencias
-    localTreeLayout: "arvore",
+    localTreeLayout: "null",
     treeViewMode: "fog",      // fog | open
     showLostBranches: true,
     treeClassIdx: 0,
@@ -80,8 +90,9 @@
      1. ACESSORES SEGUROS & UTILITÁRIOS
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getSoulTree() { return global.LIVRO_ALMA_SOUL_TREE || null; }
+  function getSheet()    { return global.LIVRO_ALMA_SHEET || null; }
   function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
-  function getSvgTree()  { return global.LIVRO_ALMA_SVG_TREE || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getShell()    { return global.LIVRO_ALMA_SHELL || null; }
   function getClasses()  { return global.LIVRO_ALMA_CLASSES || null; }
@@ -89,6 +100,7 @@
   function getOrigins()  { return global.LIVRO_ALMA_ORIGENS || null; }
   function getFeats()    { return global.LIVRO_ALMA_TALENTOS || null; }
   function getTitles()   { return global.LIVRO_ALMA_TITULOS || null; }
+  function getBancadas() { return global.LIVRO_ALMA_BANCADAS || null; }
   function getArmas()    { return global.GRIMORIO_ARMAS || null; }
 
   function esc(str) {
@@ -110,6 +122,11 @@
 
   function getMod(score) {
     return Math.floor(((Number(score) || 10) - 10) / 2);
+  }
+
+  function fmtMod(n) {
+    const v = Math.round(Number(n) || 0);
+    return v >= 0 ? `+${v}` : `${v}`;
   }
 
   function isGm() {
@@ -134,23 +151,38 @@
     }
   }
 
-  function getTreeLayoutMode() {
-    const sh = getShell();
-    if (sh && typeof sh.getTreeLayout === "function") return sh.getTreeLayout();
-    return ui.localTreeLayout === "lista" ? "lista" : "arvore";
-  }
+  const TREE_LAYOUT_STORAGE_KEY = "livro_alma_v72_tree_layout";
 
-  function setTreeLayoutMode(mode, prof, rootContainer) {
-    const next = mode === "lista" ? "lista" : "arvore";
-    ui.localTreeLayout = next;
-    const sh = getShell();
-    if (sh && typeof sh.setTreeLayout === "function") {
-      sh.setTreeLayout(next, { silent: false });
-      return;
-    }
-    playSfx("click");
-    render(prof, rootContainer);
+function getTreeLayoutMode() {
+  if (ui.localTreeLayout === "arvore" || ui.localTreeLayout === "lista") {
+    return ui.localTreeLayout;
   }
+  try {
+    const saved = global.localStorage.getItem(TREE_LAYOUT_STORAGE_KEY);
+    if (saved === "lista" || saved === "arvore") {
+      ui.localTreeLayout = saved;
+      return saved;
+    }
+  } catch (_) {}
+  ui.localTreeLayout = "arvore";
+  return "arvore";
+}
+
+function setTreeLayoutMode(mode, prof, rootContainer) {
+  const next = mode === "lista" ? "lista" : "arvore";
+  ui.localTreeLayout = next;
+  try { global.localStorage.setItem(TREE_LAYOUT_STORAGE_KEY, next); } catch (_) {}
+  const st = getStore();
+  if (st && typeof st.setUiPref === "function") {
+    try { st.setUiPref("treeLayout", next); } catch (_) {}
+  }
+  const sh = getShell();
+  if (sh && typeof sh.setTreeLayout === "function") {
+    try { sh.setTreeLayout(next, { silent: true }); } catch (_) {}
+  }
+  playSfx("click");
+  render(prof, rootContainer);
+}
 
   function getTotalLevel(prof) {
     const st = getStore();
@@ -224,10 +256,57 @@
   function getEffectiveAttrs(prof) {
     const prereq = getPrereq();
     if (prereq && typeof prereq.getEffectiveAttributes === "function") {
-      const r = prereq.getEffectiveAttributes(prof);
-      if (r && r.finals) return r.finals;
+      try {
+        const r = prereq.getEffectiveAttributes(prof);
+        if (r && r.finals) return r.finals;
+      } catch (_) {}
     }
     return (prof && prof.character && (prof.character.finalAttrs || prof.character.baseAttrs)) || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
+  }
+
+  /**
+   * Normaliza o bloco de conjuração vindo do sheet-engine.js para qualquer
+   * variação de formato (evita TypeError em `.castingClasses`, `.standard`, `.pact`).
+   */
+  function normalizeSpellInfoSafe(snap, prof) {
+    const raw = (snap && snap.spellcasting && typeof snap.spellcasting === "object") ? snap.spellcasting : {};
+    const rawClasses = Array.isArray(raw.castingClasses)
+      ? raw.castingClasses
+      : (Array.isArray(raw.classes) ? raw.classes : (Array.isArray(raw.sources) ? raw.sources : []));
+
+    const castingClasses = rawClasses.map((cc) => {
+      if (!cc || typeof cc !== "object") return null;
+      return {
+        className: cc.className || cc.name || cc.classId || "Conjurador",
+        attrKey: cc.attrKey || cc.attr || cc.spellAttr || "INT",
+        saveDC: Number(cc.saveDC != null ? cc.saveDC : (cc.dc != null ? cc.dc : 10)),
+        attackBonus: Number(cc.attackBonus != null ? cc.attackBonus : (cc.atk != null ? cc.atk : 2))
+      };
+    }).filter(Boolean);
+
+    const stdOut = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const rawStd = raw.standard || raw.slots || raw.slotsByCircle || raw.standardSlots || null;
+    if (Array.isArray(rawStd)) {
+      for (let i = 0; i < 9; i++) stdOut[i] = Math.max(0, Number(rawStd[i]) || 0);
+    } else if (rawStd && typeof rawStd === "object") {
+      for (let c = 1; c <= 9; c++) {
+        const v = rawStd[c] != null ? rawStd[c] : rawStd[String(c)];
+        stdOut[c - 1] = Math.max(0, Number(typeof v === "object" && v ? (v.max || v.total || 0) : v) || 0);
+      }
+    }
+
+    const rawPact = (raw.pact && typeof raw.pact === "object") ? raw.pact : {};
+    const pact = {
+      slots: Math.max(0, Number(rawPact.slots != null ? rawPact.slots : (rawPact.max || 0)) || 0),
+      circle: Math.max(1, Math.min(5, Number(rawPact.circle != null ? rawPact.circle : (rawPact.level || 1)) || 1))
+    };
+
+    const hasAnySlots = stdOut.some((v) => v > 0) || pact.slots > 0;
+    const hasCasting = Boolean(raw.hasCasting || raw.enabled || hasAnySlots || castingClasses.length > 0);
+    const spState = (prof && prof.spells) || {};
+    const concentration = raw.concentration || spState.concentration || null;
+
+    return { hasCasting, hasAnySlots, castingClasses, standard: stdOut, pact, concentration };
   }
 
   function getFavoriteFeatIds(prof) {
@@ -283,8 +362,13 @@
         const hit = origApi.getById(oid);
         if (hit) return hit;
       }
+      if (typeof origApi.getBackgroundById === "function") {
+        const hit = origApi.getBackgroundById(oid);
+        if (hit) return hit;
+      }
       const list = (typeof origApi.getAll === "function" ? origApi.getAll() : null)
         || (typeof origApi.getAllBackgrounds === "function" ? origApi.getAllBackgrounds() : null)
+        || origApi.BACKGROUNDS_55E
         || origApi.BACKGROUNDS
         || origApi.LIST
         || [];
@@ -435,7 +519,7 @@
   function getAwakenedRelics(prof) {
     const byId = (prof && prof.relics && prof.relics.byItemId) || {};
     return Object.keys(byId)
-      .map((k) => byId[k])
+      .map((k) => Object.assign({ _itemKey: k }, byId[k]))
       .filter((r) => r && Number(r.grau) >= 1)
       .sort((a, b) => (Number(b.grau) || 0) - (Number(a.grau) || 0));
   }
@@ -443,25 +527,30 @@
   function getRelicTrilhasForProfile(prof) {
     const awakened = getAwakenedRelics(prof);
     const mainRelic = awakened.find((r) => Number(r.grau) >= 2) || awakened[0] || null;
+    let mainRelicInvItem = null;
     let trilhas = RELIC_TRILHAS_FALLBACK;
+
     if (mainRelic && prof && prof.inventory && Array.isArray(prof.inventory.items)) {
-      const invItem = prof.inventory.items.find((it) => it && it.id === mainRelic.itemInstanceId);
+      const targetId = mainRelic.itemInstanceId || mainRelic._itemKey;
+      mainRelicInvItem = prof.inventory.items.find((it) => it && it.id === targetId) || null;
       const armApi = getArmas();
-      const refId = invItem && (invItem.weaponId || invItem.armorId || invItem.shieldId || invItem.focusId);
+      const refId = mainRelicInvItem && (mainRelicInvItem.weaponId || mainRelicInvItem.armorId || mainRelicInvItem.shieldId || mainRelicInvItem.focusId);
       const wDef = (armApi && refId)
         ? (typeof armApi.resolveItem === "function" ? armApi.resolveItem(refId) : (typeof armApi.getById === "function" ? armApi.getById(refId) : null))
         : null;
       if (wDef && Array.isArray(wDef.trilhas) && wDef.trilhas.length) trilhas = wDef.trilhas;
       else if (wDef && Array.isArray(wDef.paths) && wDef.paths.length) trilhas = wDef.paths;
     }
-    return { mainRelic, trilhas };
+    return { mainRelic, mainRelicInvItem, trilhas };
   }
 
   function getActiveTitlesList(prof) {
     const titApi = getTitles();
     if (titApi && typeof titApi.getActiveTitles === "function") {
-      const list = titApi.getActiveTitles(prof);
-      if (Array.isArray(list)) return list;
+      try {
+        const list = titApi.getActiveTitles(prof);
+        if (Array.isArray(list)) return list;
+      } catch (_) {}
     }
     const raw = (prof && prof.titles && Array.isArray(prof.titles.active)) ? prof.titles.active : [];
     return raw.map((entry) => {
@@ -471,8 +560,18 @@
     }).filter(Boolean);
   }
 
+  function getMountsInInventory(prof) {
+    const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    return items.filter((it) => {
+      if (!it || (Number(it.qty) || 0) <= 0) return false;
+      const c = norm(it.category);
+      const n = norm(it.name);
+      return c === "mount" || n.includes("cavalo") || n.includes("ponei") || n.includes("mula") || n.includes("montaria") || n.includes("grifo");
+    });
+  }
+
   /* --------------------------------------------------------------------------
-     2. PRÉVIA DO PRÓXIMO NÍVEL (PLANEJAMENTO DE SUBIDA DE NÍVEL — ITEM 18)
+     2. PRÉVIA DO PRÓXIMO NÍVEL (PLANEJAMENTO DE SUBIDA DE NÍVEL)
      -------------------------------------------------------------------------- */
   function buildNextLevelPreviewHtml(prof, clsApi, spApi, totalLvl, xpProg) {
     if (!prof || !prof.character || totalLvl >= 20) return "";
@@ -549,10 +648,14 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. CONSTRUTOR DO GRAFO DA ÁRVORE DA ALMA (PARA `LIVRO_ALMA_SVG_TREE`)
+     3. CONSTRUTOR DA ÁRVORE DA ALMA UNIFICADA (6 RAMOS — 2880×1440 • BLINDADO)
      -------------------------------------------------------------------------- */
   function buildSoulTreeConfig(prof, clsApi, spApi, totalLvl, gmMode) {
     const ch = prof.character;
+    const prereq = getPrereq();
+    const sheet = getSheet();
+    const banApi = getBancadas();
+    const soulTree = getSoulTree();
     const classes = ch.classes || [];
     const focusIdx = ui.treeClassIdx < classes.length ? ui.treeClassIdx : 0;
     const entry = classes[focusIdx] || classes[0];
@@ -561,11 +664,19 @@
     const clsName = (clsDef && clsDef.name) || (entry && entry.classId) || "Classe";
     const subGate = Number(clsDef && clsDef.subclassLevel) || 3;
     const subclasses = getSubclassesNormalized(clsDef);
+    const clsTheme = soulTree && typeof soulTree.resolveClassTheme === "function"
+      ? soulTree.resolveClassTheme(entry ? entry.classId : "default")
+      : { accent: "#facc15", accentGlow: "#fde047", bgBot: "#2b2006", emblem: "🌱" };
 
     const isOpen = ui.treeViewMode === "open" || gmMode;
     const showLost = isOpen || ui.showLostBranches;
     const fogHorizon = Math.min(20, Math.max(clsLvl + 2, clsLvl < subGate ? subGate : clsLvl + 2));
     const maxLvl = isOpen ? 20 : fogHorizon;
+
+    const W = 2880;
+    const H = 1440;
+    const ROOT_X = 1440;
+    const ROOT_Y = 1275;
 
     const nodes = [];
     const edges = [];
@@ -581,32 +692,40 @@
     const activeTitles = getActiveTitlesList(prof);
     const budget = getEvolutionBudgetSafe(prof);
 
-    const rootNode = addNode({
+    let snap = null;
+    if (sheet && typeof sheet.buildSheetSnapshot === "function") {
+      try { snap = sheet.buildSheetSnapshot(prof); } catch (_) { snap = null; }
+    }
+
+    // ==================== RAIZ CENTRAL ====================
+    addNode({
       id: "soul_root",
-      x: 800,
-      y: 1045,
-      r: 30,
+      x: ROOT_X,
+      y: ROOT_Y,
+      r: 36,
       bough: "root",
       alwaysVisible: true,
       status: "reached",
-      icon: "🌱",
+      icon: (clsTheme && clsTheme.emblem) || "🌱",
       badge: `Nv.${totalLvl}`,
       shortLabel: trunc(ch.name || "Herói", 16),
       title: `Raiz da Alma — ${ch.name || "Aventureiro"}`,
-      subtitle: `${(sp && sp.name) || ch.speciesId || "Espécie"} • ${orig ? orig.name : "Origem"} • Nível ${totalLvl}/20`,
-      desc: "Origem de toda a sua jornada. Use a barra de Caminhos acima para ativar/desativar (👁️) ou isolar (🎯) Linhagem, Classe ou Relíquias separadamente.",
+      subtitle: `${(sp && sp.name) || ch.speciesId || "Espécie"} • ${orig ? orig.name : "Origem"} • ${clsName} Nv.${clsLvl} (Total ${totalLvl}/20)`,
+      desc: "Núcleo unificado da sua ficha em <canvas> 2D HiDPI: Linhagem/Talentos, Grimório, Companheiros, Classe (1–20), Relíquias/Títulos e 9 Bancadas. Use pinça/zoom (18%–550%), Tela Cheia (⛶) ou isole qualquer ramo acima.",
       details: [
-        `Atributos Atuais: ${ATTR_KEYS.map((k) => `${k} ${finals[k]}`).join(" • ")}`,
+        `Atributos: ${ATTR_KEYS.map((k) => `${k} ${finals[k]}`).join(" • ")}`,
         `Bônus de Proficiência: +${getBpSafe(totalLvl)}`,
         `Classes: ${classes.map((c) => `${c.classId} ${c.level}${c.subclass ? ` (${c.subclass})` : ""}`).join(" / ")}`
       ]
     });
 
-    // RAMO ESQUERDO: 🌿 LINHAGEM, ESPÉCIE, ORIGEM, ASI & TALENTOS
+    /* ========================================================================
+       RAMO 1 (EXTREMA ESQUERDA): 🌿 ESPÉCIE, ORIGEM, ASI & TALENTOS
+       ======================================================================== */
     const leftEntry = addNode({
       id: "bough_left_root",
-      x: 495,
-      y: 905,
+      x: 340,
+      y: 1100,
       r: 26,
       bough: "left",
       status: "reached",
@@ -621,7 +740,7 @@
     edges.push({
       fromId: "soul_root",
       toId: leftEntry.id,
-      d: `M 782 1140 L 782 1035 C 782 955, 620 960, ${leftEntry.x} ${leftEntry.y}`,
+      d: `M ${ROOT_X - 28} ${ROOT_Y} C ${ROOT_X - 300} ${ROOT_Y - 40}, 620 1185, ${leftEntry.x} ${leftEntry.y}`,
       bough: "left",
       state: "active"
     });
@@ -632,8 +751,8 @@
       const pickedSub = subraces.find((s) => norm(s.id) === norm(pickedSubId) || norm(s.name) === norm(pickedSubId)) || subraces[0];
       const chosenSubNode = addNode({
         id: `subrace_${pickedSub.id || "main"}`,
-        x: 345,
-        y: 880,
+        x: 185,
+        y: 1055,
         r: 20,
         bough: "left",
         status: "reached",
@@ -648,26 +767,24 @@
       addEdge(leftEntry, chosenSubNode, "left", "active", "organic");
 
       if (showLost) {
-        const lostSubs = subraces.filter((s) => s !== pickedSub).slice(0, 6);
+        const lostSubs = subraces.filter((s) => s !== pickedSub).slice(0, 5);
         lostSubs.forEach((ls, idx) => {
-          const angle = Math.PI * (0.72 + (idx / Math.max(1, lostSubs.length - 1 || 1)) * 0.42);
-          const dist = 165 + (idx % 2) * 42;
-          const lx = Math.max(82, Math.round(345 + Math.cos(angle) * dist));
-          const ly = Math.min(1040, Math.max(735, Math.round(875 - Math.sin(angle) * dist * 0.72 + (idx * 16))));
+          const lx = 95 + (idx % 2) * 86;
+          const ly = 960 + Math.floor(idx / 2) * 72;
           const lNode = addNode({
             id: `subrace_lost_${ls.id || idx}`,
             x: lx,
             y: ly,
-            r: 14,
+            r: 13,
             bough: "left",
             status: "lost",
             icon: "⊘",
             badge: "",
-            shortLabel: trunc(ls.name, 14),
+            shortLabel: trunc(ls.name, 13),
             title: `Ramo Perdido — ${ls.name}`,
             subtitle: `Linhagem não escolhida de ${(sp && sp.name) || "Espécie"}`,
             desc: ls.desc || ls.summary || "Esta linhagem alternativa deixou de estar disponível quando sua herança racial foi definida.",
-            details: ["Caminho selado na Criação do Personagem.", ...((ls.traits || []).map((t) => `${t.name}: ${t.desc || ""}`))]
+            details: ["Caminho selado na Criação do Personagem."]
           });
           addEdge(leftEntry, lNode, "left", "lost", "organic");
         });
@@ -683,8 +800,8 @@
     });
     const origNode = addNode({
       id: "left_origin",
-      x: 345,
-      y: 760,
+      x: 230,
+      y: 915,
       r: 20,
       bough: "left",
       status: "reached",
@@ -732,12 +849,11 @@
     ].sort((a, b) => a.level - b.level);
 
     let prevLeftAsi = leftEntry;
-    const asiStepCount = asiGates.length;
     asiGates.forEach((gateLvl, idx) => {
       if (!isOpen && gateLvl > maxLvl) return;
-      const t = asiStepCount > 1 ? idx / (asiStepCount - 1) : 0;
-      const ax = Math.round(435 - t * 235 + Math.sin(t * Math.PI) * 32);
-      const ay = Math.round(695 - t * 540);
+      const t = asiGates.length > 1 ? idx / (asiGates.length - 1) : 0;
+      const ax = Math.round(355 - t * 130 + Math.sin(t * Math.PI) * 28);
+      const ay = Math.round(835 - t * 650);
 
       const reached = clsLvl >= gateLvl;
       const rec = spentRecords[idx] || null;
@@ -773,8 +889,8 @@
         const altLabel = rec.kind === "asi" ? "Talento Alternativo" : "ASI (+2 Atrib.)";
         const lostAlt = addNode({
           id: `left_asi_lost_${gateLvl}`,
-          x: Math.max(76, ax - 108),
-          y: ay + 18,
+          x: Math.max(82, ax - 124),
+          y: ay + 14,
           r: 13,
           bough: "left",
           status: "lost",
@@ -794,7 +910,287 @@
       prevLeftAsi = asiNode;
     });
 
-    // TRONCO CENTRAL: ⚔️ TRILHA DA CLASSE 1–20 + SUBCLASSES & ESCOLHAS
+    /* ========================================================================
+       RAMO 2 (MEIO-ESQUERDA): 🔮 GRIMÓRIO, MAGIAS & CÍRCULOS (0º–9º)
+       ======================================================================== */
+    const spState = prof.spells || {};
+    const spellInfo = normalizeSpellInfoSafe(snap, prof);
+    let prereqMagic = false;
+    if (prereq && typeof prereq.hasSpellcastingAccess === "function") {
+      try { prereqMagic = Boolean(prereq.hasSpellcastingAccess(prof)); } catch (_) { prereqMagic = false; }
+    }
+    const hasMagicAccess = Boolean(spellInfo.hasCasting || prereqMagic);
+    const cantripCount = Array.isArray(spState.cantripIds) ? spState.cantripIds.length : 0;
+    const preparedCount = Array.isArray(spState.preparedIds) ? spState.preparedIds.length : 0;
+    const innateExtrasCount = Array.isArray(spState.extraAlwaysPrepared) ? spState.extraAlwaysPrepared.length : 0;
+    const castHeaderTxt = spellInfo.castingClasses.length
+      ? spellInfo.castingClasses.map((cc) => `${cc.className} (${cc.attrKey}): CD ${cc.saveDC} • Atq ${fmtMod(cc.attackBonus)}`).join(" | ")
+      : (hasMagicAccess ? "Conjuração Inata / Talento" : "Nenhuma fonte de conjuração ativa");
+
+    const magicEntry = addNode({
+      id: "bough_magic_root",
+      x: 730,
+      y: 1100,
+      r: 25,
+      bough: "magic",
+      status: hasMagicAccess ? "reached" : "future",
+      icon: "🔮",
+      badge: hasMagicAccess ? `${cantripCount + preparedCount}` : "🔒",
+      shortLabel: "Grimório",
+      title: "Ramo Arcano & Divino — Grimório & Círculos",
+      subtitle: castHeaderTxt,
+      desc: hasMagicAccess
+        ? (spellInfo.concentration ? `🧠 Concentração ativa: ${spellInfo.concentration}. Explore seus círculos de magia acima ou abra o Grimório completo.` : "Visão panorâmica de Truques, Círculos de Magia (1º–9º), Pacto e Magias Inatas.")
+        : "Desbloqueia automaticamente ao ganhar nível em classe conjuradora, traço de espécie inata ou talento como Iniciado em Magia.",
+      details: hasMagicAccess
+        ? [
+            `Truques conhecidos: ${cantripCount}`,
+            `Magias preparadas/conhecidas: ${preparedCount}`,
+            `Extras/Talentos: ${innateExtrasCount}`
+          ]
+        : [],
+      action: hasMagicAccess ? { kind: "open_grimorio" } : null
+    });
+    edges.push({
+      fromId: "soul_root",
+      toId: magicEntry.id,
+      d: `M ${ROOT_X - 18} ${ROOT_Y} C ${ROOT_X - 200} ${ROOT_Y - 55}, 900 1165, ${magicEntry.x} ${magicEntry.y}`,
+      bough: "magic",
+      state: hasMagicAccess ? "active" : "future"
+    });
+
+    if (hasMagicAccess) {
+      const cantNode = addNode({
+        id: "magic_circle_0",
+        x: 625,
+        y: 965,
+        r: 19,
+        bough: "magic",
+        status: cantripCount > 0 ? "reached" : "pending",
+        icon: "0º",
+        badge: `${cantripCount}`,
+        shortLabel: `Truques (${cantripCount})`,
+        title: "Truques (Círculo 0 — À Vontade)",
+        subtitle: `${cantripCount} truque(s) no Grimório • 0 espaços`,
+        desc: "Truques podem ser conjurados à vontade sem consumir espaços de magia.",
+        action: { kind: "open_grimorio" }
+      });
+      addEdge(magicEntry, cantNode, "magic", cantripCount > 0 ? "active" : "pending", "organic");
+
+      const innateNode = addNode({
+        id: "magic_innate",
+        x: 830,
+        y: 965,
+        r: 17,
+        bough: "magic",
+        status: innateExtrasCount > 0 ? "reached" : "future",
+        icon: "🧬",
+        badge: `${innateExtrasCount}`,
+        shortLabel: "Inatas/Extras",
+        title: "Magias Inatas, Talentos & Títulos",
+        subtitle: `${innateExtrasCount} magia(s) extra(s) registrada(s)`,
+        desc: "Magias concedidas pela Espécie, por Talentos (ex.: Iniciado em Magia) ou por Títulos.",
+        action: { kind: "open_grimorio" }
+      });
+      addEdge(magicEntry, innateNode, "magic", innateExtrasCount > 0 ? "active" : "future", "organic");
+
+      let highestUnlockedCircle = 0;
+      for (let c = 1; c <= 9; c++) {
+        if ((spellInfo.standard[c - 1] || 0) > 0 || (spellInfo.pact.slots > 0 && spellInfo.pact.circle >= c)) {
+          highestUnlockedCircle = c;
+        }
+      }
+      const classMaxCircle = clsDef && clsDef.casterType === "full" ? 9
+        : (clsDef && (clsDef.casterType === "half" || clsDef.casterType === "pact") ? 5
+          : (clsDef && clsDef.casterType === "third" ? 4 : Math.max(1, highestUnlockedCircle)));
+      const circlesToDraw = isOpen ? Math.max(highestUnlockedCircle, classMaxCircle) : Math.max(1, highestUnlockedCircle);
+
+      let prevMagicNode = magicEntry;
+      for (let c = 1; c <= circlesToDraw; c++) {
+        const maxStd = spellInfo.standard[c - 1] || 0;
+        const spentStd = Math.max(0, Math.min(maxStd, Number(spState.slotsSpent && spState.slotsSpent[c]) || 0));
+        const availStd = maxStd - spentStd;
+        const isPactC = spellInfo.pact.slots > 0 && spellInfo.pact.circle === c;
+        const pactAvail = isPactC ? Math.max(0, spellInfo.pact.slots - (Number(spState.pactSpent) || 0)) : 0;
+
+        const unlocked = maxStd > 0 || isPactC || c <= highestUnlockedCircle;
+        const slotTxt = maxStd > 0 ? `${availStd}/${maxStd}` : (isPactC ? `P:${pactAvail}/${spellInfo.pact.slots}` : "🔒");
+
+        const t = circlesToDraw > 1 ? (c - 1) / (circlesToDraw - 1) : 0;
+        const mx = Math.round(730 + (c % 2 === 0 ? -52 : 52));
+        const my = Math.round(865 - t * 675);
+
+        const cNode = addNode({
+          id: `magic_circle_${c}`,
+          x: mx,
+          y: my,
+          r: unlocked ? 20 : 15,
+          bough: "magic",
+          status: !unlocked ? "future" : ((availStd > 0 || pactAvail > 0) ? "reached" : "pending"),
+          icon: unlocked ? `${c}º` : "🔒",
+          badge: slotTxt,
+          shortLabel: `${c}º Círculo`,
+          title: `Magias de ${c}º Círculo`,
+          subtitle: unlocked
+            ? `Espaços disponíveis: ${slotTxt}${isPactC ? " (Recarrega em Descanso Curto)" : " (Recarrega em Descanso Longo)"}`
+            : `Círculo futuro — desbloqueia em níveis superiores de conjurador`,
+          desc: unlocked
+            ? "Abra o Grimório para preparar, favoritar ou gastar espaços deste círculo."
+            : "Continue evoluindo sua classe conjuradora para liberar espaços deste círculo.",
+          action: { kind: "open_grimorio" }
+        });
+        addEdge(prevMagicNode, cNode, "magic", unlocked ? ((availStd > 0 || pactAvail > 0) ? "active" : "pending") : "future", "vertical");
+        prevMagicNode = cNode;
+      }
+    }
+
+    /* ========================================================================
+       RAMO 3 (ESQUERDA INTERNA): 🐾 COMPANHEIROS, FORMA SELVAGEM & MONTARIAS
+       ======================================================================== */
+    let rawCompEl = null;
+    if (prereq && typeof prereq.getCompanionEligibility === "function") {
+      try { rawCompEl = prereq.getCompanionEligibility(prof); } catch (_) { rawCompEl = null; }
+    }
+    const compEl = Object.assign({
+      hasTab: false, canFamiliar: false, canPactChain: false,
+      canWildShape: false, wildShapeMaxCr: 0, wildShapeAllowSwim: false, wildShapeAllowFly: false,
+      canRangerBeast: false, canSteed: false, canArtificerConstruct: false, canSummonSpell: false
+    }, rawCompEl || {});
+
+    const ownedCompanions = Array.isArray(prof.companions) ? prof.companions.filter(Boolean) : [];
+    const mountsList = getMountsInInventory(prof);
+    const hasCompBranch = Boolean(compEl.hasTab || ownedCompanions.length > 0 || mountsList.length > 0);
+    const totalCompCount = ownedCompanions.length + mountsList.length;
+
+    const compEntry = addNode({
+      id: "bough_comp_root",
+      x: 1055,
+      y: 1100,
+      r: 24,
+      bough: "companions",
+      status: hasCompBranch ? "reached" : "future",
+      icon: "🐾",
+      badge: totalCompCount > 0 ? `${totalCompCount}` : (hasCompBranch ? "OK" : "🔒"),
+      shortLabel: "Companheiros",
+      title: `Companheiros, Familiares & Montarias (${totalCompCount} ativo[s])`,
+      subtitle: hasCompBranch ? "Vínculos bestiais, constructos, formas selvagens e montarias" : "Desbloqueia via classe (Druida, Patrulheiro, Paladino, Artífice, Bruxo, Mago) ou montaria",
+      desc: hasCompBranch
+        ? "Gerencie PV, CA e habilidades dos seus companheiros ativos ou invoque novas criaturas elegíveis (modo Zero-Spoiler)."
+        : "Ao adquirir montaria no Inventário ou desbloquear características de Familiar, Forma Selvagem, Fera ou Constructo, este ramo floresce.",
+      details: [
+        ...(compEl.canWildShape ? [`🐺 Forma Selvagem: ND máx. ${compEl.wildShapeMaxCr}${compEl.wildShapeAllowSwim ? " • Natação" : ""}${compEl.wildShapeAllowFly ? " • Voo" : ""}`] : []),
+        ...(compEl.canFamiliar ? [`🦉 Familiar${compEl.canPactChain ? " (Pacto da Corrente)" : ""}`] : []),
+        ...(compEl.canRangerBeast ? ["🐾 Companheiro Animal (Patrulheiro)"] : []),
+        ...(compEl.canSteed ? ["🐎 Montaria Sagrada (Paladino)"] : []),
+        ...(compEl.canArtificerConstruct ? ["⚙️ Constructo / Defensor (Artífice)"] : []),
+        ...(mountsList.length ? [`🐴 Montaria(s) no Inventário: ${mountsList.map((m) => m.name).join(", ")}`] : [])
+      ],
+      action: hasCompBranch ? { kind: "open_companheiros" } : null
+    });
+    edges.push({
+      fromId: "soul_root",
+      toId: compEntry.id,
+      d: `M ${ROOT_X - 8} ${ROOT_Y} C ${ROOT_X - 95} ${ROOT_Y - 70}, 1140 1165, ${compEntry.x} ${compEntry.y}`,
+      bough: "companions",
+      state: hasCompBranch ? "active" : "future"
+    });
+
+    if (hasCompBranch) {
+      const compTraits = [];
+      if (compEl.canWildShape) {
+        compTraits.push({
+          id: "comp_wildshape", icon: "🐺", short: `Selvagem ND${compEl.wildShapeMaxCr}`,
+          title: `Forma Selvagem (ND até ${compEl.wildShapeMaxCr})`,
+          sub: `${compEl.wildShapeAllowSwim ? "Natação ✓" : "Sem natação"} • ${compEl.wildShapeAllowFly ? "Voo ✓" : "Sem voo"}`,
+          desc: "Transformação bestial disponível na sub-aba Companheiros com filtro Zero-Spoiler."
+        });
+      }
+      if (compEl.canFamiliar) {
+        compTraits.push({
+          id: "comp_familiar", icon: "🦉", short: compEl.canPactChain ? "Pacto Corrente" : "Familiar",
+          title: compEl.canPactChain ? "Familiar do Pacto da Corrente" : "Vínculo de Familiar",
+          sub: "Espírito aliado vinculado ao conjurador",
+          desc: "Permite invocar e controlar seu Familiar diretamente pela sub-aba Companheiros."
+        });
+      }
+      if (compEl.canRangerBeast) {
+        compTraits.push({ id: "comp_ranger", icon: "🦊", short: "Fera Aliada", title: "Companheiro Bestial", sub: "Mestre das Feras", desc: "Aliado fiel que evolui junto ao seu nível de Patrulheiro." });
+      }
+      if (compEl.canSteed) {
+        compTraits.push({ id: "comp_steed", icon: "🐎", short: "Montaria Div.", title: "Convocar Montaria", sub: "Paladino / Magia", desc: "Montaria celestial, feérica ou infernal vinculada à sua mente." });
+      }
+      if (compEl.canArtificerConstruct) {
+        compTraits.push({ id: "comp_construct", icon: "🤖", short: "Constructo", title: "Constructo do Artífice", sub: "Defensor de Aço / Homúnculo", desc: "Autômato arcano criado pela sua engenharia." });
+      }
+
+      let prevComp = compEntry;
+      let curY = 955;
+
+      compTraits.forEach((ct, idx) => {
+        const cx = 1055 + (idx % 2 === 0 ? -42 : 42);
+        const node = addNode({
+          id: ct.id,
+          x: cx,
+          y: curY,
+          r: 18,
+          bough: "companions",
+          status: "reached",
+          icon: ct.icon,
+          badge: "✓",
+          shortLabel: trunc(ct.short, 14),
+          title: ct.title,
+          subtitle: ct.sub,
+          desc: ct.desc,
+          action: { kind: "open_companheiros" }
+        });
+        addEdge(prevComp, node, "companions", "active", "organic");
+        prevComp = node;
+        curY -= 105;
+      });
+
+      const activeCreatures = [
+        ...ownedCompanions.map((c, idx) => ({
+          id: `comp_owned_${c.id || idx}`,
+          icon: "🐾",
+          name: c.name || c.creatureName || "Companheiro",
+          sub: `${c.kind || "Aliado"} • PV ${c.hpCurrent != null ? c.hpCurrent : "?"}/${c.hpMax || "?"}${c.ac ? ` • CA ${c.ac}` : ""}`,
+          desc: c.notes || "Companheiro ativo registrado no seu perfil."
+        })),
+        ...mountsList.slice(0, 3).map((m, idx) => ({
+          id: `comp_mount_${m.id || idx}`,
+          icon: "🐴",
+          name: m.name || "Montaria",
+          sub: "Montaria física no Inventário",
+          desc: m.desc || "Montaria disponível para viagem e transporte de carga."
+        }))
+      ].slice(0, 6);
+
+      activeCreatures.forEach((cr, idx) => {
+        const cx = 1055 + (idx % 2 === 0 ? 46 : -46);
+        const cy = Math.max(180, curY - idx * 96);
+        const node = addNode({
+          id: cr.id,
+          x: cx,
+          y: cy,
+          r: 19,
+          bough: "companions",
+          status: "reached",
+          icon: cr.icon,
+          badge: "Ativo",
+          shortLabel: trunc(cr.name, 14),
+          title: `${cr.icon} ${cr.name}`,
+          subtitle: cr.sub,
+          desc: cr.desc,
+          action: { kind: "open_companheiros" }
+        });
+        addEdge(prevComp, node, "companions", "active", "organic");
+        prevComp = node;
+      });
+    }
+
+    /* ========================================================================
+       RAMO 4 (TRONCO CENTRAL): ⚔️ TRILHA DA CLASSE 1–20 + SUBCLASSES
+       ======================================================================== */
     const progByLvl = {};
     ((clsDef && Array.isArray(clsDef.progression)) ? clsDef.progression : []).forEach((p) => {
       const l = Number(p.lvl) || 1;
@@ -807,9 +1203,9 @@
 
     for (let lvl = 1; lvl <= maxLvl; lvl++) {
       const t = (lvl - 1) / 19;
-      const cy = Math.round(905 - t * 805);
+      const cy = Math.round(1085 - t * 945);
       const isKeystone = keystones.has(lvl);
-      const cx = isKeystone ? 800 : (lvl % 2 === 0 ? 732 : 868);
+      const cx = isKeystone ? ROOT_X : (lvl % 2 === 0 ? ROOT_X - 58 : ROOT_X + 58);
       const r = lvl === 1 || lvl === subGate || lvl === 20 ? 23 : (isKeystone ? 20 : 15);
 
       const reached = lvl <= clsLvl;
@@ -859,7 +1255,7 @@
         edges.push({
           fromId: "soul_root",
           toId: lvlNode.id,
-          d: `M 800 1140 L 800 ${lvlNode.y}`,
+          d: `M ${ROOT_X} ${ROOT_Y} L ${ROOT_X} ${lvlNode.y}`,
           bough: "center",
           state: "active"
         });
@@ -892,10 +1288,10 @@
             const isDraft = Boolean(!sealedSubName && draftSubName && norm(sb.name) === norm(draftSubName));
             const isLost = Boolean(sealedSubName && !isChosen);
 
-            const spreadY = cnt > 1 ? ((idx / (cnt - 1)) - 0.5) * Math.min(220, cnt * 52) : 0;
-            const colOffset = idx % 2 === 0 ? 158 : 212;
-            const sx = Math.round(800 + dir * colOffset);
-            const sy = Math.max(130, Math.min(920, Math.round(cy - 34 + spreadY)));
+            const spreadY = cnt > 1 ? ((idx / (cnt - 1)) - 0.5) * Math.min(200, cnt * 48) : 0;
+            const colOffset = idx % 2 === 0 ? 128 : 178;
+            const sx = Math.round(ROOT_X + dir * colOffset);
+            const sy = Math.max(140, Math.min(1060, Math.round(cy - 28 + spreadY)));
 
             const stState = isChosen ? "reached" : (isLost ? "lost" : (isDraft ? "draft" : (reached ? "pending" : "future")));
             const sNode = addNode({
@@ -933,7 +1329,7 @@
         if (!(feat.choiceKey && Array.isArray(feat.choices) && feat.choices.length)) return;
         const sealedVal = getSealedValue(ch, feat.choiceKey);
         const draftVal = ui.draftSelections[feat.choiceKey] || "";
-        const dir = cx <= 800 ? -1 : 1;
+        const dir = cx <= ROOT_X ? -1 : 1;
 
         const optsToShow = feat.choices.filter((c) => {
           if (!sealedVal) return true;
@@ -945,8 +1341,8 @@
           const isChosen = Boolean(sealedVal && opt.id === sealedVal);
           const isLost = Boolean(sealedVal && !isChosen);
           const isDraft = Boolean(!sealedVal && draftVal === opt.id);
-          const ox = Math.round(cx + dir * (105 + (idx % 2) * 46));
-          const oy = Math.max(95, Math.min(930, Math.round(cy - 18 + (idx - (optsToShow.length - 1) / 2) * 38)));
+          const ox = Math.round(cx + dir * (96 + (idx % 2) * 44));
+          const oy = Math.max(115, Math.min(1060, Math.round(cy - 16 + (idx - (optsToShow.length - 1) / 2) * 38)));
 
           const cNode = addNode({
             id: `choice_${feat.choiceKey}_${opt.id}`,
@@ -974,18 +1370,24 @@
       prevCenterNode = lvlNode;
     }
 
-    // RAMO DIREITO: 🔥 RELÍQUIAS (GRAUS I–V), 4 TRILHAS & TÍTULOS
-    const { mainRelic, trilhas } = getRelicTrilhasForProfile(prof);
+    /* ========================================================================
+       RAMO 5 (MEIO-DIREITA): 🔥 RELÍQUIAS (GRAUS I–V), 4 TRILHAS & TÍTULOS
+       ======================================================================== */
+    const { mainRelic, mainRelicInvItem, trilhas } = getRelicTrilhasForProfile(prof);
     const maxGrau = awakenedRelics.reduce((m, r) => Math.max(m, Number(r.grau) || 0), 0);
+    const mainRelicArt = mainRelicInvItem
+      ? Object.assign({}, mainRelicInvItem, { element: (mainRelic && mainRelic.element) || "" })
+      : null;
 
     const rightEntry = addNode({
       id: "bough_right_root",
-      x: 1105,
-      y: 905,
+      x: 1935,
+      y: 1100,
       r: 26,
       bough: "right",
       status: totalLvl >= 4 || maxGrau >= 1 ? "reached" : "future",
       icon: "🔥",
+      artItem: maxGrau >= 1 ? mainRelicArt : null,
       badge: maxGrau > 0 ? `G.${GRAU_ROMAN[maxGrau]}` : "",
       shortLabel: "Relíquias",
       title: "Forja da Alma — Relíquias & Legado",
@@ -1001,17 +1403,17 @@
     edges.push({
       fromId: "soul_root",
       toId: rightEntry.id,
-      d: `M 818 1140 L 818 1035 C 818 955, 980 960, ${rightEntry.x} ${rightEntry.y}`,
+      d: `M ${ROOT_X + 16} ${ROOT_Y} C ${ROOT_X + 170} ${ROOT_Y - 55}, 1785 1170, ${rightEntry.x} ${rightEntry.y}`,
       bough: "right",
       state: maxGrau >= 1 || totalLvl >= 4 ? "active" : "future"
     });
 
     const grauCoords = [
-      { x: 1190, y: 765 },
-      { x: 1265, y: 625 },
-      { x: 1285, y: 470 },
-      { x: 1335, y: 325 },
-      { x: 1415, y: 185 }
+      { x: 1965, y: 940 },
+      { x: 1995, y: 770 },
+      { x: 1975, y: 585 },
+      { x: 2010, y: 405 },
+      { x: 2035, y: 220 }
     ];
     let prevRelNode = rightEntry;
 
@@ -1030,6 +1432,7 @@
         bough: "right",
         status,
         icon: GRAU_ROMAN[gInfo.grau],
+        artItem: hasForged ? mainRelicArt : null,
         badge: `Nv.${gInfo.minLvl}`,
         shortLabel: `Grau ${GRAU_ROMAN[gInfo.grau]}`,
         title: `Relíquia — Grau ${GRAU_ROMAN[gInfo.grau]} (${gInfo.title})`,
@@ -1046,10 +1449,10 @@
         const sealedTrilhaId = (mainRelic && mainRelic.trilhaSealed && mainRelic.trilhaId) ? mainRelic.trilhaId : "";
         const draftTrilhaId = (mainRelic && !mainRelic.trilhaSealed && mainRelic.trilhaId) ? mainRelic.trilhaId : "";
         const trCoords = [
-          { x: 1455, y: 740 },
-          { x: 1505, y: 655 },
-          { x: 1505, y: 565 },
-          { x: 1450, y: 485 }
+          { x: 2145, y: 880 },
+          { x: 2185, y: 795 },
+          { x: 2185, y: 705 },
+          { x: 2140, y: 620 }
         ];
 
         trilhas.slice(0, 4).forEach((tr, ti) => {
@@ -1058,7 +1461,7 @@
           const isDraft = Boolean(!sealedTrilhaId && draftTrilhaId && norm(tr.id) === norm(draftTrilhaId));
           if (isLost && !showLost) return;
 
-          const tc = trCoords[ti] || { x: 1480, y: 600 + ti * 40 };
+          const tc = trCoords[ti] || { x: 2165, y: 720 + ti * 45 };
           const trNode = addNode({
             id: `rel_trilha_${tr.id}`,
             x: tc.x,
@@ -1084,8 +1487,8 @@
 
     const titleHub = addNode({
       id: "right_titles_hub",
-      x: 1150,
-      y: 525,
+      x: 1815,
+      y: 660,
       r: 20,
       bough: "right",
       status: activeTitles.length > 0 ? "reached" : "future",
@@ -1103,8 +1506,8 @@
     addEdge(rightEntry, titleHub, "right", activeTitles.length > 0 ? "active" : "future", "organic");
 
     activeTitles.slice(0, 5).forEach((tObj, ti) => {
-      const tx = 1128 + (ti % 2) * 58;
-      const ty = Math.max(130, 410 - ti * 68);
+      const tx = 1795 + (ti % 2) * 62;
+      const ty = Math.max(165, 535 - ti * 78);
       const tNode = addNode({
         id: `right_title_${tObj.id || ti}`,
         x: tx,
@@ -1124,6 +1527,87 @@
       addEdge(titleHub, tNode, "right", "active", "organic");
     });
 
+    /* ========================================================================
+       RAMO 6 (EXTREMA DIREITA): ⚒️ AS 9 BANCADAS DO JOGADOR
+       ======================================================================== */
+    const benchChecks = WORKBENCH_META_9.map((bm) => {
+      let chk = { ok: false, hasProf: false, hasPhys: false, blockedByDroppedPack: false, reasons: [] };
+      try {
+        if (banApi && typeof banApi.checkBenchAccess === "function") {
+          const r = banApi.checkBenchAccess(bm.id, prof);
+          if (r && typeof r === "object") chk = Object.assign(chk, r);
+        } else if (prereq && typeof prereq.checkWorkbenchAccess === "function") {
+          const r = prereq.checkWorkbenchAccess(bm.id, prof);
+          if (r && typeof r === "object") {
+            chk = {
+              ok: Boolean(r.ok),
+              hasProf: Boolean(r.hasProf),
+              hasPhys: Boolean(r.hasPhysical || r.hasPhys),
+              blockedByDroppedPack: Boolean(r.blockedByDroppedPack),
+              reasons: Array.isArray(r.reasons) ? r.reasons : (r.reason ? [r.reason] : [])
+            };
+          }
+        }
+      } catch (_) {}
+      return { meta: bm, chk };
+    });
+    const unlockedBenchesCount = benchChecks.filter((x) => x.chk && x.chk.ok).length;
+
+    const benchEntry = addNode({
+      id: "bough_benches_root",
+      x: 2450,
+      y: 1100,
+      r: 26,
+      bough: "benches",
+      status: unlockedBenchesCount > 0 ? "reached" : "future",
+      icon: "⚒️",
+      badge: `${unlockedBenchesCount}/9`,
+      shortLabel: "9 Bancadas",
+      title: `Ofícios & 9 Bancadas do Jogador (${unlockedBenchesCount}/9 liberadas)`,
+      subtitle: "Trava Dupla: Proficiência + Kit Físico Acessível no Inventário",
+      desc: "Cada bancada de criação de mesa aparece acima. Bancadas liberadas exibem a ilustração do seu kit; bancadas amarelas indicam kit guardado na mochila largada ou falta de apenas 1 dos requisitos.",
+      details: benchChecks.map(({ meta, chk }) => `${chk.ok ? "✅" : (chk.hasProf || chk.hasPhys ? "⏳" : "🔒")} ${meta.name} (${meta.tool})`),
+      action: { kind: "open_bench", benchId: (benchChecks.find((x) => x.chk.ok) || benchChecks[0]).meta.id, benchName: "Bancadas" }
+    });
+    edges.push({
+      fromId: "soul_root",
+      toId: benchEntry.id,
+      d: `M ${ROOT_X + 28} ${ROOT_Y} C ${ROOT_X + 320} ${ROOT_Y - 40}, 2180 1185, ${benchEntry.x} ${benchEntry.y}`,
+      bough: "benches",
+      state: unlockedBenchesCount > 0 ? "active" : "future"
+    });
+
+    benchChecks.forEach(({ meta, chk }, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const bx = 2425 + col * 225;
+      const by = 945 - row * 176;
+      const status = chk.ok ? "reached" : ((chk.hasProf || chk.hasPhys || chk.blockedByDroppedPack) ? "pending" : "future");
+
+      const bNode = addNode({
+        id: `bench_${meta.id}`,
+        x: bx,
+        y: by,
+        r: chk.ok ? 22 : 17,
+        bough: "benches",
+        status,
+        icon: meta.icon,
+        artItem: chk.ok ? meta.artSpec : null,
+        badge: chk.ok ? "OK" : (chk.blockedByDroppedPack ? "🎒" : "🔒"),
+        shortLabel: trunc(meta.name, 15),
+        title: `${meta.icon} Bancada: ${meta.name}`,
+        subtitle: chk.ok
+          ? `✓ Liberada (${meta.tool})`
+          : (chk.blockedByDroppedPack ? "🎒 Kit dentro de mochila largada no chão" : `🔒 Requer: ${meta.tool}`),
+        desc: meta.desc,
+        details: chk.ok
+          ? ["Proficiência e posse física confirmadas.", "Clique abaixo para abrir diretamente esta bancada."]
+          : (chk.reasons && chk.reasons.length ? chk.reasons : [`Exige proficiência e posse física de ${meta.tool} no Inventário.`]),
+        action: { kind: "open_bench", benchId: meta.id, benchName: meta.name }
+      });
+      addEdge(benchEntry, bNode, "benches", chk.ok ? "active" : (status === "pending" ? "pending" : "future"), "organic");
+    });
+
     const lostCount = nodes.filter((n) => n.status === "lost").length;
     const leftCount = (ch.feats ? ch.feats.length : 0) + (ch.asiHistory ? ch.asiHistory.length : 0);
     const rightCount = maxGrau + activeTitles.length;
@@ -1139,25 +1623,47 @@
         dark: "#0a2a1a",
         text: "#042111",
         count: leftCount,
-        labelPos: { x: 415, y: 998 },
-        focusCam: { x: 255, y: -120, scale: 1.48 }
+        labelPos: { x: 340, y: 1175 }
+      },
+      {
+        id: "magic",
+        label: "Grimório & Magias",
+        shortLabel: "Grimório",
+        icon: "🔮",
+        color: "#a855f7",
+        glow: "#c084fc",
+        dark: "#26103c",
+        text: "#faf5ff",
+        count: cantripCount + preparedCount,
+        labelPos: { x: 730, y: 1175 }
+      },
+      {
+        id: "companions",
+        label: "Companheiros",
+        shortLabel: "Companh.",
+        icon: "🐾",
+        color: "#14b8a6",
+        glow: "#5eead4",
+        dark: "#0b2a27",
+        text: "#f0fdfa",
+        count: totalCompCount,
+        labelPos: { x: 1055, y: 1175 }
       },
       {
         id: "center",
         label: clsName,
         shortLabel: "Classe",
         icon: "⚔️",
-        color: "#facc15",
-        glow: "#fde047",
-        dark: "#2b2006",
+        color: clsTheme.accent || "#facc15",
+        glow: clsTheme.accentGlow || "#fde047",
+        dark: clsTheme.bgBot || "#2b2006",
         text: "#1f1404",
         countText: `NV. ${clsLvl}`,
-        labelPos: { x: 800, y: 972 },
-        focusCam: { x: -340, y: -150, scale: 1.42 }
+        labelPos: { x: ROOT_X, y: 1170 }
       },
       {
         id: "right",
-        label: "Relíquias & Legado",
+        label: "Relíquias & Títulos",
         shortLabel: "Relíquias",
         icon: "🔥",
         color: "#f43f5e",
@@ -1165,20 +1671,33 @@
         dark: "#2d0b14",
         text: "#fff1f2",
         count: rightCount,
-        labelPos: { x: 1185, y: 998 },
-        focusCam: { x: -945, y: -120, scale: 1.48 }
+        labelPos: { x: 1935, y: 1175 }
+      },
+      {
+        id: "benches",
+        label: "9 Bancadas",
+        shortLabel: "Bancadas",
+        icon: "⚒️",
+        color: "#38bdf8",
+        glow: "#7dd3fc",
+        dark: "#0c2438",
+        text: "#f0f9ff",
+        countText: `${unlockedBenchesCount}/9`,
+        labelPos: { x: 2450, y: 1175 }
       }
     ];
 
     return {
-      width: 1600,
-      height: 1160,
+      width: W,
+      height: H,
+      classId: entry ? entry.classId : "default",
+      heroLevel: totalLvl,
       boughs,
       nodes,
       edges,
       lostCount,
       fogBannerText: !isOpen && maxLvl < 20
-        ? `🌫️ Névoa da Jornada — Níveis ${maxLvl + 1}–20 ocultos (ative "Completo 1–20" para explorar tudo)`
+        ? `🌫️ Névoa da Jornada — Níveis ${maxLvl + 1}–20 ocultos (ative "1–20" para explorar tudo)`
         : ""
     };
   }
@@ -1189,18 +1708,18 @@
       return `
         <div class="parchment-box st-inspector-card" style="border-color:var(--border-strong);">
           <div class="muted-note" style="text-align:center;">
-            ✨ <strong>Clique em qualquer nó da Árvore da Alma</strong> acima para explorar seus efeitos, selar escolhas ou inspecionar <strong>Ramos Perdidos (⊘)</strong>.
+            ✨ <strong>Toque em qualquer nó da Árvore da Alma</strong> acima para explorar seus efeitos, selar escolhas, abrir Companheiros, Grimório ou uma Bancada, ou inspecionar <strong>Ramos Perdidos (⊘)</strong>.
           </div>
         </div>`;
     }
 
     const statusMeta = {
-      reached: { label: "✓ Alcançado / Selado", cls: "badge-emerald", border: "var(--emerald)" },
-      current: { label: "🌟 Nível Atual",       cls: "badge-gold",    border: "var(--gold)" },
-      pending: { label: "⚠️ Escolha Pendente",  cls: "badge-wax",     border: "var(--wax)" },
-      draft:   { label: "📝 Em Rascunho",       cls: "badge-gold",    border: "var(--gold)" },
-      lost:    { label: "⊘ Ramo Perdido",       cls: "badge-ink",     border: "#64748b" },
-      future:  { label: "🔒 Nível Futuro",      cls: "badge-steel",   border: "var(--steel)" }
+      reached: { label: "✓ Alcançado / Selado",    cls: "badge-emerald", border: "var(--emerald)" },
+      current: { label: "🌟 Nível Atual",          cls: "badge-gold",    border: "var(--gold)" },
+      pending: { label: "⚠️ Escolha / Atenção",    cls: "badge-wax",     border: "var(--wax)" },
+      draft:   { label: "📝 Em Rascunho",          cls: "badge-gold",    border: "var(--gold)" },
+      lost:    { label: "⊘ Ramo Perdido",          cls: "badge-ink",     border: "#64748b" },
+      future:  { label: "🔒 Nível / Acesso Futuro", cls: "badge-steel",  border: "var(--steel)" }
     }[node.status] || { label: "Nó", cls: "badge-ink", border: "var(--gold)" };
 
     const act = node.action || null;
@@ -1231,10 +1750,16 @@
         </div>`;
     } else if (act && act.kind === "open_talentos") {
       actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-gold btn-sm" id="btn-st-goto-talentos">🏆 Abrir Talentos &amp; ASI</button></div>`;
+    } else if (act && act.kind === "open_grimorio") {
+      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-grimorio">🔮 Abrir Grimório Completo</button></div>`;
+    } else if (act && act.kind === "open_companheiros") {
+      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-emerald btn-sm" id="btn-st-goto-companheiros">🐾 Abrir Companheiros &amp; Vínculos</button></div>`;
     } else if (act && act.kind === "open_relics") {
       actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-wax btn-sm" id="btn-st-goto-relics">✨ Ir para Despertar &amp; Relíquias</button></div>`;
     } else if (act && act.kind === "open_cronica") {
       actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">👑 Abrir Crônica &amp; Títulos</button></div>`;
+    } else if (act && act.kind === "open_bench") {
+      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-steel btn-sm" id="btn-st-goto-bench" data-bench-id="${esc(act.benchId || "forja")}">⚒️ Abrir Bancada: ${esc(act.benchName || "Bancadas")}</button></div>`;
     }
 
     return `
@@ -1378,6 +1903,14 @@
         ch.proficientTools = ch.toolProfs.slice();
       }
 
+      const grantsFirearms = Boolean(
+        (feat.mechanical && feat.mechanical.grantsFirearmProf) ||
+        ["atirador_de_polvora", "pistoleiro_de_fronteira", "atirador", "mestre_de_armas_de_fogo"].includes(norm(feat.id))
+      );
+      if (grantsFirearms && !norm(ch.armorWeaponProfs || "").includes("fogo")) {
+        ch.armorWeaponProfs = ch.armorWeaponProfs ? `${ch.armorWeaponProfs}; Armas de Fogo` : "Armas de Fogo";
+      }
+
       const sourceLabel = recheck.usesStyleSlot
         ? `Estilo de Luta (Nv. ${curLvl})`
         : (gmMode && !recheck.costsBudget ? "Concedido pelo Mestre" : `Nível ${curLvl}`);
@@ -1473,7 +2006,7 @@
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header">
           <div>
-            <h2>🌳 Árvore da Alma &amp; Evolução</h2>
+            <h2>🌳 Árvore da Alma Unificada &amp; Evolução</h2>
             <div class="tag-list" style="margin-top:0.2rem;">
               <span class="badge badge-gold">Nível ${totalLvl} / 20</span>
               <span class="badge badge-steel">BP +${bp}</span>
@@ -1511,7 +2044,7 @@
 
         <div class="inline-controls wrap" style="justify-content:space-between; gap:0.5rem;">
           <div class="segmented wrap">
-            <button type="button" class="seg-btn ${ui.activeSection === "arvore" ? "active" : ""}" data-jn-sec="arvore">🌳 Árvore da Alma (1–20)</button>
+            <button type="button" class="seg-btn ${ui.activeSection === "arvore" ? "active" : ""}" data-jn-sec="arvore">🌳 Árvore da Alma (6 Ramos)</button>
             <button type="button" class="seg-btn ${ui.activeSection === "talentos" ? "active" : ""}" data-jn-sec="talentos">🏆 Talentos (${ch.feats.length}) &amp; ASI</button>
             <button type="button" class="seg-btn ${ui.activeSection === "proficiencias" ? "active" : ""}" data-jn-sec="proficiencias">🛠️ Proficiências &amp; Idiomas</button>
           </div>
@@ -1591,12 +2124,13 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. SEÇÃO 1: ÁRVORE DA ALMA (SVG VIA MOTOR COMPARTILHADO OU LISTA VERTICAL)
+     6. SEÇÃO 1: ÁRVORE DA ALMA UNIFICADA (<canvas> 2D HiDPI OU LISTA VERTICAL)
      -------------------------------------------------------------------------- */
   function renderArvoreSection(prof, body, rootContainer, clsApi, spApi, totalLvl, gmMode) {
     const st = getStore();
     const sh = getShell();
-    const svgEngine = getSvgTree();
+    const soulTree = getSoulTree();
+    const hasCanvasEngine = Boolean(soulTree && typeof soulTree.mount === "function" && global.LIVRO_ALMA_CANVAS_VIEWPORT);
     const ch = prof.character;
     const classes = ch.classes || [];
     if (!classes.length) {
@@ -1610,18 +2144,18 @@
     const clsDef = clsApi && clsApi.getClassById ? clsApi.getClassById(entry.classId) : null;
     const clsLvl = Math.max(1, Number(entry.level) || 1);
 
-    if (layoutMode === "lista" || !svgEngine) {
+    if (layoutMode === "lista" || !hasCanvasEngine) {
       const subGate = Number(clsDef && clsDef.subclassLevel) || 3;
       const fogLimit = Math.min(20, Math.max(clsLvl + 2, clsLvl < subGate ? subGate : clsLvl + 2));
       const maxLevelShown = (ui.treeViewMode === "open" || gmMode) ? 20 : fogLimit;
 
       body.innerHTML = `
-        ${layoutMode !== "lista" && !svgEngine ? `<div class="lock-notice" style="margin-bottom:0.55rem;">Motor <code>js/core/svg-tree-engine.js</code> não carregado no <code>index.html</code> — exibindo modo Lista Vertical.</div>` : ""}
+        ${layoutMode !== "lista" && !hasCanvasEngine ? `<div class="lock-notice" style="margin-bottom:0.55rem;">Motor <code>js/core/canvas-viewport.js</code> ou <code>js/core/soul-tree-engine.js</code> não carregado no <code>index.html</code> — exibindo modo Lista Vertical.</div>` : ""}
         <div class="parchment-box" style="margin-bottom:0.7rem;">
           <div class="inline-controls wrap" style="justify-content:space-between; gap:0.5rem;">
             <div class="inline-controls wrap">
               <div class="segmented">
-                <button type="button" class="seg-btn" data-tree-layout="arvore">🌳 Árvore SVG</button>
+                <button type="button" class="seg-btn" data-tree-layout="arvore">🌳 Árvore (Canvas 2D)</button>
                 <button type="button" class="seg-btn active" data-tree-layout="lista">📋 Lista Vertical</button>
               </div>
               <div class="segmented">
@@ -1645,9 +2179,24 @@
       return;
     }
 
-    const built = buildSoulTreeConfig(prof, clsApi, spApi, totalLvl, gmMode);
+    let built;
+    try {
+      built = buildSoulTreeConfig(prof, clsApi, spApi, totalLvl, gmMode);
+    } catch (err) {
+      console.error("[Livro da Alma] Erro ao construir grafo da Árvore da Alma:", err);
+      body.innerHTML = `
+        <div class="parchment-box" style="border-color:var(--wax);">
+          <h3>⚠️ Erro ao montar a Árvore da Alma</h3>
+          <p class="muted-note" style="font-size:0.82rem;"><code>${esc(err && err.message ? err.message : String(err))}</code></p>
+          <button type="button" id="btn-st-fallback-list" class="btn btn-gold btn-sm">📋 Abrir em Lista Vertical</button>
+        </div>`;
+      const bFb = body.querySelector("#btn-st-fallback-list");
+      if (bFb) bFb.onclick = () => setTreeLayoutMode("lista", prof, rootContainer);
+      return;
+    }
+
     const subBarHtml = classes.length > 1 ? `
-      <div style="display:flex; gap:0.35rem; flex-wrap:wrap; padding:0.35rem 0.72rem; background:rgba(8,12,22,0.72); border-bottom:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex; gap:0.35rem; flex-wrap:wrap; padding:0.35rem 0.72rem; background:rgba(8,12,22,0.74); border-bottom:1px solid rgba(255,255,255,0.08);">
         <span style="font-size:0.72rem; color:#94a3b8; align-self:center;">Tronco da Classe:</span>
         ${classes.map((ce, idx) => {
           const cd = clsApi && clsApi.getClassById ? clsApi.getClassById(ce.classId) : null;
@@ -1657,141 +2206,193 @@
 
     body.innerHTML = `<div id="soul-tree-host"></div>${gmMode ? `<div style="margin-top:0.7rem;" id="soul-tree-gm-host">${buildGmArvoreBoxHtml(prof, clsApi, totalLvl)}</div>` : ""}`;
 
+    const safeSlug = norm(ch.name || "heroi").replace(/[^a-z0-9]+/g, "-") || "heroi";
     const host = body.querySelector("#soul-tree-host");
-    svgEngine.mount(host, {
-      treeId: `soul_tree_${prof.id || "hero"}`,
-      width: built.width,
-      height: built.height,
-      heightPx: 600,
-      boughs: built.boughs,
-      nodes: built.nodes,
-      edges: built.edges,
-      fogBannerText: built.fogBannerText,
-      subBarHtml,
-      legendExtraHtml: `<span class="st-leg-item"><span class="st-dot" style="background:#64748b; border:1px dashed #cbd5e1;"></span> ⊘ Ramo Perdido</span>`,
-      extraTopControlsHtml: `
-        <button type="button" class="st-hud-btn active" data-tree-layout="arvore">🌳 Árvore SVG</button>
-        <button type="button" class="st-hud-btn" data-tree-layout="lista">📋 Lista</button>
-        <span style="opacity:0.35;">|</span>
-        <button type="button" class="st-hud-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">🌫️ Névoa</button>
-        <button type="button" class="st-hud-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">🗺️ Completo 1–20</button>
-        <button type="button" class="st-hud-btn ${ui.showLostBranches ? "active" : ""}" data-st-toggle-lost="1" title="Mostra ou oculta galhos perdidos por suas escolhas">
-          ⊘ Perdidos${built.lostCount ? ` (${built.lostCount})` : ""}
-        </button>`,
-      renderInspector: (node) => renderInspectorHtml(node),
-      bindInspector: (inspEl) => {
-        const btnDraftSub = inspEl.querySelector("#btn-st-draft-sub");
-        if (btnDraftSub) {
-          btnDraftSub.onclick = () => {
-            ui.draftSelections[btnDraftSub.dataset.dkey] = btnDraftSub.dataset.subname;
-            playSfx("draft");
-            toast(`📝 Subclasse <strong>${esc(btnDraftSub.dataset.subname)}</strong> marcada em rascunho.`);
-            render(prof, rootContainer);
-          };
+    let mounted = null;
+
+    try {
+      mounted = soulTree.mount(host, {
+        treeId: `soul_tree_v72_c2d_${prof.id || "hero"}`,
+        classId: built.classId,
+        heroLevel: built.heroLevel,
+        exportFilename: `arvore-da-alma-${safeSlug}.png`,
+        width: built.width,
+        height: built.height,
+        heightPx: 620,
+        boughs: built.boughs,
+        nodes: built.nodes,
+        edges: built.edges,
+        fogBannerText: built.fogBannerText,
+        subBarHtml,
+        legendExtraHtml: `<span class="st-leg-item"><span class="st-dot" style="background:#64748b; border:1px dashed #cbd5e1;"></span> ⊘ Ramo Perdido</span>`,
+        extraTopControlsHtml: `
+          <button type="button" class="st-hud-btn active" data-tree-layout="arvore">🌳 Árvore</button>
+          <button type="button" class="st-hud-btn" data-tree-layout="lista">📋 Lista</button>
+          <span style="opacity:0.35;">|</span>
+          <button type="button" class="st-hud-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">🌫️ Névoa</button>
+          <button type="button" class="st-hud-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">🗺️ 1–20</button>
+          <button type="button" class="st-hud-btn ${ui.showLostBranches ? "active" : ""}" data-st-toggle-lost="1" title="Mostra ou oculta galhos perdidos por suas escolhas">
+            ⊘ Perdidos${built.lostCount ? ` (${built.lostCount})` : ""}
+          </button>`,
+        renderInspector: (node) => renderInspectorHtml(node),
+        bindInspector: (inspEl) => {
+          const btnDraftSub = inspEl.querySelector("#btn-st-draft-sub");
+          if (btnDraftSub) {
+            btnDraftSub.onclick = () => {
+              ui.draftSelections[btnDraftSub.dataset.dkey] = btnDraftSub.dataset.subname;
+              playSfx("draft");
+              toast(`📝 Subclasse <strong>${esc(btnDraftSub.dataset.subname)}</strong> marcada em rascunho.`);
+              render(prof, rootContainer);
+            };
+          }
+
+          const btnSealSub = inspEl.querySelector("#btn-st-seal-sub-direct");
+          if (btnSealSub) {
+            btnSealSub.onclick = () => {
+              const cIdx = parseInt(btnSealSub.dataset.cidx, 10) || 0;
+              const targetEntry = classes[cIdx] || entry;
+              const subName = btnSealSub.dataset.subname;
+              if (!targetEntry || !subName) return;
+              const targetDef = clsApi && clsApi.getClassById ? clsApi.getClassById(targetEntry.classId) : clsDef;
+              targetEntry.subclass = subName;
+              delete ui.draftSelections[`subclass:${targetEntry.classId}:${cIdx}`];
+              if (typeof st.sealDecision === "function") {
+                st.sealDecision(`subclass:${targetEntry.classId}`, {
+                  kind: "mandatory_irreversible",
+                  classId: targetEntry.classId,
+                  classLevel: Number(targetEntry.level) || 1,
+                  title: `Subclasse (${(targetDef && targetDef.name) || targetEntry.classId})`,
+                  value: subName
+                }, prof);
+              } else {
+                ch.sealedDecisions[`subclass:${targetEntry.classId}`] = subName;
+              }
+              pushTimeline(prof, `Subclasse Selada: ${subName}`, `Escolha definitiva selada em ${(targetDef && targetDef.name) || targetEntry.classId}.`);
+              st.save("jornada:subclass-sealed");
+              if (typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
+              playSfx("seal");
+              if (sh) sh.renderHeaderAndChrome();
+              render(prof, rootContainer);
+              toast(`🔏 Subclasse <strong>${esc(subName)}</strong> selada! Os demais ramos agora aparecem como Ramos Perdidos (⊘).`);
+            };
+          }
+
+          const btnDraftCh = inspEl.querySelector("#btn-st-draft-choice");
+          if (btnDraftCh) {
+            btnDraftCh.onclick = () => {
+              ui.draftSelections[btnDraftCh.dataset.ckey] = btnDraftCh.dataset.cid;
+              playSfx("draft");
+              render(prof, rootContainer);
+            };
+          }
+
+          const btnSealCh = inspEl.querySelector("#btn-st-seal-choice-direct");
+          if (btnSealCh) {
+            btnSealCh.onclick = () => {
+              const key = btnSealCh.dataset.ckey;
+              const val = btnSealCh.dataset.cid;
+              const title = btnSealCh.dataset.fname || key;
+              const cname = btnSealCh.dataset.cname || val;
+              if (typeof st.sealDecision === "function") {
+                st.sealDecision(key, {
+                  kind: "mandatory_irreversible",
+                  classId: btnSealCh.dataset.clsid || entry.classId,
+                  classLevel: parseInt(btnSealCh.dataset.lvl, 10) || 1,
+                  title,
+                  value: val
+                }, prof);
+              } else {
+                ch.sealedDecisions[key] = val;
+              }
+              delete ui.draftSelections[key];
+              pushTimeline(prof, `Escolha Selada: ${title}`, `Opção "${cname}" selada na Árvore da Alma.`);
+              st.save("jornada:choice-sealed");
+              if (typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
+              playSfx("seal");
+              render(prof, rootContainer);
+              toast(`🔏 Escolha <strong>${esc(cname)}</strong> selada!`);
+            };
+          }
+
+          const btnTal = inspEl.querySelector("#btn-st-goto-talentos");
+          if (btnTal) btnTal.onclick = () => { ui.activeSection = "talentos"; playSfx("click"); render(prof, rootContainer); };
+
+          const btnGrim = inspEl.querySelector("#btn-st-goto-grimorio");
+          if (btnGrim && sh) btnGrim.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-grimorio"); };
+
+          const btnComp = inspEl.querySelector("#btn-st-goto-companheiros");
+          if (btnComp && sh) btnComp.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-companheiros"); };
+
+          const btnRel = inspEl.querySelector("#btn-st-goto-relics");
+          if (btnRel && sh) btnRel.onclick = () => { sh.switchView("view-arsenal"); sh.switchArsenalSub("sub-arsenal-forja"); };
+
+          const btnCro = inspEl.querySelector("#btn-st-goto-cronica");
+          if (btnCro && sh) btnCro.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-cronica"); };
+
+          const btnBench = inspEl.querySelector("#btn-st-goto-bench");
+          if (btnBench && sh) {
+            btnBench.onclick = () => {
+              const bid = btnBench.dataset.benchId || "forja";
+              sh.switchView("view-arsenal");
+              sh.switchArsenalSub("sub-arsenal-bancada");
+              if (global.LIVRO_ALMA_BANCADAS_UI && typeof global.LIVRO_ALMA_BANCADAS_UI.setActiveBench === "function") {
+                global.LIVRO_ALMA_BANCADAS_UI.setActiveBench(bid);
+              }
+            };
+          }
+
+          enhanceScope(inspEl);
+        },
+        onBindExtraHud: (shellEl) => {
+          shellEl.querySelectorAll("[data-tree-layout]").forEach((b) => {
+            b.onclick = () => setTreeLayoutMode(b.dataset.treeLayout, prof, rootContainer);
+          });
+          shellEl.querySelectorAll("[data-tree-mode]").forEach((b) => {
+            b.onclick = () => {
+              ui.treeViewMode = b.dataset.treeMode;
+              if (ui.treeViewMode === "open") ui.showLostBranches = true;
+              playSfx("click");
+              render(prof, rootContainer);
+            };
+          });
+          shellEl.querySelectorAll("[data-tree-cls]").forEach((b) => {
+            b.onclick = () => { ui.treeClassIdx = parseInt(b.dataset.treeCls, 10) || 0; playSfx("click"); render(prof, rootContainer); };
+          });
+          const btnLost = shellEl.querySelector("[data-st-toggle-lost]");
+          if (btnLost) {
+            btnLost.onclick = () => {
+              ui.showLostBranches = !ui.showLostBranches;
+              playSfx("click");
+              render(prof, rootContainer);
+            };
+          }
         }
+      });
 
-        const btnSealSub = inspEl.querySelector("#btn-st-seal-sub-direct");
-        if (btnSealSub) {
-          btnSealSub.onclick = () => {
-            const cIdx = parseInt(btnSealSub.dataset.cidx, 10) || 0;
-            const targetEntry = classes[cIdx] || entry;
-            const subName = btnSealSub.dataset.subname;
-            if (!targetEntry || !subName) return;
-            const targetDef = clsApi && clsApi.getClassById ? clsApi.getClassById(targetEntry.classId) : clsDef;
-            targetEntry.subclass = subName;
-            delete ui.draftSelections[`subclass:${targetEntry.classId}:${cIdx}`];
-            if (typeof st.sealDecision === "function") {
-              st.sealDecision(`subclass:${targetEntry.classId}`, {
-                kind: "mandatory_irreversible",
-                classId: targetEntry.classId,
-                classLevel: Number(targetEntry.level) || 1,
-                title: `Subclasse (${(targetDef && targetDef.name) || targetEntry.classId})`,
-                value: subName
-              }, prof);
-            } else {
-              ch.sealedDecisions[`subclass:${targetEntry.classId}`] = subName;
-            }
-            pushTimeline(prof, `Subclasse Selada: ${subName}`, `Escolha definitiva selada em ${(targetDef && targetDef.name) || targetEntry.classId}.`);
-            st.save("jornada:subclass-sealed");
-            if (typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
-            playSfx("seal");
-            if (sh) sh.renderHeaderAndChrome();
-            render(prof, rootContainer);
-            toast(`🔏 Subclasse <strong>${esc(subName)}</strong> selada! Os demais ramos agora aparecem como Ramos Perdidos (⊘).`);
-          };
-        }
-
-        const btnDraftCh = inspEl.querySelector("#btn-st-draft-choice");
-        if (btnDraftCh) {
-          btnDraftCh.onclick = () => {
-            ui.draftSelections[btnDraftCh.dataset.ckey] = btnDraftCh.dataset.cid;
-            playSfx("draft");
-            render(prof, rootContainer);
-          };
-        }
-
-        const btnSealCh = inspEl.querySelector("#btn-st-seal-choice-direct");
-        if (btnSealCh) {
-          btnSealCh.onclick = () => {
-            const key = btnSealCh.dataset.ckey;
-            const val = btnSealCh.dataset.cid;
-            const title = btnSealCh.dataset.fname || key;
-            const cname = btnSealCh.dataset.cname || val;
-            if (typeof st.sealDecision === "function") {
-              st.sealDecision(key, {
-                kind: "mandatory_irreversible",
-                classId: btnSealCh.dataset.clsid || entry.classId,
-                classLevel: parseInt(btnSealCh.dataset.lvl, 10) || 1,
-                title,
-                value: val
-              }, prof);
-            } else {
-              ch.sealedDecisions[key] = val;
-            }
-            delete ui.draftSelections[key];
-            pushTimeline(prof, `Escolha Selada: ${title}`, `Opção "${cname}" selada na Árvore da Alma.`);
-            st.save("jornada:choice-sealed");
-            if (typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
-            playSfx("seal");
-            render(prof, rootContainer);
-            toast(`🔏 Escolha <strong>${esc(cname)}</strong> selada!`);
-          };
-        }
-
-        const btnTal = inspEl.querySelector("#btn-st-goto-talentos");
-        if (btnTal) btnTal.onclick = () => { ui.activeSection = "talentos"; playSfx("click"); render(prof, rootContainer); };
-        const btnRel = inspEl.querySelector("#btn-st-goto-relics");
-        if (btnRel && sh) btnRel.onclick = () => { sh.switchView("view-arsenal"); sh.switchArsenalSub("sub-arsenal-forja"); };
-        const btnCro = inspEl.querySelector("#btn-st-goto-cronica");
-        if (btnCro && sh) btnCro.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-cronica"); };
-
-        enhanceScope(inspEl);
-      },
-      onBindExtraHud: (shellEl) => {
-        shellEl.querySelectorAll("[data-tree-layout]").forEach((b) => {
-          b.onclick = () => setTreeLayoutMode(b.dataset.treeLayout, prof, rootContainer);
+      // Garante medição real do <canvas> após o painel ficar visível no DOM
+      if (mounted && mounted.viewport) {
+        global.requestAnimationFrame(() => {
+          if (!host.isConnected) return;
+          mounted.viewport.resize();
+          mounted.viewport.requestRender();
         });
-        shellEl.querySelectorAll("[data-tree-mode]").forEach((b) => {
-          b.onclick = () => {
-            ui.treeViewMode = b.dataset.treeMode;
-            if (ui.treeViewMode === "open") ui.showLostBranches = true;
-            playSfx("click");
-            render(prof, rootContainer);
-          };
-        });
-        shellEl.querySelectorAll("[data-tree-cls]").forEach((b) => {
-          b.onclick = () => { ui.treeClassIdx = parseInt(b.dataset.treeCls, 10) || 0; playSfx("click"); render(prof, rootContainer); };
-        });
-        const btnLost = shellEl.querySelector("[data-st-toggle-lost]");
-        if (btnLost) {
-          btnLost.onclick = () => {
-            ui.showLostBranches = !ui.showLostBranches;
-            playSfx("click");
-            render(prof, rootContainer);
-          };
-        }
+        global.setTimeout(() => {
+          if (!host.isConnected) return;
+          mounted.viewport.resize();
+          mounted.viewport.requestRender();
+        }, 120);
       }
-    });
+    } catch (err) {
+      console.error("[Livro da Alma] Erro ao renderizar Canvas da Árvore da Alma:", err);
+      host.innerHTML = `
+        <div class="parchment-box" style="border-color:var(--wax);">
+          <h3>⚠️ Falha ao renderizar o Canvas da Árvore da Alma</h3>
+          <p class="muted-note" style="font-size:0.82rem;"><code>${esc(err && err.message ? err.message : String(err))}</code></p>
+          <button type="button" id="btn-st-fallback-list2" class="btn btn-gold btn-sm">📋 Abrir em Lista Vertical</button>
+        </div>`;
+      const bFb2 = host.querySelector("#btn-st-fallback-list2");
+      if (bFb2) bFb2.onclick = () => setTreeLayoutMode("lista", prof, rootContainer);
+    }
 
     const gmHost = body.querySelector("#soul-tree-gm-host");
     if (gmHost) bindGmBoxButtons(gmHost, prof, entry, st, sh, rootContainer);
@@ -2107,7 +2708,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. SEÇÃO 2: TALENTOS & ASI (COM FAVORITOS ⭐ PARA PLANEJAMENTO DE BUILD)
+     7. SEÇÃO 2: TALENTOS & ASI (COM FAVORITOS ⭐ & FILTRO UNIFICADO v7.2)
      -------------------------------------------------------------------------- */
   function renderTalentosSection(prof, body, rootContainer, totalLvl, budget, styleBudget, gmMode) {
     const st = getStore();
@@ -2118,16 +2719,20 @@
     const favIds = getFavoriteFeatIds(prof);
     const favSet = new Set(favIds);
 
+    const isLivroAlmaSrc = ui.featSource === "Livro da Alma";
     const filteredRes = (fApi && typeof fApi.filterFeats === "function")
       ? fApi.filterFeats({
           category: ui.featCat,
-          source: ui.featSource,
+          source: isLivroAlmaSrc ? "all" : ui.featSource,
           query: ui.featQuery,
           respectGmBypass: gmMode
         }, prof, ui.showLockedFeats)
       : { visible: allFeats.map((item) => ({ item, eval: { ok: false, alreadyOwned: false, reasons: ["Motor de pré-requisitos não carregado."] } })), hiddenCount: 0 };
 
     let visibleEntries = filteredRes.visible.slice();
+    if (isLivroAlmaSrc) {
+      visibleEntries = visibleEntries.filter((entry) => entry && entry.item && norm(entry.item.source).includes("livro da alma"));
+    }
     if (ui.featFavoritesOnly) {
       visibleEntries = visibleEntries.filter((entry) => entry && entry.item && favSet.has(entry.item.id));
     }
@@ -2173,7 +2778,7 @@
         ${!gmMode && !canPickAny ? `
           <div class="lock-notice" style="margin-bottom:0.55rem;">
             <strong>Novos talentos travados fora dos marcos de evolução:</strong>
-            Talentos de <strong>Origem</strong> só entram na Criação do Personagem; <strong>Estilos de Luta</strong> nos marcos de classe; <strong>Gerais</strong> e <strong>Épicas</strong> exigem Ponto de Evolução (Nv. 4, 8, 12, 16, 19; Guerreiro 6/14; Ladino 10) ou concessão do Mestre. Use <strong>⭐</strong> no catálogo para favoritar talentos para os próximos níveis!
+            Talentos de <strong>Origem (50)</strong> só entram na Criação do Personagem; <strong>Estilos de Luta</strong> nos marcos de classe; <strong>Gerais</strong> e <strong>Épicas</strong> exigem Ponto de Evolução (Nv. 4, 8, 12, 16, 19; Guerreiro 6/14; Ladino 10) ou concessão do Mestre. Use <strong>⭐</strong> no catálogo para favoritar talentos para os próximos níveis!
           </div>` : ""}
 
         ${ch.feats.length ? `
@@ -2314,10 +2919,11 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. SEÇÃO 3: PROFICIÊNCIAS EM FERRAMENTAS (SOMENTE LEITURA P/ JOGADOR)
+     8. SEÇÃO 3: PROFICIÊNCIAS (FERRAMENTAS, ARMAS DE FOGO & IDIOMAS)
      -------------------------------------------------------------------------- */
   function renderProficienciasSection(prof, body, rootContainer, origApi, gmMode) {
     const st = getStore();
+    const prereq = getPrereq();
     const ch = prof.character;
     if (!Array.isArray(ch.toolProfs)) ch.toolProfs = Array.isArray(ch.proficientTools) ? ch.proficientTools.slice() : [];
     if (!Array.isArray(ch.languages)) ch.languages = ["Comum"];
@@ -2332,6 +2938,8 @@
       return f ? f.name : tid;
     };
 
+    const hasFirearms = Boolean(prereq && typeof prereq.hasFirearmProficiency === "function" && prereq.hasFirearmProficiency(prof));
+
     body.innerHTML = `
       <div class="two-col-layout">
         <div class="parchment-box">
@@ -2339,7 +2947,7 @@
             <h3>Ferramentas &amp; Instrumentos Proficientes</h3>
             <span class="badge ${gmMode ? "badge-gold" : "badge-steel"}">${ch.toolProfs.length}${gmMode ? " • Editável (GM)" : " • Selado"}</span>
           </div>
-          <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.45rem;">Proficiência habilita sua Bancada quando combinada com a posse física do kit no <strong>Inventário</strong>.</p>
+          <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.45rem;">Proficiência habilita sua Bancada quando combinada com a posse física acessível do kit no <strong>Inventário</strong>.</p>
           <div class="tag-list" style="margin-bottom:0.65rem;">
             ${ch.toolProfs.length ? ch.toolProfs.map((tid) => `
               <span class="tag-chip">${esc(resolveToolLabel(tid))}${gmMode ? ` <button type="button" style="border:none;background:none;cursor:pointer;color:var(--wax);font-weight:700;" data-del-tool="${esc(tid)}" title="Remover (Modo Mestre)">✕</button>` : ""}</span>
@@ -2357,10 +2965,13 @@
               <strong>Edição bloqueada para jogadores:</strong> novas proficiências em ferramentas e instrumentos só são obtidas na <strong>Criação do Personagem</strong>, ao selar um <strong>Talento/Marco de evolução</strong> que conceda a ferramenta, ou por concessão do <strong>Mestre</strong>.
             </div>`}
 
-          ${ch.armorWeaponProfs ? `
-            <div style="margin-top:0.65rem; padding-top:0.45rem; border-top:1px dashed var(--border); font-size:0.8rem;">
-              <strong>Armaduras &amp; Armas:</strong> ${esc(ch.armorWeaponProfs)}
-            </div>` : ""}
+          <div style="margin-top:0.65rem; padding-top:0.45rem; border-top:1px dashed var(--border); font-size:0.8rem;">
+            ${ch.armorWeaponProfs ? `<div><strong>Armaduras &amp; Armas:</strong> ${esc(ch.armorWeaponProfs)}</div>` : ""}
+            <div style="margin-top:0.35rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.35rem;">
+              <span class="badge ${hasFirearms ? "badge-emerald" : "badge-ink"}">🔫 Armas de Fogo: ${hasFirearms ? "Proficiente (soma BP e Maestrias)" : "Sem Proficiência"}</span>
+              ${gmMode && !hasFirearms ? `<button type="button" id="btn-jn-gm-grant-firearm" class="btn btn-gold btn-sm">+ Conceder Armas de Fogo (GM)</button>` : ""}
+            </div>
+          </div>
         </div>
 
         <div class="parchment-box">
@@ -2396,6 +3007,20 @@
           render(prof, rootContainer);
           toast(`Ferramenta concedida: <strong>${esc(resolveToolLabel(tid))}</strong>.`);
         }
+      };
+    }
+
+    const btnGmFirearm = body.querySelector("#btn-jn-gm-grant-firearm");
+    if (btnGmFirearm && gmMode) {
+      btnGmFirearm.onclick = () => {
+        if (!isGm()) return;
+        ch.armorWeaponProfs = ch.armorWeaponProfs ? `${ch.armorWeaponProfs}; Armas de Fogo` : "Armas de Fogo";
+        pushTimeline(prof, "Proficiência em Armas de Fogo (Mestre)", "Recebeu proficiência com Armas de Fogo.");
+        st.save("jornada:gm-firearm-add");
+        if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "jornada:gm-firearm-add");
+        playSfx("unlock");
+        render(prof, rootContainer);
+        toast("🔫 Proficiência em <strong>Armas de Fogo</strong> concedida!");
       };
     }
 

@@ -1,15 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.1 — INVENTÁRIO, SINTONIZAÇÃO, 65 ORBES DE ESSÊNCIA (12+1),
-   LARGAR MOCHILA EM COMBATE & FAVORITOS
+   LIVRO DA ALMA v7.2 — LOTE 4, ENTREGA 4.5a: INVENTÁRIO BLINDADO COM ARTE
+   PROCEDURAL HiDPI, SINTONIZAÇÃO, 65 ORBES (12+1), MOCHILA LARGADA & FAVORITOS
    Arquivo: js/ui/inventario.js
    Exportação Global: window.LIVRO_ALMA_INVENTARIO
    Dependências (lidas dinamicamente):
      - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — Miniaturas HiDPI em Cache)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — 65 Orbes 12+1)
      - js/core/encumbrance-engine.js (LIVRO_ALMA_ENCUMBRANCE)
      - js/core/prereq-engine.js (LIVRO_ALMA_PREREQ)
      - js/core/qr-engine.js (LIVRO_ALMA_QR)
-     - js/core/time-engine.js (LIVRO_ALMA_TIME)
      - js/ui/shell.js (LIVRO_ALMA_SHELL)
      - data/itens-magicos/registro-itens-magicos.js (LIVRO_ALMA_REGISTRO_ITENS_MAGICOS)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
@@ -19,15 +19,10 @@
      - data/bancadas/registro-bancadas.js (LIVRO_ALMA_BANCADAS)
      - data/bancadas/venenos.js (LIVRO_ALMA_VENENOS)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS)
-   Novidades v7.1:
-     - Painel completo dos 65 Orbes (5 raridades × 12 categorias + 🌟 Universal)
-       com descrição dinâmica da categoria selecionada e guia rápido 1d12
-     - Indicação automática da categoria de Orbe nos itens permanentes da mochila
-       (consumíveis e artefatos são excluídos do encantamento por Orbe)
-     - Fusão de peças-base mundanas (Tapete, Vassoura, Anel, Amuleto, Máscara,
-       Estatueta, Robes e Capas) no modal "+ Adicionar Item"
-     - Correção de classificação de consumíveis (preservando Caixa de Fogo e
-       Lanterna Furta-Fogo como itens permanentes)
+   Novidades Lote 4:
+     - Miniaturas procedurais HiDPI (128×128 em cache RAM via LIVRO_ALMA_ART)
+       em Itens, Mercado de Viagem, Ramos, Orbes, Matérias-Primas e Recipientes
+     - Mantidas todas as travas de Mochila Largada e correções v7.2
    ============================================================================ */
 
 (function (global) {
@@ -70,9 +65,10 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS & NORMALIZAÇÃO DE ESTRUTURA
+     1. ACESSORES SEGUROS, ARTE PROCEDURAL & ACESSIBILIDADE ESTRITA
      -------------------------------------------------------------------------- */
   function getStore()    { return global.LIVRO_ALMA_STORE || null; }
+  function getArt()      { return global.LIVRO_ALMA_ART || null; }
   function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
   function getEncumb()   { return global.LIVRO_ALMA_ENCUMBRANCE || null; }
   function getPrereq()   { return global.LIVRO_ALMA_PREREQ || null; }
@@ -114,6 +110,14 @@
   function toast(html) {
     const sh = getShell();
     if (sh && typeof sh.toast === "function") sh.toast(html);
+  }
+
+  function renderThumb(itemObj, opts) {
+    const art = getArt();
+    if (art && typeof art.renderThumbHtml === "function") {
+      return art.renderThumbHtml(itemObj, opts || { size: 40 });
+    }
+    return "";
   }
 
   function getActiveProfile(override) {
@@ -161,10 +165,43 @@
     if (st && typeof st.unpackPendingPackItems === "function") {
       st.unpackPendingPackItems(p);
     }
-    // Remove IDs órfãos de sintonização caso o item tenha sido excluído
+
     const validIds = new Set(inv.items.filter((x) => x && (Number(x.qty) || 0) > 0).map((x) => x.id));
-    inv.attunedIds = inv.attunedIds.filter((id) => validIds.has(id));
+    inv.attunedIds = Array.from(new Set(inv.attunedIds.filter((id) => validIds.has(id))));
+    const validContIds = new Set(inv.containers.map((c) => c && c.id));
+    inv.droppedPackIds = Array.from(new Set(inv.droppedPackIds.filter((cid) => validContIds.has(cid))));
+
     return inv;
+  }
+
+  function isItemInDroppedPack(prof, itemOrId) {
+    const p = getActiveProfile(prof);
+    if (!p || !itemOrId) return false;
+    const enc = getEncumb();
+    if (enc && typeof enc.isItemInDroppedContainer === "function") {
+      return enc.isItemInDroppedContainer(itemOrId, p);
+    }
+    const st = getStore();
+    if (st && typeof st.isItemInDroppedContainer === "function") {
+      return st.isItemInDroppedContainer(itemOrId, p);
+    }
+    const inv = ensureInventory(p);
+    const it = typeof itemOrId === "string" ? inv.items.find((x) => x && x.id === itemOrId) : itemOrId;
+    if (!it) return false;
+    return (inv.droppedPackIds || []).includes(it.containerId || "cont_mochila");
+  }
+
+  function resolveDefaultAccessibleContainerId(prof) {
+    const inv = ensureInventory(prof);
+    if (!inv) return "cont_mochila";
+    const droppedSet = new Set(inv.droppedPackIds || []);
+    const prefOrder = ["cont_mochila", "cont_cinto", "cont_corpo"];
+    for (let i = 0; i < prefOrder.length; i++) {
+      const id = prefOrder[i];
+      if (!droppedSet.has(id) && inv.containers.some((c) => c && c.id === id)) return id;
+    }
+    const fallback = inv.containers.find((c) => c && !droppedSet.has(c.id));
+    return fallback ? fallback.id : "cont_corpo";
   }
 
   function classifyItemCategory(it) {
@@ -210,6 +247,13 @@
   function syncLoadoutFromEquipped(prof) {
     const inv = ensureInventory(prof);
     if (!inv) return;
+
+    inv.items.forEach((it) => {
+      if (it && it.equipped && isItemInDroppedPack(prof, it)) {
+        it.equipped = false;
+      }
+    });
+
     const eqArmor   = inv.items.find((x) => x && x.equipped && isItemArmorOnly(x));
     const eqShield  = inv.items.find((x) => x && x.equipped && isItemShield(x));
     const eqFocus   = inv.items.find((x) => x && x.equipped && classifyItemCategory(x) === "focus");
@@ -278,13 +322,19 @@
     const isAlready = inv.attunedIds.includes(itemId);
 
     if (isAlready) {
-      inv.attunedIds = inv.attunedIds.filter((id) => id !== itemId);
+      inv.attunedIds = inv.attunedIds.filter((attId) => attId !== itemId);
       st.save("inventory:unattune");
       st.notifyVitalsRecalc(p, "inventory:unattune");
       playSfx("click");
       if (getShell()) getShell().renderHeaderAndChrome();
       toast(`🔓 Sintonização encerrada com <strong>${esc(item.name)}</strong>.`);
       return { ok: true, attuned: false };
+    }
+
+    if (isItemInDroppedPack(p, item)) {
+      playSfx("jam");
+      toast(`🔒 <strong>${esc(item.name)}</strong> está numa mochila largada no chão. Recolha a mochila para sintonizar.`);
+      return { ok: false, reason: "Item inacessível em mochila largada." };
     }
 
     if (!isGm && inv.attunedIds.length >= maxSlots) {
@@ -319,9 +369,10 @@
     for (let i = 0; i < maxSlots; i++) {
       const it = attunedItems[i] || null;
       if (it) {
+        const locked = isItemInDroppedPack(prof, it);
         slotPills.push(`
           <span class="check-pill" style="border-color:var(--arcane); background:rgba(90,36,122,0.12); gap:0.32rem;">
-            <span>✨ <strong>${esc(it.name)}</strong></span>
+            <span>${locked ? "🔒" : "✨"} <strong>${esc(it.name)}</strong></span>
             <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.32rem; min-height:24px;" data-toggle-attune="${esc(it.id)}" title="Encerrar Sintonização">✕</button>
           </span>`);
       } else {
@@ -380,10 +431,12 @@
     const droppedIds = new Set(inv.droppedPackIds || []);
 
     let itemsKg = 0;
+    let lockedItemCount = 0;
     inv.items.forEach((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return;
       const cid = it.containerId || "cont_mochila";
-      if (!it.equipped && (extraDimIds.has(cid) || uncarriedIds.has(cid) || droppedIds.has(cid))) return;
+      if (droppedIds.has(cid)) { lockedItemCount++; return; }
+      if (!it.equipped && (extraDimIds.has(cid) || uncarriedIds.has(cid))) return;
       itemsKg += (Number(it.weightKg) || 0) * Math.max(1, Number(it.qty) || 1);
     });
 
@@ -404,7 +457,8 @@
       overloaded: currentKg > maxKg,
       droppedInCombat: droppedIds.size > 0,
       droppedKg: 0,
-      droppedNames: []
+      droppedNames: [],
+      lockedItemCount
     };
   }
 
@@ -479,14 +533,25 @@
   function addItem(itemObj, profOverride) {
     const p = getActiveProfile(profOverride);
     const st = getStore();
-    if (!p || !st) return null;
-    const res = typeof st.addItemToInventory === "function" ? st.addItemToInventory(itemObj, p) : null;
+    if (!p || !st || !itemObj) return null;
+
+    const spec = Object.assign({}, itemObj);
+    if (!spec.containerId) {
+      spec.containerId = resolveDefaultAccessibleContainerId(p);
+    }
+
+    const res = typeof st.addItemToInventory === "function" ? st.addItemToInventory(spec, p) : null;
+    if (res && res.ok === false) {
+      playSfx("jam");
+      toast(`⚠️ ${esc(res.reason || "Não foi possível guardar o item neste recipiente.")}`);
+      return null;
+    }
     if (!res) {
       const inv = ensureInventory(p);
       const entry = Object.assign({
         id: `itm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-        qty: 1, weightKg: 0.5, valuePo: 0, containerId: "cont_mochila"
-      }, itemObj);
+        qty: 1, weightKg: 0.5, valuePo: 0, containerId: spec.containerId
+      }, spec);
       inv.items.unshift(entry);
       st.save("inventory:add-item");
       st.evaluateBloomUnlocks(p, { silent: false });
@@ -497,11 +562,12 @@
   }
 
   function getMaterialStockCount(matId, profOverride) {
-    const inv = ensureInventory(profOverride);
+    const p = getActiveProfile(profOverride);
+    const inv = ensureInventory(p);
     if (!inv || !matId) return 0;
     const direct = Math.max(0, parseInt(inv.rawMaterials[matId], 10) || 0);
     const fromItems = inv.items
-      .filter((it) => it && it.subType === "raw_material" && it.materialId === matId)
+      .filter((it) => it && it.subType === "raw_material" && it.materialId === matId && !isItemInDroppedPack(p, it))
       .reduce((acc, it) => acc + Math.max(0, parseInt(it.qty, 10) || 0), 0);
     return direct + fromItems;
   }
@@ -511,9 +577,10 @@
   }
 
   function consumeMaterialStock(matId, qty, profOverride) {
-    const inv = ensureInventory(profOverride);
+    const p = getActiveProfile(profOverride);
+    const inv = ensureInventory(p);
     let rem = Math.max(1, parseInt(qty, 10) || 1);
-    if (!inv || getMaterialStockCount(matId, profOverride) < rem) return false;
+    if (!inv || getMaterialStockCount(matId, p) < rem) return false;
 
     const direct = Math.max(0, parseInt(inv.rawMaterials[matId], 10) || 0);
     if (direct > 0) {
@@ -523,7 +590,7 @@
     }
     for (let i = 0; i < inv.items.length && rem > 0; i++) {
       const it = inv.items[i];
-      if (it && it.subType === "raw_material" && it.materialId === matId && (Number(it.qty) || 0) > 0) {
+      if (it && it.subType === "raw_material" && it.materialId === matId && !isItemInDroppedPack(p, it) && (Number(it.qty) || 0) > 0) {
         const take = Math.min(Number(it.qty), rem);
         it.qty -= take;
         rem -= take;
@@ -562,10 +629,11 @@
   }
 
   function getPowderCount(powderId, profOverride) {
-    const inv = ensureInventory(profOverride);
+    const p = getActiveProfile(profOverride);
+    const inv = ensureInventory(p);
     if (!inv) return 0;
     return inv.items
-      .filter((it) => it && it.subType === "powder" && it.powderId === powderId)
+      .filter((it) => it && it.subType === "powder" && it.powderId === powderId && !isItemInDroppedPack(p, it))
       .reduce((acc, it) => acc + Math.max(0, parseInt(it.qty, 10) || 0), 0);
   }
 
@@ -578,6 +646,12 @@
 
     const target = typeof item === "string" ? inv.items.find((x) => x && x.id === item) : item;
     if (!target) return;
+
+    if (isItemInDroppedPack(p, target)) {
+      playSfx("jam");
+      toast(`🔒 <strong>${esc(target.name)}</strong> está numa mochila largada no chão e está inacessível. Recolha a mochila primeiro.`);
+      return;
+    }
 
     const nextEquipped = !target.equipped;
 
@@ -601,8 +675,11 @@
     }
 
     target.equipped = nextEquipped;
-    if (nextEquipped) target.containerId = "cont_corpo";
-    else if (target.containerId === "cont_corpo") target.containerId = "cont_mochila";
+    if (nextEquipped) {
+      target.containerId = "cont_corpo";
+    } else if (target.containerId === "cont_corpo") {
+      target.containerId = resolveDefaultAccessibleContainerId(p);
+    }
 
     syncLoadoutFromEquipped(p);
     st.save("inventory:equip");
@@ -623,11 +700,13 @@
 
     const inv = ensureInventory(prof);
     const cur = inv.currencies || {};
-    const sendableItems = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && !it.equipped);
+    const sendableItems = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && !it.equipped && !isItemInDroppedPack(prof, it));
+    const lockedCount = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && isItemInDroppedPack(prof, it)).length;
 
     const body = sh.openDialog("🤝 Transferir Itens / Moedas via QR (LA4:XFER)", `
       <div class="no-glossary">
-        <p class="muted-note" style="margin-bottom:0.5rem;">Escolha moedas e/ou itens não equipados para enviar a outro jogador na mesa.</p>
+        <p class="muted-note" style="margin-bottom:0.5rem;">Escolha moedas e/ou itens acessíveis (não equipados) para enviar a outro jogador na mesa.</p>
+        ${lockedCount > 0 ? `<div class="lock-notice" style="margin-bottom:0.5rem; font-size:0.76rem;">🔒 ${lockedCount} item(ns) dentro de mochila largada não aparecem aqui até a mochila ser recolhida.</div>` : ""}
         <div class="parchment-box" style="margin-bottom:0.55rem;">
           <div class="mini-label" style="margin-bottom:0.3rem;">💰 Moedas a Enviar</div>
           <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));">
@@ -647,7 +726,7 @@
                   <span><input type="checkbox" id="xf-it-${esc(it.id)}" name="xferItem" value="${esc(it.id)}"> <strong>${esc(it.name)}</strong> (disp.: ${it.qty})</span>
                   <input type="number" id="xf-qty-${esc(it.id)}" min="1" max="${it.qty}" value="1" style="width:60px;" onclick="event.stopPropagation();">
                 </label>`).join("")}
-            </div>` : `<div class="muted-note">Nenhum item guardado disponível para envio.</div>`}
+            </div>` : `<div class="muted-note">Nenhum item acessível disponível para envio.</div>`}
         </div>
         <label for="xf-note" class="mini-label" style="display:block;">Bilhete / Motivo (opcional)
           <input type="text" id="xf-note" placeholder="Ex.: Divisão do saque" style="width:100%; margin-top:0.2rem;">
@@ -671,7 +750,7 @@
       const pickedItems = [];
       body.querySelectorAll("input[name='xferItem']:checked").forEach((chk) => {
         const it = inv.items.find((x) => x && x.id === chk.value);
-        if (!it) return;
+        if (!it || isItemInDroppedPack(prof, it)) return;
         const qEl = body.querySelector(`#xf-qty-${it.id}`);
         pickedItems.push({ ref: it, qty: Math.min(Number(it.qty) || 1, Math.max(1, parseInt(qEl && qEl.value, 10) || 1)) });
       });
@@ -687,6 +766,8 @@
         ref.qty = (Number(ref.qty) || 1) - qty;
       });
       inv.items = inv.items.filter((x) => x && (Number(x.qty) || 0) > 0);
+      const validIds = new Set(inv.items.map((x) => x.id));
+      inv.attunedIds = inv.attunedIds.filter((attId) => validIds.has(attId));
 
       syncLoadoutFromEquipped(prof);
       st.save("inventory:xfer-out");
@@ -723,7 +804,6 @@
         out.push(g);
       });
     };
-    // Prioriza economy-engine.js (que contém as peças-base para Tapete, Vassoura, Anel, Máscara, Estatueta, Robes)
     if (econ && Array.isArray(econ.ADVENTURING_GEAR_DB)) pushList(econ.ADVENTURING_GEAR_DB);
     if (phbApi && Array.isArray(phbApi.ADVENTURING_GEAR_DB)) pushList(phbApi.ADVENTURING_GEAR_DB);
     return out;
@@ -771,14 +851,14 @@
             </select>
           </label>
           <div style="text-align:right; margin-top:0.75rem;">
-            <button type="button" id="btn-inv-confirm-equip" class="btn btn-gold">+ Adicionar à Mochila</button>
+            <button type="button" id="btn-inv-confirm-equip" class="btn btn-gold">+ Adicionar ao Inventário</button>
           </div>`;
         box.querySelector("#btn-inv-confirm-equip").onclick = () => {
           const wid = box.querySelector("#inv-pick-equip").value;
           const w = weaponsAll.find((x) => x.id === wid);
           if (!w) return;
           const kind = w.itemKind || (w.group === "Armaduras" ? "armor" : (w.group === "Escudos" ? "shield" : (w.group === "Focos" ? "focus" : "weapon")));
-          addItem({
+          const added = addItem({
             name: w.name, category: kind,
             weaponId: kind === "weapon" ? w.id : null, armorId: kind === "armor" ? w.id : null,
             shieldId: kind === "shield" ? w.id : null, focusId: kind === "focus" ? w.id : null,
@@ -787,6 +867,7 @@
             valuePo: Number(w.costPo || w.pricePo) || 5, nonStackable: true,
             desc: w.damageDie ? `${w.damageDie} ${w.damageType || ""}${w.baseMastery ? ` • Maestria: ${w.baseMastery}` : ""}` : (w.desc || "")
           }, prof);
+          if (!added) return;
           playSfx("coin"); sh.closeDialog(); sh.renderHeaderAndChrome(); render(prof, container);
           toast(`⚔️ <strong>${esc(w.name)}</strong> adicionado!`);
         };
@@ -839,12 +920,13 @@
           const t = toolsAll.find((x) => x.id === tid);
           if (!t) return;
           const isInst = String(t.id).startsWith("inst_");
-          addItem({
+          const added = addItem({
             name: t.name, category: "tool", subType: isInst ? "instrument" : "tool",
             toolId: isInst ? null : t.id, instrumentId: isInst ? t.id : null,
             qty: 1, weightKg: Number(t.weightKg) || 1, valuePo: Number(t.costPo) || 10,
             desc: t.desc || (isInst ? "Instrumento Musical físico." : "Ferramenta de ofício.")
           }, prof);
+          if (!added) return;
           playSfx("coin"); sh.closeDialog(); sh.renderHeaderAndChrome(); render(prof, container);
           toast(`🛠️ <strong>${esc(t.name)}</strong> guardado!`);
         };
@@ -869,7 +951,7 @@
           if (!g || !hintEl) return;
           const orbCat = getItemOrbHint(g);
           hintEl.innerHTML = orbCat
-            ? `🔮 Elegível na Oficina NPC com <strong>${orbCat.icon} ${esc(orbCat.label)}</strong> (ou 🌟 Universal). ${esc(g.desc || "")}`
+            ? `🔮 Elegível para encantamento com <strong>${orbCat.icon} ${esc(orbCat.label)}</strong> (ou 🌟 Universal). ${esc(g.desc || "")}`
             : `🧪 Item consumível (não encantável com Orbes). ${esc(g.desc || "")}`;
         };
         box.querySelector("#inv-pick-gear").onchange = renderGearHint;
@@ -882,13 +964,14 @@
           const isCloth = g.category === "clothing" || (econ && econ.isClothingItem(g));
           const isCons = g.category === "consumable" ||
             /\b(pocao|antitoxina|acido|fogo alquimico|agua benta|racao|racoes|tocha|estrepes|esferas de metal)\b/.test(norm(g.name));
-          addItem({
+          const added = addItem({
             name: g.name,
             category: isCloth ? "clothing" : (isCons ? "consumable" : "quest"),
             isConsumable: isCons,
             qty: 1, weightKg: Number(g.weightKg) || 0.5, valuePo: Number(g.costPo) || 1,
             nonStackable: !isCons, desc: g.desc || ""
           }, prof);
+          if (!added) return;
           playSfx("coin"); sh.closeDialog(); render(prof, container);
           toast(`🎒 <strong>${esc(g.name)}</strong> adicionado!`);
         };
@@ -925,7 +1008,7 @@
           if (!name) { toast("⚠️ Informe o nome do item."); return; }
           const cat = box.querySelector("#inv-c-cat").value;
           const isCons = cat === "consumable" || cat === "ammo";
-          addItem({
+          const added = addItem({
             name, category: cat,
             isConsumable: isCons,
             qty: Math.max(1, parseInt(box.querySelector("#inv-c-qty").value, 10) || 1),
@@ -934,6 +1017,7 @@
             nonStackable: cat === "clothing",
             desc: box.querySelector("#inv-c-desc").value.trim()
           }, prof);
+          if (!added) return;
           playSfx("coin"); sh.closeDialog(); render(prof, container);
           toast(`📦 <strong>${esc(name)}</strong> adicionado!`);
         };
@@ -947,7 +1031,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     7. SUB-ABA: MERCADO DE VIAGEM (±50% FIXO)
+     7. SUB-ABA: MERCADO DE VIAGEM (±50% FIXO + ARTE HiDPI)
      -------------------------------------------------------------------------- */
   function renderTravelMarketSub(prof, inv, body, rootContainer) {
     const econ = getEconomy();
@@ -999,8 +1083,10 @@
               const tablePo = Number(cat.costPo) || 0;
               const buyPo = Math.round(tablePo * buyMult * 100) / 100;
               const canBuy = canAffordPo(buyPo, prof);
+              const thumb = renderThumb(cat, { size: 38 });
               return `
-                <div class="vault-item" style="margin:0; gap:0.5rem;">
+                <div class="vault-item" style="margin:0; gap:0.5rem; align-items:center;">
+                  ${thumb}
                   <div style="min-width:0; flex:1;">
                     <strong>${esc(cat.name)}</strong> <span class="badge badge-ink" style="font-size:0.68rem;">${esc(cat.shopGroup)}</span>
                     <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")} • Tabela: ${fmtPo(tablePo)} • ${cat.weightKg || 0} kg</div>
@@ -1015,37 +1101,51 @@
               const unitVal = Math.max(0, Number(it.valuePo) || 0);
               const sellUnit = Math.round(unitVal * sellMult * 100) / 100;
               const sellAll = Math.round(sellUnit * (Number(it.qty) || 1) * 100) / 100;
+              const isDropped = isItemInDroppedPack(prof, it);
+              const rel = getItemRelicRecord(prof, it.id);
+              const thumb = renderThumb(it, { relic: rel, size: 38, darkBg: Boolean(rel && Number(rel.grau) >= 1) });
               return `
-                <div class="vault-item" style="margin:0; gap:0.5rem;">
+                <div class="vault-item" style="margin:0; gap:0.5rem; align-items:center; ${isDropped ? "opacity:0.7;" : ""}">
+                  ${thumb}
                   <div style="min-width:0; flex:1;">
-                    <strong>${it.equipped ? "⚔️ " : ""}${it.qty}× ${esc(it.name)}</strong>
+                    <strong>${isDropped ? "🔒 " : (it.equipped ? "⚔️ " : "")}${it.qty}× ${esc(it.name)}</strong>
                     <div class="muted-note" style="font-size:0.75rem;">Tabela: ${fmtPo(unitVal)} → Venda (−50%): <strong>${fmtPo(sellUnit)}</strong></div>
                   </div>
                   <div class="inline-controls">
                     ${unitVal <= 0
                       ? `<span class="badge badge-ink">Sem valor</span>`
-                      : (it.equipped
-                          ? `<button type="button" class="btn btn-ink btn-sm" disabled>🔒 Equipado</button>`
-                          : `
-                            ${it.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-mkt-sell-one="${esc(it.id)}">Vender 1 (+${fmtPo(sellUnit)})</button>` : ""}
-                            <button type="button" class="btn btn-gold btn-sm" data-mkt-sell-all="${esc(it.id)}">💰 +${fmtPo(sellAll)}</button>
-                          `)}
+                      : (isDropped
+                          ? `<button type="button" class="btn btn-ink btn-sm" disabled>🔒 Mochila Largada</button>`
+                          : (it.equipped
+                              ? `<button type="button" class="btn btn-ink btn-sm" disabled>🔒 Equipado</button>`
+                              : `
+                                ${it.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-mkt-sell-one="${esc(it.id)}">Vender 1 (+${fmtPo(sellUnit)})</button>` : ""}
+                                <button type="button" class="btn btn-gold btn-sm" data-mkt-sell-all="${esc(it.id)}">💰 +${fmtPo(sellAll)}</button>
+                              `))}
                   </div>
                 </div>`;
             }).join("") : `<div class="muted-note" style="text-align:center; padding:1rem;">Nenhum item para venda.</div>`}
           </div>`}
       </div>`;
 
-    body.querySelectorAll("[data-mkt-mode]").forEach((b) => { b.onclick = () => { ui.marketMode = b.dataset.mktMode; playSfx("click"); render(prof, rootContainer); }; });
+    body.querySelectorAll("[data-mkt-mode]").forEach((b) => {
+      b.onclick = () => { ui.marketMode = b.dataset.mktMode; playSfx("click"); render(prof, rootContainer); };
+    });
+
     const mSearch = body.querySelector("#mkt-search-inp");
     if (mSearch) {
       mSearch.oninput = (e) => {
+        const pos = e.target.selectionStart;
         ui.marketSearch = e.target.value;
         renderTravelMarketSub(prof, inv, body, rootContainer);
         const again = body.querySelector("#mkt-search-inp");
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+        if (again) {
+          again.focus();
+          try { again.setSelectionRange(pos, pos); } catch (_) {}
+        }
       };
     }
+
     const mGrp = body.querySelector("#mkt-group-sel");
     if (mGrp) mGrp.onchange = (e) => { ui.marketGroup = e.target.value; renderTravelMarketSub(prof, inv, body, rootContainer); };
 
@@ -1059,7 +1159,12 @@
         const itemObj = econ && typeof econ.buildInventoryItemFromCatalog === "function"
           ? econ.buildInventoryItemFromCatalog(cat, 1)
           : { name: cat.name, category: cat.invCategory || "quest", qty: Number(cat.packQty) || 1, weightKg: Number(cat.weightKg) || 0.5, valuePo: Number(cat.costPo) || 0, desc: cat.desc || "" };
-        addItem(itemObj, prof);
+        const added = addItem(itemObj, prof);
+        if (!added) {
+          if (econ && typeof econ.addMoney === "function") econ.addMoney(buyPo, "po", { profile: prof, reason: "travel_market:refund" });
+          else addCurrency({ po: Math.floor(buyPo) }, prof);
+          return;
+        }
         playSfx("coin");
         if (sh) sh.renderHeaderAndChrome();
         render(prof, rootContainer);
@@ -1070,6 +1175,11 @@
     const doSell = (itemId, qtyToSell) => {
       const it = inv.items.find((x) => x && x.id === itemId);
       if (!it || it.equipped) return;
+      if (isItemInDroppedPack(prof, it)) {
+        playSfx("jam");
+        toast(`🔒 <strong>${esc(it.name)}</strong> está numa mochila largada no chão e não pode ser vendido agora.`);
+        return;
+      }
       const qSell = Math.min(Number(it.qty) || 1, Math.max(1, qtyToSell));
       const gainPo = Math.round((Number(it.valuePo) || 0) * sellMult * qSell * 100) / 100;
       if (gainPo <= 0) return;
@@ -1078,8 +1188,9 @@
       it.qty = (Number(it.qty) || 1) - qSell;
       if (it.qty <= 0) {
         inv.items = inv.items.filter((x) => x && x.id !== it.id);
-        inv.attunedIds = inv.attunedIds.filter((id) => id !== it.id);
+        inv.attunedIds = inv.attunedIds.filter((attId) => attId !== it.id);
       }
+      syncLoadoutFromEquipped(prof);
       st.save("travel_market:sell");
       st.notifyVitalsRecalc(prof, "travel_market:sell");
       playSfx("coin");
@@ -1095,7 +1206,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v7.1)
+     8. RENDER PRINCIPAL DA SUB-ABA INVENTÁRIO (v7.2)
      -------------------------------------------------------------------------- */
   function toggleDropPacksAction(prof) {
     const enc = getEncumb();
@@ -1110,11 +1221,17 @@
         toast(`⚠️ ${esc((res && res.reason) || "Não foi possível alterar o estado das mochilas.")}`);
         return;
       }
+      syncLoadoutFromEquipped(prof);
       playSfx(res.dropped ? "click" : "unlock");
       if (sh) sh.renderHeaderAndChrome();
-      toast(res.dropped
-        ? `🎒 <strong>Mochila largada em combate!</strong> −${res.freedKg} kg aliviados (${esc(res.containerNames.join(", "))}). Deslocamento recalculado.`
-        : `🎒 <strong>Mochila recolhida</strong> (${res.count} recipiente[s] de volta às costas).`);
+      if (res.dropped) {
+        const unEqNote = res.unequippedNames && res.unequippedNames.length
+          ? ` Desequipado(s) automaticamente: ${esc(res.unequippedNames.join(", "))}.`
+          : "";
+        toast(`🏃 <strong>Mochila largada em combate!</strong> −${res.freedKg} kg (${esc(res.containerNames.join(", "))}). ${res.lockedItemCount || 0} item(ns) ficaram inacessíveis até recolher.${unEqNote}`);
+      } else {
+        toast(`🎒 <strong>Mochila recolhida</strong> (${res.count} recipiente[s] de volta às costas — todos os itens acessíveis novamente).`);
+      }
       return;
     }
 
@@ -1123,10 +1240,16 @@
       inv.droppedPackIds = [];
       toast("🎒 Mochila recolhida.");
     } else {
-      inv.droppedPackIds = inv.containers
+      const dropIds = inv.containers
         .filter((c) => c && c.carried !== false && c.id !== "cont_corpo" && c.id !== "cont_cinto")
         .map((c) => c.id);
-      toast("🎒 Mochila largada em combate!");
+      inv.droppedPackIds = dropIds;
+      const dropSet = new Set(dropIds);
+      inv.items.forEach((it) => {
+        if (it && it.equipped && dropSet.has(it.containerId || "cont_mochila")) it.equipped = false;
+      });
+      syncLoadoutFromEquipped(prof);
+      toast("🏃 Mochila largada em combate! Itens guardados nela ficaram inacessíveis.");
     }
     st.save("inventory:toggle-drop-packs");
     st.notifyVitalsRecalc(prof, "inventory:toggle-drop-packs");
@@ -1163,11 +1286,11 @@
               <span class="badge badge-ink">Itens/Pacotes: ${weight.itemsKg} kg • Moedas: ${weight.coinsKg} kg</span>
               <span class="badge badge-gold">💰 ${fmtPo(totalPo)}</span>
               ${totalOrbs > 0 ? `<span class="badge badge-arcane">🔮 ${totalOrbs} Orbe(s)</span>` : ""}
-              ${weight.droppedInCombat ? `<span class="badge badge-gold">🏃 Mochila no Chão (−${weight.droppedKg} kg)</span>` : ""}
+              ${weight.droppedInCombat ? `<span class="badge badge-wax">🔒 Mochila no Chão (−${weight.droppedKg} kg • ${weight.lockedItemCount || 0} inacess.)</span>` : ""}
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-inv-drop-packs" class="btn btn-sm ${weight.droppedInCombat ? "btn-emerald" : "btn-gold"}" title="Desconta temporariamente o peso das mochilas/pacotes ao iniciar o combate para recuperar deslocamento">
+            <button type="button" id="btn-inv-drop-packs" class="btn btn-sm ${weight.droppedInCombat ? "btn-emerald" : "btn-gold"}" title="Desconta o peso das mochilas/pacotes ao iniciar o combate; todos os itens dentro delas ficam inacessíveis até recolher">
               ${weight.droppedInCombat ? "🎒 Recolher Mochila" : "🏃 Largar Mochila (Combate)"}
             </button>
             <button type="button" id="btn-inv-gold" class="btn btn-gold btn-sm">💰 5 Moedas</button>
@@ -1183,8 +1306,8 @@
           </div>` : ""}
 
         ${weight.droppedInCombat ? `
-          <div class="feature-card" style="border-left-color:var(--gold); background:rgba(184,138,53,0.12); margin-bottom:0.45rem; padding:0.42rem 0.58rem; font-size:0.79rem;">
-            🏃 <strong>Modo Combate Leve ativo:</strong> ${esc((weight.droppedNames || []).join(", ") || "Mochilas")} no chão (−${weight.droppedKg} kg). Itens equipados no corpo e Cinto continuam acessíveis. Clique em <strong>🎒 Recolher Mochila</strong> ao fim do combate.
+          <div class="feature-card" style="border-left-color:var(--wax); background:rgba(143,29,36,0.08); margin-bottom:0.45rem; padding:0.42rem 0.58rem; font-size:0.79rem;">
+            🔒 <strong>Modo Combate Leve ativo:</strong> ${esc((weight.droppedNames || []).join(", ") || "Mochilas")} no chão (−${weight.droppedKg} kg). Todos os <strong>${weight.lockedItemCount || 0}</strong> item(ns) guardados lá dentro estão <strong>estritamente inacessíveis</strong> (não podem ser equipados, sintonizados, usados, movidos ou vendidos). Itens no corpo e no Cinto permanecem disponíveis. Clique em <strong>🎒 Recolher Mochila</strong> ao fim do combate.
           </div>` : ""}
 
         <div class="tag-list" style="margin-bottom:0.5rem;">
@@ -1252,18 +1375,16 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. SUB-ABA: ITENS (FAVORITOS, SINTONIZAÇÃO, ESSÊNCIA DE ORBE & CARGA)
+     9. SUB-ABA: ITENS (ARTE HiDPI, FAVORITOS, SINTONIZAÇÃO & TRAVA REAL)
      -------------------------------------------------------------------------- */
   function renderItemsSub(prof, inv, body, rootContainer) {
     const st = getStore();
     const sh = getShell();
     const enc = getEncumb();
-    const nowHrs = (global.LIVRO_ALMA_TIME && typeof global.LIVRO_ALMA_TIME.getTotalHours === "function")
-      ? global.LIVRO_ALMA_TIME.getTotalHours()
-      : 0;
 
     const favCount = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && it.favorite).length;
     const attunedSet = new Set(inv.attunedIds || []);
+    const droppedSet = new Set(inv.droppedPackIds || []);
 
     const filtered = inv.items.filter((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return false;
@@ -1279,6 +1400,9 @@
       }
       return true;
     }).sort((a, b) => {
+      const aDrop = isItemInDroppedPack(prof, a) ? 1 : 0;
+      const bDrop = isItemInDroppedPack(prof, b) ? 1 : 0;
+      if (aDrop !== bDrop) return aDrop - bDrop;
       const favDiff = (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
       if (favDiff !== 0) return favDiff;
       const eqDiff = (b.equipped ? 1 : 0) - (a.equipped ? 1 : 0);
@@ -1298,7 +1422,7 @@
           </select>
           <select id="inv-cont-sel">
             <option value="all">Todos Recipientes (${inv.containers.length})</option>
-            ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${ui.contFilter === c.id ? "selected" : ""}>${esc(c.icon || "🎒")} ${esc(c.name)}${c.isPackContainer ? " [Pacote]" : ""}</option>`).join("")}
+            ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${ui.contFilter === c.id ? "selected" : ""}>${droppedSet.has(c.id) ? "🔒 " : ""}${esc(c.icon || "🎒")} ${esc(c.name)}${c.isPackContainer ? " [Pacote]" : ""}${droppedSet.has(c.id) ? " [No chão]" : ""}</option>`).join("")}
           </select>
           <button type="button" id="btn-inv-fav-filter" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas itens marcados como favoritos">
             ⭐ Favoritos (${favCount})
@@ -1309,44 +1433,55 @@
           <div style="display:flex; flex-direction:column; gap:0.42rem;">
             ${filtered.map((it) => {
               const cat = classifyItemCategory(it);
+              const isDropped = isItemInDroppedPack(prof, it);
               const canEquip = ["weapon", "armor", "focus", "clothing"].includes(cat);
               const canAttune = isItemAttunable(prof, it);
               const isAttuned = attunedSet.has(it.id);
               const rel = getItemRelicRecord(prof, it.id);
               const grau = Number((rel && rel.grau) || 0);
               const orbCat = getItemOrbHint(it);
-              const expRem = it.expiresAtTotalHours != null ? Math.round(it.expiresAtTotalHours - nowHrs) : null;
-              const isExpired = expRem != null && expRem <= 0;
+              const thumb = renderThumb(it, { relic: rel, size: 46, darkBg: grau >= 1 });
+              const borderCol = isDropped
+                ? "var(--border-strong)"
+                : (it.isIllegal ? "var(--wax)" : (isAttuned ? "var(--arcane)" : (it.equipped ? "var(--emerald)" : (cat === "clothing" ? "var(--arcane)" : "var(--gold)"))));
 
               return `
-                <div class="feature-card" style="border-left-color:${it.isIllegal ? "var(--wax)" : (isAttuned ? "var(--arcane)" : (it.equipped ? "var(--emerald)" : (cat === "clothing" ? "var(--arcane)" : "var(--gold)")))};">
-                  <div class="box-header" style="margin-bottom:0.15rem;">
-                    <div>
-                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.1rem 0.35rem; min-height:28px; margin-right:0.2rem;" data-fav-item="${esc(it.id)}" title="${it.favorite ? "Remover dos Favoritos" : "Marcar como Favorito"}">${it.favorite ? "⭐" : "☆"}</button>
-                      <strong>${it.equipped ? "✅ " : ""}${cat === "clothing" ? "🧥 " : ""}${it.isIllegal ? "☠️ " : ""}${esc((rel && rel.customName) || it.name)}</strong>
-                      <span class="badge badge-ink">×${it.qty}</span>
-                      <span class="badge badge-ink">⚖️ ${Math.round((Number(it.weightKg) || 0) * (Number(it.qty) || 1) * 100) / 100} kg</span>
-                      ${grau > 0 ? `<span class="badge ${grau >= 2 ? "badge-wax" : "badge-gold"}">✨ Relíquia G.${GRAU_ROMAN[grau] || grau}</span>` : ""}
-                      ${isAttuned ? `<span class="badge badge-arcane">✨ Sintonizado</span>` : ""}
-                      ${it.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
-                      ${expRem != null ? `<span class="badge ${isExpired ? "badge-wax" : "badge-gold"}">${isExpired ? "⚠️ Estragado" : `⏳ ${expRem}h`}</span>` : ""}
+                <div class="feature-card" style="border-left-color:${borderCol}; ${isDropped ? "opacity:0.68; border-style:dashed;" : ""}">
+                  <div style="display:flex; gap:0.55rem; align-items:flex-start;">
+                    ${thumb}
+                    <div style="flex:1; min-width:0;">
+                      <div class="box-header" style="margin-bottom:0.15rem;">
+                        <div>
+                          <button type="button" class="btn btn-ink btn-sm" style="padding:0.1rem 0.35rem; min-height:28px; margin-right:0.2rem;" data-fav-item="${esc(it.id)}" title="${it.favorite ? "Remover dos Favoritos" : "Marcar como Favorito"}">${it.favorite ? "⭐" : "☆"}</button>
+                          <strong>${isDropped ? "🔒 " : (it.equipped ? "✅ " : "")}${cat === "clothing" ? "🧥 " : ""}${it.isIllegal ? "☠️ " : ""}${esc((rel && rel.customName) || it.name)}</strong>
+                          <span class="badge badge-ink">×${it.qty}</span>
+                          <span class="badge badge-ink">⚖️ ${Math.round((Number(it.weightKg) || 0) * (Number(it.qty) || 1) * 100) / 100} kg</span>
+                          ${isDropped ? `<span class="badge badge-wax">🔒 Inacessível (Mochila Largada)</span>` : ""}
+                          ${grau > 0 ? `<span class="badge ${grau >= 2 ? "badge-wax" : "badge-gold"}">✨ Relíquia G.${GRAU_ROMAN[grau] || grau}</span>` : ""}
+                          ${isAttuned ? `<span class="badge badge-arcane">✨ Sintonizado</span>` : ""}
+                          ${it.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
+                        </div>
+                        <div class="inline-controls wrap">
+                          ${canEquip ? `<button type="button" class="btn btn-sm ${isDropped ? "btn-ink" : (it.equipped ? "btn-emerald" : "btn-gold")}" data-equip-id="${esc(it.id)}" ${isDropped ? "disabled title='Recolha a mochila primeiro'" : ""}>${it.equipped ? "Guard." : (cat === "clothing" ? "🧥 Vestir" : "⚔️ Equipar")}</button>` : ""}
+                          ${canAttune ? `<button type="button" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" data-attune-item="${esc(it.id)}" ${isDropped && !isAttuned ? "disabled title='Recolha a mochila para sintonizar'" : `title="${isAttuned ? "Encerrar sintonização" : "Sintonizar item"}"`}>${isAttuned ? "✨ Sint." : "◇ Sint."}</button>` : ""}
+                          <button type="button" class="btn btn-ink btn-sm" data-qty-dec="${esc(it.id)}" ${isDropped ? "disabled title='Item inacessível'" : ""}>−</button>
+                          <button type="button" class="btn btn-ink btn-sm" data-qty-inc="${esc(it.id)}" ${isDropped ? "disabled title='Item inacessível'" : ""}>+</button>
+                          <button type="button" class="btn btn-wax btn-sm" data-del-item="${esc(it.id)}" ${isDropped ? "disabled title='Recolha a mochila para descartar'" : `title="Descartar"`}>🗑️</button>
+                        </div>
+                      </div>
+                      ${it.desc ? `<div style="font-size:0.79rem;">${esc(it.desc)}</div>` : ""}
+                      <div class="inline-controls wrap" style="margin-top:0.2rem; justify-content:space-between;">
+                        <span class="muted-note" style="font-size:0.74rem;">
+                          Local: <strong>${esc(contMap[it.containerId] || "🎒 Mochila")}</strong>${isDropped ? " [no chão]" : ""}${it.valuePo ? ` • Tabela: ${fmtPo(it.valuePo)}` : ""}${orbCat ? ` • Orbe: <strong>${orbCat.icon} ${esc(orbCat.short)}</strong>` : ""}
+                        </span>
+                        <select id="inv-mv-${esc(it.id)}" data-move-item="${esc(it.id)}" style="padding:0.15rem 0.35rem; font-size:0.74rem;" ${isDropped ? "disabled title='Recolha a mochila para mover este item'" : ""}>
+                          ${inv.containers.map((c) => {
+                            const cDrop = droppedSet.has(c.id);
+                            return `<option value="${esc(c.id)}" ${(it.containerId || "cont_mochila") === c.id ? "selected" : ""} ${cDrop && (it.containerId || "cont_mochila") !== c.id ? "disabled" : ""}>Mover p/ ${esc(c.name)}${cDrop ? " [No chão]" : ""}</option>`;
+                          }).join("")}
+                        </select>
+                      </div>
                     </div>
-                    <div class="inline-controls wrap">
-                      ${canEquip ? `<button type="button" class="btn btn-sm ${it.equipped ? "btn-emerald" : "btn-gold"}" data-equip-id="${esc(it.id)}">${it.equipped ? "Guard." : (cat === "clothing" ? "🧥 Vestir" : "⚔️ Equipar")}</button>` : ""}
-                      ${canAttune ? `<button type="button" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" data-attune-item="${esc(it.id)}" title="${isAttuned ? "Encerrar sintonização" : "Sintonizar item"}">${isAttuned ? "✨ Sint." : "◇ Sint."}</button>` : ""}
-                      <button type="button" class="btn btn-ink btn-sm" data-qty-dec="${esc(it.id)}">−</button>
-                      <button type="button" class="btn btn-ink btn-sm" data-qty-inc="${esc(it.id)}">+</button>
-                      <button type="button" class="btn btn-wax btn-sm" data-del-item="${esc(it.id)}" title="Descartar">🗑️</button>
-                    </div>
-                  </div>
-                  ${it.desc ? `<div style="font-size:0.79rem;">${esc(it.desc)}</div>` : ""}
-                  <div class="inline-controls wrap" style="margin-top:0.2rem; justify-content:space-between;">
-                    <span class="muted-note" style="font-size:0.74rem;">
-                      Local: <strong>${esc(contMap[it.containerId] || "🎒 Mochila")}</strong>${it.valuePo ? ` • Tabela: ${fmtPo(it.valuePo)}` : ""}${orbCat ? ` • Orbe: <strong>${orbCat.icon} ${esc(orbCat.short)}</strong>` : ""}
-                    </span>
-                    <select id="inv-mv-${esc(it.id)}" data-move-item="${esc(it.id)}" style="padding:0.15rem 0.35rem; font-size:0.74rem;">
-                      ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${(it.containerId || "cont_mochila") === c.id ? "selected" : ""}>Mover p/ ${esc(c.name)}</option>`).join("")}
-                    </select>
                   </div>
                 </div>`;
             }).join("")}
@@ -1356,10 +1491,14 @@
     const sInp = body.querySelector("#inv-search-inp");
     if (sInp) {
       sInp.oninput = (e) => {
+        const pos = e.target.selectionStart;
         ui.search = e.target.value;
         renderItemsSub(prof, inv, body, rootContainer);
         const again = body.querySelector("#inv-search-inp");
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+        if (again) {
+          again.focus();
+          try { again.setSelectionRange(pos, pos); } catch (_) {}
+        }
       };
     }
     body.querySelector("#inv-cat-sel").onchange = (e) => { ui.catFilter = e.target.value; renderItemsSub(prof, inv, body, rootContainer); };
@@ -1400,6 +1539,11 @@
       b.onclick = () => {
         const it = inv.items.find((x) => x && x.id === b.dataset.qtyInc);
         if (!it) return;
+        if (isItemInDroppedPack(prof, it)) {
+          playSfx("jam");
+          toast(`🔒 <strong>${esc(it.name)}</strong> está inacessível dentro de uma mochila largada.`);
+          return;
+        }
         const nextQ = (Number(it.qty) || 1) + 1;
         if (enc && typeof enc.canChangeItemQty === "function") {
           const chk = enc.canChangeItemQty(prof, it.id, nextQ);
@@ -1417,10 +1561,15 @@
       b.onclick = () => {
         const it = inv.items.find((x) => x && x.id === b.dataset.qtyDec);
         if (!it) return;
+        if (isItemInDroppedPack(prof, it)) {
+          playSfx("jam");
+          toast(`🔒 <strong>${esc(it.name)}</strong> está inacessível dentro de uma mochila largada.`);
+          return;
+        }
         it.qty = (Number(it.qty) || 1) - 1;
         if (it.qty <= 0) {
           inv.items = inv.items.filter((x) => x && x.id !== it.id);
-          inv.attunedIds = inv.attunedIds.filter((id) => id !== it.id);
+          inv.attunedIds = inv.attunedIds.filter((attId) => attId !== it.id);
         }
         syncLoadoutFromEquipped(prof);
         st.save("inventory:qty");
@@ -1432,9 +1581,16 @@
 
     body.querySelectorAll("[data-del-item]").forEach((b) => {
       b.onclick = () => {
-        const id = b.dataset.delItem;
-        inv.items = inv.items.filter((x) => x && x.id !== id);
-        inv.attunedIds = inv.attunedIds.filter((id) => id !== id);
+        const itemId = b.dataset.delItem;
+        const targetItem = inv.items.find((x) => x && x.id === itemId);
+        if (!targetItem) return;
+        if (isItemInDroppedPack(prof, targetItem)) {
+          playSfx("jam");
+          toast(`🔒 <strong>${esc(targetItem.name)}</strong> está inacessível dentro de uma mochila largada.`);
+          return;
+        }
+        inv.items = inv.items.filter((x) => x && x.id !== itemId);
+        inv.attunedIds = inv.attunedIds.filter((attId) => attId !== itemId);
         syncLoadoutFromEquipped(prof);
         st.save("inventory:del");
         st.notifyVitalsRecalc(prof, "inventory:del");
@@ -1446,10 +1602,10 @@
 
     body.querySelectorAll("[data-move-item]").forEach((sel) => {
       sel.onchange = () => {
-        const id = sel.dataset.moveItem;
+        const itemId = sel.dataset.moveItem;
         const targetContId = sel.value;
         if (enc && typeof enc.moveItemToContainer === "function") {
-          const res = enc.moveItemToContainer(id, targetContId, prof);
+          const res = enc.moveItemToContainer(itemId, targetContId, prof);
           if (res && !res.ok) {
             playSfx("jam");
             toast(`⚠️ ${esc(res.reason)}`);
@@ -1461,14 +1617,18 @@
           render(prof, rootContainer);
           return;
         }
-        const it = inv.items.find((x) => x && x.id === id);
-        if (it) {
-          it.containerId = targetContId;
-          st.save("inventory:move");
-          st.notifyVitalsRecalc(prof, "inventory:move");
-          if (sh) sh.renderHeaderAndChrome();
+        const it = inv.items.find((x) => x && x.id === itemId);
+        if (!it || isItemInDroppedPack(prof, it) || droppedSet.has(targetContId)) {
+          playSfx("jam");
+          toast("🔒 Recolha a mochila antes de mover itens para/de um recipiente no chão.");
           render(prof, rootContainer);
+          return;
         }
+        it.containerId = targetContId;
+        st.save("inventory:move");
+        st.notifyVitalsRecalc(prof, "inventory:move");
+        if (sh) sh.renderHeaderAndChrome();
+        render(prof, rootContainer);
       };
     });
   }
@@ -1497,17 +1657,23 @@
         <div class="card-grid">
           ${visibleBranches.map((b) => {
             const qty = Math.max(0, parseInt(inv.herbs[b.id], 10) || 0);
+            const thumb = renderThumb({ name: b.name, subType: "herb" }, { size: 42 });
             return `
               <div class="feature-card" style="border-left-color:${b.color};">
-                <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${b.color};border:1px solid #222;margin-right:5px;"></span>${esc(b.name)}</strong>
-                  <span class="badge badge-gold">×${qty}</span>
-                </div>
-                <div class="muted-note" style="font-size:0.75rem;">${b.buyable === false ? "Exclusivo Curandeiro Nv.10+" : `Ref.: ${b.pricePo} po/ramo`}</div>
-                <div class="inline-controls" style="margin-top:0.25rem;">
-                  <button type="button" class="btn btn-ink btn-sm" data-herb-adj="${esc(b.id)}:-1" ${qty <= 0 ? "disabled" : ""}>−1</button>
-                  <button type="button" class="btn btn-emerald btn-sm" data-herb-adj="${esc(b.id)}:+1">+1</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-herb-adj="${esc(b.id)}:+4">+4</button>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                  ${thumb}
+                  <div style="flex:1; min-width:0;">
+                    <div class="box-header" style="margin-bottom:0.15rem;">
+                      <strong>${esc(b.name)}</strong>
+                      <span class="badge badge-gold">×${qty}</span>
+                    </div>
+                    <div class="muted-note" style="font-size:0.75rem;">${b.buyable === false ? "Exclusivo Curandeiro Nv.10+" : `Ref.: ${b.pricePo} po/ramo`}</div>
+                    <div class="inline-controls" style="margin-top:0.25rem;">
+                      <button type="button" class="btn btn-ink btn-sm" data-herb-adj="${esc(b.id)}:-1" ${qty <= 0 ? "disabled" : ""}>−1</button>
+                      <button type="button" class="btn btn-emerald btn-sm" data-herb-adj="${esc(b.id)}:+1">+1</button>
+                      <button type="button" class="btn btn-gold btn-sm" data-herb-adj="${esc(b.id)}:+4">+4</button>
+                    </div>
+                  </div>
                 </div>
               </div>`;
           }).join("")}
@@ -1552,7 +1718,7 @@
             </div>
           </div>
           <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.45rem;">
-            As <strong>12 Essências</strong> cobrem todos os itens mágicos permanentes (incluindo Tapetes, Vassouras, Instrumentos, Espelhos, Máscaras e Estatuetas). <strong>Consumíveis e Artefatos não podem ser encantados com Orbes.</strong> Usar 1 Orbe na Oficina elimina o custo 3× em ouro.
+            As <strong>12 Essências</strong> cobrem todos os itens mágicos permanentes (incluindo Tapetes, Vassouras, Instrumentos, Espelhos, Máscaras e Estatuetas). <strong>Consumíveis e Artefatos não podem ser encantados com Orbes.</strong> Fornecer 1 Orbe numa encomenda reduz o custo base de 3× para 1× na Oficina (orçada pelo Mestre).
           </p>
 
           ${ui.showOrbGuide ? `
@@ -1586,24 +1752,28 @@
 
           ${ownedOrbs.length ? `
             <div style="display:flex; flex-direction:column; gap:0.3rem; max-height:360px; overflow-y:auto;">
-              ${ownedOrbs.map((o) => `
-                <div class="vault-item" style="margin:0;" title="${esc(o.categoryMeta.desc || "")}">
-                  <div class="inline-controls wrap" style="gap:0.3rem;">
-                    <span class="badge ${o.tierMeta.badgeClass}">${esc(o.tierMeta.name)}</span>
-                    <span class="tag-chip">${o.categoryMeta.icon} ${esc(o.categoryMeta.label)}</span>
-                  </div>
-                  <div class="inline-controls">
-                    <strong>×${o.qty}</strong>
-                    <button type="button" class="btn btn-ink btn-sm" data-orb-adj="${o.tier}:${o.category}:-1">−1</button>
-                    <button type="button" class="btn btn-emerald btn-sm" data-orb-adj="${o.tier}:${o.category}:+1">+1</button>
-                  </div>
-                </div>`).join("")}
+              ${ownedOrbs.map((o) => {
+                const thumb = renderThumb({ name: "Orbe de Essência", subType: "orb", rarity: o.tierMeta.name }, { size: 34 });
+                return `
+                  <div class="vault-item" style="margin:0; gap:0.45rem; align-items:center;" title="${esc(o.categoryMeta.desc || "")}">
+                    ${thumb}
+                    <div class="inline-controls wrap" style="gap:0.3rem; flex:1; min-width:0;">
+                      <span class="badge ${o.tierMeta.badgeClass}">${esc(o.tierMeta.name)}</span>
+                      <span class="tag-chip">${o.categoryMeta.icon} ${esc(o.categoryMeta.label)}</span>
+                    </div>
+                    <div class="inline-controls">
+                      <strong>×${o.qty}</strong>
+                      <button type="button" class="btn btn-ink btn-sm" data-orb-adj="${o.tier}:${o.category}:-1">−1</button>
+                      <button type="button" class="btn btn-emerald btn-sm" data-orb-adj="${o.tier}:${o.category}:+1">+1</button>
+                    </div>
+                  </div>`;
+              }).join("")}
             </div>` : `<div class="muted-note">Nenhum Orbe de Essência na bolsa. Use os seletores acima para adicionar (ou receba via Loot/QR do Mestre).</div>`}
         </div>
 
         <div class="parchment-box">
           <div class="box-header">
-            <h3>💎 Matérias-Primas Brutas (−50% na Oficina NPC)</h3>
+            <h3>💎 Matérias-Primas Brutas (−50% em Encomendas)</h3>
           </div>
           <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
             <select id="inv-raw-mat-sel" style="flex:1;">
@@ -1614,9 +1784,11 @@
           ${ownedMatKeys.length ? ownedMatKeys.map((mid) => {
             const m = matApi && matApi.getById ? matApi.getById(mid) : { name: mid, tier: "C" };
             const q = inv.rawMaterials[mid];
+            const thumb = renderThumb({ name: m.name, subType: "raw_material", materialId: mid }, { size: 34 });
             return `
-              <div class="vault-item">
-                <strong>[T${m.tier}] ${esc(m.name)}</strong>
+              <div class="vault-item" style="gap:0.45rem; align-items:center;">
+                ${thumb}
+                <strong style="flex:1; min-width:0;">[T${m.tier}] ${esc(m.name)}</strong>
                 <div class="inline-controls">
                   <span>×${q}</span>
                   <button type="button" class="btn btn-ink btn-sm" data-raw-adj="${esc(mid)}:-1">−1</button>
@@ -1714,25 +1886,33 @@
           const isDropped = droppedSet.has(c.id);
           const isCarried = c.carried !== false;
           const ownKg = c.ownWeightKg != null ? c.ownWeightKg : (c.weightKg || 0);
+          const thumb = renderThumb({
+            name: c.id === "cont_corpo" ? "Armadura" : c.name,
+            category: c.id === "cont_corpo" ? "armor" : "quest",
+            rarity: isExtraDim ? "raro" : "comum",
+            isMagic: isExtraDim
+          }, { size: 38, spriteType: c.id === "cont_corpo" ? "armor_medium" : "container_pack" });
 
           return `
-            <div class="vault-item" style="${isDropped ? "border-color:var(--gold); background:rgba(184,138,53,0.1);" : ""}">
+            <div class="vault-item" style="gap:0.5rem; align-items:center; ${isDropped ? "border-color:var(--wax); background:rgba(143,29,36,0.08);" : ""}">
+              ${thumb}
               <div style="min-width:0; flex:1;">
                 <strong>${esc(c.icon || (isExtraDim ? "✨" : "🎒"))} ${esc(c.name)}</strong>
                 ${c.isPackContainer ? `<span class="badge badge-gold">Pacote PHB</span>` : ""}
                 ${isExtraDim ? `<span class="badge badge-arcane">Extradimensional</span>` : ""}
-                ${isDropped ? `<span class="badge badge-gold">🏃 No Chão (Combate)</span>` : (!isCarried ? `<span class="badge badge-steel">🏕️ Fora do Corpo</span>` : "")}
+                ${isDropped ? `<span class="badge badge-wax">🔒 Inacessível (No Chão)</span>` : (!isCarried ? `<span class="badge badge-steel">🏕️ Fora do Corpo</span>` : "")}
                 <div class="muted-note">
                   Itens: <strong>${itemsInside.length}</strong> • Conteúdo: <strong>${usedKg} / ${c.capacityKg} kg</strong> • Recipiente: ${ownKg} kg
                 </div>
               </div>
               <div class="inline-controls wrap">
-                ${c.id !== "cont_corpo" ? `
+                ${isDropped ? `<button type="button" class="btn btn-emerald btn-sm" data-recover-pack="1">🎒 Recolher</button>` : ""}
+                ${c.id !== "cont_corpo" && !isDropped ? `
                   <button type="button" class="btn btn-sm ${isCarried ? "btn-ink" : "btn-emerald"}" data-toggle-carried="${esc(c.id)}" title="Alternar entre carregado no corpo ou deixado em montaria/acampamento">
                     ${isCarried ? "🏕️ Deixar" : "🎒 Carregar"}
                   </button>` : ""}
                 <button type="button" class="btn btn-ink btn-sm" data-open-cont="${esc(c.id)}">📦 Ver Itens</button>
-                ${isRemovable ? `<button type="button" class="btn btn-wax btn-sm" data-del-cont="${idx}" title="Remover recipiente (itens vão para a Mochila)">✕</button>` : ""}
+                ${isRemovable ? `<button type="button" class="btn btn-wax btn-sm" data-del-cont="${idx}" ${isDropped ? "disabled title='Recolha a mochila antes de remover'" : `title="Remover recipiente (itens vão para recipiente acessível)"`}>✕</button>` : ""}
               </div>
             </div>`;
         }).join("")}
@@ -1766,6 +1946,13 @@
       };
     }
 
+    body.querySelectorAll("[data-recover-pack]").forEach((b) => {
+      b.onclick = () => {
+        toggleDropPacksAction(prof);
+        render(prof, rootContainer);
+      };
+    });
+
     body.querySelectorAll("[data-toggle-carried]").forEach((b) => {
       b.onclick = () => {
         const cid = b.dataset.toggleCarried;
@@ -1795,9 +1982,17 @@
     body.querySelectorAll("[data-del-cont]").forEach((b) => {
       b.onclick = () => {
         const idx = parseInt(b.dataset.delCont, 10);
+        const target = inv.containers[idx];
+        if (!target) return;
+        if (droppedSet.has(target.id)) {
+          playSfx("jam");
+          toast("🔒 Recolha a mochila antes de removê-la.");
+          return;
+        }
         const removed = inv.containers.splice(idx, 1)[0];
         if (removed) {
-          inv.items.forEach((it) => { if (it && it.containerId === removed.id) it.containerId = "cont_mochila"; });
+          const fallbackCid = resolveDefaultAccessibleContainerId(prof);
+          inv.items.forEach((it) => { if (it && it.containerId === removed.id) it.containerId = fallbackCid; });
           inv.droppedPackIds = (inv.droppedPackIds || []).filter((id) => id !== removed.id);
         }
         st.save("inventory:del-cont");
@@ -1809,15 +2004,17 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v7.1)
+     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_INVENTARIO` v7.2)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_INVENTARIO = {
-    VERSION: "7.1.0",
+    VERSION: "7.2.0",
     render,
     ensureInventory,
     syncLoadoutFromEquipped,
     computeWeightSummary,
     getMaxAttunementSlots,
+    isItemInDroppedPack,
+    resolveDefaultAccessibleContainerId,
     toggleItemAttunement,
     toggleDropPacksAction,
     getTotalGoldPo,

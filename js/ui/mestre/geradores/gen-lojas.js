@@ -1,18 +1,24 @@
 /* ============================================================================
-   LIVRO DA ALMA v7.1 — GERADOR DE LOJAS PERSISTENTE (800+ ITENS & 65 ORBES)
+   LIVRO DA ALMA v7.4.0 — LOTE 4: GERADOR DE LOJAS PERSISTENTE
+   (800+ ITENS, 65 ORBES 12+1, PLACA PROCEDURAL, RETRATO DO LOJISTA & ARTE HiDPI)
    Arquivo: js/ui/mestre/geradores/gen-lojas.js
    Exportação Global: window.LIVRO_ALMA_GEN_LOJAS
    Dependências (lidas dinamicamente):
      - js/ui/mestre-hub.js (LIVRO_ALMA_MESTRE_HUB)
-     - js/ui/mestre/mestre-itens.js (LIVRO_ALMA_MESTRE_ITENS — Compêndio v7.1)
+     - js/ui/mestre/mestre-geradores.js (LIVRO_ALMA_MESTRE_GERADORES)
+     - js/ui/mestre/mestre-itens.js (LIVRO_ALMA_MESTRE_ITENS — Compêndio)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — Miniaturas HiDPI de Itens)
+     - js/core/creature-art-engine.js (LIVRO_ALMA_CREATURE_ART — Retrato do Lojista)
+     - js/core/emblem-art-engine.js (LIVRO_ALMA_EMBLEM_ART — Placa de Loja / Selo)
      - js/core/economy-engine.js (LIVRO_ALMA_ECONOMY — Moedas & 65 Orbes 12+1)
-     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Histórico de Rolagens 5.5e)
+     - js/core/dice-engine.js (LIVRO_ALMA_DICE — Exclusivo do Mestre)
      - js/core/glossary-inline.js (LIVRO_ALMA_GLOSSARY_INLINE — Glossário Vivo)
      - data/especies/registro-especies.js (LIVRO_ALMA_ESPECIES)
-   Novidades v7.1:
-     - Integração nativa aos 65 Orbes de Essência (12 Categorias + 🌟 Universal)
-     - Migração transparente de orbes em lojas salvas de versões anteriores
-     - QR de Orbes da vitrine preservando `subType: "essence_orb"`
+   Novidades v7.4.0:
+     - Placa procedural HiDPI no cabeçalho da loja (madeira/latão, taverna ou
+       selo de cera no Mercado Negro), atualizada ao vivo ao editar o nome
+     - Retrato procedural HiDPI do lojista adaptado à espécie e ao ramo da loja
+     - Preservação integral das pontes com Compêndio, Loot, Tavernas e 65 Orbes
    ============================================================================ */
 
 (function (global) {
@@ -29,6 +35,17 @@
     { id: "taverna",   icon: "🍺", name: "Taverna & Estalagem",      defaultCats: ["cervejeiro", "aventura", "herbalismo"],     namesA: ["O Javali", "A Caneca", "O Grifo", "A Estrela"],   namesB: ["Bêbado", "Dourada", "Cansado", "da Estrada", "do Alvorecer"] }
   ];
 
+  const SHOP_KEEPER_ROLES = {
+    ferreiro:  "ferreiro artifice",
+    armeiro:   "guarda soldado",
+    boticario: "alquimista artifice",
+    arcano:    "mago arquimago",
+    geral:     "mercador taverneiro",
+    joalheiro: "nobre mercador",
+    negro:     "assassino ladino",
+    taverna:   "taverneiro mercador"
+  };
+
   const SHOP_SIZES = [
     { id: "vila",      icon: "🏘️", name: "Vila Pequena",       minItems: 8,  maxItems: 12, maxRarityOrder: 2, cashMin: 150,  cashMax: 450 },
     { id: "cidade",    icon: "🏙️", name: "Cidade Comercial",   minItems: 14, maxItems: 20, maxRarityOrder: 3, cashMin: 800,  cashMax: 2500 },
@@ -36,7 +53,7 @@
   ];
 
   const INFLUENCE_CATS = [
-    { id: "arma",       icon: "⚔️", label: "Armas" },
+    { id: "arma",       icon: "⚔️", label: "Armas & Fogo" },
     { id: "defesa",     icon: "🛡️", label: "Armaduras/Esc./Focos" },
     { id: "roupa",      icon: "🧥", label: "Roupas & Vestes" },
     { id: "magico",     icon: "✨", label: "Mágicos (800+)" },
@@ -78,11 +95,15 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, MIGRAÇÃO DE LOJAS SALVAS & GERAÇÃO DINÂMICA
+     1. ACESSORES, SUÍTE DE ARTE PROCEDURAL v7.4.0, MIGRAÇÃO & GERAÇÃO DINÂMICA
      -------------------------------------------------------------------------- */
-  function getDice()     { return global.LIVRO_ALMA_DICE || null; }
-  function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
-  function getEconomy()  { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getDice()        { return global.LIVRO_ALMA_DICE || null; }
+  function getArt()         { return global.LIVRO_ALMA_ART || null; }
+  function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
+  function getEmblemArt()   { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+  function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+  function getEconomy()     { return global.LIVRO_ALMA_ECONOMY || null; }
+  function getGeradores()   { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
 
   function enhanceScope(el, hub) {
     if (hub && typeof hub.enhanceScope === "function") {
@@ -115,6 +136,58 @@
   function roundPrice(val) {
     if (val >= 10) return Math.round(val);
     return Math.round(val * 100) / 100;
+  }
+
+  function renderShopSign(shop, size) {
+    const emb = getEmblemArt();
+    if (!emb || typeof emb.renderThumbHtml !== "function" || !shop) return "";
+    const frame = shop.typeId === "taverna"
+      ? "tavern_sign"
+      : (shop.typeId === "negro" ? "wax_seal" : "shop_sign");
+    return emb.renderThumbHtml({
+      id: shop.id,
+      name: shop.name || "Loja",
+      kind: shop.typeId || "loja",
+      category: shop.typeLabel || ""
+    }, { frame, size: size || 68 });
+  }
+
+  function renderKeeperPortrait(shop) {
+    const cArt = getCreatureArt();
+    if (!cArt || typeof cArt.renderThumbHtml !== "function" || !shop || !shop.keeper) return "";
+    const sp = String(shop.keeper.species || "Humano").trim();
+    const spNorm = norm(sp);
+    const isHuman = !spNorm || spNorm === "humano" || spNorm === "humana";
+    const roleHint = SHOP_KEEPER_ROLES[shop.typeId] || "mercador";
+    return cArt.renderThumbHtml({
+      id: `sh_keeper_${shop.keeper.name || "anon"}_${spNorm}`,
+      name: isHuman ? roleHint : sp,
+      type: "humanoide",
+      cr: 1
+    }, { size: 50, round: true });
+  }
+
+  function renderStockThumb(it) {
+    const art = getArt();
+    if (!art || typeof art.renderThumbHtml !== "function" || !it) return "";
+    const p = it.payload || {};
+    const desc = {
+      name: it.name || p.name || "Mercadoria",
+      category: p.category || it.category || "quest",
+      subType: p.subType || (it.orbTier ? "essence_orb" : it.subType || ""),
+      rarity: it.rarity || p.rarity || "Comum",
+      isMagic: Boolean(it.isMagicItem || p.isMagic),
+      orbTier: it.orbTier || p.orbTier || null,
+      orbCategory: it.orbCategory || p.orbCategory || null,
+      materialId: p.materialId || null,
+      toolId: p.toolId || null,
+      instrumentId: p.instrumentId || null,
+      weaponId: p.weaponId || null,
+      armorId: p.armorId || null,
+      shieldId: p.shieldId || null,
+      focusId: p.focusId || null
+    };
+    return art.renderThumbHtml(desc, { size: 38 });
   }
 
   function migrateShopStockOrbs(shop) {
@@ -233,7 +306,15 @@
     return weighted.length ? weighted : all.slice(0, 60);
   }
 
-  function generateNewShop(hub) {
+  function generateNewShop(hub, overrides) {
+    const o = overrides || {};
+    if (o.shopType && SHOP_TYPES.some((t) => t.id === o.shopType)) {
+      ui.shopType = o.shopType;
+      const m = SHOP_TYPES.find((t) => t.id === o.shopType);
+      if (m && !o.influenceCats) ui.influenceCats = m.defaultCats.slice();
+    }
+    if (o.shopSize && SHOP_SIZES.some((s) => s.id === o.shopSize)) ui.shopSize = o.shopSize;
+
     const typeMeta = SHOP_TYPES.find((t) => t.id === ui.shopType) || SHOP_TYPES[4];
     const sizeMeta = SHOP_SIZES.find((s) => s.id === ui.shopSize) || SHOP_SIZES[1];
     const pool = getFilteredCandidatePool(typeMeta.id, sizeMeta, ui.influenceCats, ui.allowMagic);
@@ -263,7 +344,7 @@
     stock.sort((a, b) => (RARITY_ORDER[norm(a.rarity)] || 1) - (RARITY_ORDER[norm(b.rarity)] || 1) || a.name.localeCompare(b.name, "pt-BR"));
 
     const cashPo = sizeMeta.cashMin + Math.floor((d(100, hub) / 100) * (sizeMeta.cashMax - sizeMeta.cashMin));
-    const shopName = `${pick(typeMeta.namesA, hub)} ${pick(typeMeta.namesB, hub)}`;
+    const shopName = o.name || `${pick(typeMeta.namesA, hub)} ${pick(typeMeta.namesB, hub)}`;
     const npcName = `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`;
 
     return {
@@ -288,7 +369,109 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. VENDA, ENTREGA DIRETA (INCL. 65 ORBES 12+1) & CÓPIA DE VITRINE
+     2. INTEGRAÇÃO CRUZADA: RECEBER DO COMPÊNDIO / LOOT / TAVERNAS & ENVIAR P/ LOOT
+     -------------------------------------------------------------------------- */
+  function ensureActiveShopForExternal() {
+    if (ui.activeShop) return ui.activeShop;
+    const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
+    ui.activeShop = {
+      id: `shop_custom_${Date.now().toString(36)}`,
+      name: "Empório Personalizado do Mestre",
+      typeId: "geral",
+      typeLabel: "🎒 Comerciante Geral",
+      sizeId: "cidade",
+      sizeLabel: "🏙️ Cidade Comercial",
+      pricePct: ui.pricePct || 100,
+      influenceCats: ui.influenceCats.slice(),
+      cashPo: 1500,
+      keeper: {
+        name: `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`,
+        species: pickSpeciesName(hub),
+        trait: pick(NPC_TRAITS, hub),
+        attitude: "Pragmático (Justo)"
+      },
+      notes: "",
+      stock: []
+    };
+    return ui.activeShop;
+  }
+
+  function addExternalItemToStore(rawItem) {
+    if (!rawItem || !rawItem.name) return false;
+    const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
+    const shop = ensureActiveShopForExternal();
+    if (!Array.isArray(shop.stock)) shop.stock = [];
+
+    let entry = null;
+    if (rawItem.catalogItem) {
+      entry = buildStockEntryFromCatalogItem(rawItem.catalogItem, hub);
+      entry.qty = Math.max(1, parseInt(rawItem.qty, 10) || 1);
+    } else {
+      const p = rawItem.payload || {};
+      const rKey = norm(rawItem.rarity || p.rarity || "comum");
+      const rawVal = Number(rawItem.valuePo != null ? rawItem.valuePo : p.valuePo) || 0;
+      const basePo = rawVal > 0 ? rawVal : (RARITY_EST_PO[rKey] || 50);
+      entry = {
+        uid: `sk_ext_${Date.now().toString(36)}_${d(99999, hub).toString(36)}`,
+        catalogUid: rawItem.uid || rawItem.id || null,
+        name: rawItem.name,
+        category: rawItem.category || p.category || "aventura",
+        subType: rawItem.subType || p.subType || "Integrado",
+        rarity: rawItem.rarity || p.rarity || "Comum",
+        isEstimatedRange: rawVal <= 0,
+        basePo,
+        qty: Math.max(1, parseInt(rawItem.qty, 10) || 1),
+        weightKg: Number(p.weightKg != null ? p.weightKg : rawItem.weightKg) || 0.5,
+        desc: rawItem.desc || p.desc || "",
+        orbTier: p.orbTier || rawItem.orbTier || null,
+        orbCategory: p.orbCategory || rawItem.orbCategory || null,
+        isMagicItem: Boolean(p.isMagic || rawItem.isMagicItem),
+        payload: Object.keys(p).length
+          ? Object.assign({}, p)
+          : { name: rawItem.name, category: "quest", qty: 1, weightKg: 0.5, valuePo: basePo, desc: rawItem.desc || "" }
+      };
+    }
+
+    const existing = shop.stock.find((s) => s && norm(s.name) === norm(entry.name) && norm(s.rarity) === norm(entry.rarity));
+    if (existing) {
+      existing.qty = (Number(existing.qty) || 1) + (Number(entry.qty) || 1);
+    } else {
+      shop.stock.unshift(entry);
+    }
+
+    if (hub && typeof hub.getSavedStores === "function" && hub.getSavedStores().some((s) => s.id === shop.id)) {
+      hub.saveStore(shop);
+    }
+    return true;
+  }
+
+  function sendStockItemToLoot(it, shop, hub) {
+    const ger = getGeradores();
+    if (!it || !ger || typeof ger.sendToLoot !== "function") return;
+    const lootEntry = {
+      uid: `lt_sh_${Date.now().toString(36)}_${d(9999, hub).toString(36)}`,
+      included: true,
+      kind: it.orbTier ? "orb" : (it.isMagicItem ? "magic" : "custom"),
+      isMagic: Boolean(it.isMagicItem),
+      orbTier: it.orbTier || null,
+      orbCategory: it.orbCategory || null,
+      name: it.name,
+      subtitle: `Da Loja ${shop.name} • ${it.subType || "Mercadoria"} • ${hub.fmtPo(it.basePo)}`,
+      desc: it.desc || "",
+      qty: 1,
+      badge: it.rarity || "Loja",
+      badgeCls: hub.getRarityBadgeClass(it.rarity),
+      payload: Object.assign({}, it.payload, { qty: 1, valuePo: it.basePo })
+    };
+    ger.sendToLoot({
+      entries: [lootEntry],
+      note: `${it.name} enviado da loja ${shop.name} para o Loot`,
+      openTab: false
+    }, hub);
+  }
+
+  /* --------------------------------------------------------------------------
+     3. VENDA, ENTREGA DIRETA (INCL. 65 ORBES 12+1) & CÓPIA DE VITRINE
      -------------------------------------------------------------------------- */
   function grantStockItemToHero(shop, itemIdx, prof, hub, rootRender, chargeGold) {
     const it = shop && shop.stock[itemIdx];
@@ -352,7 +535,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RENDER PRINCIPAL DO GERADOR DE LOJAS (v7.1)
+     4. RENDER PRINCIPAL DO GERADOR DE LOJAS (v7.4.0 — PLACA, RETRATO & ITENS)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
@@ -368,10 +551,13 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🏪 Gerador de Lojas &amp; Inventário Dinâmico v7.1</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Puxa itens do Compêndio Universal (800+ Mágicos &amp; <strong>65 Orbes 12+1</strong>) conforme Tipo, Tamanho, Preço e Categorias de Influência.</div>
+            <h3>🏪 Gerador de Lojas &amp; Inventário Dinâmico v7.4</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Integrado ao Compêndio (800+ Mágicos &amp; <strong>65 Orbes 12+1</strong>), Loot e Tavernas — com placa procedural, retrato do lojista e miniaturas HiDPI.</div>
           </div>
-          <button type="button" id="btn-sh-gen" class="btn btn-gold">🎲 Gerar Nova Loja</button>
+          <div class="inline-controls wrap">
+            <button type="button" id="btn-sh-open-tavern" class="btn btn-ink btn-sm" title="Abrir Gerador de Tavernas no padrão deste assentamento">🍺 Taverna Local</button>
+            <button type="button" id="btn-sh-gen" class="btn btn-gold">🎲 Gerar Nova Loja</button>
+          </div>
         </div>
 
         <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
@@ -414,14 +600,17 @@
 
       ${shop ? `
         <div class="gm-stat-panel">
-          <div class="box-header no-glossary" style="margin-bottom:0.45rem;">
-            <div style="flex:1; min-width:200px;">
-              <input type="text" id="sh-edit-name" value="${hub.esc(shop.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:360px;">
-              <div class="tag-list" style="margin-top:0.25rem;">
-                <span class="badge badge-gold">${hub.esc(shop.typeLabel)}</span>
-                <span class="badge badge-ink">${hub.esc(shop.sizeLabel)}</span>
-                <span class="badge ${shop.pricePct < 100 ? "badge-emerald" : (shop.pricePct > 100 ? "badge-wax" : "badge-steel")}">Preços: ${shop.pricePct}%</span>
-                <span class="badge badge-gold">💰 Caixa p/ Compra: ${hub.fmtPo(shop.cashPo)}</span>
+          <div class="box-header no-glossary" style="margin-bottom:0.45rem; align-items:center;">
+            <div style="display:flex; align-items:center; gap:0.65rem; flex:1; min-width:220px;">
+              <div id="sh-sign-slot" style="flex-shrink:0;">${renderShopSign(shop, 68)}</div>
+              <div style="flex:1; min-width:160px;">
+                <input type="text" id="sh-edit-name" value="${hub.esc(shop.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:360px;">
+                <div class="tag-list" style="margin-top:0.25rem;">
+                  <span class="badge badge-gold">${hub.esc(shop.typeLabel)}</span>
+                  <span class="badge badge-ink">${hub.esc(shop.sizeLabel)}</span>
+                  <span class="badge ${shop.pricePct < 100 ? "badge-emerald" : (shop.pricePct > 100 ? "badge-wax" : "badge-steel")}">Preços: ${shop.pricePct}%</span>
+                  <span class="badge badge-gold">💰 Caixa p/ Compra: ${hub.fmtPo(shop.cashPo)}</span>
+                </div>
               </div>
             </div>
             <div class="inline-controls wrap">
@@ -432,8 +621,13 @@
           </div>
 
           <div class="feature-card no-glossary" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.81rem;">
-            <strong>🧙 Lojista: ${hub.esc(shop.keeper.name)}</strong> (${hub.esc(shop.keeper.species)}) • <em>${hub.esc(shop.keeper.attitude)}</em>
-            <div class="muted-note" style="margin-top:0.15rem;">${hub.esc(shop.keeper.trait)}</div>
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+              ${renderKeeperPortrait(shop)}
+              <div style="min-width:0; flex:1;">
+                <strong>🧙 Lojista: ${hub.esc(shop.keeper.name)}</strong> (${hub.esc(shop.keeper.species)}) • <em>${hub.esc(shop.keeper.attitude)}</em>
+                <div class="muted-note" style="margin-top:0.15rem;">${hub.esc(shop.keeper.trait)}</div>
+              </div>
+            </div>
           </div>
 
           <div class="shelf-controls-row no-glossary" style="margin-bottom:0.45rem;">
@@ -447,19 +641,23 @@
               const finalPo = roundPrice(it.basePo * ((Number(shop.pricePct) || 100) / 100));
               return `
                 <div class="vault-item" style="margin:0; gap:0.5rem;">
-                  <div style="min-width:0; flex:1;">
-                    <strong>${it.qty}× ${hub.esc(it.name)}</strong>
-                    <span class="badge ${hub.getRarityBadgeClass(it.rarity)} no-glossary" style="margin-left:0.25rem;">${hub.esc(it.rarity)}</span>
-                    <div class="muted-note no-glossary" style="font-size:0.75rem;">
-                      ${hub.esc(it.subType)} • Base: ${hub.fmtPo(it.basePo)}${it.isEstimatedRange ? " (estimado)" : ""} → <strong>${hub.fmtPo(finalPo)}</strong>
+                  <div style="display:flex; align-items:flex-start; gap:0.45rem; min-width:0; flex:1;">
+                    ${renderStockThumb(it)}
+                    <div style="min-width:0; flex:1;">
+                      <strong>${it.qty}× ${hub.esc(it.name)}</strong>
+                      <span class="badge ${hub.getRarityBadgeClass(it.rarity)} no-glossary" style="margin-left:0.25rem;">${hub.esc(it.rarity)}</span>
+                      <div class="muted-note no-glossary" style="font-size:0.75rem;">
+                        ${hub.esc(it.subType)} • Base: ${hub.fmtPo(it.basePo)}${it.isEstimatedRange ? " (estimado)" : ""} → <strong>${hub.fmtPo(finalPo)}</strong>
+                      </div>
+                      ${it.desc ? `<div style="font-size:0.75rem; opacity:0.88;">${hub.esc(it.desc.slice(0, 150))}${it.desc.length > 150 ? "…" : ""}</div>` : ""}
                     </div>
-                    ${it.desc ? `<div style="font-size:0.75rem; opacity:0.88;">${hub.esc(it.desc.slice(0, 150))}${it.desc.length > 150 ? "…" : ""}</div>` : ""}
                   </div>
                   <div class="inline-controls wrap no-glossary">
                     ${prof ? `
                       <button type="button" class="btn btn-emerald btn-sm" data-sh-buy="${realIdx}" title="Cobra ${hub.fmtPo(finalPo)} de ${hub.esc(prof.character.name)} e entrega">💰 ${hub.fmtPo(finalPo)}</button>
                       <button type="button" class="btn btn-gold btn-sm" data-sh-gift="${realIdx}" title="Entregar diretamente a ${hub.esc(prof.character.name)} sem cobrar moedas">🎁</button>
                     ` : `<span class="badge badge-gold">${hub.fmtPo(finalPo)}</span>`}
+                    <button type="button" class="btn btn-ink btn-sm" data-sh-to-loot="${realIdx}" title="Enviar este item ao Gerador de Loot">📦</button>
                     <button type="button" class="btn btn-ink btn-sm" data-sh-qr="${realIdx}" title="Emitir QR deste item">📷</button>
                     <button type="button" class="btn btn-ink btn-sm" data-sh-swap="${realIdx}" title="Trocar por outro item">🎲</button>
                     <button type="button" class="btn btn-wax btn-sm" data-sh-rm="${realIdx}" title="Remover do estoque">✕</button>
@@ -470,7 +668,7 @@
         </div>
       ` : `
         <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
-          <p class="muted-note" style="margin:0;">Escolha o <strong>Tipo</strong>, <strong>Tamanho</strong>, <strong>Faixa de Preço</strong> e as <strong>Categorias de Influência</strong> acima e clique em <strong>🎲 Gerar Nova Loja</strong>.</p>
+          <p class="muted-note" style="margin:0;">Escolha o <strong>Tipo</strong>, <strong>Tamanho</strong>, <strong>Faixa de Preço</strong> e as <strong>Categorias de Influência</strong> acima e clique em <strong>🎲 Gerar Nova Loja</strong> — ou envie itens direto do <strong>Compêndio</strong> ou do <strong>Loot</strong>.</p>
         </div>`}
     `;
 
@@ -503,6 +701,19 @@
         else ui.influenceCats = ui.influenceCats.filter((x) => x !== cid);
       };
     });
+
+    container.querySelector("#btn-sh-open-tavern").onclick = () => {
+      const ger = getGeradores();
+      const tavApi = global.LIVRO_ALMA_GEN_TAVERNAS || null;
+      const tierBySize = ui.shopSize === "vila" ? "modesta" : (ui.shopSize === "metropole" ? "abastada" : "confortavel");
+      const locByType = ui.shopType === "arcano" ? "arcana" : (ui.shopSize === "vila" ? "estrada" : "urbana");
+      if (tavApi && typeof tavApi.preparePreset === "function") {
+        tavApi.preparePreset({ tierId: tierBySize, locId: locByType });
+      }
+      if (ger && typeof ger.switchGenerator === "function") ger.switchGenerator("tavernas");
+      hub.playSfx("page");
+      rootRender();
+    };
 
     container.querySelector("#btn-sh-gen").onclick = () => {
       ui.activeShop = generateNewShop(hub);
@@ -542,7 +753,13 @@
 
     if (shop) {
       const nameInp = container.querySelector("#sh-edit-name");
-      if (nameInp) nameInp.oninput = (e) => { shop.name = e.target.value; };
+      if (nameInp) {
+        nameInp.oninput = (e) => {
+          shop.name = e.target.value;
+          const signSlot = container.querySelector("#sh-sign-slot");
+          if (signSlot) signSlot.innerHTML = renderShopSign(shop, 68);
+        };
+      }
       hub.bindSearchKeepFocus("#sh-stock-q", (v) => { ui.stockSearch = v; }, rootRender);
 
       container.querySelector("#btn-sh-copy").onclick = () => copyShopShowcase(shop, hub);
@@ -573,6 +790,12 @@
       });
       container.querySelectorAll("[data-sh-gift]").forEach((b) => {
         b.onclick = () => grantStockItemToHero(shop, parseInt(b.dataset.shGift, 10), prof, hub, rootRender, false);
+      });
+      container.querySelectorAll("[data-sh-to-loot]").forEach((b) => {
+        b.onclick = () => {
+          const it = shop.stock[parseInt(b.dataset.shToLoot, 10)];
+          if (it) sendStockItemToLoot(it, shop, hub);
+        };
       });
       container.querySelectorAll("[data-sh-qr]").forEach((b) => {
         b.onclick = () => {
@@ -611,10 +834,11 @@
   }
 
   const API = {
-    VERSION: "7.1.0",
+    VERSION: "7.4.0",
     SHOP_TYPES,
     SHOP_SIZES,
     generateNewShop,
+    addExternalItemToStore,
     render
   };
 

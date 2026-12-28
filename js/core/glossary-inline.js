@@ -1,16 +1,22 @@
 /* ============================================================================
-   LIVRO DA ALMA v6.0 — LOTE 1, ENTREGA 1.3: GLOSSÁRIO VIVO & AÇÕES 2024
+   LIVRO DA ALMA v7.2 — LOTE 5, ENTREGA 5.1: GLOSSÁRIO VIVO UNIVERSAL
    Arquivo: js/core/glossary-inline.js
    Exportação Global: window.LIVRO_ALMA_GLOSSARY_INLINE
-   Novidades v6.0 (Lote 1 — Item 38):
-     - Expansão automática para os 2.373 statblocks do Bestiário (.gm-stat-panel),
-       cards de Magias (.spell-card), popovers SVG (.st-inspector-card) e
-       pré-visualização da Omnibox (.omni-preview-text) com deduplicação de DOM
-     - Novos verbetes de Sentidos & Bestiário 5.5e (Visão no Escuro, Percepção
-       às Cegas, Sentido Sísmico, Visão Verdadeira, Resistência Lendária, Ação
-       Lendária, Ação de Covil, Resistência à Magia, Telepatia, etc.)
-     - Cartão Rápido de Ações de Combate 2024 (Estudar, Influenciar, Utilizar,
-       Esconder, Agarrar, Empurrar, Procurar, Magia, Esquivar, Ajudar, Preparar)
+   Dependências (lidas dinamicamente):
+     - js/core/store.js (LIVRO_ALMA_STORE)
+     - js/core/art-engine.js (LIVRO_ALMA_ART — miniaturas na janela informativa)
+     - js/ui/shell.js (LIVRO_ALMA_SHELL)
+     - js/ui/codex-ui.js (LIVRO_ALMA_CODEX_UI)
+     - Bancos indexados: LIVRO_ALMA_GLOSSARIO, GRIMORIO_REGRAS, GRIMORIO_MODS,
+       GRIMORIO_MATERIAIS, GRIMORIO_ARMAS, LIVRO_ALMA_MAGIAS, LIVRO_ALMA_TALENTOS,
+       LIVRO_ALMA_ESPECIES, LIVRO_ALMA_ORIGENS, LIVRO_ALMA_CLASSES,
+       LIVRO_ALMA_TITULOS, LIVRO_ALMA_REGISTRO_ITENS_MAGICOS, LIVRO_ALMA_MONSTROS
+   Novidades v7.2 (Lote 5):
+     - Indexador Multi-Banco Universal com prioridades de resolução
+     - Fronteiras Unicode reais (\p{L} / \p{N} / \p{M}) para português acentuado
+     - Algoritmo Longest-Match-First com eliminação de sobreposições
+     - Janela informativa com hiperligações recursivas e histórico (← Voltar / →)
+     - Trava Zero-Spoiler estrita em Materiais, Títulos, Itens Mágicos e Bestiário
    ============================================================================ */
 
 (function (global) {
@@ -163,7 +169,7 @@
   ];
 
   /* --------------------------------------------------------------------------
-     2. DICIONÁRIO NUCLEAR 5.5e + BESTIÁRIO + AÇÕES 2024 + REGRAS ADICIONAIS
+     2. DICIONÁRIO NUCLEAR 5.5e + BESTIÁRIO + AÇÕES 2024 + SISTEMA v7.2
      -------------------------------------------------------------------------- */
   const CORE_TERMS = [
     // Combate & Testes d20
@@ -195,6 +201,8 @@
       desc: "Obstáculo que cobre pelo menos metade do corpo concede +2 na Classe de Armadura (CA) e +2 em Testes de Resistência de Destreza." },
     { term: "Três-Quartos de Cobertura", category: "Combate", badge: "+5 CA / TR DES", autoLink: true,
       desc: "Obstáculo que cobre cerca de três quartos do corpo concede +5 na Classe de Armadura (CA) e +5 em Testes de Resistência de Destreza." },
+    { term: "Cobertura Total", category: "Combate", badge: "Sem Alvo Direto", autoLink: true,
+      desc: "Um alvo sob Cobertura Total não pode ser alvejado diretamente por ataques ou magias (embora certas magias de área ainda possam alcançá-lo se contornarem o obstáculo)." },
     { term: "Terreno Difícil", category: "Combate", badge: "Movimento", autoLink: true,
       desc: "Cada 1,5 m movido em Terreno Difícil custa 3 m do seu deslocamento (custo dobrado)." },
     { term: "Acerto Crítico", aliases: ["Acertos Críticos"], category: "Combate", badge: "20 Natural", autoLink: true,
@@ -261,7 +269,7 @@
     { term: "ND", category: "Combate", badge: "Sigla", autoLink: true, caseSensitive: true,
       desc: "Nível de Desafio: indicador da ameaça de um monstro em relação a um grupo de 4 aventureiros do mesmo nível." },
     { term: "PDE", category: "Ofícios & Economia", badge: "Sigla", autoLink: true, caseSensitive: true,
-      desc: "Preço do Equipamento base usado pela Oficina NPC: Valor Final = (PDE Base + Modificações) × Multiplicador do Material." },
+      desc: "Preço do Equipamento base usado na Calculadora de Encomendas da Oficina do Mestre: Valor Final = (PDE Base + Modificações) × Multiplicador do Material." },
 
     // Condições Oficiais 5.5e
     { term: "Agarrado", aliases: ["Agarrada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
@@ -325,7 +333,7 @@
     { term: "Ataque de Raspão", category: "Regras Adicionais", badge: "Combate Tático", autoLink: true,
       desc: "Quando a jogada de ataque iguala EXATAMENTE a CA do alvo, o golpe acerta de raspão causando metade do dano total." },
     { term: "Críticos Brutais", aliases: ["Crítico Brutal"], category: "Regras Adicionais", badge: "20 Natural", autoLink: true,
-      desc: "Em um 20 natural, além de dobrar os dados de dano, você escolhe um Efeito Crítico Neutro ou rola na tabela do tipo de dano causado (3× 20 seguidos = 0 PV!)." },
+      desc: "Em um 20 natural, além de dobrar os dados de dano, você escolhe um Efeito Crítico Neutro ou consulta 1d100 na tabela do tipo de dano causado (3× 20 seguidos = 0 PV!)." },
     { term: "Escudo Vivo", category: "Regras Adicionais", badge: "Combate Tático", autoLink: true,
       desc: "Usa uma criatura agarrada (ou incapacitada/morta) como cobertura: Menor = Meia Cobertura, Igual = Três-Quartos, Maior = Cobertura Total." },
 
@@ -337,29 +345,44 @@
     { term: "Magia de Pacto", category: "Magia", badge: "Bruxo / Xamã", autoLink: true,
       desc: "Espaços de magia conjurados sempre no maior círculo disponível do pacto e recuperados totalmente após um Descanso Curto." },
     { term: "Descanso Curto", category: "Descanso & Carga", badge: "1 Hora", autoLink: true,
-      desc: "Pausa de 1 hora que permite gastar Dados de Vida (+CON) para curar PV, recuperar Magia de Pacto, recursos curtos e 1 carga de Relíquia Grau III+." },
+      desc: "Pausa de 1 hora que permite gastar Dados de Vida (+CON) para curar PV, recuperar Magia de Pacto, recursos curtos e cargas de Relíquia Grau II+." },
     { term: "Descanso Longo", category: "Descanso & Carga", badge: "8h / 4h Elfo", autoLink: true,
       desc: "Repouso de 8 horas (4h para Elfos em Transe) que restaura 100% dos PV, 100% dos Dados de Vida, todos os Espaços de Magia, cargas de Relíquias e remove 1 nível de Exaustão." },
 
-    // Ofícios, Economia & Campanha
+    // Ofícios, Economia & Campanha v7.2
     { term: "Sintonização", category: "Ofícios & Economia", badge: "Limite 3", autoLink: true,
       desc: "Vínculo mágico com um item (1 Descanso Curto). Limite padrão de 3 itens simultâneos (Artífice amplia para 4/5/6 nos Níveis 10/14/18)." },
     { term: "Sobrecarga", category: "Descanso & Carga", badge: "10×(FOR+CON) kg", autoLink: true,
       desc: "Ocorre quando o peso pessoal excede 10 × (FOR + CON) kg (× porte). Reduz deslocamento em −3 m / −6 m, aplica Desvantagem física em carga pesada e exige TR de CON ao viajar." },
-    { term: "High Loot", category: "Ofícios & Economia", badge: "Regra v6.0", autoLink: true,
+    { term: "Mochila Largada", aliases: ["Largar Mochila"], category: "Descanso & Carga", badge: "Combate Leve", autoLink: true,
+      desc: "No início do combate, você pode largar mochilas e pacotes no chão para aliviar a carga imediatamente. Todos os itens guardados dentro deles ficam inacessíveis até a mochila ser recolhida." },
+    { term: "High Loot", category: "Ofícios & Economia", badge: "Regra v7.2", autoLink: true,
       desc: "Modo padrão da campanha: Relíquias concedem +1 de Atributo nos Graus I, III e V (omitindo os bônus de atributo nos Graus II e IV para equilíbrio)." },
     { term: "Anti-Combo", category: "Ofícios & Economia", badge: "Relíquias", autoLink: true,
       desc: "Cada personagem pode manter apenas 1 Relíquia desperta em Grau II ou superior simultaneamente (múltiplos itens em Grau I continuam liberados)." },
-    { term: "Orbe de Essência", aliases: ["Orbes de Essência"], category: "Ofícios & Economia", badge: "Oficina NPC", autoLink: true,
-      desc: "Catalisador mágico entregue ao artesão NPC para encantar equipamentos pagando apenas 1× o custo base em vez de 3× somente em moedas." },
+    { term: "Orbe de Essência", aliases: ["Orbes de Essência"], category: "Ofícios & Economia", badge: "12+1 Categorias", autoLink: true,
+      desc: "Catalisador mágico (12 categorias específicas + Universal em 5 raridades) entregue numa encomenda ao Mestre para encantar itens permanentes pagando 1× o custo base em vez de 3×. Consumíveis e Artefatos não aceitam Orbes." },
     { term: "Óleo de Linhaça", aliases: ["Óleo de Linhaça Fervido"], category: "Ofícios & Economia", badge: "Manutenção", autoLink: true,
-      desc: "Frasco de 1 po (5 usos). Protege equipamento por 7 dias contra umidade/oxidação e anula o primeiro teste de desgaste causado por acerto crítico." }
+      desc: "Frasco de 1 po (5 usos). Protege equipamento por 7 dias contra umidade/oxidação e anula o primeiro teste de desgaste causado por acerto crítico." },
+    { term: "Suplementos de Detonação", category: "Ofícios & Economia", badge: "Bancada Bombas", autoLink: true,
+      desc: "Kit especializado (50 po) exigido em conjunto com sua proficiência para operar a Bancada de Bombas & Munição (18 explosivos, 11 pólvoras e munição para Armas de Fogo)." },
+    { term: "Armas de Fogo", aliases: ["Arma de Fogo"], category: "Combate", badge: "Proficiência", autoLink: true,
+      desc: "Pistolas, Mosquetes, Bacamartes e similares usam Destreza e exigem proficiência específica em Armas de Fogo (por classe, talento ou Mestre) para somar o Bônus de Proficiência (BP) e ativar Maestrias." }
   ];
 
   /* --------------------------------------------------------------------------
-     3. ESTADO DO ÍNDICE, REGEX, POPOVER & GUARDAS DE DOM (v6.0)
+     3. DETECÇÃO UNICODE (\p{L}), GUARDAS DE DOM & ESTADO DO INDEXADOR
      -------------------------------------------------------------------------- */
-  const WORD_CHAR_RE = /[A-Za-z0-9À-ÖØ-öø-ÿ_]/;
+  let UNICODE_WORD_RE;
+  try {
+    UNICODE_WORD_RE = new RegExp("[\\p{L}\\p{N}\\p{M}_]", "u");
+  } catch (_) {
+    UNICODE_WORD_RE = /[A-Za-z0-9À-ÖØ-öø-ÿ_]/;
+  }
+
+  function isUnicodeWordChar(ch) {
+    return Boolean(ch && UNICODE_WORD_RE.test(ch));
+  }
 
   const SKIP_TAGS = new Set([
     "SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "OPTION",
@@ -369,13 +392,14 @@
   const SKIP_CLASS_SELECTOR = [
     ".kw-link", ".no-glossary", ".glossary-popover", ".badge", ".tag-chip",
     ".mini-label", ".vital-pill", ".vital-chip", ".combat-box-lbl", ".seg-btn",
-    ".nav-tab", ".char-subtab", ".wizard-step-pill", ".gm-roll-chip", ".st-hud-btn", ".omni-item"
+    ".nav-tab", ".char-subtab", ".wizard-step-pill", ".gm-roll-chip", ".st-hud-btn",
+    ".omni-item", ".cvp-zoom-dock"
   ].join(", ");
 
-  // Cobertura ampliada v6.0: Bestiário (2.373 statblocks), Magias, Popovers SVG e Omnibox
   const AUTO_SCAN_SELECTOR = [
     ".gm-stat-panel",
     ".spell-card",
+    ".feat-card",
     ".st-inspector-card",
     ".omni-preview-text",
     ".parchment-box p",
@@ -398,12 +422,30 @@
     ".modal-body li"
   ].join(", ");
 
+  // Palavras genéricas de língua comum que NÃO devem receber auto-link para evitar ruído visual
+  const AUTO_LINK_STOPWORDS = new Set([
+    "bonus", "slot", "titulo", "orbe", "despertar", "forma", "leve", "pesada",
+    "especial", "distancia", "espaco", "alcance", "retorno", "tensao", "arremesso",
+    "flexivel", "montaria", "protese", "rajada", "ferro", "aco", "cobre", "bronze",
+    "prata", "ouro", "pedra", "osso", "carvalho", "couro", "madeira", "humano",
+    "soldado", "nobre", "artista", "guarda", "guia", "sabio", "eremita", "marujo",
+    "artesao", "comerciante", "acólito", "acolito", "criminoso", "fazendeiro",
+    "escriba", "charlatao", "andarilho", "barbaro", "bardo", "bruxo", "clerigo",
+    "druida", "feiticeiro", "guerreiro", "ladino", "mago", "monge", "paladino",
+    "patrulheiro", "cozinheiro", "lutador", "curandeiro", "agua", "fogo", "luz",
+    "sono", "voo", "alarme", "bencao", "escudo", "salto", "medo", "teia", "queda",
+    "chama", "vento", "nevoa", "cura", "dardo", "lanca", "clava", "rede", "funda",
+    "arco", "adaga", "maca", "chifre", "lira", "flauta", "tambor", "coroa", "anel",
+    "capa", "bota", "luva", "elmo", "cinto", "manto"
+  ]);
+
   let indexReady = false;
   let termsList = [];
   let extraRegisteredTerms = [];
   let lookupMap = {};
   let exactCaseMap = {};
   let autoLinkRegex = null;
+  let compiledSurfaceCount = 0;
 
   let shellRef = null;
   let initialized = false;
@@ -412,13 +454,17 @@
   let scanTimer = null;
   const pendingRoots = new Set();
 
+  // Estado da Janela Informativa & Pilha de Histórico de Navegação
   let popoverEl = null;
   let activeAnchorEl = null;
+  let navHistory = [];
+  let navIndex = -1;
 
   /* --------------------------------------------------------------------------
-     4. ACESSORES SEGUROS & UTILITÁRIOS
+     4. ACESSORES SEGUROS, NORMALIZAÇÃO & TRAVA ZERO-SPOILER
      -------------------------------------------------------------------------- */
   function getStore() { return global.LIVRO_ALMA_STORE || null; }
+  function getArt()   { return global.LIVRO_ALMA_ART || null; }
   function getShell() { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getAudio() { return global.LIVRO_ALMA_AUDIO || global.GRIMORIO_VISUAL_AUDIO || null; }
 
@@ -473,8 +519,60 @@
     return store && typeof store.getActiveProfile === "function" ? store.getActiveProfile() : null;
   }
 
+  /**
+   * Constrói conjuntos rápidos com o que o jogador já descobriu/possui para
+   * garantir Zero-Spoiler absoluto fora do Modo Mestre.
+   */
+  function buildZeroSpoilerWhitelist(prof) {
+    const unlockedMats = new Set();
+    const ownedMagicIds = new Set();
+    const ownedMagicNames = new Set();
+    const activeTitleIds = new Set();
+    const activeCompanionNames = new Set();
+
+    if (!prof) {
+      return { unlockedMats, ownedMagicIds, ownedMagicNames, activeTitleIds, activeCompanionNames };
+    }
+
+    const ch = prof.character || {};
+    (Array.isArray(ch.unlockedMaterialIds) ? ch.unlockedMaterialIds : []).forEach((id) => {
+      if (id) unlockedMats.add(norm(id));
+    });
+
+    const inv = prof.inventory || {};
+    (Array.isArray(inv.items) ? inv.items : []).forEach((it) => {
+      if (!it) return;
+      if (it.materialId) unlockedMats.add(norm(it.materialId));
+      if (Array.isArray(it.materials)) it.materials.forEach((m) => { if (m) unlockedMats.add(norm(m)); });
+      if (it.magicItemId) ownedMagicIds.add(norm(it.magicItemId));
+      if (it.isMagic && it.name) ownedMagicNames.add(norm(it.name));
+    });
+    if (inv.rawMaterials && typeof inv.rawMaterials === "object") {
+      Object.keys(inv.rawMaterials).forEach((mid) => {
+        if ((Number(inv.rawMaterials[mid]) || 0) > 0) unlockedMats.add(norm(mid));
+      });
+    }
+
+    const tit = prof.titles || {};
+    (Array.isArray(tit.active) ? tit.active : []).forEach((t) => {
+      const id = typeof t === "string" ? t : (t && (t.id || t.titleId));
+      if (id) activeTitleIds.add(norm(id));
+    });
+    (Array.isArray(tit.unlocked) ? tit.unlocked : []).forEach((id) => {
+      if (id) activeTitleIds.add(norm(id));
+    });
+
+    (Array.isArray(prof.companions) ? prof.companions : []).forEach((c) => {
+      if (!c) return;
+      if (c.creatureName) activeCompanionNames.add(norm(c.creatureName));
+      if (c.name) activeCompanionNames.add(norm(c.name));
+    });
+
+    return { unlockedMats, ownedMagicIds, ownedMagicNames, activeTitleIds, activeCompanionNames };
+  }
+
   /* --------------------------------------------------------------------------
-     5. ESTILOS AUTO-INJETADOS DO POPOVER & REALCE INLINE (.kw-link)
+     5. ESTILOS AUTO-INJETADOS DO POPOVER UNIVERSAL & TRILHA DE HISTÓRICO
      -------------------------------------------------------------------------- */
   function injectPopoverStyles() {
     if (!global.document || global.document.getElementById("la-glossary-popover-style")) return;
@@ -491,22 +589,22 @@
         transition: background-color 0.14s ease, color 0.14s ease;
       }
       .kw-link:hover, .kw-link:focus-visible {
-        background-color: rgba(201, 154, 58, 0.22);
+        background-color: rgba(201, 154, 58, 0.24);
         outline: none;
       }
       .glossary-popover {
         position: fixed;
         z-index: 12000;
-        width: min(360px, calc(100vw - 24px));
-        max-height: min(65vh, 420px);
+        width: min(390px, calc(100vw - 24px));
+        max-height: min(70vh, 460px);
         overflow-y: auto;
         background: var(--parchment-card-strong, #fbf6ea);
         color: var(--ink, #23180f);
         border: 1.5px solid var(--gold, #b88a35);
         border-radius: 12px;
-        box-shadow: 0 14px 36px rgba(18, 10, 4, 0.38);
-        padding: 0.78rem 0.88rem;
-        font-size: 0.88rem;
+        box-shadow: 0 16px 40px rgba(18, 10, 4, 0.42);
+        padding: 0.75rem 0.88rem;
+        font-size: 0.87rem;
         line-height: 1.48;
         animation: laPopFade 0.14s ease-out;
       }
@@ -519,6 +617,25 @@
         from { opacity: 0; transform: translateY(4px) scale(0.98); }
         to   { opacity: 1; transform: translateY(0) scale(1); }
       }
+      .glossary-pop-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem;
+        margin-bottom: 0.45rem;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px dashed rgba(184, 138, 53, 0.32);
+        font-size: 0.74rem;
+      }
+      .glossary-pop-crumb {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        opacity: 0.78;
+        text-align: center;
+      }
       .glossary-pop-head {
         display: flex;
         align-items: flex-start;
@@ -528,25 +645,35 @@
         padding-bottom: 0.35rem;
         border-bottom: 1px solid rgba(184, 138, 53, 0.28);
       }
+      .glossary-pop-head-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.52rem;
+        min-width: 0;
+        flex: 1;
+      }
       .glossary-pop-title {
         font-size: 1rem;
         font-weight: 800;
         margin: 0;
-        line-height: 1.25;
+        line-height: 1.24;
       }
       .glossary-pop-badges {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.3rem;
+        gap: 0.28rem;
         margin-top: 0.22rem;
       }
+      .glossary-pop-body p {
+        margin: 0 0 0.35rem;
+      }
       .glossary-pop-example {
-        margin-top: 0.45rem;
+        margin-top: 0.42rem;
         padding: 0.4rem 0.55rem;
         border-left: 3px solid var(--gold, #b88a35);
         background: rgba(184, 138, 53, 0.11);
         border-radius: 4px;
-        font-size: 0.81rem;
+        font-size: 0.8rem;
       }
       .glossary-pop-foot {
         display: flex;
@@ -554,57 +681,67 @@
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 0.4rem;
-        margin-top: 0.58rem;
-        padding-top: 0.45rem;
+        margin-top: 0.55rem;
+        padding-top: 0.42rem;
         border-top: 1px solid rgba(184, 138, 53, 0.22);
       }
       @media (max-width: 560px) {
         .glossary-popover.mobile-sheet {
-          left: 12px !important;
-          right: 12px !important;
+          left: 10px !important;
+          right: 10px !important;
           top: auto !important;
-          bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+          bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
           width: auto;
+          max-height: 66dvh;
         }
       }
     `;
     global.document.head.appendChild(style);
   }
 
-  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     6. CONSTRUÇÃO DO ÍNDICE UNIFICADO + `registerTerms()`
+     6. INDEXADOR MULTI-BANCO UNIVERSAL (COM PRIORIDADES & ZERO-SPOILER)
      -------------------------------------------------------------------------- */
-  function registerEntry(raw) {
+  function registerEntry(raw, priority) {
     if (!raw || !(raw.term || raw.name || raw.title)) return;
     const termStr = String(raw.term || raw.name || raw.title).trim();
     const key = norm(termStr);
     if (!key) return;
 
+    const prio = Number(priority != null ? priority : (raw.priority != null ? raw.priority : 50));
     const entry = {
       id: raw.id || `gl_${key.replace(/[^a-z0-9]+/g, "_")}`,
       term: termStr,
       aliases: Array.isArray(raw.aliases) ? raw.aliases.filter(Boolean) : [],
       category: raw.category || "Regras 5.5e",
       badge: raw.badge || raw.category || "Glossário",
+      source: raw.source || "",
+      codexTab: raw.codexTab || "glossario",
       desc: raw.desc || raw.summary || raw.text || raw.definition || "",
       example: raw.example || "",
       bodyHtml: raw.bodyHtml || "",
+      artItem: raw.artItem || null,
+      spoilerScope: raw.spoilerScope || "public", // public | gm_only | unlocked
+      priority: prio,
       autoLink: raw.autoLink !== false,
       caseSensitive: Boolean(raw.caseSensitive || (termStr.length <= 3 && termStr === termStr.toUpperCase()))
     };
 
-    if (!lookupMap[key]) {
+    const existing = lookupMap[key];
+    if (!existing) {
       termsList.push(entry);
     } else {
-      const prev = lookupMap[key];
-      const newRich = entry.desc.length + entry.bodyHtml.length + entry.example.length;
-      const oldRich = prev.desc.length + prev.bodyHtml.length + prev.example.length;
-      if (newRich > oldRich) {
-        const idx = termsList.indexOf(prev);
+      const replaceByPriority = entry.priority > existing.priority;
+      const samePriorityRicher = entry.priority === existing.priority &&
+        (entry.desc.length + entry.bodyHtml.length + entry.example.length) >
+        (existing.desc.length + existing.bodyHtml.length + existing.example.length);
+
+      if (replaceByPriority || samePriorityRicher) {
+        const idx = termsList.indexOf(existing);
         if (idx >= 0) termsList[idx] = entry;
       } else {
-        if (!prev.example && entry.example) prev.example = entry.example;
+        if (!existing.example && entry.example) existing.example = entry.example;
+        if (!existing.artItem && entry.artItem) existing.artItem = entry.artItem;
         return;
       }
     }
@@ -616,7 +753,10 @@
       if (entry.caseSensitive || (clean.length <= 3 && clean === clean.toUpperCase())) {
         exactCaseMap[clean] = entry;
       }
-      lookupMap[norm(clean)] = entry;
+      const fk = norm(clean);
+      if (!lookupMap[fk] || entry.priority >= lookupMap[fk].priority) {
+        lookupMap[fk] = entry;
+      }
     });
   }
 
@@ -634,41 +774,46 @@
     lookupMap = {};
     exactCaseMap = {};
 
-    // 1. Termos nucleares 5.5e, Sentidos, Ações 2024 e Regras Adicionais
-    CORE_TERMS.forEach(registerEntry);
+    const gm = isGm();
+    const prof = getActiveProf();
+    const wl = buildZeroSpoilerWhitelist(prof);
 
-    // 2. Termos registrados via `registerTerms()`
-    extraRegisteredTerms.forEach(registerEntry);
+    // 1. Termos nucleares 5.5e, Sentidos, Ações 2024 e Regras Adicionais (Prioridade 100)
+    CORE_TERMS.forEach((it) => registerEntry(it, 100));
 
-    // 3. Banco `data/codex/glossario-iniciante.js`
+    // 2. Termos registrados dinamicamente via registerTerms() (Prioridade 95)
+    extraRegisteredTerms.forEach((it) => registerEntry(it, 95));
+
+    // 3. Banco Glossário Iniciante (`data/codex/glossario-iniciante.js`) (Prioridade 90)
     const extGloss = global.LIVRO_ALMA_GLOSSARIO;
     if (extGloss) {
       const extArr = Array.isArray(extGloss.TERMS) ? extGloss.TERMS
         : Array.isArray(extGloss.LIST) ? extGloss.LIST
         : Array.isArray(extGloss.ENTRIES) ? extGloss.ENTRIES : [];
-      extArr.forEach(registerEntry);
+      extArr.forEach((it) => registerEntry(it, 90));
     }
 
-    // 4. Maestrias & Propriedades (`GRIMORIO_REGRAS`)
+    // 4. Maestrias & Propriedades (`GRIMORIO_REGRAS`) (Prioridade 85)
     const regras = global.GRIMORIO_REGRAS;
     if (regras) {
       if (regras.MASTERIES_DB) {
         Object.keys(regras.MASTERIES_DB).forEach((k) => {
           const m = regras.MASTERIES_DB[k];
           if (!m || !m.name) return;
+          const mNorm = norm(m.name);
           registerEntry({
-            id: `mast_${norm(m.name)}`,
+            id: `mast_${mNorm}`,
             term: m.name,
             aliases: m.aliases || [],
             category: "Maestrias",
             badge: `⚡ Maestria • ${m.trigger || "5.5e"}`,
+            codexTab: "consultas",
             desc: m.fullText || m.summary || "",
-            autoLink: norm(m.name).length >= 4 && !["forma"].includes(norm(m.name))
-          });
+            autoLink: mNorm.length >= 4 && !AUTO_LINK_STOPWORDS.has(mNorm)
+          }, 85);
         });
       }
       if (regras.PROPERTIES_DB) {
-        const noisyWords = ["leve", "pesada", "especial", "distancia", "espaco", "alcance", "retorno"];
         Object.keys(regras.PROPERTIES_DB).forEach((k) => {
           const p = regras.PROPERTIES_DB[k];
           if (!p || !p.name) return;
@@ -678,43 +823,43 @@
             term: p.name,
             category: "Propriedades",
             badge: `📌 ${p.category || "Propriedade"}`,
+            codexTab: "equipamentos",
             desc: p.fullText || p.summary || "",
-            autoLink: !noisyWords.includes(low) && low.length >= 5
-          });
+            autoLink: low.length >= 5 && !AUTO_LINK_STOPWORDS.has(low)
+          }, 84);
         });
       }
     }
 
-    // 5. 25 Modificações (`GRIMORIO_MODS`)
-    const modsApi = global.GRIMORIO_MODS;
+    // 5. Modificações Estruturais (`GRIMORIO_MODS`) (Prioridade 78)
+    const modsApi = global.GRIMORIO_MODS || global.GRIMORIO_MODIFICACOES;
     if (modsApi && Array.isArray(modsApi.LIST)) {
-      const skipAuto = ["tensao", "espaco", "retorno", "arremesso", "alcance", "flexivel", "montaria", "protese", "rajada"];
       modsApi.LIST.forEach((mod) => {
         if (!mod || !mod.name) return;
+        const mn = norm(mod.name);
         registerEntry({
           id: `mod_${mod.id}`,
           term: mod.name,
           category: "Ofícios & Economia",
           badge: `⚙️ Modificação • ${mod.costPo > 0 ? `+${mod.costPo} po` : "Grátis"}`,
+          codexTab: "campanha",
           desc: `${mod.effect || ""}${mod.compatLabel ? ` (Compatível: ${mod.compatLabel})` : ""}`,
-          autoLink: !skipAuto.includes(norm(mod.name)) && mod.name.length >= 8
-        });
+          autoLink: mod.name.length >= 8 && !AUTO_LINK_STOPWORDS.has(mn)
+        }, 78);
       });
     }
 
-    // 6. Materiais Especiais (Zero-Spoiler: Tiers D/C + desbloqueados fora do GM)
+    // 6. Materiais Especiais — TRAVA ZERO-SPOILER (Tiers D/C + desbloqueados; GM vê todos) (Prioridade 76)
     const matApi = global.GRIMORIO_MATERIAIS;
     if (matApi && Array.isArray(matApi.LIST)) {
-      const gm = isGm();
-      const prof = getActiveProf();
-      const unlockedIds = (prof && prof.character && Array.isArray(prof.character.unlockedMaterialIds))
-        ? prof.character.unlockedMaterialIds : [];
-      const commonMaterialsNoAuto = ["ferro", "aco", "cobre", "bronze", "prata", "ouro", "pedra", "osso", "carvalho", "couro"];
-
       matApi.LIST.forEach((mat) => {
         if (!mat || !mat.name) return;
         const t = String(mat.tier || "C").toUpperCase();
-        if (!gm && t !== "D" && t !== "C" && !unlockedIds.includes(mat.id)) return;
+        const isBaseTier = t === "D" || t === "C";
+        const isUnlocked = wl.unlockedMats.has(norm(mat.id));
+        if (!gm && !isBaseTier && !isUnlocked) return;
+
+        const mn = norm(mat.name);
         const effectsHtml = Array.isArray(mat.effects) && mat.effects.length
           ? `<ul style="margin:0.35rem 0 0; padding-left:1.1rem;">${mat.effects.map((ef) => `<li><strong>${esc(ef.scope)}:</strong> ${esc(ef.text)}</li>`).join("")}</ul>`
           : "";
@@ -723,52 +868,276 @@
           term: mat.name,
           category: "Materiais",
           badge: `💎 Tier ${t} • ${mat.family || "Material"} • Dureza ${mat.hardness || "d6"}`,
+          codexTab: "materiais",
           desc: mat.description || mat.shortDesc || mat.property || "",
-          bodyHtml: `<p style="margin:0;">${esc(mat.description || mat.shortDesc || mat.property || "")}</p>${effectsHtml}`,
-          autoLink: !commonMaterialsNoAuto.includes(norm(mat.name)) && mat.name.length >= 6
-        });
+          bodyHtml: `<p>${esc(mat.description || mat.shortDesc || mat.property || "")}</p>${effectsHtml}`,
+          artItem: { name: mat.name, subType: "raw_material", materialId: mat.id },
+          spoilerScope: isBaseTier ? "public" : "unlocked",
+          autoLink: mat.name.length >= 6 && !AUTO_LINK_STOPWORDS.has(mn)
+        }, 76);
       });
     }
 
-    // Compila uma única RegExp ordenada do termo mais longo para o mais curto
+    // 7. Talentos (`LIVRO_ALMA_TALENTOS` — 50 Origem, Estilos, Gerais, Guia, Épicas) (Prioridade 72)
+    const featsApi = global.LIVRO_ALMA_TALENTOS;
+    const featsArr = featsApi ? (typeof featsApi.getAll === "function" ? featsApi.getAll() : (Array.isArray(featsApi.LIST) ? featsApi.LIST : [])) : [];
+    featsArr.forEach((ft) => {
+      if (!ft || !ft.name) return;
+      const fn = norm(ft.name);
+      const benHtml = Array.isArray(ft.benefits) && ft.benefits.length
+        ? `<ul style="margin:0.3rem 0 0; padding-left:1.1rem; font-size:0.8rem;">${ft.benefits.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`
+        : "";
+      const prereqTxt = ft.prereqText || (typeof ft.prereq === "string" ? ft.prereq : "");
+      registerEntry({
+        id: `ft_${ft.id || fn}`,
+        term: ft.name,
+        category: "Talentos",
+        badge: `🏆 ${ft.category || "Talento"}${prereqTxt ? ` • ${prereqTxt}` : ""}`,
+        codexTab: "consultas",
+        desc: ft.summary || ft.desc || "",
+        bodyHtml: `<p>${esc(ft.summary || ft.desc || "")}</p>${benHtml}`,
+        autoLink: ft.name.length >= 7 && ft.name.includes(" ") && !AUTO_LINK_STOPWORDS.has(fn)
+      }, 72);
+    });
+
+    // 8. 40 Espécies, 50 Origens & 21 Ferramentas (`LIVRO_ALMA_ESPECIES` & `LIVRO_ALMA_ORIGENS`) (Prioridade 68)
+    const spApi = global.LIVRO_ALMA_ESPECIES;
+    const spArr = spApi ? (typeof spApi.getAll === "function" ? spApi.getAll() : (Array.isArray(spApi.LIST) ? spApi.LIST : [])) : [];
+    spArr.forEach((sp) => {
+      if (!sp || !sp.name) return;
+      const sn = norm(sp.name);
+      const traitsHtml = Array.isArray(sp.traits) && sp.traits.length
+        ? `<div class="muted-note" style="font-size:0.78rem; margin-top:0.25rem;"><strong>Traços:</strong> ${esc(sp.traits.map((t) => t.name).join(" • "))}</div>`
+        : "";
+      registerEntry({
+        id: `sp_race_${sp.id || sn}`,
+        term: sp.name,
+        category: "Espécies",
+        badge: `🧬 ${sp.creatureType || "Humanoide"} • ${sp.speedMeters || sp.speed || 9} m`,
+        codexTab: "consultas",
+        desc: sp.summary || sp.flavor || "",
+        bodyHtml: `<p>${esc(sp.summary || sp.flavor || "")}</p>${traitsHtml}`,
+        autoLink: false // Consultável via lookup/modal sem poluir narrativas comuns
+      }, 68);
+    });
+
+    const origApi = global.LIVRO_ALMA_ORIGENS;
+    if (origApi) {
+      const bgs = typeof origApi.getAllBackgrounds === "function"
+        ? origApi.getAllBackgrounds()
+        : (Array.isArray(origApi.BACKGROUNDS_55E) ? origApi.BACKGROUNDS_55E : (Array.isArray(origApi.LIST) ? origApi.LIST : []));
+      bgs.forEach((bg) => {
+        if (!bg || !bg.name) return;
+        const bn = norm(bg.name);
+        registerEntry({
+          id: `orig_${bg.id || bn}`,
+          term: bg.name,
+          category: "Origens",
+          badge: `🌱 ${bg.originFeatName || bg.originFeat || "Origem"}`,
+          codexTab: "consultas",
+          desc: bg.flavor || `Atributos: ${(bg.attrs || []).join("/")}. Perícias: ${(bg.skills || []).join(", ")}.`,
+          autoLink: false
+        }, 64);
+      });
+
+      const tools = [].concat(
+        Array.isArray(origApi.TOOLS_DB) ? origApi.TOOLS_DB : [],
+        Array.isArray(origApi.INSTRUMENTS_DB) ? origApi.INSTRUMENTS_DB : []
+      );
+      tools.forEach((tl) => {
+        if (!tl || !tl.name) return;
+        const tn = norm(tl.name);
+        registerEntry({
+          id: `tool_${tl.id || tn}`,
+          term: tl.name,
+          category: "Ferramentas & Kits",
+          badge: `🛠️ ${tl.costPo || 0} po • ${tl.weightKg || 0} kg`,
+          codexTab: "phb",
+          desc: tl.desc || "Ferramenta de ofício ou instrumento musical.",
+          artItem: { name: tl.name, toolId: String(tl.id || "").startsWith("inst_") ? null : tl.id, instrumentId: String(tl.id || "").startsWith("inst_") ? tl.id : null, category: "tool" },
+          autoLink: tl.name.length >= 10 && tl.name.includes(" ") && !AUTO_LINK_STOPWORDS.has(tn)
+        }, 70);
+      });
+    }
+
+    // 9. Armas, Armas de Fogo, Armaduras, Escudos & Focos (`GRIMORIO_ARMAS`) (Prioridade 62)
+    const armApi = global.GRIMORIO_ARMAS;
+    const armArr = armApi && typeof armApi.getAll === "function" ? armApi.getAll() : [];
+    armArr.forEach((w) => {
+      if (!w || !w.name) return;
+      const wn = norm(w.name);
+      const price = w.costPo != null ? w.costPo : (w.pricePo || 0);
+      const metaParts = [
+        w.damageDie ? `${w.damageDie} ${w.damageType || ""}`.trim() : "",
+        w.baseAC ? `CA ${w.baseAC}` : "",
+        w.acBonus ? `+${w.acBonus} CA` : "",
+        `${price} po`,
+        `${w.weightKg || 1} kg`
+      ].filter(Boolean);
+      registerEntry({
+        id: `eq_${w.id || wn}`,
+        term: w.name,
+        category: "Equipamentos",
+        badge: `⚔️ ${w.group || "Equip."} • ${price} po`,
+        codexTab: "equipamentos",
+        desc: `${metaParts.join(" • ")}${w.baseMastery ? `. Maestria: ${w.baseMastery}` : ""}${w.properties && w.properties.length ? `. Propriedades: ${w.properties.join(", ")}` : ""}`,
+        artItem: w,
+        autoLink: false // Evita transformar toda menção de "Espada Longa" em link sem perder o lookup completo
+      }, 62);
+    });
+
+    // 10. Magias 5.5e (`LIVRO_ALMA_MAGIAS`) (Prioridade 66 — autoLink só em nomes compostos >= 9 chars)
+    const magApi = global.LIVRO_ALMA_MAGIAS;
+    const spellsArr = magApi ? (typeof magApi.getAll === "function" ? magApi.getAll() : (Array.isArray(magApi.LIST) ? magApi.LIST : [])) : [];
+    spellsArr.forEach((sp) => {
+      if (!sp) return;
+      const spName = String(sp.n || sp.name || "").trim();
+      if (!spName) return;
+      const sn = norm(spName);
+      const lvl = Number(sp.l != null ? sp.l : sp.level) || 0;
+      const lvlTxt = lvl === 0 ? "Truque" : `${lvl}º Círculo`;
+      registerEntry({
+        id: `sp_${sp.id || sn}`,
+        term: spName,
+        category: "Magias",
+        badge: `🔮 ${lvlTxt} • ${sp.s || sp.school || "Magia"}${sp.conc || sp.concentration ? " • Conc." : ""}${sp.rit || sp.ritual ? " • Ritual" : ""}`,
+        codexTab: "consultas",
+        desc: sp.desc || "",
+        bodyHtml: `
+          <div style="font-size:0.78rem; margin-bottom:0.35rem; opacity:0.9;">
+            <strong>Tempo:</strong> ${esc(sp.t || sp.castingTime || "1 Ação")} •
+            <strong>Alcance:</strong> ${esc(sp.r || sp.range || "—")} •
+            <strong>Duração:</strong> ${esc(sp.d || sp.duration || "—")}
+          </div>
+          <p>${esc(sp.desc || "")}</p>
+          ${sp.up || sp.higherLevel ? `<p class="muted-note" style="margin:0.32rem 0 0;"><strong>Círculos Superiores:</strong> ${esc(sp.up || sp.higherLevel)}</p>` : ""}
+        `,
+        autoLink: spName.length >= 10 && spName.includes(" ") && !AUTO_LINK_STOPWORDS.has(sn)
+      }, 66);
+    });
+
+    // 11. Títulos Conquistados — TRAVA ZERO-SPOILER (apenas conquistados/ativos; GM vê todos) (Prioridade 60)
+    const titApi = global.LIVRO_ALMA_TITULOS;
+    const titArr = titApi ? (typeof titApi.getAll === "function" ? titApi.getAll() : (Array.isArray(titApi.LIST) ? titApi.LIST : [])) : [];
+    titArr.forEach((t) => {
+      if (!t || !t.name) return;
+      const tid = norm(t.id || t.name);
+      if (!gm && !wl.activeTitleIds.has(tid)) return;
+      registerEntry({
+        id: `tit_${t.id || tid}`,
+        term: t.name,
+        category: "Títulos",
+        badge: `👑 Título${t.tier ? ` • ${String(t.tier).toUpperCase()}` : ""}`,
+        codexTab: "campanha",
+        desc: t.effect || t.summary || t.desc || "",
+        spoilerScope: gm && !wl.activeTitleIds.has(tid) ? "gm_only" : "unlocked",
+        autoLink: false
+      }, 60);
+    });
+
+    // 12. Itens Mágicos — TRAVA ZERO-SPOILER (apenas itens no inventário do jogador; GM vê todos) (Prioridade 58)
+    const magReg = global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS;
+    const magicItemsArr = magReg ? (typeof magReg.getAll === "function" ? magReg.getAll() : (Array.isArray(magReg.LIST) ? magReg.LIST : [])) : [];
+    magicItemsArr.forEach((mi) => {
+      if (!mi || !mi.name) return;
+      const mid = norm(mi.id || "");
+      const mname = norm(mi.name);
+      const playerKnows = (mid && wl.ownedMagicIds.has(mid)) || wl.ownedMagicNames.has(mname);
+      if (!gm && !playerKnows) return;
+      registerEntry({
+        id: `mi_${mi.id || mname}`,
+        term: mi.name,
+        category: "Itens Mágicos",
+        badge: `✨ ${mi.rarity || "Mágico"}${mi.attunement ? " • Sint." : ""}`,
+        codexTab: "campanha",
+        desc: mi.desc || mi.summary || mi.effect || "",
+        artItem: { name: mi.name, rarity: mi.rarity, isMagic: true, category: mi.category || "quest" },
+        spoilerScope: playerKnows ? "unlocked" : "gm_only",
+        autoLink: false
+      }, 58);
+    });
+
+    // 13. Bestiário — TRAVA ZERO-SPOILER (apenas Modo Mestre ou Companheiros ativos do jogador) (Prioridade 52)
+    const monApi = global.LIVRO_ALMA_MONSTROS;
+    if (monApi && (gm || wl.activeCompanionNames.size > 0)) {
+      const monArr = typeof monApi.getAll === "function" ? monApi.getAll() : (Array.isArray(monApi.LIST) ? monApi.LIST : []);
+      monArr.forEach((mon) => {
+        if (!mon || !mon.name) return;
+        const mNorm = norm(mon.name);
+        if (!gm && !wl.activeCompanionNames.has(mNorm)) return;
+        registerEntry({
+          id: `mon_${mon.id || mNorm}`,
+          term: mon.name,
+          category: "Bestiário",
+          badge: `🐉 ND ${mon.cr != null ? mon.cr : "?"} • ${mon.type || "Criatura"}`,
+          codexTab: "glossario",
+          desc: `CA ${mon.ac || "?"} • PV ${mon.hp || "?"} • Desl. ${mon.speed || "9 m"}${mon.senses ? ` • Sentidos: ${mon.senses}` : ""}`,
+          spoilerScope: gm ? "gm_only" : "unlocked",
+          autoLink: false
+        }, 52);
+      });
+    }
+
+    // Compila uma única RegExp Longest-Match-First (ordenada estritamente do termo mais longo ao mais curto)
     const surfaceForms = [];
     const seenPattern = new Set();
-    const noisyAliases = new Set(["bonus", "slot", "titulo", "orbe", "despertar"]);
 
     termsList.forEach((entry) => {
       if (!entry.autoLink) return;
       [entry.term].concat(entry.aliases || []).forEach((f) => {
         const clean = String(f || "").trim();
         if (!clean || clean.length < 2) return;
-        if (noisyAliases.has(norm(clean)) && clean !== entry.term) return;
-        const pKey = entry.caseSensitive ? `CS:${clean}` : `CI:${norm(clean)}`;
+        const fn = norm(clean);
+        if (AUTO_LINK_STOPWORDS.has(fn) && clean !== entry.term) return;
+        const pKey = entry.caseSensitive ? `CS:${clean}` : `CI:${fn}`;
         if (seenPattern.has(pKey)) return;
         seenPattern.add(pKey);
         surfaceForms.push(clean);
       });
     });
 
-    surfaceForms.sort((a, b) => b.length - a.length);
-    autoLinkRegex = surfaceForms.length
-      ? new RegExp(surfaceForms.map(escapeRegex).join("|"), "gi")
-      : null;
+    // Ordenação Longest-Match-First: garante que "Três-Quartos de Cobertura" e "Ataque de Oportunidade"
+    // tenham sempre precedência sobre subtermos menores
+    surfaceForms.sort((a, b) => b.length - a.length || a.localeCompare(b, "pt-BR"));
+    compiledSurfaceCount = surfaceForms.length;
+
+    if (surfaceForms.length) {
+      try {
+        autoLinkRegex = new RegExp(surfaceForms.map(escapeRegex).join("|"), "giu");
+      } catch (_) {
+        autoLinkRegex = new RegExp(surfaceForms.map(escapeRegex).join("|"), "gi");
+      }
+    } else {
+      autoLinkRegex = null;
+    }
 
     indexReady = true;
     return termsList.length;
   }
 
+  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     7. RESOLUÇÃO DE TERMOS (GLOSSÁRIO + REGRAS + MAGIAS 5.5e)
+     7. RESOLUÇÃO MULTI-BANCO & GUARDA ZERO-SPOILER
      -------------------------------------------------------------------------- */
+  function isEntryAccessible(entry) {
+    if (!entry) return false;
+    if (entry.spoilerScope === "gm_only" && !isGm()) return false;
+    return true;
+  }
+
   function lookupTerm(rawTerm) {
     if (!indexReady) rebuildIndex();
     const clean = String(rawTerm || "").trim();
     if (!clean) return null;
 
-    if (exactCaseMap[clean]) return exactCaseMap[clean];
-    const key = norm(clean);
-    if (lookupMap[key]) return lookupMap[key];
+    const exact = exactCaseMap[clean];
+    if (exact && isEntryAccessible(exact)) return exact;
 
+    const key = norm(clean);
+    const hit = lookupMap[key];
+    if (hit && isEntryAccessible(hit)) return hit;
+
+    // Fallback dinâmico em regras públicas (GRIMORIO_REGRAS)
     const regras = global.GRIMORIO_REGRAS;
     if (regras && typeof regras.findKeyword === "function") {
       const kw = regras.findKeyword(clean);
@@ -778,13 +1147,16 @@
           term: kw.title || clean,
           category: "Regras",
           badge: kw.badge || "Regra",
+          codexTab: "phb",
           desc: "",
           example: "",
-          bodyHtml: kw.bodyHtml || ""
+          bodyHtml: kw.bodyHtml || "",
+          spoilerScope: "public"
         };
       }
     }
 
+    // Fallback dinâmico em magias públicas (LIVRO_ALMA_MAGIAS)
     const magApi = global.LIVRO_ALMA_MAGIAS;
     if (magApi && typeof magApi.findSpellByName === "function") {
       const sp = magApi.findSpellByName(clean);
@@ -794,18 +1166,20 @@
         return {
           id: `sp_${sp.id || key}`,
           term: sp.n || sp.name || clean,
-          category: "Magia",
+          category: "Magias",
           badge: `🔮 ${lvlTxt} • ${sp.s || sp.school || "Magia"}${sp.conc || sp.concentration ? " • Conc." : ""}`,
+          codexTab: "consultas",
           desc: sp.desc || "",
           example: "",
+          spoilerScope: "public",
           bodyHtml: `
             <div style="font-size:0.78rem; margin-bottom:0.35rem; opacity:0.9;">
               <strong>Tempo:</strong> ${esc(sp.t || sp.castingTime || "1 Ação")} •
               <strong>Alcance:</strong> ${esc(sp.r || sp.range || "—")} •
               <strong>Duração:</strong> ${esc(sp.d || sp.duration || "—")}
             </div>
-            <p style="margin:0;">${esc(sp.desc || "")}</p>
-            ${sp.up || sp.higherLevel ? `<p class="muted-note" style="margin:0.35rem 0 0;"><strong>Círculos Superiores:</strong> ${esc(sp.up || sp.higherLevel)}</p>` : ""}
+            <p>${esc(sp.desc || "")}</p>
+            ${sp.up || sp.higherLevel ? `<p class="muted-note" style="margin:0.32rem 0 0;"><strong>Círculos Superiores:</strong> ${esc(sp.up || sp.higherLevel)}</p>` : ""}
           `
         };
       }
@@ -815,21 +1189,32 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. MOTOR DE ANOTAÇÃO INLINE (DOM DEDUPLICADO E SEGURO P/ PT-BR)
+     8. MOTOR LONGEST-MATCH-FIRST COM FRONTEIRAS UNICODE (\p{L}) & DOM SEGURO
      -------------------------------------------------------------------------- */
   function matchEntryForToken(token) {
-    if (exactCaseMap[token]) return exactCaseMap[token];
+    if (exactCaseMap[token]) {
+      return isEntryAccessible(exactCaseMap[token]) ? exactCaseMap[token] : null;
+    }
     const entry = lookupMap[norm(token)];
-    if (!entry) return null;
+    if (!entry || !isEntryAccessible(entry)) return null;
     if (entry.caseSensitive && token !== entry.term && !(entry.aliases || []).includes(token)) {
       return null;
     }
     return entry;
   }
 
-  function findMatchesInPlainText(text) {
+  /**
+   * Localiza ocorrências respeitando fronteiras Unicode (\p{L}/\p{N}/\p{M}) e
+   * resolve conflitos estritamente por Longest-Match-First sem sobreposições.
+   */
+  function findMatchesInPlainText(text, opts) {
     if (!autoLinkRegex || !text || text.length < 2) return [];
-    const matches = [];
+    const o = opts || {};
+    const excludeKey = o.excludeTermKey ? norm(o.excludeTermKey) : "";
+    const maxCandidates = 140;
+    const maxMatches = Number(o.maxMatches) || 40;
+
+    const candidates = [];
     autoLinkRegex.lastIndex = 0;
     let m;
 
@@ -840,26 +1225,63 @@
 
       const prevChar = start > 0 ? text[start - 1] : "";
       const nextChar = end < text.length ? text[end] : "";
-      if ((prevChar && WORD_CHAR_RE.test(prevChar)) || (nextChar && WORD_CHAR_RE.test(nextChar))) {
-        continue;
+      const validBoundary = !isUnicodeWordChar(prevChar) && !isUnicodeWordChar(nextChar);
+
+      if (validBoundary) {
+        const entry = matchEntryForToken(token);
+        if (entry && (!excludeKey || norm(entry.term) !== excludeKey)) {
+          candidates.push({ start, end, len: token.length, token, entry });
+          if (candidates.length >= maxCandidates) break;
+        }
       }
 
-      const entry = matchEntryForToken(token);
-      if (!entry) continue;
-
-      matches.push({ start, end, token, entry });
-      if (matches.length >= 40) break;
+      // Avança 1 caractere para não perder termos mais longos que comecem dentro
+      // de uma correspondência rejeitada pela fronteira ou sobreposta
+      autoLinkRegex.lastIndex = start + 1;
     }
-    return matches;
+
+    if (!candidates.length) return [];
+
+    // Resolução estrita Longest-Match-First (maior comprimento primeiro, desempate por prioridade e posição)
+    candidates.sort((a, b) =>
+      (b.len - a.len) ||
+      ((b.entry.priority || 0) - (a.entry.priority || 0)) ||
+      (a.start - b.start)
+    );
+
+    const accepted = [];
+    const seenIds = o.dedupeInText ? new Set() : null;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[i];
+      if (seenIds && seenIds.has(cand.entry.id)) continue;
+
+      let overlaps = false;
+      for (let j = 0; j < accepted.length; j++) {
+        const acc = accepted[j];
+        if (cand.start < acc.end && cand.end > acc.start) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (overlaps) continue;
+
+      accepted.push(cand);
+      if (seenIds) seenIds.add(cand.entry.id);
+      if (accepted.length >= maxMatches) break;
+    }
+
+    accepted.sort((a, b) => a.start - b.start);
+    return accepted;
   }
 
-  function annotateText(plainText) {
+  function annotateText(plainText, opts) {
     const raw = String(plainText == null ? "" : plainText);
     if (!raw) return "";
-    if (!isBeginnerModeActive()) return esc(raw);
+    if (!isBeginnerModeActive() && !(opts && opts.force)) return esc(raw);
     if (!indexReady) rebuildIndex();
 
-    const matches = findMatchesInPlainText(raw);
+    const matches = findMatchesInPlainText(raw, opts);
     if (!matches.length) return esc(raw);
 
     let out = "";
@@ -874,42 +1296,62 @@
     return out;
   }
 
-  function shouldSkipNode(node) {
+  function shouldSkipNode(node, stopRoot, allowInsidePopover) {
     if (!node || !node.parentElement) return true;
     let el = node.parentElement;
     while (el && el !== global.document.body) {
+      if (allowInsidePopover && stopRoot && el === stopRoot) return false;
       if (SKIP_TAGS.has(el.tagName)) return true;
-      if (el.matches && el.matches(SKIP_CLASS_SELECTOR)) return true;
+      if (el.matches) {
+        if (allowInsidePopover && el.classList && el.classList.contains("glossary-popover")) {
+          return false;
+        }
+        if (el.matches(SKIP_CLASS_SELECTOR)) return true;
+      }
       el = el.parentElement;
     }
     return false;
   }
 
-  function enhanceElementNode(el) {
+  function enhanceElementNode(el, opts) {
     if (!el || el.nodeType !== 1) return 0;
+    const o = opts || {};
+    const allowPop = Boolean(o.allowInsidePopover);
     if (SKIP_TAGS.has(el.tagName)) return 0;
-    if (el.matches && el.matches(SKIP_CLASS_SELECTOR)) return 0;
+    if (!allowPop && el.matches && el.matches(SKIP_CLASS_SELECTOR)) return 0;
 
     const walker = global.document.createTreeWalker(el, global.NodeFilter.SHOW_TEXT, null);
     const textNodes = [];
     let cur;
     while ((cur = walker.nextNode())) {
       if (!cur.nodeValue || cur.nodeValue.trim().length < 2) continue;
-      if (shouldSkipNode(cur)) continue;
+      if (shouldSkipNode(cur, el, allowPop)) continue;
       textNodes.push(cur);
     }
 
     let linkedCount = 0;
+    const seenInBlock = new Set();
+
     textNodes.forEach((tNode) => {
       const text = tNode.nodeValue;
-      const matches = findMatchesInPlainText(text);
+      const matches = findMatchesInPlainText(text, {
+        excludeTermKey: o.excludeTermKey,
+        dedupeInText: true
+      });
       if (!matches.length) return;
 
       const frag = global.document.createDocumentFragment();
       let cursor = 0;
+      let nodeLinked = 0;
+
       matches.forEach((m) => {
         if (m.start < cursor) return;
-        if (m.start > cursor) frag.appendChild(global.document.createTextNode(text.slice(cursor, m.start)));
+        // Evita repetir o mesmo link várias vezes dentro de um mesmo bloco curto
+        if (seenInBlock.has(m.entry.id)) return;
+
+        if (m.start > cursor) {
+          frag.appendChild(global.document.createTextNode(text.slice(cursor, m.start)));
+        }
 
         const span = global.document.createElement("span");
         span.className = "kw-link";
@@ -920,19 +1362,24 @@
         span.textContent = m.token;
         frag.appendChild(span);
 
+        seenInBlock.add(m.entry.id);
         cursor = m.end;
         linkedCount++;
+        nodeLinked++;
       });
 
-      if (cursor < text.length) frag.appendChild(global.document.createTextNode(text.slice(cursor)));
+      if (!nodeLinked) return;
+      if (cursor < text.length) {
+        frag.appendChild(global.document.createTextNode(text.slice(cursor)));
+      }
       if (tNode.parentNode) tNode.parentNode.replaceChild(frag, tNode);
     });
 
     return linkedCount;
   }
 
-  function enhanceContainer(rootEl) {
-    if (!isBeginnerModeActive()) return 0;
+  function enhanceContainer(rootEl, opts) {
+    if (!isBeginnerModeActive() && !(opts && opts.force)) return 0;
     if (!indexReady) rebuildIndex();
     const target = rootEl || getAppRoot();
     if (!target || target.nodeType !== 1) return 0;
@@ -945,11 +1392,10 @@
         : Array.from(target.querySelectorAll(AUTO_SCAN_SELECTOR));
 
       if (matched.length) {
-        // Evita varredura redundante em filhos que já pertencem a um bloco pai selecionado (ex.: <p> dentro de .gm-stat-panel)
         const uniqueBlocks = matched.filter((blk) => !matched.some((other) => other !== blk && other.contains(blk)));
-        uniqueBlocks.forEach((blk) => { total += enhanceElementNode(blk); });
+        uniqueBlocks.forEach((blk) => { total += enhanceElementNode(blk, opts); });
       } else {
-        total += enhanceElementNode(target);
+        total += enhanceElementNode(target, opts);
       }
     } finally {
       isAnnotating = false;
@@ -972,14 +1418,18 @@
   }
 
   /* --------------------------------------------------------------------------
-     9. POPOVER FLUTUANTE, GLOSSÁRIO COMPLETO & GUIA DE AÇÕES 2024
+     9. JANELA INFORMATIVA COM HISTÓRICO (← VOLTAR / AVANÇAR →) & LINKS RECURSIVOS
      -------------------------------------------------------------------------- */
-  function closePopover() {
+  function closePopover(keepHistory) {
     if (popoverEl) {
       popoverEl.remove();
       popoverEl = null;
     }
     activeAnchorEl = null;
+    if (!keepHistory) {
+      navHistory = [];
+      navIndex = -1;
+    }
   }
 
   function positionPopover(pop, anchorEl) {
@@ -994,8 +1444,8 @@
 
     pop.classList.remove("mobile-sheet");
     const rect = anchorEl.getBoundingClientRect();
-    const popW = pop.offsetWidth || 340;
-    const popH = pop.offsetHeight || 200;
+    const popW = pop.offsetWidth || 365;
+    const popH = pop.offsetHeight || 220;
 
     let left = rect.left + (rect.width / 2) - (popW / 2);
     left = Math.max(12, Math.min(vw - popW - 12, left));
@@ -1009,17 +1459,20 @@
     pop.style.top = `${Math.round(top)}px`;
   }
 
-  function openInCodex(termQuery) {
+  function openInCodex(termQuery, codexTab) {
     closePopover();
     const sh = getShell();
     const codexUi = global.LIVRO_ALMA_CODEX_UI;
+
+    if (codexUi && typeof codexUi.openTab === "function") {
+      if (sh && sh.closeDialog) sh.closeDialog();
+      codexUi.openTab(codexTab || "glossario", termQuery || "");
+      return;
+    }
+
     if (sh && typeof sh.switchView === "function") {
       if (sh.closeDialog) sh.closeDialog();
       sh.switchView("view-codex");
-      if (codexUi && typeof codexUi.openGlossaryTerm === "function") {
-        codexUi.openGlossaryTerm(termQuery);
-        return;
-      }
       global.setTimeout(() => {
         const inp = global.document.querySelector("#codex-root input[type='text'], #codex-root input[type='search']");
         if (inp) {
@@ -1032,57 +1485,158 @@
     openGlossaryModal(termQuery);
   }
 
-  function openTermPopover(termOrKey, anchorEl) {
-    const entry = lookupTerm(termOrKey);
-    if (!entry) {
-      openGlossaryModal(String(termOrKey || ""));
-      return false;
-    }
+  function renderThumbForEntry(entry, size) {
+    const art = getArt();
+    if (!entry || !entry.artItem || !art || typeof art.renderThumbHtml !== "function") return "";
+    return art.renderThumbHtml(entry.artItem, { size: size || 42 });
+  }
 
-    if (popoverEl && activeAnchorEl === anchorEl) {
-      closePopover();
-      return true;
-    }
+  function renderPopoverContent(pop, entry) {
+    if (!pop || !entry) return;
+    const canBack = navIndex > 0;
+    const canFwd = navIndex >= 0 && navIndex < navHistory.length - 1;
+    const showNavBar = navHistory.length > 1;
+    const thumbHtml = renderThumbForEntry(entry, 44);
+    const trailText = navHistory
+      .slice(Math.max(0, navIndex - 2), navIndex + 1)
+      .map((item) => item.term)
+      .join(" › ");
 
-    closePopover();
-    injectPopoverStyles();
-    playSfx("click");
-
-    const pop = global.document.createElement("aside");
-    pop.className = "glossary-popover no-glossary";
-    pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-label", `Verbete: ${entry.term}`);
-
     pop.innerHTML = `
+      ${showNavBar ? `
+        <div class="glossary-pop-nav">
+          <div class="inline-controls" style="gap:0.25rem;">
+            <button type="button" class="btn btn-ink btn-sm" style="padding:0.12rem 0.42rem; min-height:26px;" data-pop-back ${!canBack ? "disabled" : ""} title="Voltar ao verbete anterior (Alt+←)">← Voltar</button>
+            <button type="button" class="btn btn-ink btn-sm" style="padding:0.12rem 0.36rem; min-height:26px;" data-pop-fwd ${!canFwd ? "disabled" : ""} title="Avançar no histórico (Alt+→)">→</button>
+          </div>
+          <span class="glossary-pop-crumb" title="${esc(trailText)}">${esc(trailText)}</span>
+          <span class="badge badge-ink" style="font-size:0.68rem;">${navIndex + 1}/${navHistory.length}</span>
+        </div>` : ""}
+
       <div class="glossary-pop-head">
-        <div>
-          <h4 class="glossary-pop-title">📘 ${esc(entry.term)}</h4>
-          <div class="glossary-pop-badges">
-            <span class="badge badge-arcane">${esc(entry.category)}</span>
-            <span class="badge badge-gold">${esc(entry.badge)}</span>
+        <div class="glossary-pop-head-main">
+          ${thumbHtml}
+          <div style="min-width:0; flex:1;">
+            <h4 class="glossary-pop-title">📘 ${esc(entry.term)}</h4>
+            <div class="glossary-pop-badges">
+              <span class="badge badge-arcane">${esc(entry.category)}</span>
+              <span class="badge badge-gold">${esc(entry.badge)}</span>
+              ${entry.spoilerScope === "gm_only" ? `<span class="badge badge-wax">👑 GM</span>` : ""}
+            </div>
           </div>
         </div>
         <button type="button" class="btn btn-ink btn-sm" data-pop-close aria-label="Fechar">✕</button>
       </div>
+
       <div class="glossary-pop-body">
-        ${entry.bodyHtml || `<p style="margin:0;">${esc(entry.desc)}</p>`}
+        ${entry.bodyHtml || `<p>${esc(entry.desc)}</p>`}
         ${entry.example ? `<div class="glossary-pop-example"><strong>Exemplo:</strong> ${esc(entry.example)}</div>` : ""}
       </div>
+
       <div class="glossary-pop-foot">
         <button type="button" class="btn btn-gold btn-sm" data-pop-codex>📚 Ver no Códex</button>
         <button type="button" class="btn btn-ink btn-sm" data-pop-all>🔍 Glossário</button>
       </div>
     `;
 
+    // Hiperligações recursivas dentro do corpo da janela informativa (excluindo o próprio termo)
+    const bodyBox = pop.querySelector(".glossary-pop-body");
+    if (bodyBox) {
+      isAnnotating = true;
+      try {
+        enhanceElementNode(bodyBox, {
+          allowInsidePopover: true,
+          excludeTermKey: norm(entry.term)
+        });
+      } finally {
+        isAnnotating = false;
+      }
+    }
+
+    const bClose = pop.querySelector("[data-pop-close]");
+    if (bClose) bClose.onclick = () => closePopover();
+
+    const bCodex = pop.querySelector("[data-pop-codex]");
+    if (bCodex) bCodex.onclick = () => openInCodex(entry.term, entry.codexTab);
+
+    const bAll = pop.querySelector("[data-pop-all]");
+    if (bAll) bAll.onclick = () => { closePopover(); openGlossaryModal(entry.term); };
+
+    const bBack = pop.querySelector("[data-pop-back]");
+    if (bBack) bBack.onclick = () => navigateHistory(-1);
+
+    const bFwd = pop.querySelector("[data-pop-fwd]");
+    if (bFwd) bFwd.onclick = () => navigateHistory(1);
+  }
+
+  function navigateHistory(delta) {
+    if (!popoverEl || !navHistory.length) return false;
+    const nextIdx = navIndex + (Number(delta) || 0);
+    if (nextIdx < 0 || nextIdx >= navHistory.length) return false;
+
+    const target = navHistory[nextIdx];
+    const freshEntry = lookupTerm(target.term) || target;
+    if (!isEntryAccessible(freshEntry)) return false;
+
+    navIndex = nextIdx;
+    playSfx("page");
+    renderPopoverContent(popoverEl, freshEntry);
+    positionPopover(popoverEl, activeAnchorEl);
+    popoverEl.scrollTop = 0;
+    return true;
+  }
+
+  function openTermPopover(termOrKey, anchorEl, navOpts) {
+    const o = navOpts || {};
+    const entry = lookupTerm(termOrKey);
+    if (!entry) {
+      openGlossaryModal(String(termOrKey || ""));
+      return false;
+    }
+
+    const clickedInsideExisting = Boolean(
+      popoverEl && (o.pushHistory || (anchorEl && popoverEl.contains(anchorEl)))
+    );
+
+    if (!clickedInsideExisting && popoverEl && activeAnchorEl && activeAnchorEl === anchorEl) {
+      closePopover();
+      return true;
+    }
+
+    injectPopoverStyles();
+    playSfx("click");
+
+    if (clickedInsideExisting && popoverEl) {
+      // Navegação recursiva dentro do popover: empilha no histórico preservando âncora
+      const current = navHistory[navIndex];
+      if (!current || norm(current.term) !== norm(entry.term)) {
+        navHistory = navHistory.slice(0, navIndex + 1);
+        navHistory.push(entry);
+        if (navHistory.length > 30) navHistory.shift();
+        navIndex = navHistory.length - 1;
+      }
+      renderPopoverContent(popoverEl, entry);
+      positionPopover(popoverEl, activeAnchorEl);
+      popoverEl.scrollTop = 0;
+      return true;
+    }
+
+    // Nova abertura a partir de um termo na página: inicia nova pilha de histórico
+    closePopover(false);
+    navHistory = [entry];
+    navIndex = 0;
+
+    const pop = global.document.createElement("aside");
+    pop.className = "glossary-popover no-glossary";
+    pop.setAttribute("role", "dialog");
+
     global.document.body.appendChild(pop);
     popoverEl = pop;
     activeAnchorEl = anchorEl || null;
+
+    renderPopoverContent(pop, entry);
     positionPopover(pop, anchorEl);
-
-    pop.querySelector("[data-pop-close]").onclick = () => closePopover();
-    pop.querySelector("[data-pop-codex]").onclick = () => openInCodex(entry.term);
-    pop.querySelector("[data-pop-all]").onclick = () => { closePopover(); openGlossaryModal(entry.term); };
-
     return true;
   }
 
@@ -1094,13 +1648,19 @@
     if (!entry) { openGlossaryModal(String(termOrKey || "")); return false; }
 
     playSfx("click");
+    const thumbHtml = renderThumbForEntry(entry, 48);
     const contentHtml = `
       <div class="parchment-box no-glossary" style="margin-bottom:0.55rem;">
-        <div class="box-header">
-          <span class="badge badge-arcane">${esc(entry.category)}</span>
-          <span class="badge badge-gold">${esc(entry.badge)}</span>
+        <div class="box-header" style="align-items:center;">
+          <div class="inline-controls" style="gap:0.45rem;">
+            ${thumbHtml}
+            <div class="tag-list">
+              <span class="badge badge-arcane">${esc(entry.category)}</span>
+              <span class="badge badge-gold">${esc(entry.badge)}</span>
+            </div>
+          </div>
         </div>
-        <div style="font-size:0.94rem; line-height:1.5; margin-top:0.35rem;">
+        <div class="glossary-modal-rich-body" style="font-size:0.93rem; line-height:1.5; margin-top:0.35rem;">
           ${entry.bodyHtml || `<p>${esc(entry.desc)}</p>`}
           ${entry.example ? `<div class="glossary-pop-example"><strong>Exemplo:</strong> ${esc(entry.example)}</div>` : ""}
         </div>
@@ -1114,9 +1674,13 @@
     if (sh && typeof sh.openDialog === "function") {
       const body = sh.openDialog(`📘 ${entry.term}`, contentHtml, "modal-sm");
       if (body) {
+        const rich = body.querySelector(".glossary-modal-rich-body");
+        if (rich) {
+          enhanceElementNode(rich, { allowInsidePopover: true, excludeTermKey: norm(entry.term) });
+        }
         const bCodex = body.querySelector("#btn-kw-goto-codex");
         const bFull = body.querySelector("#btn-kw-open-full-glossary");
-        if (bCodex) bCodex.onclick = () => openInCodex(entry.term);
+        if (bCodex) bCodex.onclick = () => openInCodex(entry.term, entry.codexTab);
         if (bFull) bFull.onclick = () => openGlossaryModal("");
       }
       return true;
@@ -1124,6 +1688,9 @@
     return openTermPopover(termOrKey, null);
   }
 
+  /* --------------------------------------------------------------------------
+     10. MODAIS: GUIA DE AÇÕES 2024 & GLOSSÁRIO COMPLETO UNIVERSAL
+     -------------------------------------------------------------------------- */
   function openActions2024Modal(initialGroup) {
     closePopover();
     const sh = getShell();
@@ -1158,7 +1725,7 @@
               </button>`).join("")}
           </div>
 
-          <div class="card-grid" style="max-height:56vh; overflow-y:auto; padding-right:0.15rem;">
+          <div id="act24-cards-grid" class="card-grid" style="max-height:56vh; overflow-y:auto; padding-right:0.15rem;">
             ${filtered.map((a) => `
               <article class="feature-card" style="border-left-color:var(--gold);">
                 <div class="spell-card-head">
@@ -1177,6 +1744,13 @@
           </div>
         </div>
       `;
+
+      const cardsGrid = body.querySelector("#act24-cards-grid");
+      if (cardsGrid) {
+        cardsGrid.querySelectorAll("p, .muted-note").forEach((el) => {
+          enhanceElementNode(el, { allowInsidePopover: true });
+        });
+      }
 
       const inp = body.querySelector("#act24-search");
       if (inp) {
@@ -1210,20 +1784,25 @@
     let query = String(initialQuery || "");
     let activeCat = "all";
 
+    const visibleTerms = termsList.filter(isEntryAccessible);
     const categories = ["all"].concat(
-      Array.from(new Set(termsList.map((t) => t.category))).sort((a, b) => a.localeCompare(b, "pt-BR"))
+      Array.from(new Set(visibleTerms.map((t) => t.category))).sort((a, b) => a.localeCompare(b, "pt-BR"))
     );
 
-    const body = sh.openDialog("📘 Glossário Vivo de Regras & Termos (5.5e)", `
+    const body = sh.openDialog("📘 Glossário Vivo Universal (D&D 5.5e • v7.2)", `
       <div class="no-glossary">
         <div class="shelf-controls" style="margin-bottom:0.5rem;">
           <div class="inline-controls wrap" style="margin-bottom:0.35rem;">
-            <input type="text" id="glossary-modal-search" name="glossaryModalSearch" value="${esc(query)}" placeholder="🔍 Pesquisar condição, sentido, maestria, ação ou magia..." autocomplete="off" style="flex:1;">
+            <input type="text" id="glossary-modal-search" name="glossaryModalSearch" value="${esc(query)}" placeholder="🔍 Pesquisar condição, sentido, maestria, magia, talento, material..." autocomplete="off" style="flex:1;">
             <button type="button" id="btn-gl-actions24" class="btn btn-gold btn-sm">⚔️ Ações 2024</button>
           </div>
-          <div id="glossary-cat-bar" class="inline-controls wrap" style="margin-top:0.35rem;"></div>
+          <div class="inline-controls wrap" style="justify-content:space-between; font-size:0.74rem; margin-bottom:0.25rem;">
+            <span class="muted-note">Índice Multi-Banco: <strong>${visibleTerms.length}</strong> verbetes acessíveis (${compiledSurfaceCount} formas auto-linkadas).</span>
+            <span class="badge ${isGm() ? "badge-arcane" : "badge-emerald"}">${isGm() ? "👑 Modo Mestre (Total)" : "🔒 Zero-Spoiler Ativo"}</span>
+          </div>
+          <div id="glossary-cat-bar" class="inline-controls wrap" style="margin-top:0.25rem;"></div>
         </div>
-        <div id="glossary-results-list" class="features-stack" style="max-height:56vh; overflow-y:auto;"></div>
+        <div id="glossary-results-list" class="features-stack" style="max-height:54vh; overflow-y:auto;"></div>
       </div>
     `, "modal-md");
 
@@ -1238,7 +1817,7 @@
       if (catBar) {
         catBar.innerHTML = categories.map((c) => `
           <button type="button" class="btn btn-sm ${activeCat === c ? "btn-gold" : "btn-ink"}" data-gl-cat="${esc(c)}">
-            ${c === "all" ? `Todos (${termsList.length})` : esc(c)}
+            ${c === "all" ? `Todos (${visibleTerms.length})` : esc(c)}
           </button>`).join("");
         catBar.querySelectorAll("[data-gl-cat]").forEach((btn) => {
           btn.onclick = () => { activeCat = btn.dataset.glCat; playSfx("click"); renderList(); };
@@ -1246,7 +1825,7 @@
       }
 
       const q = norm(query);
-      let filtered = termsList.filter((t) => {
+      let filtered = visibleTerms.filter((t) => {
         if (activeCat !== "all" && t.category !== activeCat) return false;
         if (!q) return true;
         return norm(`${t.term} ${(t.aliases || []).join(" ")} ${t.category} ${t.badge} ${t.desc} ${t.example || ""}`).includes(q);
@@ -1254,7 +1833,7 @@
 
       if (q && filtered.length < 3) {
         const direct = lookupTerm(query);
-        if (direct && !filtered.some((x) => norm(x.term) === norm(direct.term))) {
+        if (direct && isEntryAccessible(direct) && !filtered.some((x) => norm(x.term) === norm(direct.term))) {
           filtered = [direct].concat(filtered);
         }
       }
@@ -1264,20 +1843,34 @@
         return;
       }
 
-      listBox.innerHTML = filtered.slice(0, 80).map((t) => `
-        <article class="parchment-box" style="margin-bottom:0.4rem;">
-          <div class="box-header">
-            <strong>${esc(t.term)}</strong>
-            <span class="badge badge-gold">${esc(t.badge)}</span>
-          </div>
-          <div style="font-size:0.86rem; margin-top:0.25rem;">
-            ${t.bodyHtml || `<p style="margin:0;">${esc(t.desc)}</p>`}
-            ${t.example ? `<div class="glossary-pop-example"><strong>Exemplo:</strong> ${esc(t.example)}</div>` : ""}
-          </div>
-        </article>
-      `).join("") + (filtered.length > 80
+      listBox.innerHTML = filtered.slice(0, 80).map((t) => {
+        const thumb = renderThumbForEntry(t, 36);
+        return `
+          <article class="parchment-box" style="margin-bottom:0.4rem;">
+            <div style="display:flex; gap:0.45rem; align-items:flex-start;">
+              ${thumb}
+              <div style="flex:1; min-width:0;">
+                <div class="box-header">
+                  <strong>${esc(t.term)}</strong>
+                  <div class="inline-controls">
+                    <span class="badge badge-gold">${esc(t.badge)}</span>
+                    <button type="button" class="btn btn-ink btn-sm" data-gl-inspect="${esc(t.term)}" title="Abrir com links cruzados">↗</button>
+                  </div>
+                </div>
+                <div style="font-size:0.85rem; margin-top:0.22rem;">
+                  ${t.bodyHtml || `<p style="margin:0;">${esc(t.desc)}</p>`}
+                  ${t.example ? `<div class="glossary-pop-example"><strong>Exemplo:</strong> ${esc(t.example)}</div>` : ""}
+                </div>
+              </div>
+            </div>
+          </article>`;
+      }).join("") + (filtered.length > 80
         ? `<div class="muted-note" style="text-align:center;">Mostrando 80 de ${filtered.length} verbetes. Refine sua pesquisa.</div>`
         : "");
+
+      listBox.querySelectorAll("[data-gl-inspect]").forEach((btn) => {
+        btn.onclick = () => openTermPopover(btn.dataset.glInspect, btn);
+      });
     };
 
     if (searchInp) {
@@ -1289,7 +1882,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. OBSERVADOR AUTOMÁTICO LEVE (#app-main) & DELEGAÇÃO GLOBAL
+     11. OBSERVADOR AUTOMÁTICO LEVE (#app-main) & DELEGAÇÃO GLOBAL
      -------------------------------------------------------------------------- */
   function scheduleScan(el) {
     if (!isBeginnerModeActive() || isAnnotating || !el) return;
@@ -1302,6 +1895,15 @@
         if (node && node.isConnected) enhanceContainer(node);
       });
     }, 110);
+  }
+
+  let rebuildTimer = null;
+  function scheduleIndexRebuild() {
+    if (rebuildTimer) global.clearTimeout(rebuildTimer);
+    rebuildTimer = global.setTimeout(() => {
+      rebuildTimer = null;
+      rebuildIndex();
+    }, 120);
   }
 
   function startAutoObserver() {
@@ -1333,7 +1935,8 @@
       if (kwEl) {
         ev.preventDefault();
         ev.stopPropagation();
-        openTermPopover(kwEl.dataset.kw || kwEl.textContent, kwEl);
+        const insidePop = Boolean(popoverEl && popoverEl.contains(kwEl));
+        openTermPopover(kwEl.dataset.kw || kwEl.textContent, kwEl, { pushHistory: insidePop });
         return;
       }
       if (popoverEl && !popoverEl.contains(ev.target)) {
@@ -1342,15 +1945,29 @@
     });
 
     global.document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && popoverEl) {
-        closePopover();
-        return;
+      if (popoverEl) {
+        if (ev.key === "Escape") {
+          closePopover();
+          return;
+        }
+        if (ev.altKey && ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          navigateHistory(-1);
+          return;
+        }
+        if (ev.altKey && ev.key === "ArrowRight") {
+          ev.preventDefault();
+          navigateHistory(1);
+          return;
+        }
       }
+
       if (ev.key !== "Enter" && ev.key !== " ") return;
       const kwEl = ev.target && ev.target.closest ? ev.target.closest(".kw-link[data-kw]") : null;
       if (!kwEl) return;
       ev.preventDefault();
-      openTermPopover(kwEl.dataset.kw || kwEl.textContent, kwEl);
+      const insidePop = Boolean(popoverEl && popoverEl.contains(kwEl));
+      openTermPopover(kwEl.dataset.kw || kwEl.textContent, kwEl, { pushHistory: insidePop });
     });
 
     global.addEventListener("resize", () => {
@@ -1380,18 +1997,21 @@
           else { closePopover(); clearAnnotations(); }
         }
       });
-      store.on("gm:changed", () => { rebuildIndex(); });
-      store.on("profile:switched", () => { closePopover(); rebuildIndex(); });
-      store.on("material:unlocked", () => { rebuildIndex(); });
+      store.on("gm:changed", () => { closePopover(); scheduleIndexRebuild(); });
+      store.on("profile:switched", () => { closePopover(); scheduleIndexRebuild(); });
+      store.on("material:unlocked", () => { scheduleIndexRebuild(); });
+      store.on("inventory:changed", () => { scheduleIndexRebuild(); });
+      store.on("titles:changed", () => { scheduleIndexRebuild(); });
     }
 
     if (isBeginnerModeActive()) scheduleScan(getAppRoot());
   }
 
   /* --------------------------------------------------------------------------
-     11. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_GLOSSARY_INLINE` v6.0)
+     12. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_GLOSSARY_INLINE` v7.2)
      -------------------------------------------------------------------------- */
   global.LIVRO_ALMA_GLOSSARY_INLINE = {
+    VERSION: "7.2.0",
     ACTIONS_2024,
     getActions2024: () => ACTIONS_2024.slice(),
     openActions2024Modal,
@@ -1404,12 +2024,23 @@
     enhance: enhanceContainer,
     clearAnnotations,
     openTermPopover,
+    navigateHistory,
+    getHistory: () => ({ items: navHistory.slice(), index: navIndex }),
     closePopover,
     openTermModal,
     openGlossaryModal,
+    getStats: () => {
+      if (!indexReady) rebuildIndex();
+      return {
+        totalIndexed: termsList.length,
+        accessibleCount: termsList.filter(isEntryAccessible).length,
+        autoLinkSurfaceForms: compiledSurfaceCount,
+        zeroSpoilerActive: !isGm()
+      };
+    },
     getAllTerms: () => {
       if (!indexReady) rebuildIndex();
-      return termsList.slice();
+      return termsList.filter(isEntryAccessible);
     }
   };
 })(window);

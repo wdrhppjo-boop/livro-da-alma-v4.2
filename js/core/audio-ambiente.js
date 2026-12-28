@@ -1,22 +1,16 @@
 /* ============================================================================
-   LIVRO DA ALMA v4.3 — LOTE 1, ENTREGA 1.5: ÁUDIO DO LIVRO VIVO & PIXEL ART
+   LIVRO DA ALMA v7.2 — LOTE 1, ENTREGA 1.2: ÁUDIO DO LIVRO VIVO (WEB AUDIO)
    Arquivo: js/core/audio-ambiente.js
    Dependências (lidas dinamicamente):
      - js/ui/shell.js (LIVRO_ALMA_SHELL — modal da Mesa de Som)
      - data/oficina/materiais.js (GRIMORIO_MATERIAIS — paletas de material)
-   Novidades & Correções v4.3:
-     - Sincronia corrigida com o botão do cabeçalho (`#btn-hdr-audio`)
-     - Volume suave ativado por padrão (Q31A) + `setMuted()` / `toggleMute()`
-       com rampa suave de ganho (zero estalos) silenciando SFX e Ambiente juntos
-     - Novas fanfarras procedurais do Livro Vivo (100% Web Audio API offline):
-       `ascension`, `milestone`, `book_tier`, `bloom`, `seal`, `draft`,
-       `courier`, `potion`, `bomb`, `cook`, `combat_turn`
-     - 6 Paisagens Sonoras procedurais contínuas com fade-in suave
-     - Pixel Art 64×64 ampliada (`drawWeapon64` agora desenha instrumentos
-       musicais, ferramentas, armaduras, escudos, focos e armas; `drawArtisan64`
-       e `drawMonster64` com destaque aprimorado)
-     - Registro `SAFE_ICONS` 100% compatível com Windows 10 e Android
-     - Exportação dupla (`LIVRO_ALMA_AUDIO` e `GRIMORIO_VISUAL_AUDIO`)
+   Mudanças v7.2:
+     - Removidos retratos pixel art dos 5 Artesãos NPC (`drawArtisan64`)
+     - Adicionado soft-limiter (`DynamicsCompressorNode`) na saída para evitar
+       distorção em dispositivos móveis
+     - Novos efeitos sonoros: `rest_short`, `rest_long`, `craft_success`, `craft_fail`
+     - Sliders da Mesa de Som atualizam o rótulo percentual em tempo real
+     - Mantida exportação dupla (`LIVRO_ALMA_AUDIO` e `GRIMORIO_VISUAL_AUDIO`)
    ============================================================================ */
 
 (function (global) {
@@ -26,7 +20,7 @@
   const LEGACY_AUDIO_LS_KEY = "livro_da_alma_v42_audio";
 
   /* --------------------------------------------------------------------------
-     1. REGISTRO GLOBAL DE ÍCONES COMPATÍVEIS (WINDOWS 10 & ANDROID)
+     1. REGISTRO GLOBAL DE ÍCONES COMPATÍVEIS (WINDOWS & ANDROID)
      -------------------------------------------------------------------------- */
   const SAFE_ICONS = {
     gold:        "💰",
@@ -47,8 +41,8 @@
     tool:        "🔧",
     forge:       "⚒️",
     workshop:    "🔨",
-    courier:     "🏇",
-    time:        "⏳",
+    shortRest:   "⛺",
+    longRest:    "🌙",
     audioOn:     "🔊",
     audioOff:    "🔇",
     ambientOn:   "🎵",
@@ -61,7 +55,6 @@
     food:        "🍲",
     poison:      "☠️",
     companion:   "🐾",
-    meditate:    "🧘",
     ascension:   "✨",
     milestone:   "🌟",
     bloom:       "🌸",
@@ -75,7 +68,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. CONFIGURAÇÃO PERSISTIDA (Q31A: VOLUME SUAVE ATIVO POR PADRÃO)
+     2. CONFIGURAÇÃO PERSISTIDA & 6 PAISAGENS SONORAS OFFLINE
      -------------------------------------------------------------------------- */
   const AMBIENT_SCENES = [
     { id: "silencio",  icon: "🔇", name: "Silêncio",   desc: "Desliga a trilha ambiente mantendo apenas SFX." },
@@ -84,11 +77,12 @@
     { id: "fogueira",  icon: "🔥", name: "Fogueira",   desc: "Brasas graves e crepitação suave de acampamento." },
     { id: "floresta",  icon: "🌲", name: "Floresta",   desc: "Brisa entre copas e trinados esparsos da mata." },
     { id: "masmorra",  icon: "🏰", name: "Masmorra",   desc: "Eco subterrâneo grave e gotejamento distante." },
-    { id: "meditacao", icon: "🧘", name: "Meditação",  desc: "Taças harmônicas lentas para foco e sintonização." }
+    { id: "meditacao", icon: "🕯️", name: "Santuário",  desc: "Taças harmônicas lentas para foco, descanso e momentos solenes." }
   ];
 
   const audioPrefs = loadAudioPrefs();
   let ctx = null;
+  let masterOutput = null;
   let activeAmbientId = "silencio";
   let ambientMasterGain = null;
   let ambientNodes = [];
@@ -109,7 +103,6 @@
   }
 
   function loadAudioPrefs() {
-    // Q31A: Efeitos sonoros ativados em volume suave por padrão
     const def = {
       muted: false,
       sfxEnabled: true,
@@ -145,14 +138,35 @@
       if (!Ctx) return null;
       try {
         ctx = new Ctx();
+        if (typeof ctx.createDynamicsCompressor === "function") {
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -10;
+          comp.knee.value = 12;
+          comp.ratio.value = 4;
+          comp.attack.value = 0.004;
+          comp.release.value = 0.12;
+          comp.connect(ctx.destination);
+          masterOutput = comp;
+        } else {
+          masterOutput = ctx.destination;
+        }
       } catch (_) {
+        ctx = null;
+        masterOutput = null;
         return null;
       }
     }
-    if (ctx && ctx.state === "suspended") {
-      try { ctx.resume(); } catch (_) {}
+    if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
     }
     return ctx;
+  }
+
+  function getOutputNode(ac) {
+    return masterOutput || ac.destination;
   }
 
   function getNoiseBuffer(ac) {
@@ -193,7 +207,7 @@
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc.connect(g);
-    g.connect(ac.destination);
+    g.connect(getOutputNode(ac));
     osc.start(now);
     osc.stop(now + dur + 0.03);
   }
@@ -217,7 +231,7 @@
 
     src.connect(flt);
     flt.connect(g);
-    g.connect(ac.destination);
+    g.connect(getOutputNode(ac));
     src.start(now);
     src.stop(now + dur + 0.03);
   }
@@ -239,7 +253,6 @@
         playNoiseBurst(ac, { filterType: "bandpass", freq: 1900, q: 2.2, dur: 0.07, gain: 0.11 });
         break;
       case "seal":
-        // Batida firme de sinete de cera + ressonância dourada
         playTone(ac, { type: "sine", freq: 150, freqEnd: 68, dur: 0.14, gain: 0.24 });
         playTone(ac, { type: "triangle", freq: 587.33, dur: 0.2, delay: 0.06, gain: 0.16 });
         playTone(ac, { type: "sine", freq: 880, dur: 0.34, delay: 0.12, gain: 0.17 });
@@ -247,12 +260,6 @@
       case "coin":
         playTone(ac, { type: "sine", freq: 1320, freqEnd: 1760, dur: 0.09, gain: 0.15 });
         playTone(ac, { type: "sine", freq: 1980, dur: 0.14, delay: 0.05, gain: 0.14 });
-        break;
-      case "courier":
-        // Galope breve + sineta de entrega
-        playNoiseBurst(ac, { filterType: "lowpass", freq: 480, dur: 0.05, gain: 0.14 });
-        playNoiseBurst(ac, { filterType: "lowpass", freq: 520, dur: 0.05, delay: 0.08, gain: 0.14 });
-        playTone(ac, { type: "sine", freq: 1174.66, dur: 0.22, delay: 0.14, gain: 0.16 });
         break;
       case "dice":
         playNoiseBurst(ac, { filterType: "bandpass", freq: 1100, dur: 0.06, gain: 0.16 });
@@ -270,6 +277,7 @@
       case "crit":
       case "supreme":
       case "title_reward":
+      case "craft_success":
         playTone(ac, { type: "triangle", freq: 523.25, dur: 0.16, gain: 0.19 });
         playTone(ac, { type: "triangle", freq: 659.25, dur: 0.18, delay: 0.08, gain: 0.2 });
         playTone(ac, { type: "triangle", freq: 783.99, dur: 0.22, delay: 0.16, gain: 0.21 });
@@ -277,7 +285,6 @@
         break;
       case "ascension":
       case "levelup":
-        // Fanfarra harmônica de Ascensão de Nível
         playTone(ac, { type: "triangle", freq: 440,    dur: 0.18, gain: 0.18 });
         playTone(ac, { type: "triangle", freq: 554.37, dur: 0.18, delay: 0.09, gain: 0.19 });
         playTone(ac, { type: "triangle", freq: 659.25, dur: 0.22, delay: 0.18, gain: 0.2 });
@@ -285,16 +292,14 @@
         playTone(ac, { type: "sine",     freq: 1108.7, dur: 0.48, delay: 0.32, gain: 0.16 });
         break;
       case "milestone":
-        // Fanfarra solene para Marcos de Nível (3, 5, 9, 11, 15, 17, 20)
-        playTone(ac, { type: "triangle", freq: 392.0,  dur: 0.2,  gain: 0.18 });
-        playTone(ac, { type: "triangle", freq: 493.88, dur: 0.2,  delay: 0.1,  gain: 0.19 });
-        playTone(ac, { type: "triangle", freq: 587.33, dur: 0.22, delay: 0.2,  gain: 0.21 });
-        playTone(ac, { type: "triangle", freq: 783.99, dur: 0.36, delay: 0.31, gain: 0.22 });
-        playTone(ac, { type: "sine",     freq: 1174.66,dur: 0.56, delay: 0.4,  gain: 0.22 });
-        playTone(ac, { type: "sine",     freq: 1567.98,dur: 0.62, delay: 0.46, gain: 0.14 });
+        playTone(ac, { type: "triangle", freq: 392.0,   dur: 0.2,  gain: 0.18 });
+        playTone(ac, { type: "triangle", freq: 493.88,  dur: 0.2,  delay: 0.1,  gain: 0.19 });
+        playTone(ac, { type: "triangle", freq: 587.33,  dur: 0.22, delay: 0.2,  gain: 0.21 });
+        playTone(ac, { type: "triangle", freq: 783.99,  dur: 0.36, delay: 0.31, gain: 0.22 });
+        playTone(ac, { type: "sine",     freq: 1174.66, dur: 0.56, delay: 0.4,  gain: 0.22 });
+        playTone(ac, { type: "sine",     freq: 1567.98, dur: 0.62, delay: 0.46, gain: 0.14 });
         break;
       case "book_tier":
-        // Evolução Física do Livro (Caderno -> Tomo -> Grimório -> Códice)
         playNoiseBurst(ac, { filterType: "highpass", freq: 1300, dur: 0.14, gain: 0.13 });
         playTone(ac, { type: "sine",     freq: 293.66, dur: 0.5,  delay: 0.05, gain: 0.18 });
         playTone(ac, { type: "triangle", freq: 440,    dur: 0.45, delay: 0.14, gain: 0.18 });
@@ -304,16 +309,26 @@
       case "bloom":
       case "unlock":
       case "xp_ready":
-        // Brilho delicado de Desabrochar Progressivo (nova aba/mecânica)
-        playTone(ac, { type: "sine",     freq: 587.33, dur: 0.15, gain: 0.16 });
-        playTone(ac, { type: "triangle", freq: 880,    dur: 0.2,  delay: 0.08, gain: 0.18 });
-        playTone(ac, { type: "sine",     freq: 1174.66,dur: 0.32, delay: 0.16, gain: 0.18 });
+        playTone(ac, { type: "sine",     freq: 587.33,  dur: 0.15, gain: 0.16 });
+        playTone(ac, { type: "triangle", freq: 880,     dur: 0.2,  delay: 0.08, gain: 0.18 });
+        playTone(ac, { type: "sine",     freq: 1174.66, dur: 0.32, delay: 0.16, gain: 0.18 });
         break;
       case "fumble":
       case "jam":
       case "title_punish":
+      case "craft_fail":
         playTone(ac, { type: "sawtooth", freq: 220, freqEnd: 155, dur: 0.2, gain: 0.18 });
         playTone(ac, { type: "sawtooth", freq: 146, freqEnd: 92,  dur: 0.3, delay: 0.14, gain: 0.2 });
+        break;
+      case "rest_short":
+        playTone(ac, { type: "sine", freq: 392.0,  dur: 0.2, gain: 0.15 });
+        playTone(ac, { type: "sine", freq: 493.88, dur: 0.26, delay: 0.1, gain: 0.16 });
+        break;
+      case "rest_long":
+        playTone(ac, { type: "sine",     freq: 329.63, dur: 0.24, gain: 0.15 });
+        playTone(ac, { type: "sine",     freq: 440.0,  dur: 0.26, delay: 0.11, gain: 0.16 });
+        playTone(ac, { type: "triangle", freq: 523.25, dur: 0.34, delay: 0.22, gain: 0.17 });
+        playTone(ac, { type: "sine",     freq: 659.25, dur: 0.48, delay: 0.34, gain: 0.18 });
         break;
       case "heal":
       case "rest":
@@ -371,7 +386,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. 6 PAISAGENS SONORAS OFFLINE & CONTROLE DE MUDO EM 1 TOQUE (Q31A)
+     4. 6 PAISAGENS SONORAS OFFLINE & CONTROLE DE MUDO EM 1 TOQUE
      -------------------------------------------------------------------------- */
   function applyAmbientGainSmooth() {
     if (!ambientMasterGain || !ctx) return;
@@ -463,7 +478,7 @@
 
     ambientMasterGain = ac.createGain();
     ambientMasterGain.gain.setValueAtTime(0.0001, ac.currentTime);
-    ambientMasterGain.connect(ac.destination);
+    ambientMasterGain.connect(getOutputNode(ac));
     activeAmbientId = target;
     applyAmbientGainSmooth();
 
@@ -570,13 +585,13 @@
     const ambientOn = activeAmbientId !== "silencio";
     if (audioPrefs.muted || (!audioPrefs.sfxEnabled && !ambientOn)) {
       btn.textContent = SAFE_ICONS.audioOff;
-      btn.title = "Som silenciado (clique para ativar)";
+      btn.title = "Som silenciado (clique para ativar • clique direito para Mesa de Som)";
     } else if (ambientOn) {
       btn.textContent = SAFE_ICONS.ambientOn;
       btn.title = `Trilha ambiente ativa (${activeAmbientId}) — clique para silenciar`;
     } else {
       btn.textContent = SAFE_ICONS.audioOn;
-      btn.title = "Efeitos sonoros ativos (clique para silenciar)";
+      btn.title = "Efeitos sonoros ativos (clique para silenciar • clique direito para Mesa de Som)";
     }
   }
 
@@ -604,14 +619,14 @@
             </div>
           </div>
           <label for="rng-audio-sfx-vol" style="display:flex; flex-direction:column; gap:0.25rem; margin-top:0.35rem; font-size:0.84rem; font-weight:700;">
-            Volume dos SFX (${Math.round(audioPrefs.sfxVolume * 100)}%)
+            <span>Volume dos SFX (<span id="lbl-audio-sfx-pct">${Math.round(audioPrefs.sfxVolume * 100)}</span>%)</span>
             <input type="range" id="rng-audio-sfx-vol" name="audioSfxVolume" min="0" max="100" value="${Math.round(audioPrefs.sfxVolume * 100)}">
           </label>
           <div class="inline-controls wrap" style="margin-top:0.45rem;">
             <button type="button" class="btn btn-ink btn-sm" data-test-sfx="page">📖 Página</button>
-            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="dice">🎲 Dados</button>
             <button type="button" class="btn btn-ink btn-sm" data-test-sfx="coin">💰 Moeda</button>
             <button type="button" class="btn btn-ink btn-sm" data-test-sfx="forge">⚒️ Bigorna</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="rest_long">🌙 Descanso</button>
             <button type="button" class="btn btn-ink btn-sm" data-test-sfx="seal">🔏 Sinete</button>
             <button type="button" class="btn btn-gold btn-sm" data-test-sfx="ascension">✨ Nível</button>
             <button type="button" class="btn btn-gold btn-sm" data-test-sfx="milestone">🌟 Marco</button>
@@ -624,7 +639,7 @@
             <span class="badge badge-arcane">${esc((AMBIENT_SCENES.find((s) => s.id === activeAmbientId) || AMBIENT_SCENES[0]).name)}</span>
           </div>
           <label for="rng-audio-amb-vol" style="display:flex; flex-direction:column; gap:0.25rem; margin:0.35rem 0 0.5rem; font-size:0.84rem; font-weight:700;">
-            Volume Ambiente (${Math.round(audioPrefs.ambientVolume * 100)}%)
+            <span>Volume Ambiente (<span id="lbl-audio-amb-pct">${Math.round(audioPrefs.ambientVolume * 100)}</span>%)</span>
             <input type="range" id="rng-audio-amb-vol" name="audioAmbientVolume" min="0" max="100" value="${Math.round(audioPrefs.ambientVolume * 100)}">
           </label>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.4rem;">
@@ -647,10 +662,24 @@
       if (chkSfx) chkSfx.onchange = (e) => { setSfxEnabled(e.target.checked); renderBody(); };
 
       const sfxVol = body.querySelector("#rng-audio-sfx-vol");
-      if (sfxVol) sfxVol.oninput = (e) => { setSfxVolume(Number(e.target.value) / 100); };
+      const sfxLbl = body.querySelector("#lbl-audio-sfx-pct");
+      if (sfxVol) {
+        sfxVol.oninput = (e) => {
+          const pct = Number(e.target.value) || 0;
+          setSfxVolume(pct / 100);
+          if (sfxLbl) sfxLbl.textContent = String(pct);
+        };
+      }
 
       const ambVol = body.querySelector("#rng-audio-amb-vol");
-      if (ambVol) ambVol.oninput = (e) => { setAmbientVolume(Number(e.target.value) / 100); };
+      const ambLbl = body.querySelector("#lbl-audio-amb-pct");
+      if (ambVol) {
+        ambVol.oninput = (e) => {
+          const pct = Number(e.target.value) || 0;
+          setAmbientVolume(pct / 100);
+          if (ambLbl) ambLbl.textContent = String(pct);
+        };
+      }
 
       body.querySelectorAll("[data-test-sfx]").forEach((btn) => {
         btn.onclick = () => {
@@ -673,7 +702,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. RENDERIZADORES PIXEL ART 64×64 (ARMAS, DEFESAS, INSTRUMENTOS, NPCS & MONSTROS)
+     6. FALLBACKS VISUAIS LEGADOS (ARMAS/MONSTROS ATÉ LOTE 4 DE RELÍQUIAS 128×128)
      -------------------------------------------------------------------------- */
   function resolveMaterialPalette(materialIds) {
     const def = { base: "#a8b2bd", light: "#dde5ed", dark: "#4b5563", accent: "#c99a3a" };
@@ -719,6 +748,12 @@
 
   function drawWeapon64(canvas, opts) {
     if (!canvas || !canvas.getContext) return;
+    // Se o novo motor de Arte Evolutiva 128x128 (Lote 4) estiver carregado, delega automaticamente
+    if (global.LIVRO_ALMA_RELIC_ART && typeof global.LIVRO_ALMA_RELIC_ART.renderToCanvas === "function") {
+      global.LIVRO_ALMA_RELIC_ART.renderToCanvas(canvas, opts);
+      return;
+    }
+
     const c = canvas.getContext("2d");
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, canvas.width, canvas.height);
@@ -737,7 +772,6 @@
     drawAura(c, grau);
 
     if (isInstrument || st.includes("lute") || st.includes("violin") || st.includes("harp")) {
-      // Silhueta elegante de instrumento de cordas (alaúde/violino) reativo ao material
       px(c, 4, 8, 6, 5, pal.dark);
       px(c, 5, 9, 4, 3, pal.base);
       px(c, 6, 10, 2, 1, pal.accent);
@@ -824,7 +858,6 @@
       return;
     }
 
-    // Padrão: Espada / Adaga / Lâmina diagonal
     for (let i = 0; i < 8; i++) {
       px(c, 6 + i, 9 - i, 1, 1, pal.base);
       px(c, 6 + i, 8 - i, 1, 1, pal.light);
@@ -833,42 +866,6 @@
     px(c, 6, 10, 1, 3, pal.accent);
     px(c, 3, 11, 2, 2, woodDk);
     px(c, 2, 12, 2, 2, pal.accent);
-  }
-
-  function drawArtisan64(canvas, spriteKey) {
-    if (!canvas || !canvas.getContext) return;
-    const c = canvas.getContext("2d");
-    c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, canvas.width, canvas.height);
-
-    const k = String(spriteKey || "adrik").toLowerCase();
-    const palettes = {
-      adrik:  { bg: "#2b1b12", skin: "#e0ac84", hair: "#9a3412", outfit: "#57534e", accent: "#f59e0b" },
-      brenna: { bg: "#14261c", skin: "#f1c7a4", hair: "#eab308", outfit: "#166534", accent: "#a3e635" },
-      alton:  { bg: "#1b1f2e", skin: "#e8b691", hair: "#78350f", outfit: "#1e40af", accent: "#38bdf8" },
-      aella:  { bg: "#261a18", skin: "#d99b72", hair: "#3f2214", outfit: "#7c2d12", accent: "#fbbf24" },
-      taurog: { bg: "#2b1212", skin: "#6b3e26", hair: "#1f140e", outfit: "#7f1d1d", accent: "#fde047" }
-    };
-    const p = palettes[k] || palettes.adrik;
-
-    c.fillStyle = p.bg;
-    c.fillRect(0, 0, 64, 64);
-
-    if (k === "taurog") {
-      px(c, 3, 2, 2, 2, "#e7e5e4");
-      px(c, 11, 2, 2, 2, "#e7e5e4");
-    } else if (k === "brenna") {
-      px(c, 4, 5, 1, 2, p.skin);
-      px(c, 11, 5, 1, 2, p.skin);
-    }
-
-    px(c, 5, 3, 6, 5, p.skin);
-    px(c, 5, 2, 6, 2, p.hair);
-    px(c, 6, 5, 1, 1, "#111827");
-    px(c, 9, 5, 1, 1, "#111827");
-    if (k === "adrik") px(c, 5, 7, 6, 3, p.hair);
-    px(c, 3, 9, 10, 6, p.outfit);
-    px(c, 6, 10, 4, 5, p.accent);
   }
 
   function drawMonster64(canvas, spriteKey) {
@@ -924,7 +921,6 @@
     syncHeaderAudioBtn,
     openModal,
     drawWeapon64,
-    drawArtisan64,
     drawMonster64
   };
 
