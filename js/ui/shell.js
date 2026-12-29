@@ -1,24 +1,15 @@
 /* ============================================================================
-   LIVRO DA ALMA v8.0.0 — LOTE 3, ENTREGA 3.2: CASCA DUAL-UX (GRIMÓRIO CLÁSSICO)
-   SIDEBAR EM COURO, FAIXA ENROLADA, CABEÇALHO MOBILE & FOTO DO PERSONAGEM
+   LIVRO DA ALMA v8.2.0 — LOTE 2, ENTREGA 2.2b: CASCA DUAL-UX EDITORIAL
+   SIDEBAR EM COURO, FAIXA ILUSTRADA, ÍCONES SVG AUTORAIS & MOBILE LIMPO
    Arquivo: js/ui/shell.js
    Exportação Global: window.LIVRO_ALMA_SHELL
-   Novidades v8.0.0:
-     - Arquitetura Dual-UX real (Proposta 1): Sidebar lateral fixa em couro
-       escuro + faixa de pergaminho enrolada com lacre de cera e brasão no PC;
-       cabeçalho de 1 linha + barra inferior em pergaminho (5 abas) no Celular
-     - Integração nativa com `js/core/portrait-photo.js` (upload/recorte
-       circular de foto do personagem exibido no aro duplo dourado em todo app)
-     - Recolhimento persistente da Sidebar Desktop (`data-sidebar-collapsed`)
-     - Compatibilidade total com saves SCHEMA_VERSION 9, Descanso Curto/Longo
-       5.5e, Central de Dados exclusiva do Mestre, Omnibox, Trava Rápida e PWA
    ============================================================================ */
 
 (function (global) {
   "use strict";
 
-  const SHELL_VERSION = "8.0.0";
-  const SHELL_SHORT_VERSION = "v8.0";
+  const SHELL_VERSION = "8.2.0";
+  const SHELL_SHORT_VERSION = "v8.2";
 
   const PREFS_KEY = "livro_alma_v43_ui_prefs";
   const LEGACY_PREFS_KEY = "livro_alma_v42_ui_prefs";
@@ -113,7 +104,7 @@
   let resizeTimer = null;
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, RETRATO UNIFICADO v8.0, VERSÃO & UTILITÁRIOS SEGUROS
+     1. ACESSORES, ÍCONES SVG AUTORAIS, RETRATO UNIFICADO & UTILITÁRIOS
      -------------------------------------------------------------------------- */
   function getStore()         { return global.LIVRO_ALMA_STORE || null; }
   function getEconomy()       { return global.LIVRO_ALMA_ECONOMY || null; }
@@ -131,7 +122,23 @@
   function getArt()           { return global.LIVRO_ALMA_ART || null; }
   function getCreatureArt()   { return global.LIVRO_ALMA_CREATURE_ART || null; }
   function getEmblemArt()     { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+  function getHeraldryArt()   { return global.LIVRO_ALMA_HERALDRY || null; }
   function getPortraitPhoto() { return global.LIVRO_ALMA_PORTRAIT_PHOTO || null; }
+
+  function ico(name, size, tone) {
+    const api = global.LIVRO_ALMA_ICONS;
+    if (api && typeof api.get === "function") {
+      return api.get(name, { size: size || 16, tone: tone || "current" });
+    }
+    return "";
+  }
+
+  function hydrateIcons(scope) {
+    const api = global.LIVRO_ALMA_ICONS;
+    if (api && typeof api.hydrate === "function") {
+      api.hydrate(scope || global.document);
+    }
+  }
 
   function getArtSuiteReport(silent) {
     const suite = getArtSuite();
@@ -173,20 +180,13 @@
   function getVersionInfo() {
     const st = getStore();
     const schemaVersion = (st && st.SCHEMA_VERSION) || 9;
-    if (global.LIVRO_ALMA_VERSION && global.LIVRO_ALMA_VERSION.short) {
-      return global.LIVRO_ALMA_VERSION;
-    }
-    const baseVer = (st && st.APP_VERSION) || SHELL_VERSION;
-    const isLegacy = /^([0-7]\.)/.test(String(baseVer));
-    const ver = isLegacy ? SHELL_VERSION : baseVer;
-    const shortVer = isLegacy ? SHELL_SHORT_VERSION : ((st && st.APP_DISPLAY_VERSION) || SHELL_SHORT_VERSION);
     return {
-      version: ver,
-      short: shortVer,
-      build: isLegacy ? SHELL_VERSION : ((st && st.APP_BUILD_TAG) || ver),
+      version: SHELL_VERSION,
+      short: SHELL_SHORT_VERSION,
+      build: SHELL_VERSION,
       schemaVersion,
-      label: `Livro da Alma ${shortVer}`,
-      fullLabel: `Livro da Alma ${shortVer} (${ver})`
+      label: `Livro da Alma ${SHELL_SHORT_VERSION}`,
+      fullLabel: `Livro da Alma ${SHELL_SHORT_VERSION} (${SHELL_VERSION})`
     };
   }
 
@@ -282,12 +282,13 @@
     const o = opts || {};
     const size = Math.max(32, parseInt(o.size, 10) || 84);
     const photoApi = getPortraitPhoto();
-    const fallbackHtml = prof ? renderProceduralHeroThumb(prof, size) : `<span class="la-avatar-placeholder">📖</span>`;
+    const fallbackHtml = prof
+      ? renderProceduralHeroThumb(prof, size)
+      : `<span class="la-avatar-placeholder">${ico("book", Math.round(size * 0.45), "goldHi")}</span>`;
     const pidAttr = prof && prof.id ? ` data-la-photo-prof="${esc(prof.id)}"` : "";
     const actionAttr = `data-la-open-photo="1"${pidAttr}`;
 
     if (photoApi && typeof photoApi.renderHeroAvatarHtml === "function") {
-      // Se o druida estiver em Forma Selvagem e o chamador pedir respeito à forma, prioriza a fera
       const wsActive = Boolean(o.respectWildShape && prof && prof.character && prof.character.classState && prof.character.classState.activeWildShape);
       if (!wsActive) {
         return photoApi.renderHeroAvatarHtml(prof, Object.assign({}, o, {
@@ -307,41 +308,40 @@
   }
 
   function renderHeroCrestHtml(prof, sizePx) {
+    const size = Math.max(40, parseInt(sizePx, 10) || 68);
+    const heraldry = getHeraldryArt();
+    if (heraldry && typeof heraldry.renderThumbHtml === "function") {
+      return heraldry.renderThumbHtml(prof, { size });
+    }
     const emb = getEmblemArt();
     if (!emb || typeof emb.renderThumbHtml !== "function") return "";
-    const size = Math.max(36, parseInt(sizePx, 10) || 58);
     if (!prof || !prof.character) {
-      return emb.renderThumbHtml({
-        id: "crest_livro_alma_default",
-        name: "Livro da Alma",
-        kind: "reino",
-        motto: ""
-      }, { frame: "shield_heater", ribbon: false, size });
+      return emb.renderThumbHtml({ id: "crest_livro_alma_default", name: "Livro da Alma", kind: "reino", motto: "" }, { frame: "shield_heater", ribbon: false, size });
     }
     const ch = prof.character;
-    const motto = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
     return emb.renderThumbHtml({
       id: `crest_${prof.id || ch.name || "heroi"}`,
       name: ch.name || "Herói",
       kind: getProfileClassSummary(prof),
       subtitle: `${getProfileSpeciesName(prof)} ${ch.backgroundId || ""} ${ch.alignment || ""}`,
-      motto: motto ? motto.slice(0, 14) : ""
+      motto: ""
     }, { frame: "shield_heater", ribbon: false, size });
   }
+
 
   function openHeroPhotoModal(profOverride) {
     const st = getStore();
     const photoApi = getPortraitPhoto();
     const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
     if (!prof) {
-      toast("⚠️ Abra ou crie um personagem no Capítulo 0 para importar uma foto.");
+      toast("Abra ou crie um personagem no Capítulo 0 para importar uma foto.");
       return;
     }
     if (photoApi && typeof photoApi.openPhotoImportModal === "function") {
       photoApi.openPhotoImportModal(prof, { onChanged: () => renderAll() });
       return;
     }
-    toast("⚠️ Motor de importação de foto não carregado.");
+    toast("Motor de importação de foto não carregado.");
   }
 
   function loadPrefs() {
@@ -401,7 +401,6 @@
     }
   }
 
-  // Stubs de compatibilidade segura
   function getTreeLayout()   { return "lista"; }
   function isSvgExperience() { return false; }
   function setTreeLayout()   { return "lista"; }
@@ -426,7 +425,7 @@
     if (!(opts && opts.silent)) playSfx("click");
     if (opts && opts.notify) {
       const lbl = next === "mobile" ? "Celular (Forçado)" : (next === "desktop" ? "Computador (Forçado)" : `Automático (${getResolvedLayout() === "mobile" ? "Celular" : "Computador"})`);
-      toast(`📱 Interface alterada para <strong>${esc(lbl)}</strong>.`);
+      toast(`Interface alterada para <strong>${esc(lbl)}</strong>.`);
     }
     return next;
   }
@@ -456,7 +455,7 @@
     if (!(opts && opts.silent)) playSfx("click");
     if (opts && opts.notify) {
       const lbl = next === "large" ? "Fonte Grande (18px)" : (next === "compact" ? "Compacta (15px)" : "Padrão (16px)");
-      toast(`🔤 Escala de leitura ajustada para <strong>${esc(lbl)}</strong>.`);
+      toast(`Escala de leitura ajustada para <strong>${esc(lbl)}</strong>.`);
     }
     return next;
   }
@@ -475,7 +474,7 @@
 
     const btnCol = global.document.getElementById("btn-sb-collapse");
     if (btnCol) {
-      btnCol.textContent = uiState.sidebarCollapsed ? "›" : "‹";
+      btnCol.innerHTML = ico(uiState.sidebarCollapsed ? "chevronRight" : "chevronLeft", 14);
       btnCol.title = uiState.sidebarCollapsed ? "Expandir barra lateral" : "Recolher barra lateral";
     }
     syncMobileBottomNav();
@@ -497,10 +496,10 @@
 
   function getBookTierFallback(lvl) {
     const n = Math.max(1, Number(lvl) || 1);
-    if (n >= 17) return { id: "codice_estelar", tier: 4, icon: "🌌", name: "Códice Estelar" };
-    if (n >= 11) return { id: "grimorio_ouro",  tier: 3, icon: "📙", name: "Grimório de Couro e Ouro" };
-    if (n >= 5)  return { id: "ferro_prata",    tier: 2, icon: "📘", name: "Tomo de Ferro e Prata" };
-    return { id: "viajante", tier: 1, icon: "📓", name: "Caderno de Viajante" };
+    if (n >= 17) return { id: "codice_estelar", tier: 4, icon: "✦", name: "Códice Estelar" };
+    if (n >= 11) return { id: "grimorio_ouro",  tier: 3, icon: "◈", name: "Grimório de Couro e Ouro" };
+    if (n >= 5)  return { id: "ferro_prata",    tier: 2, icon: "◆", name: "Tomo de Ferro e Prata" };
+    return { id: "viajante", tier: 1, icon: "•", name: "Caderno de Viajante" };
   }
 
   function getBookTierSafe(profOrLvl) {
@@ -664,8 +663,6 @@
       if (typeof audio.isMuted === "function") return Boolean(audio.isMuted());
       if (typeof audio.muted === "boolean") return audio.muted;
     }
-    const btn = global.document && (global.document.getElementById("btn-sb-audio") || global.document.getElementById("btn-hdr-audio"));
-    if (btn && (btn.textContent || "").includes("🔇")) return true;
     return false;
   }
 
@@ -718,17 +715,17 @@
     style.id = "la-living-book-v43-style";
     style.textContent = `
       .btn-ascend-pulse {
-        background: linear-gradient(135deg, #d99b26, #f5c84c, #c27d14) !important;
+        background: linear-gradient(135deg, #c9922b, #e3bd64, #a87216) !important;
         color: #1c1005 !important;
-        border: 1.5px solid #fff2b2 !important;
+        border: 1.5px solid #f7e2a8 !important;
         font-weight: 800;
-        box-shadow: 0 0 0 0 rgba(245, 200, 76, 0.72);
+        box-shadow: 0 0 0 0 rgba(227, 189, 100, 0.7);
         animation: laAscendPulse 1.8s infinite;
       }
       @keyframes laAscendPulse {
-        0%   { box-shadow: 0 0 0 0 rgba(245, 200, 76, 0.72); transform: scale(1); }
-        60%  { box-shadow: 0 0 0 10px rgba(245, 200, 76, 0); transform: scale(1.03); }
-        100% { box-shadow: 0 0 0 0 rgba(245, 200, 76, 0); transform: scale(1); }
+        0%   { box-shadow: 0 0 0 0 rgba(227, 189, 100, 0.7); transform: scale(1); }
+        60%  { box-shadow: 0 0 0 9px rgba(227, 189, 100, 0); transform: scale(1.02); }
+        100% { box-shadow: 0 0 0 0 rgba(227, 189, 100, 0); transform: scale(1); }
       }
       .la-badge-new {
         display: inline-block;
@@ -739,24 +736,19 @@
         letter-spacing: 0.04em;
         text-transform: uppercase;
         border-radius: 999px;
-        background: #b91c1c;
+        background: #85181d;
         color: #fff8eb;
         vertical-align: middle;
-        animation: laNewBounce 2.2s infinite;
-      }
-      @keyframes laNewBounce {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.65; }
       }
       .vital-chip.bloodied {
-        border-color: #dc2626 !important;
-        background: rgba(220, 38, 38, 0.16) !important;
+        border-color: #85181d !important;
+        background: rgba(133, 24, 29, 0.16) !important;
       }
       .ascension-hero-banner {
         text-align: center;
         padding: 0.85rem;
         border-radius: 10px;
-        background: linear-gradient(135deg, rgba(217, 155, 38, 0.16), rgba(168, 85, 247, 0.12));
+        background: linear-gradient(135deg, rgba(184, 142, 61, 0.16), rgba(91, 50, 117, 0.12));
         border: 1.5px solid var(--gold, #b88a35);
         margin-bottom: 0.7rem;
       }
@@ -776,11 +768,11 @@
         margin-left: 0.3rem;
         padding: 0.1rem 0.5rem;
         border-radius: 999px;
-        border: 1px solid #8e6c2e;
-        background: linear-gradient(135deg, #f3ce6c, #d4a13a);
+        border: 1px solid #7a581c;
+        background: linear-gradient(135deg, #e5c26c, #bc8e32);
         color: #241508;
         font-family: var(--la-font-display);
-        font-size: 0.75rem;
+        font-size: 0.74rem;
         font-weight: 700;
         cursor: pointer;
       }
@@ -797,7 +789,7 @@
       btn.id = "btn-hdr-ascend";
       btn.className = "vital-chip clickable btn-ascend-pulse hidden";
       btn.title = "Ritual de Ascensão disponível! Clique para evoluir de nível.";
-      btn.textContent = "✨ Ascender";
+      btn.textContent = "Ascender";
       btn.onclick = () => openAscensionModal();
       vitalsWrap.appendChild(btn);
     }
@@ -837,6 +829,7 @@
     titleEl.textContent = titleText || getVersionInfo().label;
     bodyEl.innerHTML = bodyHtml || "";
     backdrop.classList.remove("hidden");
+    hydrateIcons(bodyEl);
     enhanceGlossary(bodyEl);
     return bodyEl;
   }
@@ -885,33 +878,24 @@
     const vShort = getVersionShort();
     const verTag = global.document.getElementById("header-version-tag");
     if (verTag) {
-      verTag.textContent = tier ? `${vShort} • ${tier.icon} ${tier.name}` : `${vShort} • D&D 5.5e`;
+      verTag.textContent = tier ? `${vShort} • ${tier.name}` : `${vShort} • D&D 5.5e`;
     }
 
     if (clsApi && typeof clsApi.applyThemeToDocument === "function") {
-      const resolved = clsApi.applyThemeToDocument(
+      clsApi.applyThemeToDocument(
         entries,
         uiState.themeMode,
         prefClass,
         uiState.themeMode === "parchment"
       );
-      const emb = global.document.getElementById("header-emblem");
-      if (emb && resolved && resolved.theme && resolved.theme.emblem) {
-        emb.textContent = resolved.theme.emblem;
-      }
     }
 
-    const labels = { parchment: "📜", "class-light": "☀️", "class-dark": "🌙" };
-    const themeIcon = labels[uiState.themeMode] || "📜";
     const themeTitle = `Tema: ${getThemeLabel(uiState.themeMode)}`;
-
-    ["btn-hdr-theme", "btn-sb-theme"].forEach((id) => {
-      const el = global.document.getElementById(id);
-      if (el) {
-        el.textContent = themeIcon;
-        el.title = themeTitle;
-      }
-    });
+    const sbTheme = global.document.getElementById("btn-sb-theme");
+    if (sbTheme) {
+      sbTheme.innerHTML = ico(uiState.themeMode === "class-dark" ? "moon" : "palette", 16);
+      sbTheme.title = themeTitle;
+    }
 
     const audio = getAudio();
     if (audio && typeof audio.syncHeaderAudioBtn === "function") {
@@ -920,7 +904,7 @@
     const sbAudio = global.document.getElementById("btn-sb-audio");
     if (sbAudio) {
       const muted = isAudioMutedSafe();
-      sbAudio.textContent = muted ? "🔇" : "🔊";
+      sbAudio.innerHTML = ico(muted ? "audioOff" : "audioOn", 16);
       sbAudio.title = muted ? "Som Silenciado (clique p/ ativar; botão direito abre Mesa de Som)" : "Som Ativo (botão direito abre Mesa de Som)";
     }
   }
@@ -932,7 +916,7 @@
     savePrefs();
     applyVisualPreferences();
     playSfx("click");
-    toast(`🎨 Tema alterado para <strong>${esc(getThemeLabel(uiState.themeMode))}</strong>.`);
+    toast(`Tema alterado para <strong>${esc(getThemeLabel(uiState.themeMode))}</strong>.`);
   }
 
   function toggleHighContrast() {
@@ -940,7 +924,7 @@
     savePrefs();
     applyVisualPreferences();
     playSfx("click");
-    toast(uiState.highContrast ? "👁️ <strong>Alto Contraste ativado</strong>." : "👁️ Alto Contraste desativado.");
+    toast(uiState.highContrast ? "<strong>Alto Contraste ativado</strong>." : "Alto Contraste desativado.");
   }
 
   /* --------------------------------------------------------------------------
@@ -1019,13 +1003,13 @@
 
   async function checkPwaUpdates(silent) {
     if (!(global.navigator && "serviceWorker" in global.navigator)) {
-      if (!silent) toast("ℹ️ Service Worker indisponível neste navegador.");
+      if (!silent) toast("Service Worker indisponível neste navegador.");
       return { ok: false, updateFound: false };
     }
     try {
       const reg = pwaState.registration || await global.navigator.serviceWorker.getRegistration();
       if (!reg) {
-        if (!silent) toast("ℹ️ Nenhum Service Worker registrado (modo local).");
+        if (!silent) toast("Nenhum Service Worker registrado (modo local).");
         return { ok: false, updateFound: false };
       }
       pwaState.registration = reg;
@@ -1035,13 +1019,13 @@
         pwaState.waitingWorker = reg.waiting;
         pwaState.dismissedBanner = false;
         showPwaUpdateBanner();
-        if (!silent) toast("✨ Nova versão encontrada! Clique em <strong>Recarregar Nova Versão</strong>.");
+        if (!silent) toast("Nova versão encontrada! Clique em <strong>Recarregar Nova Versão</strong>.");
         return { ok: true, updateFound: true };
       }
-      if (!silent) toast(`✅ App atualizado! Cache ativo: <strong>${esc(pwaState.cacheName)}</strong>.`);
+      if (!silent) toast(`App atualizado! Cache ativo: <strong>${esc(pwaState.cacheName)}</strong>.`);
       return { ok: true, updateFound: false };
     } catch (_) {
-      if (!silent) toast("⚠️ Não foi possível verificar atualizações (modo offline).");
+      if (!silent) toast("Não foi possível verificar atualizações (modo offline).");
       return { ok: false, updateFound: false };
     }
   }
@@ -1078,7 +1062,7 @@
         pwaState.coreAssetCount = Number(data.coreAssetCount) || 0;
         if (prev && prev !== "verificando..." && prev !== data.cacheName) {
           pwaState.dismissedBanner = false;
-          showPwaUpdateBanner(`✨ Versão <strong>${esc(data.cacheName)}</strong> instalada! Recarregue para aplicar os novos arquivos (dados intactos).`);
+          showPwaUpdateBanner(`Versão <strong>${esc(data.cacheName)}</strong> instalada! Recarregue para aplicar os novos arquivos (dados intactos).`);
         }
       }
     });
@@ -1115,7 +1099,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. PAINEL UNIFICADO DE CONFIGURAÇÕES, DUAL-UX, ARTE v8, PWA & BACKUPS
+     6. PAINEL UNIFICADO DE CONFIGURAÇÕES, DUAL-UX, ARTE, PWA & BACKUPS
      -------------------------------------------------------------------------- */
   function openSettingsModal() {
     const st = getStore();
@@ -1149,29 +1133,31 @@
 
       const artRep = getArtSuiteReport(true);
       const itemStats = artRep.items && artRep.items.stats;
-      const itemCountTxt = itemStats && (itemStats.archetypeCount || itemStats.silhouetteCount || itemStats.totalDrawers)
-        ? `${itemStats.archetypeCount || itemStats.silhouetteCount || itemStats.totalDrawers} silhuetas`
+      const itemCountTxt = itemStats && (itemStats.archetypeCount || itemStats.silhouetteCount || itemStats.drawerCount)
+        ? `${itemStats.archetypeCount || itemStats.silhouetteCount || itemStats.drawerCount} silhuetas`
         : (artRep.items.loaded ? "Ativo (133+)" : "Ausente");
       const itemCache = itemStats && Number.isFinite(Number(itemStats.cacheSize)) ? Number(itemStats.cacheSize) : 0;
       const totalArtCache = itemCache + (artRep.creatures.cacheSize || 0) + (artRep.emblems.cacheSize || 0);
+      const matDiag = global.LIVRO_ALMA_MATERIALS && typeof global.LIVRO_ALMA_MATERIALS.getDiagnostics === "function"
+        ? global.LIVRO_ALMA_MATERIALS.getDiagnostics()
+        : null;
 
       body.innerHTML = `
         <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.75rem;">
-          <!-- SELETOR DUAL-UX: AUTO / COMPUTADOR / CELULAR + DENSIDADE -->
           <div class="parchment-box" style="border-color:var(--wax);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>📱 Arquitetura Dual-UX (Computador vs. Celular)</strong>
+              <strong>Arquitetura Dual-UX (Computador vs. Celular)</strong>
               <span class="badge ${resolvedLayout === "mobile" ? "badge-wax" : "badge-steel"}">
-                Ativo: ${resolvedLayout === "mobile" ? "📱 Celular" : "🖥️ Computador"}
+                Ativo: ${resolvedLayout === "mobile" ? "Celular" : "Computador"}
               </span>
             </div>
             <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
-              Alterne livremente entre o <strong>Grimório de Computador</strong> (Sidebar de couro + Ficha 3 colunas) e o <strong>Grimório de Celular</strong> (Cabeçalho fino + Card de PV com rosetas + Barra inferior) sem mexer nos seus dados.
+              Alterne livremente entre o <strong>Grimório de Computador</strong> e o <strong>Grimório de Celular</strong> sem mexer nos seus dados.
             </p>
             <div class="segmented wrap" style="margin-bottom:0.5rem;">
-              <button type="button" class="seg-btn ${curLayout === "auto" ? "active" : ""}" data-cfg-layout="auto">✨ Auto (Tela)</button>
-              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">🖥️ Computador</button>
-              <button type="button" class="seg-btn ${curLayout === "mobile" ? "active" : ""}" data-cfg-layout="mobile">📱 Celular</button>
+              <button type="button" class="seg-btn ${curLayout === "auto" ? "active" : ""}" data-cfg-layout="auto">Auto (Tela)</button>
+              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">Computador</button>
+              <button type="button" class="seg-btn ${curLayout === "mobile" ? "active" : ""}" data-cfg-layout="mobile">Celular</button>
             </div>
             <div class="mini-label" style="margin-bottom:0.25rem;">Densidade &amp; Tamanho da Fonte</div>
             <div class="segmented wrap">
@@ -1181,22 +1167,20 @@
             </div>
           </div>
 
-          <!-- APARÊNCIA, FOTO DO HERÓI, ACESSIBILIDADE & ÁUDIO -->
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>Aparência, Foto do Herói &amp; Áudio</strong>
               <span class="badge badge-ink">${esc(vInfo.label)}</span>
             </div>
             <div class="inline-controls wrap" style="gap:0.45rem;">
-              ${prof && photoApi ? `<button type="button" id="cfg-btn-hero-photo" class="btn btn-gold btn-sm">🖼️ Foto de ${esc((prof.character && prof.character.name) || "Herói")}</button>` : ""}
+              ${prof && photoApi ? `<button type="button" id="cfg-btn-hero-photo" class="btn btn-gold btn-sm">Foto de ${esc((prof.character && prof.character.name) || "Herói")}</button>` : ""}
               <button type="button" id="cfg-btn-theme" class="btn btn-ink btn-sm">Tema: <strong>${esc(getThemeLabel(uiState.themeMode))}</strong></button>
               <button type="button" id="cfg-btn-contrast" class="btn ${uiState.highContrast ? "btn-gold" : "btn-ink"} btn-sm">Alto Contraste: <strong>${uiState.highContrast ? "ON" : "OFF"}</strong></button>
-              <button type="button" id="cfg-btn-mute" class="btn ${muted ? "btn-wax" : "btn-emerald"} btn-sm">${muted ? "🔇 Som Silenciado" : "🔊 Som Ativo"}</button>
+              <button type="button" id="cfg-btn-mute" class="btn ${muted ? "btn-wax" : "btn-emerald"} btn-sm">${muted ? "Som Silenciado" : "Som Ativo"}</button>
               ${hasMixer ? `<button type="button" id="cfg-btn-mixer" class="btn btn-ink btn-sm">Mesa de Som</button>` : ""}
             </div>
           </div>
 
-          <!-- MODO MESTRE & REGRAS DA CAMPANHA -->
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>Modo Mestre &amp; Regras da Campanha</strong>
@@ -1204,7 +1188,7 @@
             </div>
             <div style="margin-bottom:0.45rem;">
               <button type="button" id="cfg-btn-gm" class="btn ${isGm ? "btn-wax" : "btn-gold"} btn-sm">
-                ${isGm ? "🔒 Trancar Modo Mestre" : "🔓 Desbloquear Modo Mestre (PIN)"}
+                ${isGm ? "Trancar Modo Mestre" : "Desbloquear Modo Mestre (PIN)"}
               </button>
             </div>
             <div style="display:flex; flex-direction:column; gap:0.28rem;">
@@ -1220,11 +1204,10 @@
             ${!isGm ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.3rem;">Regras da campanha ficam somente leitura para jogadores. Destrave o Modo Mestre para alterá-las.</div>` : ""}
           </div>
 
-          <!-- SUÍTE DE ARTE PROCEDURAL HiDPI & MOTOR DE FOTO -->
           <div class="parchment-box" style="border-color:var(--gold);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>🎨 Suíte de Arte HiDPI &amp; Retratos (${esc(vInfo.short)})</strong>
-              <span class="badge ${artRep.ok ? "badge-emerald" : "badge-wax"}">${artRep.ok ? "✅ 100% Ativa" : "⚠️ Parcial"}</span>
+              <strong>Suíte de Arte HiDPI &amp; Materiais (${esc(vInfo.short)})</strong>
+              <span class="badge ${artRep.ok ? "badge-emerald" : "badge-wax"}">${artRep.ok ? "100% Ativa" : "Parcial"}</span>
             </div>
             <div class="diag-grid">
               <div class="diag-stat-card">
@@ -1233,40 +1216,34 @@
               </div>
               <div class="diag-stat-card">
                 <span class="diag-label">Criaturas (8 Packs)</span>
-                <span class="diag-value">${artRep.creatures.archetypeCount}/${artRep.creatures.expectedCount} <small class="muted-note">(${artRep.creatures.packsLoaded}/${artRep.creatures.expectedPacks})</small></span>
+                <span class="diag-value">${artRep.creatures.archetypeCount}/${artRep.creatures.expectedCount}</span>
               </div>
               <div class="diag-stat-card">
-                <span class="diag-label">Emblemas &amp; Foto</span>
-                <span class="diag-value">${artRep.emblems.frameCount} mold. • Foto ${photoApi ? "OK" : "OFF"}</span>
+                <span class="diag-label">Texturas Táteis</span>
+                <span class="diag-value">${matDiag ? `${matDiag.realCount}/${matDiag.total} reais` : "—"}</span>
               </div>
               <div class="diag-stat-card">
-                <span class="diag-label">Ponte / Cache RAM</span>
-                <span class="diag-value">${artRep.emblems.creatureBridgeActive ? "Ativa" : "Inativa"} • ${totalArtCache} PNG</span>
+                <span class="diag-label">Cache RAM Arte</span>
+                <span class="diag-value">${totalArtCache} PNG</span>
               </div>
             </div>
-            ${artRep.creatures.missingPacks && artRep.creatures.missingPacks.length ? `
-              <div class="muted-note" style="font-size:0.74rem; color:var(--wax-dark); margin:0.35rem 0;">
-                ⚠️ Packs ausentes: ${esc(artRep.creatures.missingPacks.join(", "))}
-              </div>` : ""}
             <div class="inline-controls wrap" style="gap:0.45rem; margin-top:0.45rem;">
-              <button type="button" id="cfg-btn-art-diag" class="btn btn-gold btn-sm">🩺 Revalidar Suíte</button>
-              <button type="button" id="cfg-btn-art-clear" class="btn btn-ink btn-sm">🧹 Limpar Cache de Arte</button>
+              <button type="button" id="cfg-btn-art-diag" class="btn btn-gold btn-sm">Revalidar Suíte</button>
+              <button type="button" id="cfg-btn-art-clear" class="btn btn-ink btn-sm">Limpar Cache de Arte</button>
             </div>
           </div>
 
-          <!-- PAINEL DE DIAGNÓSTICO PWA & ATUALIZAÇÃO ASSISTIDA -->
           <div class="parchment-box" style="border-color:var(--steel);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>🩺 Diagnóstico PWA &amp; Armazenamento</strong>
+              <strong>Diagnóstico PWA &amp; Armazenamento</strong>
               <span id="cfg-pwa-status-badge" class="badge ${pwaState.updateAvailable ? "badge-gold" : (diag.online ? "badge-emerald" : "badge-steel")}">
-                ${pwaState.updateAvailable ? "✨ Atualização Pronta" : (diag.online ? "Online • PWA" : "Modo Offline")}
+                ${pwaState.updateAvailable ? "Atualização Pronta" : (diag.online ? "Online • PWA" : "Modo Offline")}
               </span>
             </div>
-
             <div class="diag-grid">
               <div class="diag-stat-card">
                 <span class="diag-label">Versão / Schema</span>
-                <span class="diag-value">${esc(vInfo.short)} <small class="muted-note">(S${diag.schemaVersion})</small></span>
+                <span class="diag-value">${esc(vInfo.short)} (S${diag.schemaVersion})</span>
               </div>
               <div class="diag-stat-card">
                 <span class="diag-label">Cache Ativo (SW)</span>
@@ -1281,37 +1258,24 @@
                 <span class="diag-value">${fmtBytes(diag.totalLocalStorageBytes)} (${diag.usedPct}%)</span>
               </div>
             </div>
-
-            <div class="diag-meter" title="Uso estimado da cota do localStorage (${fmtBytes(diag.totalLocalStorageBytes)} de ~5 MB)">
+            <div class="diag-meter">
               <div class="diag-meter-fill ${meterCls}" style="width:${Math.max(2, diag.usedPct)}%;"></div>
             </div>
-            <div class="muted-note" style="font-size:0.74rem; margin-bottom:0.5rem;">
-              Ficha principal: <strong>${fmtBytes(diag.mainStateBytes)}</strong> • Auto-backups: <strong>${fmtBytes(diag.autoBackupsBytes)}</strong>
-              ${diag.lastMigration && diag.lastMigration.migrated ? ` • Migrado de <strong>${esc(diag.lastMigration.fromVersion)}</strong> sem perda de dados.` : ""}
+            <div class="inline-controls wrap" style="gap:0.45rem; margin-top:0.45rem;">
+              <button type="button" id="cfg-btn-check-update" class="btn btn-steel btn-sm">Verificar Atualização</button>
+              <button type="button" id="cfg-btn-refresh-cache" class="btn ${pwaState.updateAvailable ? "btn-gold" : "btn-emerald"} btn-sm">Recarregar Nova Versão</button>
             </div>
-
-            <div class="inline-controls wrap" style="gap:0.45rem;">
-              <button type="button" id="cfg-btn-check-update" class="btn btn-steel btn-sm">🔍 Verificar Atualização</button>
-              <button type="button" id="cfg-btn-refresh-cache" class="btn ${pwaState.updateAvailable ? "btn-gold" : "btn-emerald"} btn-sm">🔄 Recarregar Nova Versão</button>
-            </div>
-            <p class="muted-note" style="font-size:0.74rem; margin-top:0.35rem;">
-              Recarregar renova apenas o cache de arquivos do <code>sw.js</code> — seus personagens salvos no dispositivo permanecem 100% intactos.
-            </p>
           </div>
 
-          <!-- BACKUP MANUAL & ANEL DE 3 AUTO-BACKUPS PRÉ-IMPORTAÇÃO -->
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>💾 Backup (.json) &amp; Auto-Backups Seguros (${autoBackups.length}/${diag.maxAutoBackups})</strong>
+              <strong>Backup (.json) &amp; Auto-Backups (${autoBackups.length}/${diag.maxAutoBackups})</strong>
               <button type="button" id="cfg-btn-make-autobkp" class="btn btn-ink btn-sm">+ Salvar Ponto</button>
             </div>
             <div class="inline-controls wrap" style="gap:0.45rem; margin-bottom:0.45rem;">
-              <button type="button" id="cfg-btn-export" class="btn btn-gold btn-sm">📤 Exportar Backup (.json)</button>
-              <button type="button" id="cfg-btn-import" class="btn btn-ink btn-sm">📥 Importar Backup (.json)</button>
+              <button type="button" id="cfg-btn-export" class="btn btn-gold btn-sm">Exportar Backup (.json)</button>
+              <button type="button" id="cfg-btn-import" class="btn btn-ink btn-sm">Importar Backup (.json)</button>
             </div>
-            <p class="muted-note" style="font-size:0.74rem; margin:0;">
-              Antes de qualquer importação <code>.json</code>, o app grava automaticamente um ponto de restauração (mantendo os 3 mais recentes).
-            </p>
             <div class="autobackup-list">
               ${autoBackups.length ? autoBackups.map((ab) => `
                 <div class="autobackup-row">
@@ -1320,8 +1284,8 @@
                     <div class="muted-note" style="font-size:0.72rem;">${esc(ab.createdAt)} • ${ab.profileCount} perfil(is) • ${fmtBytes(ab.sizeBytes)}</div>
                   </div>
                   <div class="inline-controls">
-                    <button type="button" class="btn btn-emerald btn-sm" data-restore-autobkp="${esc(ab.id)}">↩ Restaurar</button>
-                    <button type="button" class="btn btn-ink btn-sm" data-del-autobkp="${esc(ab.id)}" title="Remover este ponto">🗑️</button>
+                    <button type="button" class="btn btn-emerald btn-sm" data-restore-autobkp="${esc(ab.id)}">Restaurar</button>
+                    <button type="button" class="btn btn-ink btn-sm" data-del-autobkp="${esc(ab.id)}" title="Remover este ponto">✕</button>
                   </div>
                 </div>`).join("") : `
                 <div class="muted-note" style="font-size:0.76rem; padding:0.35rem 0;">Nenhum auto-backup registrado ainda.</div>`}
@@ -1357,7 +1321,7 @@
       body.querySelector("#cfg-btn-mute").onclick = () => {
         if (audio && typeof audio.toggleMute === "function") {
           const mutedNow = audio.toggleMute();
-          toast(mutedNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
+          toast(mutedNow ? "Som silenciado." : "Efeitos sonoros ativados.");
         }
         renderSettingsBody(body);
       };
@@ -1383,8 +1347,8 @@
         const rep = getArtSuiteReport(false);
         playSfx(rep.ok ? "unlock" : "jam");
         toast(rep.ok
-          ? `🎨 Suíte v${esc(rep.version)} OK — <strong>${rep.creatures.archetypeCount} criat.</strong> (${rep.creatures.packsLoaded}/8 packs) e <strong>${rep.emblems.frameCount} molduras</strong>.`
-          : `⚠️ Suíte parcial: ${rep.creatures.archetypeCount}/${rep.creatures.expectedCount} criaturas carregadas.`);
+          ? `Suíte v${esc(rep.version)} OK — <strong>${rep.creatures.archetypeCount} criat.</strong> e <strong>${rep.emblems.frameCount} molduras</strong>.`
+          : `Suíte parcial: ${rep.creatures.archetypeCount}/${rep.creatures.expectedCount} criaturas carregadas.`);
         renderSettingsBody(body);
       };
 
@@ -1401,7 +1365,7 @@
           if (eApi && typeof eApi.clearCache === "function") eApi.clearCache();
         }
         playSfx("click");
-        toast("🧹 Cache em RAM da Suíte de Arte limpo! As imagens serão redesenhadas em HiDPI sob demanda.");
+        toast("Cache em RAM da Suíte de Arte limpo.");
         renderActiveView();
         renderSettingsBody(body);
       };
@@ -1428,7 +1392,7 @@
         if (st && typeof st.createAutoBackup === "function") {
           st.createAutoBackup("Ponto manual de segurança");
           playSfx("coin");
-          toast("💾 Ponto de restauração salvo!");
+          toast("Ponto de restauração salvo!");
           renderSettingsBody(body);
         }
       };
@@ -1441,10 +1405,10 @@
             playSfx("unlock");
             closeDialog();
             renderAll();
-            toast(`↩ Auto-backup restaurado (${res.profileCount} perfil[is])!`);
+            toast(`Auto-backup restaurado (${res.profileCount} perfil[is])!`);
           } else {
             playSfx("jam");
-            toast(`⚠️ ${esc((res && res.reason) || "Falha ao restaurar auto-backup.")}`);
+            toast(`${esc((res && res.reason) || "Falha ao restaurar auto-backup.")}`);
           }
         };
       });
@@ -1467,13 +1431,13 @@
       });
     };
 
-    const body = openDialog(`⚙ Configurações & Diagnóstico (${getVersionShort()})`, "", "modal-md");
+    const body = openDialog(`Configurações & Diagnóstico (${getVersionShort()})`, "", "modal-md");
     renderSettingsBody(body);
   }
 
   /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     7. NAVEGAÇÃO INFERIOR MOBILE (5 BOTÕES — PROPOSTA 1) & GAVETA "MENU"
+     7. NAVEGAÇÃO INFERIOR MOBILE (5 BOTÕES) & GAVETA "MENU" COM ÍCONES SVG
      -------------------------------------------------------------------------- */
   function getMobileThirdSlotTarget() {
     const st = getStore();
@@ -1485,22 +1449,21 @@
       : { grimorio: true, arsenal: true };
 
     if (prof && (map.grimorio || isGm)) {
-      return { kind: "grimorio", icon: "🔮", label: "Magias" };
+      return { kind: "grimorio", iconName: "magic", label: "Magias" };
     }
     if (prof) {
-      return { kind: "inventario", icon: "🎒", label: "Mochila" };
+      return { kind: "inventario", iconName: "bag", label: "Mochila" };
     }
-    return { kind: "home", icon: "📖", label: "Perfis" };
+    return { kind: "home", iconName: "book", label: "Perfis" };
   }
 
   function syncMobileBottomNav() {
     const nav = global.document && global.document.getElementById("mobile-bottom-nav");
-    if (!nav) return;
-
     const third = getMobileThirdSlotTarget();
-    const icoEl = global.document.getElementById("mbn-magias-ico");
-    const lblEl = global.document.getElementById("mbn-magias-lbl");
-    if (icoEl) icoEl.textContent = third.icon;
+
+    const icoEl = global.document && global.document.getElementById("mbn-magias-ico");
+    const lblEl = global.document && global.document.getElementById("mbn-magias-lbl");
+    if (icoEl) icoEl.innerHTML = ico(third.iconName, 20);
     if (lblEl) lblEl.textContent = third.label;
 
     const isCompact = Boolean(
@@ -1508,6 +1471,13 @@
       typeof global.LIVRO_ALMA_STATUS.isCombatCompactMode === "function" &&
       global.LIVRO_ALMA_STATUS.isCombatCompactMode()
     );
+
+    if (global.document && global.document.documentElement) {
+      const combatActive = uiState.activeView === "view-ficha" && uiState.activeFichaSub === "sub-ficha-status" && isCompact;
+      global.document.documentElement.dataset.combatCompact = combatActive ? "true" : "false";
+    }
+
+    if (!nav) return;
 
     const activeSlot = (() => {
       if (uiState.activeView === "view-ficha") {
@@ -1539,37 +1509,39 @@
     playSfx("click");
 
     const tiles = [
-      { id: "home",       ico: "📖", label: "Capítulo 0 (Perfis)" },
-      ...(prof ? [{ id: "hero_photo", ico: "🖼️", label: "Foto do Herói" }] : []),
-      ...(prof ? [{ id: "gold",       ico: "💰", label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
-      ...(map.arsenal || isGm ? [{ id: "arsenal", ico: "⚒️", label: "Arsenal & Forja" }] : []),
-      { id: "codex",      ico: "📚", label: "Códex Vivo" },
-      ...(prof ? [{ id: "short_rest", ico: "⛺", label: "Descanso Curto" }] : []),
-      ...(prof ? [{ id: "long_rest",  ico: "🌙", label: "Descanso Longo" }] : []),
-      ...(isGm ? [{ id: "dice",       ico: "🎲", label: "Dados (Mestre)" }] : []),
-      { id: "actions24",  ico: "⚔️", label: "Ações 2024" },
-      { id: "qr",         ico: "📷", label: "Central QR (LA4)" },
-      { id: "settings",   ico: "⚙",  label: "Configurações" },
-      { id: "theme",      ico: "🎨", label: `Tema: ${uiState.themeMode === "parchment" ? "Perg." : (uiState.themeMode === "class-dark" ? "Escuro" : "Claro")}` },
-      { id: "contrast",   ico: "👁️", label: uiState.highContrast ? "Contraste: ON" : "Alto Contraste" },
-      { id: "audio",      ico: muted ? "🔇" : "🔊", label: muted ? "Som: Mudo" : "Som: Ativo" },
+      { id: "home",       iconName: "book",     label: "Capítulo 0 (Perfis)" },
+      ...(prof ? [{ id: "hero_photo", iconName: "eye",      label: "Foto do Herói" }] : []),
+      ...(prof ? [{ id: "gold",       iconName: "coins",    label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
+      ...(map.arsenal || isGm ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal & Forja" }] : []),
+      { id: "codex",      iconName: "codex",    label: "Códex Vivo" },
+      ...(prof ? [{ id: "short_rest", iconName: "camp",     label: "Descanso Curto" }] : []),
+      ...(prof ? [{ id: "long_rest",  iconName: "moon",     label: "Descanso Longo" }] : []),
+      ...(isGm ? [{ id: "dice",       iconName: "dice",     label: "Dados (Mestre)" }] : []),
+      { id: "actions24",  iconName: "swords",   label: "Ações 2024" },
+      { id: "qr",         iconName: "qr",       label: "Central QR (LA4)" },
+      { id: "settings",   iconName: "settings", label: "Configurações" },
+      { id: "theme",      iconName: "palette",  label: `Tema: ${uiState.themeMode === "parchment" ? "Perg." : (uiState.themeMode === "class-dark" ? "Escuro" : "Claro")}` },
+      { id: "contrast",   iconName: "eye",      label: uiState.highContrast ? "Contraste: ON" : "Alto Contraste" },
+      { id: "audio",      iconName: muted ? "audioOff" : "audioOn", label: muted ? "Som: Mudo" : "Som: Ativo" },
       isGm
-        ? { id: "mestre",    ico: "👑", label: "Hub do Mestre" }
-        : { id: "gm_unlock", ico: "🔒", label: "Modo Mestre (PIN)" }
+        ? { id: "mestre",    iconName: "crown", label: "Hub do Mestre" }
+        : { id: "gm_unlock", iconName: "lock",  label: "Modo Mestre (PIN)" }
     ];
 
-    const body = openDialog("☰ Menu & Ferramentas", `
+    const body = openDialog("Menu & Ferramentas", `
       <div class="no-glossary">
         <div class="mobile-more-grid">
           ${tiles.map((t) => `
             <button type="button" class="mobile-more-tile" data-mm-act="${esc(t.id)}">
-              <span class="mm-ico">${t.ico}</span>
+              <span class="mm-ico">${ico(t.iconName, 20, "gold")}</span>
               <span>${esc(t.label)}</span>
             </button>`).join("")}
         </div>
         ${isGm ? `
           <div style="margin-top:0.65rem;">
-            <button type="button" id="btn-mm-gm-lock" class="btn btn-wax full-width">🔒 Trancar Hub do Mestre (1 clique)</button>
+            <button type="button" id="btn-mm-gm-lock" class="btn btn-wax full-width">
+              <span style="display:inline-flex; align-items:center; gap:0.35rem;">${ico("lock", 14)} Trancar Hub do Mestre</span>
+            </button>
           </div>` : ""}
       </div>
     `, "modal-md");
@@ -1594,7 +1566,7 @@
         else if (act === "qr") {
           const qr = getQr();
           if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-          else toast("⚠️ Motor QR não carregado.");
+          else toast("Motor QR não carregado.");
         } else if (act === "settings") openSettingsModal();
         else if (act === "theme") cycleThemeMode();
         else if (act === "contrast") toggleHighContrast();
@@ -1602,7 +1574,8 @@
           const audio = getAudio();
           if (audio && typeof audio.toggleMute === "function") {
             const mNow = audio.toggleMute();
-            toast(mNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
+            applyVisualPreferences();
+            toast(mNow ? "Som silenciado." : "Efeitos sonoros ativados.");
           }
         }
       };
@@ -1655,7 +1628,6 @@
       "view-mestre":  Boolean(isGm)
     };
 
-    // Abas legadas (mantidas sincronizadas)
     global.document.querySelectorAll("#main-nav .nav-tab").forEach((tab) => {
       const vid = tab.dataset.view;
       if (vid in navRules) tab.classList.toggle("hidden", !navRules[vid]);
@@ -1663,7 +1635,6 @@
       setBadgeOnButton(tab, Boolean(unseen && navRules[vid]));
     });
 
-    // Itens da Sidebar Desktop v8 (Hub do Mestre fica visível p/ abrir PIN)
     global.document.querySelectorAll("#la-sb-nav .la-sb-item[data-sb-view]").forEach((btn) => {
       const vid = btn.dataset.sbView;
       const visible = vid === "view-mestre" ? true : (vid in navRules ? navRules[vid] : true);
@@ -1674,7 +1645,6 @@
       }
     });
 
-    // Botão Arsenal na barra inferior mobile
     const mbnArsenal = global.document.querySelector('#mobile-bottom-nav .mbn-btn[data-mbn="arsenal"]');
     if (mbnArsenal) {
       mbnArsenal.style.opacity = navRules["view-arsenal"] ? "1" : "0.5";
@@ -1758,15 +1728,15 @@
 
     uiState.unlockModalShowing = true;
     playSfx("bloom");
-    const body = openDialog(`${next.icon || "✨"} ${next.kicker || "Novo Desbloqueio"}`, `
+    const body = openDialog(`${next.kicker || "Novo Desbloqueio"}`, `
       <div class="ascension-hero-banner no-glossary">
-        <div style="font-size:2.7rem; line-height:1.1; margin-bottom:0.3rem;">${esc(next.icon || "✨")}</div>
+        <div style="margin-bottom:0.35rem;">${ico("sparkle", 34, "gold")}</div>
         <div class="mini-label" style="margin-bottom:0.2rem;">${esc(next.kicker || "O Livro da Alma Desabrochou")}</div>
         <h3 style="margin:0.15rem 0 0.45rem;">${esc(next.title || "Mecânica Desbloqueada")}</h3>
         <p style="margin:0; font-size:0.92rem; line-height:1.5;">${esc(next.desc || "")}</p>
       </div>
       <div style="display:flex; justify-content:center; margin-top:0.65rem;">
-        <button type="button" id="btn-unlock-ack" class="btn btn-gold">✨ Explorar no Livro</button>
+        <button type="button" id="btn-unlock-ack" class="btn btn-gold">Explorar no Livro</button>
       </div>
     `, "modal-sm");
 
@@ -1842,13 +1812,13 @@
     const clsApi = getClasses();
     const audio = getAudio();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
-    if (!st || !prof) { toast("⚠️ Selecione um personagem primeiro."); return; }
+    if (!st || !prof) { toast("Selecione um personagem primeiro."); return; }
 
     const prog = getXpProgressSafe(prof);
     const isGm = Boolean(typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
-    if (prog.level >= 20) { toast("✨ Este personagem já alcançou o Nível máximo (20)!"); return; }
+    if (prog.level >= 20) { toast("Este personagem já alcançou o Nível máximo (20)!"); return; }
     if (!prog.canLevelUp && !isGm) {
-      toast(`⏳ Faltam <strong>${prog.xpRemaining.toLocaleString("pt-BR")} XP</strong> para o Nível ${prog.nextLevel} (ou aguarde um Marco do Mestre).`);
+      toast(`Faltam <strong>${prog.xpRemaining.toLocaleString("pt-BR")} XP</strong> para o Nível ${prog.nextLevel} (ou aguarde um Marco do Mestre).`);
       return;
     }
 
@@ -1966,20 +1936,20 @@
         ? allClasses.filter((c) => !ownedIds.includes(norm(c.id)))
         : [];
 
-      const body = openDialog(`✨ Ritual de Ascensão — Nível ${prog.level} → ${prog.nextLevel}`, `
+      const body = openDialog(`Ritual de Ascensão — Nível ${prog.level} → ${prog.nextLevel}`, `
         <div class="no-glossary">
           <div class="ascension-hero-banner">
-            <div style="font-size:2rem;">${nextTier.tier > curTier.tier ? esc(nextTier.icon) : "🌟"}</div>
+            <div style="margin-bottom:0.2rem;">${ico("sparkle", 28, "gold")}</div>
             <h3 style="margin:0.15rem 0;">${esc(prof.character.name)} ascende ao Nível ${prog.nextLevel}!</h3>
             <div class="muted-note">
-              ${prog.pendingLevels > 1 ? `🔥 <strong>${prog.pendingLevels} níveis pendentes</strong> — concluiremos um nível por vez.` : "Revise o que você ganha e conclua suas escolhas abaixo."}
+              ${prog.pendingLevels > 1 ? `<strong>${prog.pendingLevels} níveis pendentes</strong> — concluiremos um nível por vez.` : "Revise o que você ganha e conclua suas escolhas abaixo."}
             </div>
             <div class="tag-list" style="justify-content:center; margin-top:0.4rem;">
-              ${nextBp > curBp ? `<span class="badge badge-gold">⬆️ BP: +${curBp} → +${nextBp}</span>` : `<span class="badge badge-ink">BP: +${nextBp}</span>`}
-              ${nextTier.tier > curTier.tier ? `<span class="badge badge-arcane">${esc(nextTier.icon)} ${esc(nextTier.name)}!</span>` : ""}
-              ${grantsAsi ? `<span class="badge badge-emerald">🌳 Marco: ASI / Talento / Relíquia</span>` : ""}
-              ${grantsStyle ? `<span class="badge badge-steel">⚔️ Estilo de Luta</span>` : ""}
-              ${expertiseNeeded > 0 ? `<span class="badge badge-gold">🎯 +${expertiseNeeded} Especialização</span>` : ""}
+              ${nextBp > curBp ? `<span class="badge badge-gold">BP: +${curBp} → +${nextBp}</span>` : `<span class="badge badge-ink">BP: +${nextBp}</span>`}
+              ${nextTier.tier > curTier.tier ? `<span class="badge badge-arcane">${esc(nextTier.name)}!</span>` : ""}
+              ${grantsAsi ? `<span class="badge badge-emerald">Marco: ASI / Talento / Relíquia</span>` : ""}
+              ${grantsStyle ? `<span class="badge badge-steel">Estilo de Luta</span>` : ""}
+              ${expertiseNeeded > 0 ? `<span class="badge badge-gold">+${expertiseNeeded} Especialização</span>` : ""}
             </div>
           </div>
 
@@ -1999,14 +1969,14 @@
                     const chk = prereq && typeof prereq.checkMulticlassPrereq === "function"
                       ? prereq.checkMulticlassPrereq(prof, mc.id)
                       : { ok: true, reason: "" };
-                    return `<option value="${esc(mc.id)}" ${norm(modalState.selectedClassId) === norm(mc.id) ? "selected" : ""} ${!chk.ok ? "disabled" : ""}>${chk.ok ? "✨ " : "🔒 "}${esc(mc.name)} (d${mc.hitDie})${!chk.ok ? ` — ${esc(chk.reason)}` : ""}</option>`;
+                    return `<option value="${esc(mc.id)}" ${norm(modalState.selectedClassId) === norm(mc.id) ? "selected" : ""} ${!chk.ok ? "disabled" : ""}>${esc(mc.name)} (d${mc.hitDie})${!chk.ok ? ` — ${esc(chk.reason)}` : ""}</option>`;
                   }).join("")}
                 </optgroup>` : ""}
             </select>
 
             ${needsSubclass ? `
               <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
-                <label for="asc-sub-sel" class="mini-label">🔏 Subclasse (Escolha Irreversível — Nv. ${nextClassLvl}):</label>
+                <label for="asc-sub-sel" class="mini-label">Subclasse (Escolha Irreversível — Nv. ${nextClassLvl}):</label>
                 ${subclasses.length ? `
                   <select id="asc-sub-sel" name="ascensionSubclass" style="width:100%; margin-top:0.25rem;">
                     ${subclasses.map((sc) => `<option value="${esc(sc.name)}" ${modalState.chosenSubclass === sc.name ? "selected" : ""}>${esc(sc.name)}${sc.summary ? ` — ${esc(sc.summary)}` : ""}</option>`).join("")}
@@ -2016,7 +1986,7 @@
 
             ${(featsAtLvl.length || subFeatsAtLvl.length) ? `
               <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
-                <div class="mini-label" style="margin-bottom:0.25rem;">✨ Características recebidas neste nível:</div>
+                <div class="mini-label" style="margin-bottom:0.25rem;">Características recebidas neste nível:</div>
                 <div style="display:flex; flex-direction:column; gap:0.25rem;">
                   ${featsAtLvl.map((f) => `<div style="font-size:0.79rem;"><strong>• ${esc(f.name)}:</strong> ${esc(f.desc || f.summary || "")}</div>`).join("")}
                   ${subFeatsAtLvl.map((sf) => `<div style="font-size:0.79rem; color:var(--arcane);"><strong>★ [${esc(effectiveSub)}] ${esc(sf.name)}:</strong> ${esc(sf.desc || "")}</div>`).join("")}
@@ -2026,10 +1996,10 @@
 
           <div class="parchment-box" style="margin-bottom:0.55rem;">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>❤️ 2. Pontos de Vida do Nível (d${hitDie} • CON ${conMod >= 0 ? "+" : ""}${conMod})</strong>
+              <strong>2. Pontos de Vida do Nível (d${hitDie} • CON ${conMod >= 0 ? "+" : ""}${conMod})</strong>
               <div class="segmented">
-                <button type="button" class="seg-btn ${modalState.hpMethod === "average" ? "active" : ""}" id="btn-asc-hp-avg">📊 Média (+${avgPreview.gained})</button>
-                <button type="button" class="seg-btn ${modalState.hpMethod === "manual" ? "active" : ""}" id="btn-asc-hp-manual">🎲 Dado Físico</button>
+                <button type="button" class="seg-btn ${modalState.hpMethod === "average" ? "active" : ""}" id="btn-asc-hp-avg">Média (+${avgPreview.gained})</button>
+                <button type="button" class="seg-btn ${modalState.hpMethod === "manual" ? "active" : ""}" id="btn-asc-hp-manual">Dado Físico</button>
               </div>
             </div>
 
@@ -2055,7 +2025,7 @@
           ${expertiseNeeded > 0 ? `
             <div class="parchment-box" style="margin-bottom:0.55rem; border-color:var(--gold);">
               <div class="box-header" style="margin-bottom:0.3rem;">
-                <strong>🎯 Especialização em Perícias (escolha ${expertiseNeeded})</strong>
+                <strong>Especialização em Perícias (escolha ${expertiseNeeded})</strong>
                 <span class="badge ${modalState.pickedExpertise.length === expertiseNeeded ? "badge-emerald" : "badge-wax"}">${modalState.pickedExpertise.length} / ${expertiseNeeded}</span>
               </div>
               <div class="tactical-checks">
@@ -2073,7 +2043,7 @@
 
           ${grantsStyle && styleFeats.length ? `
             <div class="parchment-box" style="margin-bottom:0.55rem; border-color:var(--steel);">
-              <label for="asc-style-sel" class="mini-label">⚔️ Estilo de Luta da Classe:</label>
+              <label for="asc-style-sel" class="mini-label">Estilo de Luta da Classe:</label>
               <select id="asc-style-sel" name="ascStyleSelect" style="width:100%; margin-top:0.25rem;">
                 ${styleFeats.map((sf) => `<option value="${esc(sf.id)}" ${modalState.pickedStyleId === sf.id ? "selected" : ""}>${esc(sf.name)} — ${esc(sf.summary || "")}</option>`).join("")}
               </select>
@@ -2084,7 +2054,7 @@
             modalState.pickedClassChoices[feat.choiceKey] = curVal;
             return `
               <div class="parchment-box" style="margin-bottom:0.55rem; border-color:var(--arcane);">
-                <label for="asc-cc-${esc(feat.choiceKey)}" class="mini-label">🔱 Escolha de Classe — ${esc(feat.name)}:</label>
+                <label for="asc-cc-${esc(feat.choiceKey)}" class="mini-label">Escolha de Classe — ${esc(feat.name)}:</label>
                 <select id="asc-cc-${esc(feat.choiceKey)}" name="ascChoice_${esc(feat.choiceKey)}" data-asc-cc="${esc(feat.choiceKey)}" style="width:100%; margin-top:0.25rem;">
                   ${feat.choices.map((c) => `<option value="${esc(c.id)}" ${curVal === c.id ? "selected" : ""}>${esc(c.name)} — ${esc(c.summary || "")}</option>`).join("")}
                 </select>
@@ -2094,13 +2064,13 @@
           ${grantsAsi ? `
             <div class="parchment-box" style="margin-bottom:0.65rem; border-color:var(--emerald);">
               <div class="box-header" style="margin-bottom:0.35rem;">
-                <strong>🌳 Marco de Evolução — Escolha 1 Via (${esc((clsDef && clsDef.name) || modalState.selectedClassId)} Nv. ${nextClassLvl})</strong>
+                <strong>Marco de Evolução — Escolha 1 Via (${esc((clsDef && clsDef.name) || modalState.selectedClassId)} Nv. ${nextClassLvl})</strong>
               </div>
               <div class="segmented wrap" style="margin-bottom:0.5rem;">
-                <button type="button" class="seg-btn ${modalState.milestoneKind === "asi" ? "active" : ""}" data-asc-mk="asi">📈 +2 Atributos</button>
-                <button type="button" class="seg-btn ${modalState.milestoneKind === "feat" ? "active" : ""}" data-asc-mk="feat">🏆 Talento${prog.nextLevel >= 19 ? " / Épica" : ""}</button>
-                <button type="button" class="seg-btn ${modalState.milestoneKind === "relic" ? "active" : ""}" data-asc-mk="relic">✨ Despertar Relíquia</button>
-                <button type="button" class="seg-btn ${modalState.milestoneKind === "defer" ? "active" : ""}" data-asc-mk="defer">⏳ Decidir Depois</button>
+                <button type="button" class="seg-btn ${modalState.milestoneKind === "asi" ? "active" : ""}" data-asc-mk="asi">+2 Atributos</button>
+                <button type="button" class="seg-btn ${modalState.milestoneKind === "feat" ? "active" : ""}" data-asc-mk="feat">Talento${prog.nextLevel >= 19 ? " / Épica" : ""}</button>
+                <button type="button" class="seg-btn ${modalState.milestoneKind === "relic" ? "active" : ""}" data-asc-mk="relic">Despertar Relíquia</button>
+                <button type="button" class="seg-btn ${modalState.milestoneKind === "defer" ? "active" : ""}" data-asc-mk="defer">Decidir Depois</button>
               </div>
 
               ${modalState.milestoneKind === "asi" ? `
@@ -2119,10 +2089,10 @@
 
               ${modalState.milestoneKind === "feat" ? `
                 <div>
-                  <input type="text" id="asc-feat-search" name="ascFeatSearch" value="${esc(modalState.featSearch)}" placeholder="🔍 Filtrar talentos elegíveis (${eligibleFeats.length})..." style="width:100%; margin-bottom:0.35rem;">
+                  <input type="text" id="asc-feat-search" name="ascFeatSearch" value="${esc(modalState.featSearch)}" placeholder="Filtrar talentos elegíveis (${eligibleFeats.length})..." style="width:100%; margin-bottom:0.35rem;">
                   <select id="asc-feat-sel" name="ascFeatSelect" style="width:100%;">
                     ${filteredFeats.length
-                      ? filteredFeats.map((ft) => `<option value="${esc(ft.id)}" ${modalState.pickedFeatId === ft.id ? "selected" : ""}>${ft.category === "epica" ? "👑 " : ""}${esc(ft.name)} (${esc(ft.source || "PHB 2024")})</option>`).join("")
+                      ? filteredFeats.map((ft) => `<option value="${esc(ft.id)}" ${modalState.pickedFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} (${esc(ft.source || "PHB 2024")})</option>`).join("")
                       : `<option value="">Nenhum talento elegível encontrado</option>`}
                   </select>
                   ${pickedFeatObj ? `
@@ -2139,10 +2109,10 @@
                 <div>
                   <label for="asc-rel-item" class="mini-label" style="display:block;">Equipamento para Despertar / Evoluir:
                     <select id="asc-rel-item" name="ascRelicTarget" style="width:100%; margin-top:0.2rem;">
-                      <option value="__reserve__" ${modalState.relicTargetItemId === "__reserve__" ? "selected" : ""}>🎟️ Guardar +1 Crédito de Despertar (escolher item depois no Arsenal)</option>
+                      <option value="__reserve__" ${modalState.relicTargetItemId === "__reserve__" ? "selected" : ""}>Guardar +1 Crédito de Despertar (escolher item depois no Arsenal)</option>
                       ${relicEquipOpts.map((o) => `
                         <option value="${esc(o.id)}" ${modalState.relicTargetItemId === o.id ? "selected" : ""} ${!o.canNow ? "disabled" : ""}>
-                          ${o.canNow ? "✨ " : "🔒 "}${esc(o.name)} — Grau ${GRAU_ROMAN[o.curGrau]} → ${GRAU_ROMAN[o.nextGrau]}${o.reason ? ` (${esc(o.reason)})` : ""}
+                          ${esc(o.name)} — Grau ${GRAU_ROMAN[o.curGrau]} → ${GRAU_ROMAN[o.nextGrau]}${o.reason ? ` (${esc(o.reason)})` : ""}
                         </option>`).join("")}
                     </select>
                   </label>
@@ -2156,13 +2126,13 @@
                 </div>` : ""}
 
               ${modalState.milestoneKind === "defer" ? `
-                <p class="muted-note" style="font-size:0.79rem; margin:0;">Você acumulará <strong>+1 Ponto de Evolução</strong> livre e poderá gastá-lo depois em <strong>Árvore &amp; Jornada</strong> ou em <strong>Arsenal → Despertar &amp; Relíquias</strong>.</p>` : ""}
+                <p class="muted-note" style="font-size:0.79rem; margin:0;">Você acumulará <strong>+1 Ponto de Evolução</strong> livre e poderá gastá-lo depois em <strong>Jornada</strong> ou em <strong>Arsenal → Despertar &amp; Relíquias</strong>.</p>` : ""}
             </div>` : ""}
 
           <div class="inline-controls" style="justify-content:space-between;">
             <button type="button" id="btn-asc-cancel" class="btn btn-ink">Depois</button>
             <button type="button" id="btn-asc-confirm" class="btn btn-wax">
-              ✨ Confirmar Ascensão ao Nível ${prog.nextLevel}
+              Confirmar Ascensão ao Nível ${prog.nextLevel}
             </button>
           </div>
         </div>
@@ -2267,22 +2237,22 @@
           : avgPreview;
 
         if (!existingEntry && !isGm) {
-          if (!allowMulticlass) { playSfx("jam"); toast("⚠️ Multiclasse desativada nesta campanha."); return; }
+          if (!allowMulticlass) { playSfx("jam"); toast("Multiclasse desativada nesta campanha."); return; }
           if (prereq && typeof prereq.checkMulticlassPrereq === "function") {
             const mcChk = prereq.checkMulticlassPrereq(prof, modalState.selectedClassId);
-            if (mcChk && !mcChk.ok) { playSfx("jam"); toast(`⚠️ ${esc(mcChk.reason || "Pré-requisito de multiclasse não atendido.")}`); return; }
+            if (mcChk && !mcChk.ok) { playSfx("jam"); toast(`${esc(mcChk.reason || "Pré-requisito de multiclasse não atendido.")}`); return; }
           }
         }
 
         if (needsSubclass && !modalState.chosenSubclass.trim()) {
           playSfx("jam");
-          toast("⚠️ Escolha uma Subclasse antes de confirmar este nível.");
+          toast("Escolha uma Subclasse antes de confirmar este nível.");
           return;
         }
 
         if (expertiseNeeded > 0 && modalState.pickedExpertise.length < expertiseNeeded) {
           playSfx("jam");
-          toast(`⚠️ Escolha ${expertiseNeeded} perícia(s) para Especialização.`);
+          toast(`Escolha ${expertiseNeeded} perícia(s) para Especialização.`);
           return;
         }
 
@@ -2293,7 +2263,7 @@
             const a2 = modalState.asiAttr2;
             if (a1 === a2 && (Number(finals[a1]) || 10) >= 19) {
               playSfx("jam");
-              toast(`⚠️ ${a1} já está em ${finals[a1]} — escolha outro atributo para o 2º ponto (teto 20).`);
+              toast(`${a1} já está em ${finals[a1]} — escolha outro atributo para o 2º ponto (teto 20).`);
               return;
             }
             const attrs = {};
@@ -2305,7 +2275,7 @@
               title: a1 === a2 ? `ASI (+2 ${a1})` : `ASI (+1 ${a1}, +1 ${a2})`
             };
           } else if (modalState.milestoneKind === "feat") {
-            if (!pickedFeatObj) { playSfx("jam"); toast("⚠️ Selecione um Talento elegível."); return; }
+            if (!pickedFeatObj) { playSfx("jam"); toast("Selecione um Talento elegível."); return; }
             milestoneChoice = {
               kind: "feat",
               feat: pickedFeatObj,
@@ -2352,7 +2322,7 @@
 
         if (!res || !res.ok) {
           playSfx("jam");
-          toast(`⚠️ ${esc((res && res.reason) || "Não foi possível concluir a ascensão.")}`);
+          toast(`${esc((res && res.reason) || "Não foi possível concluir a ascensão.")}`);
           return;
         }
 
@@ -2381,15 +2351,15 @@
     const quoteText = (res.quote && res.quote.fullText) || "A alma se fortalece a cada desafio vencido.";
     const summaries = Array.isArray(res.appliedSummaries) ? res.appliedSummaries : [];
 
-    const body = openDialog(`🌟 Ascensão Concluída — Nível ${res.newLevel}!`, `
+    const body = openDialog(`Ascensão Concluída — Nível ${res.newLevel}!`, `
       <div class="no-glossary">
         <div class="ascension-hero-banner">
-          <div style="font-size:2.8rem; line-height:1.1;">${res.tierChanged ? esc(tierObj.icon) : "🌟"}</div>
+          <div style="margin-bottom:0.2rem;">${ico("sparkle", 34, "gold")}</div>
           <h3 style="margin:0.2rem 0 0.35rem;">${esc(prof.character.name)} — Nível ${res.newLevel}</h3>
           <div class="tag-list" style="justify-content:center;">
-            <span class="badge badge-emerald">❤️ +${hpGained} PV (Máx. ${prof.character.hpMax})</span>
-            <span class="badge badge-gold">📖 ${esc(tierObj.name)}</span>
-            ${res.earnedDeferredPoint ? `<span class="badge badge-arcane">🌳 +1 Ponto de Evolução guardado</span>` : ""}
+            <span class="badge badge-emerald">+${hpGained} PV (Máx. ${prof.character.hpMax})</span>
+            <span class="badge badge-gold">${esc(tierObj.name)}</span>
+            ${res.earnedDeferredPoint ? `<span class="badge badge-arcane">+1 Ponto de Evolução guardado</span>` : ""}
           </div>
           ${summaries.length ? `
             <div class="tag-list" style="justify-content:center; margin-top:0.4rem;">
@@ -2399,18 +2369,18 @@
         </div>
 
         <div class="parchment-box" style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem; padding:0.5rem 0.65rem;">
-          <span class="muted-note" style="font-size:0.78rem;">💾 Dica de segurança: guarde uma cópia atualizada da sua ficha após evoluir.</span>
-          <button type="button" id="btn-cel-backup" class="btn btn-ink btn-sm">📤 Backup (.json)</button>
+          <span class="muted-note" style="font-size:0.78rem;">Dica de segurança: guarde uma cópia atualizada da sua ficha após evoluir.</span>
+          <button type="button" id="btn-cel-backup" class="btn btn-ink btn-sm">Backup (.json)</button>
         </div>
 
         <div class="inline-controls wrap" style="justify-content:space-between;">
           <div class="inline-controls wrap">
-            <button type="button" id="btn-cel-tree" class="btn btn-emerald btn-sm">🌳 Árvore da Alma</button>
-            ${res.choseRelicCredit ? `<button type="button" id="btn-cel-relics" class="btn btn-wax btn-sm">✨ Abrir Relíquias</button>` : ""}
+            <button type="button" id="btn-cel-tree" class="btn btn-emerald btn-sm">Árvore da Alma</button>
+            ${res.choseRelicCredit ? `<button type="button" id="btn-cel-relics" class="btn btn-wax btn-sm">Abrir Relíquias</button>` : ""}
           </div>
           ${res.remainingPendingLevels > 0
-            ? `<button type="button" id="btn-cel-next-lvl" class="btn btn-gold btn-ascend-pulse">✨ Ascender para o Nível ${res.newLevel + 1} (${res.remainingPendingLevels} restante[s])</button>`
-            : `<button type="button" id="btn-cel-done" class="btn btn-gold">📜 Continuar Aventura</button>`}
+            ? `<button type="button" id="btn-cel-next-lvl" class="btn btn-gold btn-ascend-pulse">Ascender para o Nível ${res.newLevel + 1} (${res.remainingPendingLevels} restante[s])</button>`
+            : `<button type="button" id="btn-cel-done" class="btn btn-gold">Continuar Aventura</button>`}
         </div>
       </div>
     `, "modal-md");
@@ -2437,7 +2407,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     10. SINCRONIZAÇÃO DUAL-UX (SIDEBAR COURO, FAIXA ENROLADA & HEADER MOBILE)
+     10. SINCRONIZAÇÃO DUAL-UX (SIDEBAR COURO, FAIXA ILUSTRADA & HEADER MOBILE)
      -------------------------------------------------------------------------- */
   function computeQuickVitals(prof) {
     if (!prof || !prof.character) return { hpCur: "—", hpMax: "—", hpTemp: 0, ac: "—", speedM: "—", isBloodied: false };
@@ -2478,7 +2448,6 @@
   function renderDesktopSidebarAndScroll(prof, isGm, v, xpProg) {
     const byId = (id) => global.document.getElementById(id);
 
-    // 1) Avatar & Identidade na Sidebar de Couro
     const sbAvatar = byId("la-sb-avatar-slot");
     const sbName = byId("la-sb-hero-name");
     const sbSub = byId("la-sb-hero-sub");
@@ -2517,21 +2486,20 @@
         if (ready && sbAscLbl) sbAscLbl.textContent = `Ascender Nv.${xpProg.nextLevel}`;
       }
 
-      // 2) Faixa de Pergaminho Enrolada no Topo Desktop
       const scTitle = byId("la-scroll-title");
       const scSub = byId("la-scroll-sub");
       const scCrest = byId("la-scroll-crest-slot");
       if (scTitle) scTitle.textContent = "LIVRO DA ALMA — D&D 5.5e";
       if (scSub) {
         const ascendInline = xpProg && xpProg.canLevelUp
-          ? ` <button type="button" id="btn-scroll-ascend-inline" class="la-scroll-ascend-link">Ascensão Nv.${xpProg.nextLevel} ✨</button>`
+          ? ` <button type="button" id="btn-scroll-ascend-inline" class="la-scroll-ascend-link">${ico("sparkle", 12, "ink")} Ascensão Nv.${xpProg.nextLevel}</button>`
           : "";
         scSub.innerHTML = `${esc(prof.character.name || "Herói")} • ${esc(spName)} ${esc(clsSum)} • Nível ${totalLvl}${ascendInline}`;
         const bAscInline = scSub.querySelector("#btn-scroll-ascend-inline");
         if (bAscInline) bAscInline.onclick = () => openAscensionModal(prof);
       }
       if (scCrest) {
-        scCrest.innerHTML = renderHeroCrestHtml(prof, 62);
+        scCrest.innerHTML = renderHeroCrestHtml(prof, 150);
       }
     } else {
       if (sbName) sbName.textContent = "Livro da Alma";
@@ -2551,7 +2519,7 @@
 
     if (sbDiceBtn) sbDiceBtn.classList.toggle("hidden", !isGm);
     if (sbGmLockBtn) {
-      sbGmLockBtn.textContent = isGm ? "🔓" : "🔒";
+      sbGmLockBtn.innerHTML = ico(isGm ? "unlock" : "lock", 16);
       sbGmLockBtn.classList.toggle("active", isGm);
       sbGmLockBtn.title = isGm ? "Modo Mestre ATIVO — Clique para Trancar (PIN)" : "Desbloquear Modo Mestre (PIN)";
     }
@@ -2580,19 +2548,19 @@
       const totalLvl = getTotalLevelSafe(prof);
       if (mhName) mhName.textContent = `${prof.character.name || "Herói"} • Nv. ${totalLvl}`;
       if (mhHp) {
-        mhHp.textContent = `❤️ ${v.hpCur}/${v.hpMax} PV`;
+        mhHp.innerHTML = `${ico("heart", 13, "wax")} <span>${v.hpCur}/${v.hpMax} PV</span>`;
         mhHp.classList.toggle("bloodied", v.isBloodied);
       }
-      if (mhAc) mhAc.textContent = `🛡️ CA ${v.ac}`;
+      if (mhAc) mhAc.innerHTML = `${ico("shield", 13, "gold")} <span>CA ${v.ac}</span>`;
       if (mhAsc) {
         const ready = Boolean(xpProg && xpProg.canLevelUp);
         mhAsc.classList.toggle("hidden", !ready);
-        if (ready) mhAsc.textContent = `✨ Nv.${xpProg.nextLevel}`;
+        if (ready) mhAsc.innerHTML = `${ico("sparkle", 12, "ink")} <span>Nv.${xpProg.nextLevel}</span>`;
       }
     } else {
       if (mhName) mhName.textContent = getVersionInfo().label;
-      if (mhHp) mhHp.textContent = "❤️ —/— PV";
-      if (mhAc) mhAc.textContent = "🛡️ CA —";
+      if (mhHp) mhHp.innerHTML = `${ico("heart", 13, "wax")} <span>—/— PV</span>`;
+      if (mhAc) mhAc.innerHTML = `${ico("shield", 13, "gold")} <span>CA —</span>`;
       if (mhAsc) mhAsc.classList.add("hidden");
     }
   }
@@ -2606,11 +2574,9 @@
     const v = prof && prof.character ? computeQuickVitals(prof) : { hpCur: "—", hpMax: "—", hpTemp: 0, ac: "—", speedM: "—", isBloodied: false };
     const xpProg = prof && prof.character ? getXpProgressSafe(prof) : null;
 
-    // 1) Atualiza Casca Desktop v8 + Casca Mobile v8
     renderDesktopSidebarAndScroll(prof, isGm, v, xpProg);
     renderMobileHeader(prof, v, xpProg);
 
-    // 2) Mantém cabeçalho legado sincronizado para qualquer script auxiliar
     const nameEl   = global.document.getElementById("hdr-hero-name");
     const subEl    = global.document.getElementById("hdr-hero-sub");
     const hpEl     = global.document.getElementById("hdr-hp-chip");
@@ -2623,24 +2589,24 @@
       if (nameEl) nameEl.textContent = prof.character.name || "Sem Nome";
       if (subEl)  subEl.textContent  = `${getProfileSpeciesName(prof)} • ${getProfileClassSummary(prof)}`;
       if (hpEl) {
-        hpEl.textContent = `❤️ ${v.hpCur}/${v.hpMax}${v.hpTemp > 0 ? ` (+${v.hpTemp})` : ""}`;
+        hpEl.textContent = `${v.hpCur}/${v.hpMax}${v.hpTemp > 0 ? ` (+${v.hpTemp})` : ""} PV`;
         hpEl.classList.toggle("bloodied", v.isBloodied);
       }
-      if (acEl)   acEl.textContent   = `🛡️ CA ${v.ac}`;
-      if (spdEl)  spdEl.textContent  = `🧭 ${v.speedM} m`;
-      if (goldEl) goldEl.textContent = `💰 ${fmtPo(getProfileTotalGoldPo(prof))}`;
+      if (acEl)   acEl.textContent   = `CA ${v.ac}`;
+      if (spdEl)  spdEl.textContent  = `${v.speedM} m`;
+      if (goldEl) goldEl.textContent = `${fmtPo(getProfileTotalGoldPo(prof))}`;
       if (ascendEl) {
         const ready = Boolean(xpProg && xpProg.canLevelUp);
         ascendEl.classList.toggle("hidden", !ready);
-        if (ready) ascendEl.textContent = `✨ Ascender Nv.${xpProg.nextLevel}`;
+        if (ready) ascendEl.textContent = `Ascender Nv.${xpProg.nextLevel}`;
       }
     } else {
       if (nameEl) nameEl.textContent = "Nenhum Personagem";
       if (subEl)  subEl.textContent  = "Crie ou selecione no Capítulo 0";
-      if (hpEl)   { hpEl.textContent = "❤️ —/—"; hpEl.classList.remove("bloodied"); }
-      if (acEl)   acEl.textContent   = "🛡️ —";
-      if (spdEl)  spdEl.textContent  = "🧭 — m";
-      if (goldEl) goldEl.textContent = "💰 0 po";
+      if (hpEl)   { hpEl.textContent = "—/— PV"; hpEl.classList.remove("bloodied"); }
+      if (acEl)   acEl.textContent   = "CA —";
+      if (spdEl)  spdEl.textContent  = "— m";
+      if (goldEl) goldEl.textContent = "0 po";
       if (ascendEl) ascendEl.classList.add("hidden");
     }
 
@@ -2654,7 +2620,6 @@
 
     const gmBtn = global.document.getElementById("btn-hdr-gm");
     if (gmBtn) {
-      gmBtn.textContent = isGm ? "👑" : "🔒";
       gmBtn.classList.toggle("btn-gold", isGm);
       gmBtn.classList.toggle("btn-wax", !isGm);
     }
@@ -2674,7 +2639,7 @@
     if (isDialogOpen()) closeDialog();
     if (uiState.activeView === "view-mestre") switchView("view-home");
     else renderAll();
-    toast("🔒 Hub do Mestre trancado com PIN (Modo Jogador ativo).");
+    toast("Hub do Mestre trancado com PIN (Modo Jogador ativo).");
     return true;
   }
 
@@ -2687,14 +2652,14 @@
       sr.openOmnibox(initialQuery, initialCategory);
       return true;
     }
-    toast("⚠️ Motor de Busca Global não carregado.");
+    toast("Motor de Busca Global não carregado.");
     return false;
   }
 
   function openDiceDrawer() {
     const st = getStore();
     if (!(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked())) {
-      toast("🔒 A Central de Dados digital é exclusiva do <strong>Modo Mestre</strong>. Jogadores usam dados físicos na mesa.");
+      toast("A Central de Dados digital é exclusiva do <strong>Modo Mestre</strong>. Jogadores usam dados físicos na mesa.");
       return false;
     }
     const dice = getDice();
@@ -2702,7 +2667,7 @@
       dice.toggleDrawer();
       return true;
     }
-    toast("⚠️ Central de Rolagens do Mestre não carregada.");
+    toast("Central de Rolagens do Mestre não carregada.");
     return false;
   }
 
@@ -2723,7 +2688,7 @@
     const st = getStore();
     const timeApi = getTime();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
-    if (!prof || !prof.character) { toast("⚠️ Selecione ou crie um personagem primeiro."); return; }
+    if (!prof || !prof.character) { toast("Selecione ou crie um personagem primeiro."); return; }
 
     if (timeApi && typeof timeApi.openShortRestModal === "function") {
       timeApi.openShortRestModal(prof);
@@ -2737,14 +2702,14 @@
     const availHd = Math.max(0, totalLvl - spentVal);
     const v = computeQuickVitals(prof);
 
-    const body = openDialog("⛺ Descanso Curto (5.5e)", `
+    const body = openDialog("Descanso Curto (5.5e)", `
       <div class="no-glossary">
         <p class="muted-note" style="margin-top:0;">
-          Recupere PV gastando <strong>Dados de Vida</strong> (rolados fisicamente na mesa) e recarregue recursos de Descanso Curto (Magia de Pacto, Retomar Fôlego, Ki/Foco, Canalizar Divindade etc.).
+          Recupere PV gastando <strong>Dados de Vida</strong> (rolados fisicamente na mesa) e recarregue recursos de Descanso Curto.
         </p>
         <div class="tag-list" style="margin-bottom:0.6rem;">
-          <span class="badge badge-wax">❤️ PV: ${v.hpCur}/${v.hpMax}</span>
-          <span class="badge badge-emerald">🎲 Dados de Vida disponíveis: ${availHd}/${totalLvl}</span>
+          <span class="badge badge-wax">PV: ${v.hpCur}/${v.hpMax}</span>
+          <span class="badge badge-emerald">Dados de Vida disponíveis: ${availHd}/${totalLvl}</span>
         </div>
         <div class="field-pair" style="margin-bottom:0.7rem;">
           <label for="sr-hd-spend">Dados de Vida gastos
@@ -2756,7 +2721,7 @@
         </div>
         <div class="inline-controls" style="justify-content:flex-end;">
           <button type="button" id="btn-sr-cancel" class="btn btn-ink btn-sm">Cancelar</button>
-          <button type="button" id="btn-sr-confirm" class="btn btn-emerald">⛺ Concluir Descanso Curto</button>
+          <button type="button" id="btn-sr-confirm" class="btn btn-emerald">Concluir Descanso Curto</button>
         </div>
       </div>
     `, "modal-sm");
@@ -2787,7 +2752,7 @@
       playSfx("rest_short");
       closeDialog();
       renderAll();
-      toast(`⛺ <strong>Descanso Curto</strong> concluído!${hpHeal > 0 ? ` (+${hpHeal} PV)` : ""}`);
+      toast(`<strong>Descanso Curto</strong> concluído!${hpHeal > 0 ? ` (+${hpHeal} PV)` : ""}`);
     };
   }
 
@@ -2795,7 +2760,7 @@
     const st = getStore();
     const timeApi = getTime();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
-    if (!prof || !prof.character) { toast("⚠️ Selecione ou crie um personagem primeiro."); return; }
+    if (!prof || !prof.character) { toast("Selecione ou crie um personagem primeiro."); return; }
 
     if (timeApi && typeof timeApi.openLongRestModal === "function") {
       timeApi.openLongRestModal(prof);
@@ -2805,22 +2770,22 @@
     const v = computeQuickVitals(prof);
     const curExh = Math.max(0, Number(prof.character.exhaustion) || 0);
 
-    const body = openDialog("🌙 Descanso Longo (D&D 5.5e • 2024)", `
+    const body = openDialog("Descanso Longo (D&D 5.5e • 2024)", `
       <div class="no-glossary">
         <p class="muted-note" style="margin-top:0;">Ao concluir um <strong>Descanso Longo</strong> pelas regras de 2024:</p>
         <ul style="margin:0.35rem 0 0.7rem 1.15rem; font-size:0.84rem; line-height:1.5;">
-          <li>❤️ Restaura <strong>PV ao máximo</strong> (${v.hpCur} → <strong>${v.hpMax}</strong>) e zera testes contra morte.</li>
-          <li>🎲 Recupera <strong>todos os Dados de Vida</strong> gastos (regra 5.5e).</li>
-          <li>🔮 Recarrega <strong>espaços de magia</strong>, magia de pacto, usos inatos e recursos de classe.</li>
-          ${curExh > 0 ? `<li>😮‍💨 Reduz <strong>1 nível de Exaustão</strong> (${curExh} → ${curExh - 1}).</li>` : `<li>😮‍💨 Exaustão atual: <strong>0</strong>.</li>`}
+          <li>Restaura <strong>PV ao máximo</strong> (${v.hpCur} → <strong>${v.hpMax}</strong>) e zera testes contra morte.</li>
+          <li>Recupera <strong>todos os Dados de Vida</strong> gastos (regra 5.5e).</li>
+          <li>Recarrega <strong>espaços de magia</strong>, magia de pacto, usos inatos e recursos de classe.</li>
+          ${curExh > 0 ? `<li>Reduz <strong>1 nível de Exaustão</strong> (${curExh} → ${curExh - 1}).</li>` : `<li>Exaustão atual: <strong>0</strong>.</li>`}
         </ul>
         <label class="check-pill" for="chk-lr-day" style="margin-bottom:0.7rem;">
           <input type="checkbox" id="chk-lr-day" name="longRestAdvanceDay" checked>
-          <span>📅 Avançar +1 dia no contador da Crônica</span>
+          <span>Avançar +1 dia no contador da Crônica</span>
         </label>
         <div class="inline-controls" style="justify-content:flex-end;">
           <button type="button" id="btn-lr-cancel" class="btn btn-ink btn-sm">Cancelar</button>
-          <button type="button" id="btn-lr-confirm" class="btn btn-gold">🌙 Concluir Descanso Longo</button>
+          <button type="button" id="btn-lr-confirm" class="btn btn-gold">Concluir Descanso Longo</button>
         </div>
       </div>
     `, "modal-sm");
@@ -2871,7 +2836,7 @@
       playSfx("rest_long");
       closeDialog();
       renderAll();
-      toast("🌙 <strong>Descanso Longo</strong> concluído! PV, Dados de Vida e recursos restaurados.");
+      toast("<strong>Descanso Longo</strong> concluído! PV, Dados de Vida e recursos restaurados.");
     };
   }
 
@@ -2879,12 +2844,12 @@
     const st = getStore();
     const econ = getEconomy();
     const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
-    if (!prof) { toast("⚠️ Selecione ou crie um personagem primeiro."); return; }
+    if (!prof) { toast("Selecione ou crie um personagem primeiro."); return; }
 
     const cur = Object.assign({ pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, (prof.inventory && prof.inventory.currencies) || {});
     const totalPo = getProfileTotalGoldPo(prof);
 
-    const body = openDialog("💰 Bolsa das 5 Moedas (PC / PP / PE / PO / PL)", `
+    const body = openDialog("Bolsa das 5 Moedas (PC / PP / PE / PO / PL)", `
       <div class="no-glossary">
         <div class="box-header">
           <span>Saldo consolidado: <strong>${fmtPo(totalPo)}</strong></span>
@@ -2902,9 +2867,9 @@
             <button type="button" id="btn-gold-add-10" class="btn btn-emerald btn-sm">+10 po</button>
             <button type="button" id="btn-gold-add-100" class="btn btn-emerald btn-sm">+100 po</button>
             <button type="button" id="btn-gold-sub-10" class="btn btn-ink btn-sm">−10 po</button>
-            <button type="button" id="btn-gold-compact" class="btn btn-ink btn-sm">🗜️ Compactar</button>
+            <button type="button" id="btn-gold-compact" class="btn btn-ink btn-sm">Compactar</button>
           </div>
-          <button type="button" id="btn-gold-save" class="btn btn-gold">💾 Salvar Moedas</button>
+          <button type="button" id="btn-gold-save" class="btn btn-gold">Salvar Moedas</button>
         </div>
       </div>
     `, "modal-md");
@@ -2927,7 +2892,7 @@
         const r = econ.compactCurrencies(prof);
         playSfx("coin");
         openGoldModal();
-        toast(`🗜️ ${esc(r.message || "Moedas compactadas!")}`);
+        toast(`${esc(r.message || "Moedas compactadas!")}`);
       }
     };
     body.querySelector("#btn-gold-save").onclick = () => {
@@ -2938,7 +2903,7 @@
       playSfx("coin");
       closeDialog();
       renderAll();
-      toast(`💰 Bolsa atualizada: <strong>${fmtPo(getProfileTotalGoldPo(prof))}</strong>.`);
+      toast(`Bolsa atualizada: <strong>${fmtPo(getProfileTotalGoldPo(prof))}</strong>.`);
     };
   }
 
@@ -2951,7 +2916,7 @@
       return;
     }
 
-    const body = openDialog("👑 Acesso ao Modo Mestre", `
+    const body = openDialog("Acesso ao Modo Mestre", `
       <div class="no-glossary">
         <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário completo, Calculadora de Encomendas, Dados do Mestre, 7 Geradores, 150 Títulos e controles da campanha (padrão inicial: <strong>1234</strong>).</p>
         <div class="inline-controls" style="margin-top:0.55rem;">
@@ -2959,7 +2924,7 @@
             PIN:
             <input type="password" id="gm-pin-input" name="gmPinCode" placeholder="Digite o PIN..." autocomplete="off" style="flex:1;">
           </label>
-          <button type="button" id="btn-gm-pin-submit" class="btn btn-gold">🔓 Desbloquear</button>
+          <button type="button" id="btn-gm-pin-submit" class="btn btn-gold">Desbloquear</button>
         </div>
       </div>
     `, "modal-sm");
@@ -2972,13 +2937,13 @@
       const ok = typeof res === "boolean" ? res : Boolean(res && res.ok);
       if (!ok) {
         playSfx("jam");
-        toast(`⚠️ ${esc((res && res.reason) || "PIN incorreto.")}`);
+        toast(`${esc((res && res.reason) || "PIN incorreto.")}`);
         return;
       }
       playSfx("unlock");
       closeDialog();
       renderAll();
-      toast("👑 <strong>Modo Mestre desbloqueado!</strong> Clique no cadeado <strong>🔓</strong> na barra lateral para trancar em 1 clique.");
+      toast("<strong>Modo Mestre desbloqueado!</strong> Clique no cadeado na barra lateral para trancar em 1 clique.");
     };
     body.querySelector("#btn-gm-pin-submit").onclick = submit;
     inp.onkeydown = (e) => { if (e.key === "Enter") submit(); };
@@ -2986,7 +2951,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     12. CAPÍTULO 0 — PERFIS COM FOTO/RETRATO DOURADO & BACKUPS
+     12. CAPÍTULO 0 — PERFIS COM FOTO/RETRATO DOURADO & ÍCONES AUTORAIS
      -------------------------------------------------------------------------- */
   function renderHomeView() {
     const st = getStore();
@@ -2994,7 +2959,7 @@
     const grid = global.document.getElementById("home-profiles-grid");
     const countBadge = global.document.getElementById("home-profile-count");
     const titleEl = global.document.getElementById("home-title");
-    if (titleEl) titleEl.textContent = `📖 ${getVersionInfo().label}`;
+    if (titleEl) titleEl.textContent = getVersionInfo().label;
     if (!grid || !st) return;
 
     const list = typeof st.getProfiles === "function" ? st.getProfiles() : [];
@@ -3005,7 +2970,7 @@
       grid.innerHTML = `
         <div class="parchment-box" style="grid-column:1/-1; text-align:center;">
           <h3>Nenhum personagem salvo ainda</h3>
-          <p class="muted-note">Clique em <strong>✨ Criar Novo Personagem</strong> acima ou importe um backup <code>.json</code> para começar sua jornada.</p>
+          <p class="muted-note">Clique em <strong>Criar Novo Personagem</strong> acima ou importe um backup <code>.json</code> para começar sua jornada.</p>
         </div>`;
       return;
     }
@@ -3027,28 +2992,28 @@
             <div style="display:flex; align-items:center; gap:0.6rem; min-width:0; flex:1;">
               ${avatarHtml}
               <div style="min-width:0; flex:1;">
-                <strong>${esc(tier.icon)} ${esc((p.character && p.character.name) || "Sem Nome")}</strong>
+                <strong>${esc((p.character && p.character.name) || "Sem Nome")}</strong>
                 <div class="muted-note" style="font-size:0.78rem;">${esc(getProfileSpeciesName(p))} • ${esc(getProfileClassSummary(p))}</div>
                 <div class="muted-note" style="font-size:0.73rem;">${esc(tier.name)}</div>
               </div>
             </div>
             <div class="inline-controls">
-              ${xpProg && xpProg.canLevelUp ? `<span class="badge badge-gold">✨ Nv.${xpProg.nextLevel}!</span>` : ""}
+              ${xpProg && xpProg.canLevelUp ? `<span class="badge badge-gold">Nv.${xpProg.nextLevel}!</span>` : ""}
               ${isAct ? `<span class="badge badge-wax">Ativo</span>` : `<span class="badge badge-ink">Salvo</span>`}
             </div>
           </div>
           <div class="tag-list" style="margin-top:0.35rem;">
-            <span class="tag-chip">❤️ ${v.hpCur}/${v.hpMax}</span>
-            <span class="tag-chip">🛡️ CA ${v.ac}</span>
-            <span class="tag-chip">🧭 ${v.speedM} m</span>
-            <span class="tag-chip">💰 ${fmtPo(getProfileTotalGoldPo(p))}</span>
+            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("heart", 12, "wax")} ${v.hpCur}/${v.hpMax}</span>
+            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("shield", 12, "gold")} CA ${v.ac}</span>
+            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("compass", 12, "ink")} ${v.speedM} m</span>
+            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("coins", 12, "gold")} ${fmtPo(getProfileTotalGoldPo(p))}</span>
           </div>
           <div class="inline-controls wrap" style="margin-top:0.45rem; justify-content:space-between;">
-            <button type="button" class="btn btn-wax btn-sm" data-open-profile="${esc(p.id)}">📜 Abrir Livro</button>
+            <button type="button" class="btn btn-wax btn-sm" data-open-profile="${esc(p.id)}">Abrir Livro</button>
             <div class="inline-controls">
-              <button type="button" class="btn btn-ink btn-sm" data-share-profile="${esc(p.id)}" title="Compartilhar ficha (.json)">📤</button>
-              <button type="button" class="btn btn-ink btn-sm" data-dup-profile="${esc(p.id)}" title="Duplicar perfil">📄</button>
-              <button type="button" class="btn btn-ink btn-sm" data-del-profile="${esc(p.id)}" title="Excluir perfil">🗑️</button>
+              <button type="button" class="btn btn-ink btn-sm" data-share-profile="${esc(p.id)}" title="Compartilhar ficha (.json)">Exportar</button>
+              <button type="button" class="btn btn-ink btn-sm" data-dup-profile="${esc(p.id)}" title="Duplicar perfil">Duplicar</button>
+              <button type="button" class="btn btn-ink btn-sm" data-del-profile="${esc(p.id)}" title="Excluir perfil">✕</button>
             </div>
           </div>
         </article>`;
@@ -3069,20 +3034,20 @@
         }
         playSfx("click");
         renderHomeView();
-        toast("📄 Perfil duplicado com sucesso!");
+        toast("Perfil duplicado com sucesso!");
       };
     });
     grid.querySelectorAll("[data-del-profile]").forEach((btn) => {
       btn.onclick = () => {
         const pid = btn.dataset.delProfile;
         const target = list.find((x) => x.id === pid);
-        const body = openDialog("🗑️ Excluir Personagem", `
+        const body = openDialog("Excluir Personagem", `
           <div class="no-glossary">
             <p>Deseja remover permanentemente <strong>${esc((target && target.character && target.character.name) || "este perfil")}</strong> deste dispositivo?</p>
             <p class="muted-note">Dica: exporte um Backup (.json) antes se quiser guardar uma cópia.</p>
             <div class="inline-controls" style="justify-content:flex-end; margin-top:0.75rem;">
               <button type="button" id="btn-del-cancel" class="btn btn-ink btn-sm">Cancelar</button>
-              <button type="button" id="btn-del-confirm" class="btn btn-wax btn-sm">🗑️ Confirmar Exclusão</button>
+              <button type="button" id="btn-del-confirm" class="btn btn-wax btn-sm">Confirmar Exclusão</button>
             </div>
           </div>
         `, "modal-sm");
@@ -3096,7 +3061,7 @@
           playSfx("click");
           closeDialog();
           renderAll();
-          toast("🗑️ Personagem removido.");
+          toast("Personagem removido.");
         };
       };
     });
@@ -3108,7 +3073,7 @@
 
     const isSingle = Boolean(singleProfileId);
     const payload = isSingle ? st.exportProfile(singleProfileId) : st.exportFullBackup();
-    if (!payload) { toast("⚠️ Nada para exportar."); return; }
+    if (!payload) { toast("Nada para exportar."); return; }
 
     const dateTag = new Date().toISOString().slice(0, 10);
     const vSlug = getVersionSlug();
@@ -3129,7 +3094,7 @@
             files: [file]
           });
           playSfx("coin");
-          toast("📤 Backup compartilhado!");
+          toast("Backup compartilhado!");
           return;
         }
       } catch (err) {
@@ -3145,7 +3110,7 @@
     a.click();
     global.URL.revokeObjectURL(url);
     playSfx("coin");
-    toast(`📤 Backup <strong>${esc(filename)}</strong> salvo!`);
+    toast(`Backup <strong>${esc(filename)}</strong> salvo!`);
   }
 
   function handleImportBackupFile(file) {
@@ -3160,11 +3125,11 @@
         playSfx("unlock");
         renderAll();
         toast(res && res.autoBackupId
-          ? "📥 Backup importado! Um <strong>auto-backup de segurança</strong> do estado anterior foi salvo nas Configurações."
-          : "📥 Backup importado e sincronizado com sucesso!");
+          ? "Backup importado! Um <strong>auto-backup de segurança</strong> do estado anterior foi salvo nas Configurações."
+          : "Backup importado e sincronizado com sucesso!");
       } catch (err) {
         playSfx("jam");
-        toast(`⚠️ Erro ao importar JSON: ${esc(err.message)}`);
+        toast(`Erro ao importar JSON: ${esc(err.message)}`);
       }
     };
     reader.readAsText(file);
@@ -3194,6 +3159,8 @@
 
     syncDesktopSidebarActive();
     syncMobileBottomNav();
+    hydrateIcons(viewEl || global.document);
+
     if (viewEl) {
       const suite = getArtSuite();
       if (suite && typeof suite.hydrateElements === "function") suite.hydrateElements(viewEl);
@@ -3210,8 +3177,8 @@
       container.innerHTML = `
         <div class="parchment-box" style="text-align:center;">
           <h3>Nenhum Personagem Selecionado</h3>
-          <p class="muted-note">Crie ou abra um personagem no <strong>📖 Capítulo 0</strong> para acessar sua ficha completa.</p>
-          <button type="button" id="btn-empty-goto-home" class="btn btn-wax btn-sm" style="margin-top:0.5rem;">📖 Ir para o Capítulo 0</button>
+          <p class="muted-note">Crie ou abra um personagem no <strong>Capítulo 0</strong> para acessar sua ficha completa.</p>
+          <button type="button" id="btn-empty-goto-home" class="btn btn-wax btn-sm" style="margin-top:0.5rem;">Ir para o Capítulo 0</button>
         </div>`;
       const b = container.querySelector("#btn-empty-goto-home");
       if (b) b.onclick = () => switchView("view-home");
@@ -3241,7 +3208,7 @@
     const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
     if (!prof) {
       switchView("view-home");
-      toast("⚠️ Abra ou crie um personagem primeiro.");
+      toast("Abra ou crie um personagem primeiro.");
       return;
     }
     if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
@@ -3277,6 +3244,10 @@
     const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
     if (prof && st && typeof st.markBadgeSeen === "function") st.markBadgeSeen(prof, `sub:${subId}`);
 
+    if (subId === "sub-ficha-status" && global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
+      global.LIVRO_ALMA_STATUS.setCombatCompactMode(false, { silent: true });
+    }
+
     uiState.activeFichaSub = subId;
     global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((btn) => btn.classList.toggle("active", btn.dataset.fichaSub === subId));
     global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((pan) => pan.classList.toggle("active", pan.id === subId));
@@ -3310,7 +3281,6 @@
   function bindEvents() {
     const byId = (id) => global.document.getElementById(id);
 
-    // ---- 1) SIDEBAR DESKTOP v8 ----
     if (byId("btn-sb-collapse")) byId("btn-sb-collapse").onclick = () => toggleSidebarCollapsed();
 
     global.document.querySelectorAll("#la-sb-nav .la-sb-item[data-sb-view]").forEach((btn) => {
@@ -3336,7 +3306,7 @@
       byId("btn-sb-qr").onclick = () => {
         const qr = getQr();
         if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-        else toast("⚠️ Motor QR não carregado.");
+        else toast("Motor QR não carregado.");
       };
     }
     if (byId("btn-sb-theme")) byId("btn-sb-theme").onclick = cycleThemeMode;
@@ -3352,7 +3322,7 @@
         if (audio && typeof audio.toggleMute === "function") {
           const mutedNow = audio.toggleMute();
           applyVisualPreferences();
-          toast(mutedNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
+          toast(mutedNow ? "Som silenciado." : "Efeitos sonoros ativados.");
         }
       };
       sbAudioBtn.oncontextmenu = (e) => {
@@ -3362,25 +3332,23 @@
       };
     }
 
-    // Brasão na faixa enrolada Desktop
-    const scrollCrestBtn = byId("la-scroll-crest-slot");
+        const scrollCrestBtn = byId("la-scroll-crest-slot");
     if (scrollCrestBtn) {
       scrollCrestBtn.onclick = () => {
         const st = getStore();
         const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
         if (!prof) { switchView("view-home"); return; }
         playSfx("page");
-        if (global.LIVRO_ALMA_CRONICA && typeof global.LIVRO_ALMA_CRONICA.openChronicleCrestModal === "function") {
-          const titApi = global.LIVRO_ALMA_TITULOS || null;
-          const activeTitles = titApi && typeof titApi.getActiveTitles === "function" ? titApi.getActiveTitles(prof) : [];
-          global.LIVRO_ALMA_CRONICA.openChronicleCrestModal(prof, activeTitles);
+        const heraldry = getHeraldryArt();
+        if (heraldry && typeof heraldry.openCrestInspectorModal === "function") {
+          heraldry.openCrestInspectorModal(prof);
         } else {
           openHeroPhotoModal(prof);
         }
       };
     }
 
-    // ---- 2) CABEÇALHO MOBILE v8 ----
+
     if (byId("btn-mh-hp")) byId("btn-mh-hp").onclick = () => { playSfx("click"); openFichaInMode(true); };
     if (byId("btn-mh-ac")) {
       byId("btn-mh-ac").onclick = () => {
@@ -3397,7 +3365,6 @@
     if (byId("btn-mh-ascend")) byId("btn-mh-ascend").onclick = () => openAscensionModal();
     if (byId("btn-mh-search")) byId("btn-mh-search").onclick = () => openOmnibox();
 
-    // ---- 3) CABEÇALHO LEGADO (COMPATIBILIDADE) ----
     if (byId("btn-brand-home")) byId("btn-brand-home").onclick = () => switchView("view-home");
     if (byId("btn-hdr-search")) byId("btn-hdr-search").onclick = () => openOmnibox();
     if (byId("btn-hdr-dice")) byId("btn-hdr-dice").onclick = () => openDiceDrawer();
@@ -3425,7 +3392,6 @@
     if (byId("btn-pwa-reload")) byId("btn-pwa-reload").onclick = () => applyPwaUpdate(false);
     if (byId("btn-pwa-dismiss")) byId("btn-pwa-dismiss").onclick = () => hidePwaUpdateBanner(true);
 
-    // ---- 4) BARRA DE NAVEGAÇÃO INFERIOR MOBILE (5 DESTINOS — PROPOSTA 1) ----
     global.document.querySelectorAll("#mobile-bottom-nav .mbn-btn[data-mbn]").forEach((btn) => {
       btn.onclick = () => {
         const slot = btn.dataset.mbn;
@@ -3473,7 +3439,7 @@
         if (audio && typeof audio.toggleMute === "function") {
           const mutedNow = audio.toggleMute();
           applyVisualPreferences();
-          toast(mutedNow ? "🔇 Som silenciado." : "🔊 Efeitos sonoros ativados.");
+          toast(mutedNow ? "Som silenciado." : "Efeitos sonoros ativados.");
         }
       };
       audioBtn.oncontextmenu = (e) => {
@@ -3509,7 +3475,6 @@
       };
     }
 
-    // ---- 5) DELEGADO GLOBAL PARA IMPORTAÇÃO DE FOTO DO PERSONAGEM ----
     const triggerPhotoFromTarget = (triggerEl) => {
       const st = getStore();
       const pid = triggerEl.getAttribute("data-la-photo-prof");
@@ -3608,7 +3573,7 @@
         renderHeaderAndChrome();
         playSfx("xp_ready");
         if (ev) {
-          toast(`✨ <strong>Ascensão disponível!</strong> Clique em <strong>✨ Ascender Nv.${ev.nextLevel}</strong> para evoluir.`, 5000);
+          toast(`<strong>Ascensão disponível!</strong> Clique em <strong>Ascender Nv.${ev.nextLevel}</strong> para evoluir.`, 5000);
         }
       });
 
@@ -3635,18 +3600,21 @@
 
     bindEvents();
     registerSubmodules();
+    hydrateIcons(global.document);
     renderAll();
     registerServiceWorker();
   }
 
   /* --------------------------------------------------------------------------
-     15. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_SHELL` v8.0.0)
+     15. EXPORTAÇÃO PÚBLICA (`LIVRO_ALMA_SHELL` v8.2.0)
      -------------------------------------------------------------------------- */
   const API = {
     VERSION: SHELL_VERSION,
     getVersionInfo,
     getVersionShort,
     getArtSuiteReport,
+    ico,
+    hydrateIcons,
     getActiveView: () => uiState.activeView,
     getActiveFichaSub: () => uiState.activeFichaSub,
     getActiveArsenalSub: () => uiState.activeArsenalSub,

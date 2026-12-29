@@ -1,6 +1,6 @@
 /* ============================================================================
-   LIVRO DA ALMA v8.1.0 — LOTE 2, ENTREGA 2.3: ARQUITETURA CELULAR TÁTIL
-   Estética: Proposta 1 — Pergaminho Real + Card 4 Rosetas + Discos Cunhados
+   LIVRO DA ALMA v8.2.0 — LOTE 4, ENTREGA 4.3: ARQUITETURA CELULAR LIMPA
+   COMBATE SEM SUB-ABAS + ÍCONES SVG AUTORAIS + PERGAMINHO REAL
    Arquivo: css/mobile-shell-v8.css
    Ativado quando: html[data-layout-resolved="mobile"]
    ============================================================================ */
@@ -9,13 +9,10 @@
   display: none;
 }
 
-/* ==========================================================================
-   1. FUNDO EM PERGAMINHO REAL & OCULTAÇÃO DE BARRAS LEGADAS NO MOBILE
-   ========================================================================== */
 html[data-layout-resolved="mobile"] body {
   background-color: var(--la-parch-base);
   background-image:
-    radial-gradient(ellipse at 50% 18%, rgba(255, 250, 238, 0.28) 0%, rgba(212, 186, 138, 0.14) 68%, rgba(132, 98, 52, 0.22) 100%),
+    radial-gradient(ellipse at 50% 18%, rgba(255, 250, 238, 0.24) 0%, rgba(212, 186, 138, 0.14) 68%, rgba(132, 98, 52, 0.22) 100%),
     var(--la-tex-parchment);
   background-size: 100% 100%, 340px 340px;
   background-repeat: no-repeat, repeat;
@@ -36,7 +33,7 @@ html[data-layout-resolved="mobile"] .la-desktop-topbar-scroll {
 }
 
 /* ==========================================================================
-   2. CABEÇALHO ULTRA-ENXUTO DE 1 LINHA (PERGAMINHO REAL — PROPOSTA 1)
+   CABEÇALHO ULTRA-ENXUTO DE 1 LINHA (PERGAMINHO REAL)
    ========================================================================== */
 html[data-layout-resolved="mobile"] .la-mobile-header {
   position: sticky;
@@ -46,36 +43,22 @@ html[data-layout-resolved="mobile"] .la-mobile-header {
   align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
-  padding: calc(0.48rem + env(safe-area-inset-top, 0px)) 0.72rem 0.5rem;
-  background-color: var(--la-parch-light);
+  padding: calc(0.46rem + env(safe-area-inset-top, 0px)) 0.72rem 0.48rem;
+  background-color: var(--la-parch-base);
   background-image:
-    linear-gradient(180deg, rgba(252, 248, 238, 0.90) 0%, rgba(240, 228, 202, 0.92) 100%),
+    linear-gradient(180deg, rgba(255, 250, 238, 0.36) 0%, rgba(218, 194, 148, 0.34) 100%),
     var(--la-tex-parchment);
   background-size: 100% 100%, 320px 320px;
-  background-blend-mode: normal, multiply;
   border-bottom: 1.5px solid var(--la-gold-hairline);
-  box-shadow: 0 3px 10px rgba(42, 26, 14, 0.12);
+  box-shadow: 0 3px 10px rgba(42, 26, 14, 0.14);
 }
 
-.la-mh-hero {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-  flex: 1;
-}
-
-.la-mh-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  gap: 0.16rem;
-}
+.la-mh-hero { display: flex; align-items: center; gap: 0.55rem; min-width: 0; flex: 1; }
+.la-mh-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 0.16rem; }
 
 .la-mh-name {
   font-family: var(--la-font-display);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--la-ink);
   line-height: 1.15;
@@ -84,49 +67,34 @@ html[data-layout-resolved="mobile"] .la-mobile-header {
   text-overflow: ellipsis;
 }
 
-.la-mh-pills {
-  display: flex;
-  align-items: center;
-  gap: 0.32rem;
-  flex-wrap: nowrap;
-}
+.la-mh-pills { display: flex; align-items: center; gap: 0.3rem; flex-wrap: nowrap; }
 
 .la-mh-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.22rem;
+  gap: 0.24rem;
   padding: 0.14rem 0.48rem;
   border-radius: var(--la-radius-pill);
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  border: 1px solid rgba(182, 146, 78, 0.48);
-  background: rgba(252, 248, 238, 0.88);
+  border: 1px solid rgba(168, 135, 75, 0.48);
+  background: rgba(252, 246, 232, 0.78);
   color: var(--la-ink);
   cursor: pointer;
   white-space: nowrap;
 }
 
-.la-mh-pill-hp {
-  background: var(--la-blush-bg);
-  border-color: rgba(141, 26, 31, 0.34);
-  color: var(--la-wax-dark);
-}
-
-.la-mh-pill-ac {
-  background: rgba(194, 153, 71, 0.18);
-  border-color: rgba(132, 98, 36, 0.38);
-  color: var(--la-ink-soft);
-}
+.la-mh-pill-hp { background: var(--la-blush-bg); border-color: rgba(133, 24, 29, 0.36); color: var(--la-wax-dark); }
+.la-mh-pill-ac { background: rgba(184, 142, 61, 0.18); border-color: rgba(122, 88, 28, 0.38); color: var(--la-ink-soft); }
 
 .la-mh-search-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 1.4px solid var(--la-gold-hairline);
-  background: var(--la-card-sub);
+  background: rgba(252, 246, 232, 0.76);
   color: var(--la-ink-soft);
-  font-size: 1rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -134,54 +102,66 @@ html[data-layout-resolved="mobile"] .la-mobile-header {
   flex-shrink: 0;
   box-shadow: var(--la-shadow-card);
 }
-.la-mh-search-btn:active {
-  transform: scale(0.95);
-}
+.la-mh-search-btn:active { transform: scale(0.95); }
 
 /* ==========================================================================
-   3. ÁREA PRINCIPAL MOBILE & SUB-ABAS HORIZONTAIS LIMPAS
+   ÁREA PRINCIPAL MOBILE + REMOÇÃO DE SUB-ABAS NO MODO COMBATE
    ========================================================================== */
 html[data-layout-resolved="mobile"] .app-main {
-  padding: 0.65rem 0.65rem calc(5.1rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.62rem 0.65rem calc(5.1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* No modo Combate Mobile, esconde a barra de sub-abas para ficar 100% limpo */
+html[data-layout-resolved="mobile"][data-combat-compact="true"] #ficha-subtabs {
+  display: none !important;
+}
+
+/* Na Ficha Mobile, oculta sub-abas redundantes (ex: Grimório já está na barra inferior) */
+html[data-layout-resolved="mobile"] #ficha-subtabs [data-hide-on-mobile="1"] {
+  display: none !important;
 }
 
 html[data-layout-resolved="mobile"] .char-subtabs {
-  gap: 0.35rem;
-  padding: 0.1rem 0 0.35rem;
-  margin-bottom: 0.6rem;
+  gap: 0.25rem;
+  padding: 0 0 0.25rem;
+  margin-bottom: 0.58rem;
+  border-bottom: 1.5px solid rgba(140, 103, 41, 0.4);
 }
 
 html[data-layout-resolved="mobile"] .char-subtab {
   font-family: var(--la-font-display);
-  background: var(--la-card-sub);
-  border: 1.3px solid var(--la-gold-hairline);
-  border-radius: var(--la-radius-pill);
-  color: var(--la-ink-soft);
-  font-size: 0.8rem;
-  min-height: 40px;
-  padding: 0.35rem 0.78rem;
+  background: transparent;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  border-radius: 6px 6px 0 0;
+  color: var(--la-ink-muted);
+  font-size: 0.77rem;
+  font-weight: 700;
+  min-height: 38px;
+  padding: 0.32rem 0.62rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  box-shadow: none;
 }
 
 html[data-layout-resolved="mobile"] .char-subtab.active {
-  background: linear-gradient(180deg, #9d242a 0%, #76151a 100%);
-  border-color: var(--la-gold-bright);
-  color: #fff9ec;
+  background: rgba(255, 250, 236, 0.48);
+  border-bottom-color: var(--la-wax);
+  color: var(--la-wax-dark);
 }
 
-html[data-layout-resolved="mobile"] .la-sheet-3col {
-  grid-template-columns: minmax(0, 1fr);
-}
+html[data-layout-resolved="mobile"] .la-sheet-3col { grid-template-columns: minmax(0, 1fr); }
 
 /* ==========================================================================
-   4. BARRA INFERIOR FIXA EM PERGAMINHO REAL COM FILETE DOURADO
+   BARRA INFERIOR FIXA EM PERGAMINHO REAL COM ÍCONES AUTORAIS
    ========================================================================== */
 html[data-layout-resolved="mobile"] .mobile-bottom-nav {
   background-color: var(--la-parch-warm) !important;
   background-image:
-    linear-gradient(180deg, rgba(252, 248, 238, 0.90) 0%, rgba(232, 216, 182, 0.94) 100%),
+    linear-gradient(180deg, rgba(255, 250, 238, 0.42) 0%, rgba(212, 186, 138, 0.46) 100%),
     var(--la-tex-parchment) !important;
   background-size: 100% 100%, 300px 300px !important;
-  background-blend-mode: normal, multiply !important;
   border-top: 1.8px solid var(--la-gold) !important;
   box-shadow: 0 -4px 16px rgba(42, 26, 14, 0.16) !important;
   padding: 0.28rem 0.3rem calc(0.34rem + env(safe-area-inset-bottom, 0px));
@@ -191,25 +171,28 @@ html[data-layout-resolved="mobile"] .mbn-btn {
   color: var(--la-ink-muted) !important;
   font-family: var(--la-font-display);
   font-weight: 700;
-  font-size: 0.69rem;
+  font-size: 0.68rem;
   border-radius: 10px;
 }
 
+html[data-layout-resolved="mobile"] .mbn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+}
+
 html[data-layout-resolved="mobile"] .mbn-btn.active {
-  background: rgba(194, 153, 71, 0.24) !important;
+  background: rgba(184, 142, 61, 0.22) !important;
   border-color: var(--la-gold-dark) !important;
-  color: var(--la-ink) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
+  color: var(--la-wax-dark) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68) !important;
 }
 
 /* ==========================================================================
-   5. TELA DE COMBATE MOBILE (CARD 4 ROSETAS + ATAQUES + MAGIAS RÁPIDAS)
+   TELA DE COMBATE MOBILE (CARD 4 ROSETAS + ATAQUES + MAGIAS RÁPIDAS)
    ========================================================================== */
-.la-mobile-combat-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.78rem;
-}
+.la-mobile-combat-stack { display: flex; flex-direction: column; gap: 0.78rem; }
 
 .la-mobile-hp-title {
   font-family: var(--la-font-display);
@@ -222,16 +205,11 @@ html[data-layout-resolved="mobile"] .mbn-btn.active {
   margin: 0 0 0.2rem;
 }
 
-.la-mobile-hp-temp {
-  text-align: center;
-  font-size: 0.82rem;
-  color: var(--la-ink-muted);
-  margin-top: 0.68rem;
-}
+.la-mobile-hp-temp { text-align: center; font-size: 0.82rem; color: var(--la-ink-muted); margin-top: 0.68rem; }
 
 .la-mobile-section-head {
   font-family: var(--la-font-display);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -252,15 +230,11 @@ html[data-layout-resolved="mobile"] .mbn-btn.active {
   border-radius: var(--la-radius-md);
   border: 1.3px solid var(--la-gold-hairline);
   background-color: var(--la-parch-light);
-  background-image: var(--la-card-sub), var(--la-tex-parchment);
+  background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
   background-size: 100% 100%, 280px 280px;
-  background-blend-mode: normal, multiply;
   box-shadow: var(--la-shadow-card);
 }
 
-/* ==========================================================================
-   6. ALTO CONTRASTE MOBILE
-   ========================================================================== */
 html[data-high-contrast="true"][data-layout-resolved="mobile"] .la-mobile-header {
   background: #000000 !important;
   border-bottom: 2px solid #ffd700 !important;

@@ -1,10 +1,10 @@
 /* ============================================================================
-   LIVRO DA ALMA v8.1.0 — SERVICE WORKER PWA (OFFLINE-FIRST • MATERIAIS TÁTEIS)
+   LIVRO DA ALMA v8.2.0 — SERVICE WORKER PWA (OFFLINE-FIRST • FACHADA EDITORIAL)
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.1.0";
-const CACHE_NAME = "livro-da-alma-v8.1.0";
+const SW_VERSION = "8.2.2";
+const CACHE_NAME = "livro-da-alma-v8.2.2";
 
 const CORE_ASSETS = [
   "./",
@@ -24,8 +24,9 @@ const CORE_ASSETS = [
   "./js/core/time-engine.js",
   "./js/core/sheet-engine.js",
 
-  /* ==================== MOTOR DE MATERIAIS + SUÍTE DE ARTE HiDPI ==================== */
+  /* ==================== MATERIAIS TÁTEIS, ÍCONES SVG & SUÍTE DE ARTE ==================== */
   "./js/core/material-engine.js",
+  "./js/core/icon-engine.js",
   "./js/core/art-engine.js",
   "./js/core/art-packs/items-pack1.js",
   "./js/core/art-packs/items-pack2.js",
@@ -40,6 +41,7 @@ const CORE_ASSETS = [
   "./js/core/art-packs/creatures-pack7-mortos-vivos-corruptores.js",
   "./js/core/art-packs/creatures-pack8-extraplanares-constructos.js",
   "./js/core/emblem-art-engine.js",
+  "./js/core/heraldry-crest-engine.js",
   "./js/core/art-integration-v74.js",
   "./js/core/portrait-photo.js",
 
@@ -310,22 +312,24 @@ const OPTIONAL_ASSETS = [
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
-  /* Micro-texturas táteis v8.1 (pré-cache silencioso em WebP ou JPG) */
+  /* Micro-texturas táteis v8.1 */
   "./assets/textures/parchment.webp",
   "./assets/textures/leather.webp",
   "./assets/textures/wood.webp",
   "./assets/textures/stone.webp",
   "./assets/textures/metal.webp",
   "./assets/textures/gouache.webp",
-  "./assets/textures/parchment.jpg",
-  "./assets/textures/leather.jpg",
-  "./assets/textures/wood.jpg",
-  "./assets/textures/stone.jpg",
-  "./assets/textures/metal.jpg",
-  "./assets/textures/gouache.jpg",
-  /* Fontes editoriais opcionais offline */
-  "./assets/fonts/Cinzel-Variable.woff2",
-  "./assets/fonts/CrimsonPro-Variable.woff2"
+  /* Peças de fachada editorial v8.2 */
+  "./assets/ui/scroll-banner.webp",
+  "./assets/ui/rosette-corner.webp",
+  "./assets/ui/attr-shield.webp",
+  "./assets/ui/frame-filigree-9slice.webp",
+  "./assets/ui/sidebar-corner.webp",
+  "./assets/ui/scroll-banner.png",
+  "./assets/ui/rosette-corner.png",
+  "./assets/ui/attr-shield.png",
+  "./assets/ui/frame-filigree-9slice.png",
+  "./assets/ui/sidebar-corner.png"
 ];
 
 self.addEventListener("install", (event) => {

@@ -1,5 +1,6 @@
 /* ============================================================================
-   LIVRO DA ALMA v8.1.1 — CORREÇÃO TÁTIL (TEXTURAS VISÍVEIS + ZERO 404)
+   LIVRO DA ALMA v8.2.2 — DESIGN SYSTEM EDITORIAL + REPAGINAÇÃO TOTAL DE BOTÕES
+   PEÇAS ILUSTRADAS (assets/ui/) + TEXTURAS REAIS + BOTÕES & SELOS MEDIEVAIS
    Arquivo: css/tokens-grimoire-v8.css
    ============================================================================ */
 
@@ -12,19 +13,26 @@
   --la-tex-metal: none;
   --la-tex-gouache: none;
 
+  /* ---------------- PEÇAS DE ARTE DA FACHADA (assets/ui/) ---------------- */
+  --la-ui-scroll-banner: url("../assets/ui/scroll-banner.webp");
+  --la-ui-rosette: url("../assets/ui/rosette-corner.webp");
+  --la-ui-attr-shield: url("../assets/ui/attr-shield.webp");
+  --la-ui-frame-9slice: url("../assets/ui/frame-filigree-9slice.webp");
+  --la-ui-sidebar-corner: url("../assets/ui/sidebar-corner.webp");
+
   /* ---------------- PALETA DE COURO (SIDEBAR DESKTOP) ---------------- */
   --la-leather-top: #3c281a;
   --la-leather-mid: #2b1c12;
   --la-leather-bot: #1d120b;
   --la-leather-border: #c49b4f;
-  --la-leather-border-dim: rgba(206, 166, 88, 0.45);
+  --la-leather-border-dim: rgba(206, 166, 88, 0.42);
   --la-leather-text: #eadbc0;
   --la-leather-muted: #c4b08a;
   --la-leather-hover: rgba(217, 180, 101, 0.16);
-  --la-leather-active-bg: linear-gradient(90deg, rgba(176, 142, 88, 0.36), rgba(124, 94, 52, 0.18));
+  --la-leather-active-bg: linear-gradient(90deg, rgba(176, 142, 88, 0.34), rgba(124, 94, 52, 0.16));
   --la-leather-active-ink: #fff9ec;
 
-  /* ---------------- PALETA DE PERGAMINHO (TINTAS TRANSLÚCIDAS P/ NÃO TAPAR TEXTURA) ---------------- */
+  /* ---------------- PALETA DE PERGAMINHO (TRANSLÚCIDA P/ EXIBIR FIBRAS) ---------------- */
   --la-parch-light: #f6eedb;
   --la-parch-base: #eadcc0;
   --la-parch-warm: #e0cea8;
@@ -32,11 +40,10 @@
   --la-parch-recess: #d4bf94;
   --la-card-tint: linear-gradient(180deg, rgba(255, 250, 238, 0.24) 0%, rgba(210, 184, 134, 0.22) 100%);
   --la-card-sub-tint: linear-gradient(180deg, rgba(255, 252, 244, 0.32) 0%, rgba(218, 194, 148, 0.24) 100%);
-  --la-scroll-tint: linear-gradient(180deg, rgba(255, 248, 232, 0.22) 0%, rgba(196, 166, 110, 0.28) 100%);
-  --la-vital-bg: rgba(255, 250, 236, 0.36);
-  --la-disk-bg: radial-gradient(circle at 34% 28%, rgba(255, 253, 246, 0.85) 0%, rgba(235, 218, 180, 0.72) 60%, rgba(186, 156, 100, 0.78) 100%);
+  --la-vital-bg: rgba(255, 250, 236, 0.38);
+  --la-disk-bg: radial-gradient(circle at 34% 28%, rgba(255, 253, 246, 0.88) 0%, rgba(235, 218, 180, 0.74) 60%, rgba(186, 156, 100, 0.8) 100%);
 
-  /* ---------------- TINTAS & ACENTOS HERÁLDICOS ---------------- */
+  /* ---------------- TINTAS & PIGMENTOS HERÁLDICOS ENVELHECIDOS ---------------- */
   --la-ink: #26170d;
   --la-ink-soft: #483220;
   --la-ink-muted: #6e563d;
@@ -44,12 +51,16 @@
   --la-gold-bright: #dfc074;
   --la-gold-dark: #7a581c;
   --la-gold-hairline: #a8874b;
-  --la-wax: #85181d;
-  --la-wax-bright: #ad2a30;
-  --la-wax-dark: #4c0a0e;
-  --la-blush-bg: rgba(154, 34, 40, 0.13);
-  --la-emerald: #2a5d40;
-  --la-steel: #4a5560;
+  --la-wax: #7c1c21;
+  --la-wax-bright: #9e2a30;
+  --la-wax-dark: #4b0d11;
+  --la-blush-bg: rgba(138, 34, 38, 0.12);
+  --la-emerald: #2d513b;
+  --la-emerald-dark: #1d3727;
+  --la-steel: #374a5c;
+  --la-steel-dark: #22303d;
+  --la-arcane: #4c3259;
+  --la-arcane-dark: #311e3b;
 
   /* ---------------- TIPOGRAFIA & MÉTRICAS ---------------- */
   --la-font-display: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
@@ -62,26 +73,14 @@
   --la-radius-lg: 14px;
   --la-radius-pill: 999px;
 
-  --la-sidebar-w: 234px;
+  --la-sidebar-w: 236px;
   --la-sidebar-collapsed-w: 74px;
   --la-mobile-header-h: 64px;
   --la-mobile-nav-h: 64px;
 
   --la-shadow-card: 0 3px 10px rgba(38, 24, 12, 0.16), 0 1px 2px rgba(38, 24, 12, 0.12), inset 0 1px 0 rgba(255, 250, 236, 0.55);
-  --la-shadow-raised: 0 4px 10px rgba(38, 24, 12, 0.22), inset 0 1px 0 rgba(255, 250, 236, 0.65);
+  --la-shadow-raised: 0 4px 10px rgba(38, 24, 12, 0.20), inset 0 1px 0 rgba(255, 250, 236, 0.65);
   --la-shadow-gold-ring: 0 4px 12px rgba(0, 0, 0, 0.48);
-
-  /* ---------------- ORNAMENTOS BARROCOS SVG INLINE (4 CANTOS) ---------------- */
-  --la-svg-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/svg%3E");
-  --la-svg-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(36,0) scale(-1,1)'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/g%3E%3C/svg%3E");
-  --la-svg-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(0,36) scale(1,-1)'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/g%3E%3C/svg%3E");
-  --la-svg-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(36,36) scale(-1,-1)'%3E%3Cpath d='M2 34V10C2 5.6 5.6 2 10 2h24' fill='none' stroke='%238c6729' stroke-width='1.8'/%3E%3Cpath d='M6 28V12C6 8.7 8.7 6 12 6h16' fill='none' stroke='%23b88e3d' stroke-width='1.1'/%3E%3Cpath d='M6 6c4.5 0 7.5 3 7.5 7.5-4.5 0-7.5-3-7.5-7.5zm8.5 1c3.5 0 6.5 1.2 9 3.5-3.2.5-6.4-.5-9-3.5zm-7.5 7.5c0 3.5 1.2 6.5 3.5 9 .5-3.2-.5-6.4-3.5-9z' fill='%238c6729' opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23725018'/%3E%3C/g%3E%3C/svg%3E");
-
-  --la-svg-rosette: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cdefs%3E%3CradialGradient id='r' cx='38%25' cy='32%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23c4363b'/%3E%3Cstop offset='65%25' stop-color='%2385181d'/%3E%3Cstop offset='100%25' stop-color='%2347090d'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='14' cy='14' r='11.2' fill='%237a581c'/%3E%3Ccircle cx='14' cy='14' r='9.8' fill='url(%23r)' stroke='%23dfc074' stroke-width='1.1'/%3E%3Cpath d='M14 5.5l1.7 5.2 5.3-1.2-3.5 4.5 3.5 4.5-5.3-1.2-1.7 5.2-1.7-5.2-5.3 1.2 3.5-4.5-3.5-4.5 5.3 1.2z' fill='%23dfc074' opacity='0.85'/%3E%3Ccircle cx='14' cy='14' r='2.6' fill='%23f7e2a8' stroke='%236d4d18' stroke-width='0.8'/%3E%3C/svg%3E");
-
-  --la-svg-attr-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 98' preserveAspectRatio='none'%3E%3Cpath d='M9 4h74l5 5v55L46 94 4 64V9l5-5z' fill='rgba(255,250,236,0.46)' stroke='%238c6729' stroke-width='2.3'/%3E%3Cpath d='M12 8h68l3 3v50L46 88 9 61V11l3-3z' fill='none' stroke='%23c29947' stroke-width='1.1'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%238c6729'/%3E%3Ccircle cx='78' cy='14' r='1.7' fill='%238c6729'/%3E%3C/svg%3E");
-
-  --la-svg-attr-shield-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 98' preserveAspectRatio='none'%3E%3Cpath d='M9 4h74l5 5v55L46 94 4 64V9l5-5z' fill='%2327201a' stroke='%23b89149' stroke-width='2.2'/%3E%3Cpath d='M12 8h68l3 3v50L46 88 9 61V11l3-3z' fill='none' stroke='%23785f32' stroke-width='1.1'/%3E%3C/svg%3E");
 
   /* Alias p/ harmonizar com classes legadas */
   --gold: var(--la-gold);
@@ -91,6 +90,7 @@
   --wax-dark: var(--la-wax-dark);
   --emerald: var(--la-emerald);
   --steel: var(--la-steel);
+  --arcane: var(--la-arcane);
   --parchment-light: var(--la-parch-light);
   --parchment-base: var(--la-parch-base);
   --parchment-warm: var(--la-parch-warm);
@@ -113,7 +113,6 @@ html[data-theme-mode="class-dark"] {
   --la-parch-recess: #14100d;
   --la-card-tint: linear-gradient(180deg, rgba(39, 32, 26, 0.90) 0%, rgba(28, 22, 18, 0.94) 100%);
   --la-card-sub-tint: linear-gradient(180deg, rgba(46, 38, 30, 0.90) 0%, rgba(34, 27, 21, 0.94) 100%);
-  --la-scroll-tint: linear-gradient(180deg, rgba(44, 35, 28, 0.94) 0%, rgba(24, 19, 14, 0.96) 100%);
   --la-vital-bg: rgba(45, 37, 30, 0.78);
   --la-disk-bg: radial-gradient(circle at 34% 28%, #3c3126 0%, #271f18 70%, #1b1510 100%);
   --la-ink: #f0e6d2;
@@ -122,12 +121,15 @@ html[data-theme-mode="class-dark"] {
   --la-gold-hairline: rgba(202, 168, 99, 0.45);
 }
 
-html[data-theme-mode="class-dark"] .la-attr-shield { background-image: var(--la-svg-attr-shield-dark); }
-html[data-theme-mode="class-dark"] .la-attr-mod { background: linear-gradient(180deg, #342a20 0%, #221b14 100%); color: var(--la-ink); }
-
 html, body {
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: rgba(184, 142, 61, 0.18);
+}
+
+.la-ico-svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
 }
 
 .tabular-nums, .la-attr-score, .la-attr-mod, .la-skill-val, .la-vital-val, .la-atk-bonus, .la-hp-huge, .la-hp-disk {
@@ -135,7 +137,7 @@ html, body {
 }
 
 /* ----------------------------------------------------------------------------
-   1. CARTÃO EDITORIAL DE GRIMÓRIO (PERGAMINHO REAL VISÍVEL + 4 CANTOS BARROCOS)
+   1. CARTÃO EDITORIAL COM MOLDURA 9-SLICE (frame-filigree-9slice.webp)
    ---------------------------------------------------------------------------- */
 .la-grimoire-card {
   position: relative;
@@ -145,47 +147,25 @@ html, body {
     var(--la-tex-parchment);
   background-size: 100% 100%, 420px 420px;
   background-repeat: no-repeat, repeat;
-  border: 1.5px solid var(--la-gold-hairline);
-  border-radius: var(--la-radius-md);
-  padding: 0.95rem 1.05rem;
-  box-shadow:
-    var(--la-shadow-card),
-    inset 0 0 0 3px rgba(246, 238, 219, 0.45),
-    inset 0 0 0 4px rgba(140, 103, 41, 0.36);
+  border: 12px solid transparent;
+  border-image-source: var(--la-ui-frame-9slice);
+  border-image-slice: 95;
+  border-image-repeat: stretch;
+  border-radius: 4px;
+  padding: 0.45rem 0.62rem;
+  box-shadow: var(--la-shadow-card);
   color: var(--la-ink);
-}
-
-.la-grimoire-card::before,
-.la-grimoire-card::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  pointer-events: none;
-  background-repeat: no-repeat;
-  background-size: 28px 28px;
-  mix-blend-mode: multiply;
-  opacity: 0.9;
-}
-
-.la-grimoire-card::before {
-  background-image: var(--la-svg-corner-tl), var(--la-svg-corner-tr);
-  background-position: left top, right top;
-}
-
-.la-grimoire-card::after {
-  background-image: var(--la-svg-corner-bl), var(--la-svg-corner-br);
-  background-position: left bottom, right bottom;
 }
 
 .la-card-title {
   font-family: var(--la-font-display);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--la-ink-soft);
-  margin: 0 0 0.58rem;
-  padding-bottom: 0.34rem;
+  margin: 0 0 0.55rem;
+  padding-bottom: 0.32rem;
   border-bottom: 1px solid rgba(140, 103, 41, 0.48);
   display: flex;
   align-items: center;
@@ -193,115 +173,68 @@ html, body {
   gap: 0.45rem;
 }
 
-/* Variante com 4 Rosetas Carmesim Esculpidas (Card PONTOS DE VIDA Mobile) */
+/* Variante com 4 Rosetas Carmesim Reais (Card PONTOS DE VIDA Mobile) */
 .la-card-rosette {
-  border-width: 1.8px;
-  border-color: var(--la-gold-dark);
+  border: 2px solid var(--la-gold-dark);
+  border-image: none;
+  border-radius: var(--la-radius-md);
+  padding: 1.05rem 1.05rem 0.95rem;
   box-shadow:
     0 6px 18px rgba(42, 26, 14, 0.22),
     inset 0 0 0 3px rgba(252, 248, 238, 0.55),
-    inset 0 0 0 4.5px rgba(133, 24, 29, 0.38);
+    inset 0 0 0 4.5px rgba(133, 24, 29, 0.36);
+}
+
+.la-card-rosette::before,
+.la-card-rosette::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 38px 38px, 38px 38px;
+  filter: drop-shadow(0 2px 3px rgba(34, 14, 10, 0.36));
 }
 
 .la-card-rosette::before {
-  inset: -6px;
-  mix-blend-mode: normal;
-  background-size: 24px 24px, 24px 24px;
-  background-image: var(--la-svg-rosette), var(--la-svg-rosette);
+  background-image: var(--la-ui-rosette), var(--la-ui-rosette);
   background-position: left top, right top;
-  opacity: 1;
-  filter: drop-shadow(0 2px 3px rgba(34, 14, 10, 0.4));
 }
 
 .la-card-rosette::after {
-  inset: -6px;
-  mix-blend-mode: normal;
-  background-size: 24px 24px, 24px 24px;
-  background-image: var(--la-svg-rosette), var(--la-svg-rosette);
+  background-image: var(--la-ui-rosette), var(--la-ui-rosette);
   background-position: left bottom, right bottom;
-  opacity: 1;
-  filter: drop-shadow(0 2px 3px rgba(34, 14, 10, 0.4));
 }
 
 /* ----------------------------------------------------------------------------
-   2. FAIXA DE PERGAMINHO ENROLADA + LACRE DE CERA REAL EM RELEVO (DESKTOP)
+   2. FAIXA DE PERGAMINHO ILUSTRADA 8:1 (PROPORÇÃO FIXA SEM ESTICAR)
    ---------------------------------------------------------------------------- */
 .la-scroll-banner {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0.5rem 0.65rem 0.95rem;
-  padding: 0.95rem 1.45rem;
-  background-color: var(--la-parch-warm);
-  background-image:
-    var(--la-scroll-tint),
-    var(--la-tex-parchment);
-  background-size: 100% 100%, 420px 420px;
-  border: 1.5px solid var(--la-gold-hairline);
-  border-radius: 5px;
-  box-shadow:
-    0 6px 16px rgba(40, 25, 14, 0.20),
-    inset 0 1px 0 rgba(255, 250, 236, 0.55),
-    inset 0 -4px 10px rgba(112, 82, 34, 0.22);
-}
-
-.la-scroll-banner::before,
-.la-scroll-banner::after {
-  content: "";
-  position: absolute;
-  top: -8px;
-  bottom: -8px;
-  width: 20px;
-  border-radius: 10px;
-  background: linear-gradient(90deg, #9d7b42 0%, #ead8b2 35%, #d0b47c 70%, #7a5824 100%);
-  border: 1.3px solid #6b4c1c;
-  box-shadow: 0 4px 10px rgba(38, 22, 10, 0.35), inset 0 2px 4px rgba(255, 250, 236, 0.45);
-}
-
-.la-scroll-banner::before { left: -11px; }
-.la-scroll-banner::after  { right: -11px; }
-
-/* Lacre de cera artesanal com aro interno e selo estampado (sem cara de bola lisa) */
-.la-wax-seal-top {
-  position: absolute;
-  top: -17px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 34px;
-  height: 34px;
-  border-radius: 44% 56% 49% 51% / 53% 45% 55% 47%;
-  background-color: var(--la-wax);
-  background-image:
-    radial-gradient(circle at 35% 30%, rgba(255, 178, 165, 0.34) 0%, rgba(255, 178, 165, 0) 32%),
-    radial-gradient(circle at 50% 50%, #9b1d22 0%, #781318 60%, #44080b 100%);
-  border: 1.5px solid #44080b;
-  box-shadow:
-    0 4px 8px rgba(24, 6, 6, 0.48),
-    inset 0 0 0 4px rgba(68, 8, 11, 0.62),
-    inset 0 0 0 5.5px rgba(226, 152, 138, 0.28);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.la-wax-seal-top::after {
-  content: "✦";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  font-size: 13px;
-  color: rgba(255, 212, 196, 0.48);
-  text-shadow: 0 1px 1px rgba(42, 4, 6, 0.85);
+  width: 100%;
+  max-width: 1060px;
+  aspect-ratio: 8 / 1;
+  min-height: 96px;
+  max-height: 138px;
+  margin: 0.2rem auto 0.72rem;
+  padding: 0.65rem 7.2rem 0.65rem 5.2rem;
+  background-image: var(--la-ui-scroll-banner);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgba(34, 20, 10, 0.2));
 }
 
 .la-scroll-center { flex: 1; min-width: 0; text-align: center; }
 
 .la-scroll-title {
   font-family: var(--la-font-display);
-  font-size: clamp(1.15rem, 1.85vw, 1.58rem);
+  font-size: clamp(1.12rem, 1.8vw, 1.54rem);
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--la-ink);
@@ -317,7 +250,10 @@ html, body {
 }
 
 .la-scroll-crest {
-  flex-shrink: 0;
+  position: absolute;
+  right: 5.2%;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -325,7 +261,11 @@ html, body {
   border: none;
   background: transparent;
   cursor: pointer;
-  filter: drop-shadow(0 3px 5px rgba(42, 26, 14, 0.3));
+  filter: drop-shadow(0 4px 6px rgba(32, 18, 8, 0.36));
+  transition: transform 0.16s ease;
+}
+.la-scroll-crest:hover {
+  transform: translateY(-50%) scale(1.06);
 }
 
 /* ----------------------------------------------------------------------------
@@ -348,7 +288,7 @@ html, body {
 
 .la-avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 .la-avatar-inner > img:not(.la-avatar-img) { width: 100% !important; height: 100% !important; border-radius: 50%; object-fit: cover; }
-.la-avatar-placeholder { font-size: 1.8rem; line-height: 1; }
+.la-avatar-placeholder { display: inline-flex; align-items: center; justify-content: center; }
 
 .la-avatar-edit-btn {
   position: absolute; right: -2px; bottom: -2px; border-radius: 50%;
@@ -373,43 +313,53 @@ html, body {
 .la-photo-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.5rem; border-top: 1px dashed var(--la-gold-hairline); }
 
 /* ----------------------------------------------------------------------------
-   4. ESCUDOS DE ATRIBUTO, PIPS, PERÍCIAS, ATAQUES & DISCOS CUNHADOS
+   4. ESCUDOS DE ATRIBUTO ILUSTRADOS (attr-shield.webp — PROPORÇÃO 1:1)
    ---------------------------------------------------------------------------- */
-.la-attr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.68rem 0.48rem; margin-bottom: 0.68rem; }
+.la-attr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.62rem 0.42rem; margin-bottom: 0.65rem; }
 
 .la-attr-shield {
-  position: relative; display: flex; flex-direction: column; align-items: center;
-  padding: 0.44rem 0.2rem 1.08rem;
-  background: var(--la-svg-attr-shield) center / 100% 100% no-repeat;
-  min-height: 90px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 96px;
+  aspect-ratio: 1 / 1;
+  padding: 0.45rem 0.25rem 1.05rem;
+  background-image: var(--la-ui-attr-shield);
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(42, 24, 12, 0.16));
 }
 
-.la-attr-label { font-family: var(--la-font-display); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.09em; color: var(--la-ink-soft); }
-.la-attr-score { font-family: var(--la-font-display); font-size: 1.58rem; font-weight: 700; line-height: 1.1; color: var(--la-ink); margin-top: 0.08rem; }
+.la-attr-label { font-family: var(--la-font-display); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.09em; color: var(--la-ink-soft); }
+.la-attr-score { font-family: var(--la-font-display); font-size: 1.54rem; font-weight: 700; line-height: 1.1; color: var(--la-ink); margin-top: 0.04rem; }
 
 .la-attr-mod {
-  position: absolute; bottom: -6px; min-width: 35px; height: 24px; padding: 0 0.35rem;
+  position: absolute; bottom: -4px; min-width: 34px; height: 23px; padding: 0 0.35rem;
   border-radius: var(--la-radius-pill); border: 1.5px solid var(--la-gold-dark);
   background: linear-gradient(180deg, #faf2df 0%, #dfca9e 100%);
-  color: var(--la-ink); font-size: 0.8rem; font-weight: 800;
+  color: var(--la-ink); font-size: 0.78rem; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center;
   box-shadow: 0 2px 4px rgba(44, 30, 20, 0.24);
 }
 
-.la-attr-pips { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 0.62rem; }
+.la-attr-pips { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 0.56rem; }
 .la-pip { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--la-gold-dark); background: rgba(255, 250, 236, 0.45); display: inline-block; padding: 0; cursor: pointer; }
 .la-pip.filled { background: radial-gradient(circle at 35% 30%, #8a6c44 0%, #4e3720 68%, #2a1c0e 100%); border-color: #362312; }
 
 .la-skill-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.32rem 0.1rem; border-bottom: 1px solid rgba(146, 114, 62, 0.34); font-size: 0.84rem; }
 .la-skill-row:last-child { border-bottom: none; }
 .la-skill-val { font-weight: 800; color: var(--la-ink); display: inline-flex; align-items: center; gap: 0.25rem; }
-.la-star-exp { color: var(--la-gold); font-size: 0.84rem; }
+.la-star-exp { display: inline-flex; align-items: center; color: var(--la-gold-dark); }
 
 .la-vital-cell { background: var(--la-vital-bg); box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.55); }
 
 .la-atk-card {
   display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
-  padding: 0.62rem 0.78rem; border-radius: var(--la-radius-sm);
+  padding: 0.58rem 0.75rem; border-radius: var(--la-radius-sm);
   border: 1.3px solid var(--la-gold-hairline);
   background-color: var(--la-parch-light);
   background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
@@ -417,12 +367,12 @@ html, body {
   box-shadow: var(--la-shadow-raised);
 }
 
-.la-atk-name { font-family: var(--la-font-display); font-weight: 700; font-size: 0.96rem; color: var(--la-ink); line-height: 1.15; }
+.la-atk-name { font-family: var(--la-font-display); font-weight: 700; font-size: 0.94rem; color: var(--la-ink); line-height: 1.15; }
 .la-atk-sub { font-size: 0.76rem; color: var(--la-ink-muted); margin-top: 0.12rem; }
-.la-atk-bonus { font-family: var(--la-font-display); font-size: 1.3rem; font-weight: 700; color: var(--la-ink); flex-shrink: 0; }
+.la-atk-bonus { font-family: var(--la-font-display); font-size: 1.28rem; font-weight: 700; color: var(--la-ink); flex-shrink: 0; }
 
-.la-hp-huge { font-family: var(--la-font-display); font-size: 2.4rem; font-weight: 700; line-height: 1.05; color: var(--la-ink); text-align: center; }
-.la-hp-huge small { font-size: 1.25rem; font-weight: 600; color: var(--la-ink-muted); }
+.la-hp-huge { font-family: var(--la-font-display); font-size: 2.38rem; font-weight: 700; line-height: 1.05; color: var(--la-ink); text-align: center; }
+.la-hp-huge small { font-size: 1.24rem; font-weight: 600; color: var(--la-ink-muted); }
 
 .la-hp-track { height: 12px; border-radius: var(--la-radius-pill); background: var(--la-parch-recess); border: 1.2px solid #9e814a; box-shadow: inset 0 2px 5px rgba(44, 28, 14, 0.3); overflow: hidden; margin: 0.6rem 0 0.82rem; }
 .la-hp-fill { height: 100%; border-radius: var(--la-radius-pill); background: linear-gradient(90deg, #7d591e 0%, #b88e3d 55%, #d6b260 100%); transition: width 0.25s ease; }
@@ -440,8 +390,12 @@ html, body {
 }
 .la-hp-disk:active { transform: translateY(1px) scale(0.95); }
 
+.la-hp-btn-neg { border-color: rgba(124, 28, 33, 0.5) !important; color: var(--la-wax-dark) !important; }
+.la-hp-btn-pos { border-color: rgba(45, 81, 59, 0.5) !important; color: var(--la-emerald-dark) !important; }
+
 /* ----------------------------------------------------------------------------
-   5. HARMONIZAÇÃO EDITORIAL GLOBAL (FIM DOS BOTÕES & BADGES "PLÁSTICOS")
+   5. REPAGINAÇÃO TOTAL DE BOTÕES, BADGES, CARTUCHOS & CONTROLES (v8.2.2)
+   ESTILO MANUSCRITO / LATÃO ENVELHECIDO / LACRE DE CERA (ZERO VISUAL PLÁSTICO)
    ---------------------------------------------------------------------------- */
 html:not([data-high-contrast="true"]) .parchment-box,
 html:not([data-high-contrast="true"]) .gm-stat-panel {
@@ -463,49 +417,203 @@ html:not([data-high-contrast="true"]) .vault-item {
   background-color: var(--la-parch-light);
   background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
   background-size: 100% 100%, 340px 340px;
-  border-color: var(--la-gold-hairline);
+  border: 1.3px solid var(--la-gold-hairline);
   box-shadow: var(--la-shadow-card);
 }
 
+html:not([data-high-contrast="true"]) .spell-card {
+  border-left: 3.5px solid var(--la-gold-dark);
+}
+
 html:not([data-high-contrast="true"]) .gm-stat-panel { padding: 0.85rem 0.95rem; border: 1.5px solid var(--la-gold-hairline); border-radius: var(--la-radius-md); }
-html:not([data-high-contrast="true"]) .profile-card.active-profile { border-color: var(--la-wax); box-shadow: 0 0 0 2px rgba(133, 24, 29, 0.24), var(--la-shadow-raised); }
+html:not([data-high-contrast="true"]) .profile-card.active-profile { border-color: var(--la-wax); box-shadow: 0 0 0 2px rgba(124, 28, 33, 0.24), var(--la-shadow-raised); }
 html:not([data-high-contrast="true"]) .box-header { border-bottom-color: rgba(154, 120, 62, 0.45); }
 
-/* Botões e Badges em paleta de tinta/latão/cera envelhecida (sem cara de app web chapado) */
+/* ---- BASE UNIFICADA DE BOTÕES (PLACAS CHANFRADAS DE PERGAMINHO & LATÃO) ---- */
+html:not([data-high-contrast="true"]) .btn {
+  font-family: var(--la-font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 5px;
+  border-width: 1.4px;
+  border-style: solid;
+  box-shadow:
+    0 2px 4px rgba(34, 20, 10, 0.20),
+    inset 0 1px 0 rgba(255, 250, 236, 0.55),
+    inset 0 0 0 1px rgba(122, 88, 28, 0.18);
+  transition: transform 0.1s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+html:not([data-high-contrast="true"]) .btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow:
+    0 3px 7px rgba(34, 20, 10, 0.26),
+    inset 0 1px 0 rgba(255, 252, 240, 0.72),
+    inset 0 0 0 1px rgba(184, 142, 61, 0.42);
+}
+
+html:not([data-high-contrast="true"]) .btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(34, 20, 10, 0.28);
+}
+
+/* Botão Pergaminho / Tinta (padrão secundário) */
 html:not([data-high-contrast="true"]) .btn-ink {
-  background: linear-gradient(180deg, rgba(252, 246, 232, 0.78), rgba(226, 206, 168, 0.78));
+  background-color: #ecdfc2;
+  background-image: linear-gradient(180deg, rgba(255, 251, 240, 0.78) 0%, rgba(218, 196, 152, 0.82) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 220px 220px;
   border-color: var(--la-gold-hairline);
   color: var(--la-ink);
 }
+
+/* Botão Ouro Velho / Latão Cunhado */
 html:not([data-high-contrast="true"]) .btn-gold {
-  background: linear-gradient(180deg, #d8b568 0%, #ae8332 100%);
-  border-color: #705018;
-  color: #211408;
-}
-html:not([data-high-contrast="true"]) .btn-wax {
-  background: linear-gradient(180deg, #982429 0%, #6e1418 100%);
-  border-color: #4a0a0d;
-  color: #f9eed9;
-}
-html:not([data-high-contrast="true"]) .btn-emerald {
-  background: linear-gradient(180deg, #35684a 0%, #224a33 100%);
-  border-color: #163322;
-  color: #f4efe2;
-}
-html:not([data-high-contrast="true"]) .badge-arcane {
-  background: #4e2d5e;
-  color: #f4ead8;
-  border: 1px solid #351b42;
-}
-html:not([data-high-contrast="true"]) .badge-ink {
-  background: rgba(224, 206, 168, 0.65);
-  color: var(--la-ink-soft);
-  border: 1px solid var(--la-gold-hairline);
+  background-color: #c8a24e;
+  background-image: linear-gradient(180deg, rgba(235, 204, 130, 0.88) 0%, rgba(176, 132, 48, 0.92) 100%), var(--la-tex-metal);
+  background-size: 100% 100%, 180px 180px;
+  border-color: #6e4e16;
+  color: #211306;
+  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.45);
 }
 
-html:not([data-high-contrast="true"]) .segmented { background: rgba(214, 194, 154, 0.55); border-color: var(--la-gold-hairline); }
-html:not([data-high-contrast="true"]) .seg-btn { font-family: var(--la-font-display); color: var(--la-ink-soft); }
-html:not([data-high-contrast="true"]) .seg-btn.active { background: linear-gradient(180deg, #8e2025 0%, #681216 100%); border-color: var(--la-gold-bright); color: #fbf2df; }
+/* Botão Lacre Carmesim (ação principal / conjurar / ataque) */
+html:not([data-high-contrast="true"]) .btn-wax {
+  background-color: #7c1c21;
+  background-image: linear-gradient(180deg, rgba(154, 42, 46, 0.92) 0%, rgba(102, 20, 24, 0.96) 100%), var(--la-tex-leather);
+  background-size: 100% 100%, 180px 180px;
+  border-color: #460b0e;
+  color: #f8ecd4;
+  text-shadow: 0 1px 2px rgba(24, 4, 5, 0.65);
+  box-shadow:
+    0 2px 5px rgba(42, 10, 10, 0.34),
+    inset 0 1px 0 rgba(255, 206, 194, 0.32),
+    inset 0 0 0 1px rgba(218, 178, 98, 0.28);
+}
+
+/* Botão Verde-Musgo / Verdigris (preparado / ativo / sucesso) */
+html:not([data-high-contrast="true"]) .btn-emerald {
+  background-color: #2f523c;
+  background-image: linear-gradient(180deg, rgba(64, 104, 78, 0.9) 0%, rgba(37, 68, 48, 0.95) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 200px 200px;
+  border-color: #1e3827;
+  color: #f4eedf;
+  text-shadow: 0 1px 2px rgba(10, 24, 15, 0.55);
+  box-shadow:
+    0 2px 5px rgba(20, 38, 26, 0.28),
+    inset 0 1px 0 rgba(210, 236, 216, 0.26),
+    inset 0 0 0 1px rgba(206, 176, 108, 0.22);
+}
+
+/* Botão Aço Temperado / Lápis (no livro / informações técnicas) */
+html:not([data-high-contrast="true"]) .btn-steel {
+  background-color: #394b5c;
+  background-image: linear-gradient(180deg, rgba(78, 99, 118, 0.9) 0%, rgba(44, 60, 74, 0.96) 100%), var(--la-tex-metal);
+  background-size: 100% 100%, 180px 180px;
+  border-color: #22303d;
+  color: #f2ece0;
+  text-shadow: 0 1px 2px rgba(10, 18, 26, 0.55);
+}
+
+/* Botão Púrpura Arcana Envelhecida */
+html:not([data-high-contrast="true"]) .btn-arcane {
+  background-color: #4d325b;
+  background-image: linear-gradient(180deg, rgba(96, 66, 112, 0.9) 0%, rgba(60, 38, 72, 0.96) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 200px 200px;
+  border-color: #311d3c;
+  color: #f5ecdc;
+  text-shadow: 0 1px 2px rgba(20, 10, 28, 0.55);
+}
+
+/* ---- BADGES & CARTUCHOS DE MANUSCRITO (ZERO PÍLULAS NEON) ---- */
+html:not([data-high-contrast="true"]) .badge {
+  font-family: var(--la-font-display);
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  border-radius: 4px;
+  padding: 0.16rem 0.48rem;
+  border: 1.2px solid var(--la-gold-hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.55), 0 1px 2px rgba(34, 20, 10, 0.12);
+}
+
+html:not([data-high-contrast="true"]) .badge-ink {
+  background: rgba(232, 216, 182, 0.72);
+  color: var(--la-ink-soft);
+  border-color: var(--la-gold-hairline);
+}
+
+html:not([data-high-contrast="true"]) .badge-gold {
+  background: linear-gradient(180deg, rgba(242, 222, 170, 0.88) 0%, rgba(216, 184, 112, 0.88) 100%);
+  color: #2b1a07;
+  border-color: #8c6724;
+}
+
+html:not([data-high-contrast="true"]) .badge-wax {
+  background: linear-gradient(180deg, rgba(244, 222, 216, 0.9) 0%, rgba(228, 194, 186, 0.9) 100%);
+  color: var(--la-wax-dark);
+  border-color: rgba(124, 28, 33, 0.58);
+}
+
+html:not([data-high-contrast="true"]) .badge-emerald {
+  background: linear-gradient(180deg, rgba(224, 235, 222, 0.9) 0%, rgba(196, 214, 194, 0.9) 100%);
+  color: var(--la-emerald-dark);
+  border-color: rgba(45, 81, 59, 0.55);
+}
+
+html:not([data-high-contrast="true"]) .badge-arcane {
+  background: linear-gradient(180deg, rgba(236, 226, 240, 0.9) 0%, rgba(216, 200, 224, 0.9) 100%);
+  color: var(--la-arcane-dark);
+  border-color: rgba(76, 50, 89, 0.55);
+}
+
+html:not([data-high-contrast="true"]) .badge-steel {
+  background: linear-gradient(180deg, rgba(226, 232, 236, 0.9) 0%, rgba(200, 210, 218, 0.9) 100%);
+  color: var(--la-steel-dark);
+  border-color: rgba(55, 74, 92, 0.55);
+}
+
+/* Tags e Chips discretos de pergaminho */
+html:not([data-high-contrast="true"]) .tag-chip,
+html:not([data-high-contrast="true"]) .check-pill {
+  background: rgba(248, 240, 222, 0.72);
+  border: 1.2px solid rgba(154, 120, 62, 0.52);
+  border-radius: 4px;
+  color: var(--la-ink-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.65);
+}
+
+/* Controles Segmentados (ex.: Meu Grimório / Catálogo / Inatas) */
+html:not([data-high-contrast="true"]) .segmented {
+  background: rgba(212, 190, 148, 0.52);
+  border: 1.3px solid var(--la-gold-hairline);
+  border-radius: 6px;
+  padding: 3px;
+  gap: 3px;
+  box-shadow: inset 0 1px 3px rgba(42, 26, 12, 0.16);
+}
+
+html:not([data-high-contrast="true"]) .seg-btn {
+  font-family: var(--la-font-display);
+  font-weight: 700;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  color: var(--la-ink-soft);
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+html:not([data-high-contrast="true"]) .seg-btn:hover:not(.active) {
+  background: rgba(255, 250, 236, 0.45);
+  color: var(--la-ink);
+}
+
+html:not([data-high-contrast="true"]) .seg-btn.active {
+  background: linear-gradient(180deg, #862025 0%, #611216 100%);
+  border-color: var(--la-gold-bright);
+  color: #fbf2df;
+  box-shadow: 0 2px 5px rgba(42, 10, 10, 0.28), inset 0 1px 0 rgba(255, 212, 196, 0.28);
+}
 
 html:not([data-high-contrast="true"]) input[type="text"],
 html:not([data-high-contrast="true"]) input[type="number"],
@@ -513,9 +621,11 @@ html:not([data-high-contrast="true"]) input[type="password"],
 html:not([data-high-contrast="true"]) input[type="search"],
 html:not([data-high-contrast="true"]) select,
 html:not([data-high-contrast="true"]) textarea {
-  background: rgba(254, 250, 240, 0.78);
-  border-color: var(--la-gold-hairline);
+  background: rgba(254, 250, 240, 0.80);
+  border: 1.3px solid var(--la-gold-hairline);
+  border-radius: 5px;
   color: var(--la-ink);
+  box-shadow: inset 0 1px 3px rgba(42, 26, 12, 0.12);
 }
 
 /* Bestiário & Hub do Mestre — Split-View */
@@ -529,7 +639,7 @@ html:not([data-high-contrast="true"]) textarea {
 html[data-layout-resolved="mobile"] .gm-split-layout { grid-template-columns: minmax(0, 1fr); }
 html[data-layout-resolved="mobile"] .gm-list-scroll { max-height: 40vh; }
 
-/* Modal & Toasts com Couro Real visível */
+/* Modal & Toasts com Couro Real */
 html:not([data-high-contrast="true"]) .modal-dialog {
   background-color: var(--la-parch-base);
   background-image: var(--la-card-tint), var(--la-tex-parchment);
@@ -557,7 +667,7 @@ html[data-high-contrast="true"] .la-atk-card,
 html[data-high-contrast="true"] .la-vital-cell,
 html[data-high-contrast="true"] .la-hp-disk,
 html[data-high-contrast="true"] .la-desktop-sidebar {
-  background: #000000 !important; color: #ffffff !important; border-color: #ffd700 !important; box-shadow: none !important;
+  background: #000000 !important; color: #ffffff !important; border-color: #ffd700 !important; border-image: none !important; box-shadow: none !important;
 }
 html[data-high-contrast="true"] .la-attr-mod,
 html[data-high-contrast="true"] .la-pip.filled { background: #ffd700 !important; color: #000000 !important; }
