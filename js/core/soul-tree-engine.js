@@ -270,6 +270,11 @@
         color: #f1f5f9;
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
       }
+      html[data-theme-tone="light"] .st-shell {
+        background: #efe3c6;
+        color: #2a1c11;
+        box-shadow: 0 6px 18px rgba(42, 26, 14, 0.14);
+      }
       .st-shell.st-fullscreen {
         position: fixed;
         inset: 0;
@@ -285,16 +290,24 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.4rem;
-        padding: 0.48rem 0.68rem;
+        gap: 0.45rem 0.75rem;
+        padding: 0.5rem 0.72rem;
         background: linear-gradient(180deg, #271b13 0%, #19110c 100%);
         border-bottom: 1px solid rgba(196, 155, 79, 0.35);
+      }
+      html[data-theme-tone="light"] .st-hud-top {
+        background: linear-gradient(180deg, #f6edd8 0%, #eadbbf 100%);
+        border-bottom: 1px solid rgba(154, 114, 46, 0.42);
       }
       .st-hud-group {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.32rem;
+        gap: 0.35rem;
+      }
+      .st-hud-group:last-child {
+        margin-left: auto;
+        justify-content: flex-end;
       }
       .st-hud-btn {
         appearance: none;
@@ -302,31 +315,45 @@
         background: rgba(44, 30, 20, 0.85);
         color: #eadbc0;
         border-radius: 6px;
-        padding: 0.28rem 0.54rem;
+        padding: 0.28rem 0.58rem;
         font-size: 0.74rem;
         font-weight: 700;
         cursor: pointer;
-        min-height: 30px;
+        min-height: 32px;
         line-height: 1.15;
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.26rem;
+      }
+      html[data-theme-tone="light"] .st-hud-btn {
+        background: linear-gradient(180deg, #faf3e2 0%, #ecdcb9 100%);
+        border-color: rgba(140, 103, 41, 0.48);
+        color: #2f2014;
       }
       .st-hud-btn:hover {
         background: rgba(74, 52, 32, 0.92);
         border-color: #dfc074;
+      }
+      html[data-theme-tone="light"] .st-hud-btn:hover {
+        background: #fff9eb;
+        border-color: #8c6729;
       }
       .st-hud-btn.active {
         background: linear-gradient(180deg, #b88e3d, #8a6420);
         border-color: #f3d78e;
         color: #1c1005;
       }
+      html[data-theme-tone="light"] .st-hud-btn.active {
+        background: linear-gradient(180deg, #9c252b, #74171c);
+        border-color: #b88e3d;
+        color: #fff8eb;
+      }
       .st-theme-pill {
         display: inline-flex;
         align-items: center;
         gap: 0.25rem;
-        padding: 0.2rem 0.54rem;
-        border-radius: 999px;
+        padding: 0.22rem 0.58rem;
+        border-radius: 6px;
         font-family: var(--la-font-display, Georgia, serif);
         font-size: 0.72rem;
         font-weight: 700;
@@ -334,25 +361,40 @@
         background: rgba(20, 14, 9, 0.72);
         color: #f3e2be;
       }
+      html[data-theme-tone="light"] .st-theme-pill {
+        background: rgba(255, 250, 238, 0.85);
+        color: #3a2614;
+        border-color: rgba(140, 103, 41, 0.52);
+      }
       .st-bough-bar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.3rem;
-        padding: 0.42rem 0.68rem;
+        gap: 0.34rem;
+        padding: 0.45rem 0.72rem;
         background: rgba(24, 17, 12, 0.92);
         border-bottom: 1px solid rgba(196, 155, 79, 0.22);
+      }
+      html[data-theme-tone="light"] .st-bough-bar {
+        background: rgba(236, 222, 192, 0.92);
+        border-bottom: 1px solid rgba(140, 103, 41, 0.3);
+        color: #3a2614;
       }
       .st-bough-chip {
         display: inline-flex;
         align-items: center;
         gap: 0.16rem;
-        border-radius: 999px;
-        padding: 0.14rem 0.24rem 0.14rem 0.5rem;
+        border-radius: 6px;
+        padding: 0.16rem 0.26rem 0.16rem 0.52rem;
         border: 1px solid rgba(255, 255, 255, 0.18);
         background: rgba(38, 28, 20, 0.85);
         font-size: 0.73rem;
         color: #eadbc0;
+      }
+      html[data-theme-tone="light"] .st-bough-chip {
+        background: rgba(252, 246, 232, 0.92);
+        color: #2f2014;
+        border-color: rgba(140, 103, 41, 0.45);
       }
       .st-bough-chip.dimmed { opacity: 0.44; }
       .st-bough-chip.is-active {
@@ -375,14 +417,18 @@
         border: none;
         background: rgba(255, 255, 255, 0.1);
         color: #eadbc0;
-        border-radius: 999px;
+        border-radius: 5px;
         width: 24px;
         height: 24px;
-        font-size: 0.7rem;
-        cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        cursor: pointer;
+        font-size: 0.72rem;
+      }
+      html[data-theme-tone="light"] .st-bough-mini-btn {
+        background: rgba(140, 103, 41, 0.14);
+        color: #3a2614;
       }
       .st-bough-mini-btn.active {
         background: #b88e3d;
@@ -391,37 +437,51 @@
       .st-canvas-host {
         position: relative;
         width: 100%;
-        flex: 1 1 auto;
-        min-height: 440px;
+        min-height: 360px;
+        background: #0d121d;
+      }
+      html[data-theme-tone="light"] .st-canvas-host {
+        background: #ede0c2;
+      }
+      .st-shell.st-fullscreen .st-canvas-host {
+        flex: 1;
+        height: auto !important;
       }
       .st-fog-banner {
         position: absolute;
         top: 10px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 10;
-        padding: 0.28rem 0.72rem;
-        border-radius: 999px;
-        background: rgba(20, 14, 10, 0.9);
-        border: 1px solid rgba(196, 155, 79, 0.4);
-        color: #eadbc0;
+        left: 12px;
+        z-index: 6;
+        padding: 0.24rem 0.62rem;
+        border-radius: 6px;
+        background: rgba(15, 20, 32, 0.86);
+        border: 1px solid rgba(206, 172, 102, 0.42);
+        color: #f3e2be;
         font-size: 0.72rem;
         font-weight: 700;
         pointer-events: none;
-        max-width: calc(100% - 24px);
-        text-align: center;
+      }
+      html[data-theme-tone="light"] .st-fog-banner {
+        background: rgba(252, 246, 232, 0.92);
+        border-color: rgba(140, 103, 41, 0.5);
+        color: #3a2614;
       }
       .st-legend-bar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.4rem;
-        padding: 0.35rem 0.68rem;
-        background: #17110c;
-        border-top: 1px solid rgba(196, 155, 79, 0.24);
-        font-size: 0.72rem;
-        color: #cbb896;
+        gap: 0.4rem 0.75rem;
+        padding: 0.42rem 0.72rem;
+        font-size: 0.73rem;
+        background: rgba(20, 14, 10, 0.92);
+        border-top: 1px solid rgba(196, 155, 79, 0.26);
+        color: #d6c3a1;
+      }
+      html[data-theme-tone="light"] .st-legend-bar {
+        background: #eadbbf;
+        border-top: 1px solid rgba(140, 103, 41, 0.35);
+        color: #3a2614;
       }
       .st-leg-list { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
       .st-leg-item { display: inline-flex; align-items: center; gap: 0.28rem; }
@@ -585,6 +645,76 @@
     };
   }
 
+  function isLightDocumentTheme() {
+    const docEl = global.document && global.document.documentElement;
+    if (!docEl) return false;
+    const tone = docEl.dataset && docEl.dataset.themeTone;
+    if (tone === "light") return true;
+    if (tone === "dark") return false;
+    const mode = docEl.dataset && docEl.dataset.themeMode;
+    return mode === "parchment" || mode === "ivory-royal" || mode === "class-light";
+  }
+
+  function getBotanicalPalette(theme) {
+    const light = isLightDocumentTheme();
+    if (light) {
+      return {
+        isLight: true,
+        skyTop: "#f7eedb",
+        skyMid: "#ecddb9",
+        skyBot: "#dec799",
+        ambientGlow: "rgba(196, 155, 75, 0.24)",
+        soilTop: "#c4a772",
+        soilBot: "#9a7b49",
+        soilLine: "rgba(104, 72, 34, 0.45)",
+        barkDark: "#3e2613",
+        barkMid: "#623e21",
+        barkLight: "#875933",
+        sapGlow: "#b88424",
+        canopyBack: "rgba(62, 96, 56, 0.18)",
+        canopyMid: "rgba(88, 124, 68, 0.20)",
+        canopyHi: "rgba(186, 148, 66, 0.16)",
+        leafFill: "rgba(74, 112, 58, 0.72)",
+        leafAccent: "rgba(176, 134, 52, 0.78)",
+        particleColor: "rgba(138, 100, 35, 0.55)",
+        labelBg: "rgba(252, 246, 232, 0.94)",
+        labelBgSel: "rgba(116, 24, 29, 0.94)",
+        labelText: "#2a1c11",
+        labelTextSel: "#fff8e8",
+        labelBorder: "rgba(140, 103, 41, 0.65)",
+        futureTwig: "rgba(122, 98, 68, 0.46)",
+        lostTwig: "rgba(126, 114, 102, 0.36)"
+      };
+    }
+    return {
+      isLight: false,
+      skyTop: (theme && theme.bgTop) || "#0a0f1c",
+      skyMid: (theme && theme.bgMid) || "#121a2a",
+      skyBot: (theme && theme.bgBot) || "#1c150e",
+      ambientGlow: (theme && theme.ambientGlow) || "rgba(234, 179, 8, 0.18)",
+      soilTop: "#241910",
+      soilBot: "#120c07",
+      soilLine: "rgba(206, 172, 102, 0.32)",
+      barkDark: "#1d1109",
+      barkMid: "#432815",
+      barkLight: "#6a4224",
+      sapGlow: (theme && theme.accentGlow) || "#fde047",
+      canopyBack: "rgba(20, 74, 54, 0.28)",
+      canopyMid: "rgba(32, 106, 74, 0.22)",
+      canopyHi: "rgba(212, 174, 98, 0.14)",
+      leafFill: "rgba(46, 148, 98, 0.62)",
+      leafAccent: "rgba(234, 190, 96, 0.72)",
+      particleColor: (theme && theme.particleColor) || "#fde68a",
+      labelBg: "rgba(14, 18, 28, 0.92)",
+      labelBgSel: "rgba(38, 24, 8, 0.96)",
+      labelText: "#f6ecd6",
+      labelTextSel: "#fef08a",
+      labelBorder: "rgba(212, 174, 98, 0.48)",
+      futureTwig: "rgba(118, 134, 158, 0.46)",
+      lostTwig: "rgba(100, 116, 139, 0.38)"
+    };
+  }
+
   function computeBezierCoords(edge, nodeById) {
     const from = nodeById.get(edge.fromId);
     const to = nodeById.get(edge.toId);
@@ -595,43 +725,92 @@
     const dy = y2 - y1;
 
     if (edge.curve === "vertical") {
-      return { x1, y1, cx1: x1, cy1: y1 + dy * 0.45, cx2: x2, cy2: y1 + dy * 0.55, x2, y2 };
+      return { x1, y1, cx1: x1 + dx * 0.22, cy1: y1 + dy * 0.45, cx2: x2 - dx * 0.22, cy2: y1 + dy * 0.58, x2, y2 };
     }
+    // Curvatura orgânica ascendente: sai subindo do tronco/galho e abre suavemente para o lado e para cima
     return {
       x1, y1,
-      cx1: x1 + dx * 0.18,
-      cy1: y1 + dy * 0.62,
-      cx2: x2 - dx * 0.18,
-      cy2: y2 - dy * 0.32,
+      cx1: x1 + dx * 0.14,
+      cy1: y1 + dy * 0.64,
+      cx2: x2 - dx * 0.26,
+      cy2: y2 - dy * 0.16,
       x2, y2
     };
+  }
+
+  function sampleCubicBezier(b, t) {
+    const mt = 1 - t;
+    const mt2 = mt * mt;
+    const t2 = t * t;
+    const x = mt2 * mt * b.x1 + 3 * mt2 * t * b.cx1 + 3 * mt * t2 * b.cx2 + t2 * t * b.x2;
+    const y = mt2 * mt * b.y1 + 3 * mt2 * t * b.cy1 + 3 * mt * t2 * b.cy2 + t2 * t * b.y2;
+    const tx = 3 * mt2 * (b.cx1 - b.x1) + 6 * mt * t * (b.cx2 - b.cx1) + 3 * t2 * (b.x2 - b.cx2);
+    const ty = 3 * mt2 * (b.cy1 - b.y1) + 6 * mt * t * (b.cy2 - b.cy1) + 3 * t2 * (b.y2 - b.cy2);
+    const len = Math.hypot(tx, ty) || 1;
+    return { x, y, nx: -ty / len, ny: tx / len, tx: tx / len, ty: ty / len };
+  }
+
+  function drawTaperedBranch(ctx, b, wStart, wEnd, fillStyle, strokeStyle) {
+    const steps = 10;
+    const leftPts = [];
+    const rightPts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const pt = sampleCubicBezier(b, t);
+      const halfW = (wStart * (1 - t) + wEnd * t) * 0.5;
+      leftPts.push({ x: pt.x + pt.nx * halfW, y: pt.y + pt.ny * halfW });
+      rightPts.push({ x: pt.x - pt.nx * halfW, y: pt.y - pt.ny * halfW });
+    }
+    ctx.beginPath();
+    ctx.moveTo(leftPts[0].x, leftPts[0].y);
+    for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
+    for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+    ctx.closePath();
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+  }
+
+  function drawLeafIcon(ctx, x, y, angle, size, fill) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(size * 0.55, -size * 0.42, size, 0);
+    ctx.quadraticCurveTo(size * 0.55, size * 0.42, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   function compileEdgesOnce(edges, nodeById) {
     const hasPath2D = typeof global.Path2D === "function";
     return edges.map((edge) => {
       let pathObj = null;
-      let bez = null;
-      if (edge.d && hasPath2D) {
+      const bez = computeBezierCoords(edge, nodeById);
+      if (edge.d && hasPath2D && !edge.tapered) {
         try { pathObj = new global.Path2D(edge.d); } catch (_) { pathObj = null; }
-      }
-      if (!pathObj) {
-        bez = computeBezierCoords(edge, nodeById);
       }
       return { edge, pathObj, bez };
     });
   }
 
-  function drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible) {
+  function drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible, pal) {
     const W = vpApi.width;
     const H = vpApi.height;
 
     vpApi.resetScreenTransform(ctx);
 
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, theme.bgTop);
-    bg.addColorStop(0.58, theme.bgMid);
-    bg.addColorStop(1, theme.bgBot);
+    bg.addColorStop(0, pal.skyTop);
+    bg.addColorStop(0.58, pal.skyMid);
+    bg.addColorStop(1, pal.skyBot);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -640,98 +819,233 @@
     if (matApi && typeof matApi.applySurface === "function" && (!isMobileLayout() || vpApi.isExport)) {
       matApi.applySurface(ctx, "gouache", {
         x: 0, y: 0, w: W, h: H,
-        blend: "soft-light", alpha: 0.14, scale: 0.85
+        blend: pal.isLight ? "multiply" : "soft-light",
+        alpha: pal.isLight ? 0.08 : 0.14,
+        scale: 0.85
       });
     }
 
-    const amb = ctx.createRadialGradient(W * 0.5, H * 0.78, W * 0.04, W * 0.5, H * 0.62, Math.max(W, H) * 0.68);
-    amb.addColorStop(0, theme.ambientGlow);
+    const amb = ctx.createRadialGradient(W * 0.5, H * 0.46, W * 0.05, W * 0.5, H * 0.52, Math.max(W, H) * 0.65);
+    amb.addColorStop(0, pal.ambientGlow);
     amb.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = amb;
     ctx.fillRect(0, 0, W, H);
 
-    const parX = (vpApi.cam.x * 0.06) % W;
-    const parY = (vpApi.cam.y * 0.06) % H;
+    // Partículas de pólen / folhas sutis em paralaxe
+    const parX = (vpApi.cam.x * 0.05) % W;
+    const parY = (vpApi.cam.y * 0.05) % H;
     ctx.save();
-    ctx.fillStyle = theme.particleColor;
     for (let i = 0; i < particles.length; i++) {
       const pt = particles[i];
       let px = (pt.rx * W + parX) % W;
       let py = (pt.ry * H + parY) % H;
       if (px < 0) px += W;
       if (py < 0) py += H;
-      ctx.globalAlpha = pt.alpha;
-      ctx.beginPath();
-      ctx.arc(px, py, pt.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = pal.isLight ? pt.alpha * 0.72 : pt.alpha;
+      if (i % 4 === 0) {
+        drawLeafIcon(ctx, px, py, (i * 0.9) % (Math.PI * 2), pt.size * 3.4, pal.leafAccent);
+      } else {
+        ctx.fillStyle = pal.particleColor;
+        ctx.beginPath();
+        ctx.arc(px, py, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
 
     vpApi.applyWorldTransform(ctx);
-
-    boughs.forEach((b) => {
-      if (!isBoughVisible(b.id) || !b.labelPos) return;
-      ctx.save();
-      const g = ctx.createRadialGradient(b.labelPos.x, b.labelPos.y - 260, 20, b.labelPos.x, b.labelPos.y - 260, 380);
-      g.addColorStop(0, b.color);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.globalAlpha = 0.055;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(b.labelPos.x, b.labelPos.y - 260, 380, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
   }
 
-  function drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel) {
+  function drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel) {
+    if (!rootNode) return;
+    const rx = rootNode.x;
+    const ry = rootNode.y;
+    const lvl = clamp(Number(heroLevel) || 1, 1, 20);
+    const lush = 0.86 + (lvl / 20) * 0.24;
+
+    ctx.save();
+
+    // 1. Grande silhueta de copa frondosa atrás de toda a árvore (forma orgânica de copa arqueada)
+    const crownClusters = [
+      { x: rx,       y: ry - 980, rx: 560 * lush, ry: 310 * lush, col: pal.canopyBack },
+      { x: rx - 460, y: ry - 830, rx: 470 * lush, ry: 280 * lush, col: pal.canopyBack },
+      { x: rx + 460, y: ry - 830, rx: 470 * lush, ry: 280 * lush, col: pal.canopyBack },
+      { x: rx - 880, y: ry - 640, rx: 380 * lush, ry: 255 * lush, col: pal.canopyBack },
+      { x: rx + 880, y: ry - 640, rx: 380 * lush, ry: 255 * lush, col: pal.canopyBack },
+      // Camada média mais luminosa
+      { x: rx,       y: ry - 1030, rx: 420 * lush, ry: 230 * lush, col: pal.canopyMid },
+      { x: rx - 420, y: ry - 870,  rx: 340 * lush, ry: 215 * lush, col: pal.canopyMid },
+      { x: rx + 420, y: ry - 870,  rx: 340 * lush, ry: 215 * lush, col: pal.canopyMid },
+      { x: rx - 820, y: ry - 690,  rx: 290 * lush, ry: 195 * lush, col: pal.canopyMid },
+      { x: rx + 820, y: ry - 690,  rx: 290 * lush, ry: 195 * lush, col: pal.canopyMid },
+      // Coroa dourada superior
+      { x: rx,       y: ry - 1120, rx: 290 * lush, ry: 165 * lush, col: pal.canopyHi },
+      { x: rx - 310, y: ry - 960,  rx: 230 * lush, ry: 145 * lush, col: pal.canopyHi },
+      { x: rx + 310, y: ry - 960,  rx: 230 * lush, ry: 145 * lush, col: pal.canopyHi }
+    ];
+
+    for (let i = 0; i < crownClusters.length; i++) {
+      const c = crownClusters[i];
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = c.col;
+      ctx.fill();
+    }
+
+    // 2. Aglomerados folhosos delicados ao redor dos nós superiores ativos (dando textura frondosa real)
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n || n.bough === "root" || !isBoughVisible(n.bough)) continue;
+      if (n.y > ry - 220) continue;
+      const isReached = n.status === "reached" || n.status === "current" || n.status === "pending";
+      const rad = isReached ? 76 : 48;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y - 8, rad, 0, Math.PI * 2);
+      ctx.fillStyle = isReached ? pal.canopyMid : pal.canopyBack;
+      ctx.globalAlpha = isReached ? 0.55 : 0.22;
+      ctx.fill();
+
+      // 3 pequenas folhas estilizadas na borda dos nós alcançados
+      if (isReached && (i % 2 === 0)) {
+        const seedAng = ((i * 1.37) % 3.14) - 1.57;
+        ctx.globalAlpha = 0.65;
+        drawLeafIcon(ctx, n.x + Math.cos(seedAng) * (n.r + 16), n.y + Math.sin(seedAng) * (n.r + 16), seedAng - 0.35, 16, pal.leafFill);
+        drawLeafIcon(ctx, n.x - Math.cos(seedAng) * (n.r + 14), n.y - 12, seedAng + 1.2, 13, pal.leafAccent);
+      }
+    }
+
+    // 3. Halo cromático sutil por ramo visível
+    boughs.forEach((b) => {
+      if (!isBoughVisible(b.id) || !b.labelPos) return;
+      const g = ctx.createRadialGradient(b.labelPos.x, b.labelPos.y - 260, 20, b.labelPos.x, b.labelPos.y - 260, 360);
+      g.addColorStop(0, b.color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = pal.isLight ? 0.055 : 0.07;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(b.labelPos.x, b.labelPos.y - 260, 360, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  function drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal) {
     if (!rootNode) return;
     const rx = rootNode.x;
     const ry = rootNode.y;
     const lvl = clamp(Number(heroLevel) || 1, 1, 20);
     const tier = lvl >= 17 ? 4 : (lvl >= 11 ? 3 : (lvl >= 5 ? 2 : 1));
-    const depth = 115 + lvl * 5.0;
+    const depth = 130 + lvl * 4.5;
 
     ctx.save();
-    ctx.globalAlpha = 0.22 + tier * 0.05;
-    ctx.strokeStyle = theme.rootHighlight;
-    ctx.lineWidth = 1.6;
+
+    // 1. Monte de solo orgânico sob a árvore
+    const moundGrad = ctx.createLinearGradient(0, ry - 16, 0, worldH);
+    moundGrad.addColorStop(0, pal.soilTop);
+    moundGrad.addColorStop(1, pal.soilBot);
     ctx.beginPath();
-    ctx.arc(rx, ry, 52 + tier * 7, 0, Math.PI * 2);
+    ctx.moveTo(rx - 1350, worldH);
+    ctx.quadraticCurveTo(rx - 540, ry - 8, rx, ry - 26);
+    ctx.quadraticCurveTo(rx + 540, ry - 8, rx + 1350, worldH);
+    ctx.closePath();
+    ctx.globalAlpha = pal.isLight ? 0.52 : 0.65;
+    ctx.fillStyle = moundGrad;
+    ctx.fill();
+    ctx.globalAlpha = 0.72;
+    ctx.strokeStyle = pal.soilLine;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(rx - 1100, ry + 78);
+    ctx.quadraticCurveTo(rx, ry - 32, rx + 1100, ry + 78);
     ctx.stroke();
 
+    // 2. Tronco Central Esculpido (subindo da raiz até a bifurcação superior da copa)
+    const trunkGrad = ctx.createLinearGradient(rx - 68, 0, rx + 68, 0);
+    trunkGrad.addColorStop(0, pal.barkDark);
+    trunkGrad.addColorStop(0.32, pal.barkMid);
+    trunkGrad.addColorStop(0.55, pal.barkLight);
+    trunkGrad.addColorStop(0.82, pal.barkMid);
+    trunkGrad.addColorStop(1, pal.barkDark);
+
+    const trunkTopY = ry - 520;
+    ctx.globalAlpha = 0.96;
+    ctx.beginPath();
+    // Base alargada em sapopemba (raízes estruturais)
+    ctx.moveTo(rx - 86, ry + 34);
+    ctx.bezierCurveTo(rx - 48, ry - 30, rx - 38, ry - 190, rx - 32, ry - 340);
+    ctx.bezierCurveTo(rx - 28, ry - 420, rx - 22, ry - 475, rx - 15, trunkTopY);
+    ctx.lineTo(rx + 15, trunkTopY);
+    ctx.bezierCurveTo(rx + 22, ry - 475, rx + 28, ry - 420, rx + 32, ry - 340);
+    ctx.bezierCurveTo(rx + 38, ry - 190, rx + 48, ry - 30, rx + 86, ry + 34);
+    ctx.closePath();
+    ctx.fillStyle = trunkGrad;
+    ctx.fill();
+    ctx.strokeStyle = pal.barkDark;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Veios longitudinais de casca e seiva luminosa no cerne do tronco
+    ctx.strokeStyle = pal.barkDark;
+    ctx.globalAlpha = 0.34;
+    ctx.lineWidth = 2;
+    [-20, -8, 9, 22].forEach((off, idx) => {
+      ctx.beginPath();
+      ctx.moveTo(rx + off * 1.6, ry + 18);
+      ctx.bezierCurveTo(rx + off * 1.1, ry - 120, rx + off * 0.7, ry - 290, rx + off * 0.35, trunkTopY + 18 + idx * 14);
+      ctx.stroke();
+    });
+
+    ctx.strokeStyle = pal.sapGlow;
+    ctx.globalAlpha = 0.32 + tier * 0.1;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry + 12);
+    ctx.bezierCurveTo(rx - 6, ry - 150, rx + 6, ry - 320, rx, trunkTopY + 12);
+    ctx.stroke();
+
+    // 3. Raízes Sinuosas Afiladas ancoradas no solo
     const mainRoots = [
-      { dx: -420, dy: depth * 0.82, c1x: -110, c1y: 45, c2x: -280, c2y: 25, w: 6.2 },
-      { dx: -250, dy: depth * 1.04, c1x: -60,  c1y: 62, c2x: -175, c2y: 85, w: 7.2 },
-      { dx: -110, dy: depth * 1.16, c1x: -25,  c1y: 78, c2x: -82,  c2y: 118, w: 8.0 },
-      { dx: 0,    dy: depth * 1.22, c1x: -14,  c1y: 64, c2x: 16,   c2y: 116, w: 8.6 },
-      { dx: 110,  dy: depth * 1.16, c1x: 25,   c1y: 78, c2x: 82,   c2y: 118, w: 8.0 },
-      { dx: 250,  dy: depth * 1.04, c1x: 60,   c1y: 62, c2x: 175,  c2y: 85, w: 7.2 },
-      { dx: 420,  dy: depth * 0.82, c1x: 110,  c1y: 45, c2x: 280,  c2y: 25, w: 6.2 }
+      { dx: -520, dy: depth * 0.76, c1x: -140, c1y: 35, c2x: -340, c2y: 20, w: 18 },
+      { dx: -330, dy: depth * 0.96, c1x: -90,  c1y: 52, c2x: -225, c2y: 78, w: 20 },
+      { dx: -155, dy: depth * 1.10, c1x: -38,  c1y: 72, c2x: -108, c2y: 112, w: 19 },
+      { dx: 0,    dy: depth * 1.18, c1x: -16,  c1y: 62, c2x: 18,   c2y: 112, w: 22 },
+      { dx: 155,  dy: depth * 1.10, c1x: 38,   c1y: 72, c2x: 108,  c2y: 112, w: 19 },
+      { dx: 330,  dy: depth * 0.96, c1x: 90,   c1y: 52, c2x: 225,  c2y: 78, w: 20 },
+      { dx: 520,  dy: depth * 0.76, c1x: 140,  c1y: 35, c2x: 340,  c2y: 20, w: 18 }
     ];
 
-    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.94;
     for (let i = 0; i < mainRoots.length; i++) {
       const rt = mainRoots[i];
-      const ex = rx + rt.dx;
-      const ey = Math.min(worldH - 18, ry + rt.dy);
-      ctx.globalAlpha = 0.8;
-      ctx.strokeStyle = theme.rootColor;
-      ctx.lineWidth = rt.w;
-      ctx.beginPath();
-      ctx.moveTo(rx, ry + 14);
-      ctx.bezierCurveTo(rx + rt.c1x, ry + rt.c1y, rx + rt.c2x, ry + rt.c2y, ex, ey);
-      ctx.stroke();
+      const b = {
+        x1: rx + (rt.dx === 0 ? 0 : (rt.dx < 0 ? -24 : 24)),
+        y1: ry + 14,
+        cx1: rx + rt.c1x,
+        cy1: ry + rt.c1y,
+        cx2: rx + rt.c2x,
+        cy2: ry + rt.c2y,
+        x2: rx + rt.dx,
+        y2: Math.min(worldH - 16, ry + rt.dy)
+      };
+      drawTaperedBranch(ctx, b, rt.w, 2.4, pal.barkMid, pal.barkDark);
 
-      ctx.globalAlpha = 0.28 + tier * 0.12;
-      ctx.strokeStyle = theme.rootHighlight;
-      ctx.lineWidth = Math.max(1.4, rt.w * 0.28);
+      // Veio de seiva na raiz
+      ctx.save();
+      ctx.globalAlpha = 0.22 + tier * 0.08;
+      ctx.strokeStyle = pal.sapGlow;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
       ctx.stroke();
+      ctx.restore();
     }
+
     ctx.restore();
   }
 
-  function drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, focusNodeId) {
+  function drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, focusNodeId, pal) {
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -740,48 +1054,59 @@
       const rec = compiledEdges[i];
       const edge = rec.edge;
       if (!isBoughVisible(edge.bough)) continue;
-      if (!rec.pathObj && !rec.bez) continue;
+      if (!rec.bez && !rec.pathObj) continue;
 
       const bMeta = getBoughColors(boughMap, edge.bough, theme);
       const isLost = edge.state === "lost";
       const isFuture = edge.state === "future";
       const isPending = edge.state === "pending";
-      const isRootBranch = edge.fromId === "soul_root";
+      const isRootBranch = edge.fromId === "soul_root" || edge.isPrimaryBough;
       const isFocusLinked = Boolean(focusNodeId && (edge.fromId === focusNodeId || edge.toId === focusNodeId));
 
-      const strokeCol = isLost
-        ? "#64748b"
-        : (isFuture ? "#334155" : (isPending ? "#f59e0b" : bMeta.color));
-      const baseW = isRootBranch ? 5.8 : (isLost || isFuture ? 2.2 : 3.4);
-      const lineW = isFocusLinked ? baseW + 1.6 : baseW;
+      const b = rec.bez;
 
-      const strokePath = () => {
-        if (rec.pathObj) {
-          ctx.stroke(rec.pathObj);
-        } else {
-          const b = rec.bez;
-          ctx.beginPath();
-          ctx.moveTo(b.x1, b.y1);
-          ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
-          ctx.stroke();
-        }
-      };
+      // Galhos ativos / pendentes / primários: desenhados como madeira orgânica afilada com veio luminoso!
+      if (b && !isLost && !isFuture) {
+        const wStart = isRootBranch ? 24 : (edge.bough === "center" ? 13.5 : 9.2);
+        const wEnd = isRootBranch ? 10.5 : (edge.bough === "center" ? 7.5 : 4.2);
+        const barkFill = isRootBranch ? pal.barkMid : pal.barkLight;
 
-      if (!isLost && !isFuture) {
-        ctx.strokeStyle = isPending ? "#fbbf24" : (bMeta.glow || bMeta.color);
-        ctx.lineWidth = lineW + 6;
-        ctx.globalAlpha = isFocusLinked ? 0.34 : 0.14;
+        ctx.globalAlpha = isFocusLinked ? 1 : 0.94;
+        drawTaperedBranch(ctx, b, wStart, wEnd, barkFill, pal.barkDark);
+
+        // Veio interno de seiva com a cor do ramo
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
+        ctx.strokeStyle = isFocusLinked ? "#fef08a" : (isPending ? "#f59e0b" : bMeta.color);
+        ctx.lineWidth = isRootBranch ? 3.8 : (isFocusLinked ? 3.2 : 2.1);
+        ctx.globalAlpha = pal.isLight ? 0.84 : 0.92;
         ctx.setLineDash([]);
-        strokePath();
+        ctx.stroke();
+
+        // Broto de 2 pequenas folhinhas ao longo dos galhos vivos (exceto tronco inferior)
+        if (!isRootBranch && i % 2 === 0) {
+          const mid = sampleCubicBezier(b, 0.56);
+          const ang = Math.atan2(mid.ty, mid.tx);
+          ctx.globalAlpha = 0.78;
+          drawLeafIcon(ctx, mid.x + mid.nx * 5, mid.y + mid.ny * 5, ang + 0.65, 13, pal.leafFill);
+          drawLeafIcon(ctx, mid.x - mid.nx * 5, mid.y - mid.ny * 5, ang - 0.65, 11, pal.leafAccent);
+        }
+        continue;
       }
 
-      ctx.strokeStyle = isFocusLinked && !isLost ? "#fef08a" : strokeCol;
-      ctx.lineWidth = lineW;
-      ctx.globalAlpha = isLost ? 0.44 : (isFuture ? 0.52 : 0.92);
-      if (isLost) ctx.setLineDash([7, 6]);
-      else if (isFuture) ctx.setLineDash([4, 6]);
-      else ctx.setLineDash([]);
-      strokePath();
+      // Ramos futuros ou perdidos: raminhos finos tracejados
+      ctx.beginPath();
+      if (b) {
+        ctx.moveTo(b.x1, b.y1);
+        ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
+      }
+      ctx.strokeStyle = isLost ? pal.lostTwig : pal.futureTwig;
+      ctx.lineWidth = isRootBranch ? 5.2 : 2.4;
+      ctx.globalAlpha = isLost ? 0.5 : 0.65;
+      ctx.setLineDash(isLost ? [7, 6] : [5, 5]);
+      if (rec.pathObj && !b) ctx.stroke(rec.pathObj);
+      else ctx.stroke();
     }
 
     ctx.setLineDash([]);
@@ -813,71 +1138,84 @@
     return null;
   }
 
-  function getNodeVisualPalette(node, boughMeta, theme) {
+  function getNodeVisualPalette(node, boughMeta, theme, pal) {
     const st = node.status || "reached";
+    const isLight = Boolean(pal && pal.isLight);
     if (st === "lost") {
-      return { fillTop: "#273345", fillBot: "#151c28", stroke: "#64748b", innerStroke: "rgba(148,163,184,0.28)", iconColor: "#94a3b8", dash: [4, 3], opacity: 0.62, glow: false };
+      return isLight
+        ? { fillTop: "#dfd4be", fillBot: "#c7b99e", stroke: "#8a7b66", innerStroke: "rgba(90,74,56,0.28)", iconColor: "#5c4e3e", dash: [4, 3], opacity: 0.68, glow: false }
+        : { fillTop: "#273345", fillBot: "#151c28", stroke: "#64748b", innerStroke: "rgba(148,163,184,0.28)", iconColor: "#94a3b8", dash: [4, 3], opacity: 0.62, glow: false };
     }
     if (st === "future") {
-      return { fillTop: "#1a2335", fillBot: "#0d1320", stroke: "#475569", innerStroke: "rgba(148,163,184,0.22)", iconColor: "#94a3b8", dash: [3, 3], opacity: 0.74, glow: false };
+      return isLight
+        ? { fillTop: "#efe4cc", fillBot: "#d9c8a7", stroke: "#8c724c", innerStroke: "rgba(110,85,48,0.24)", iconColor: "#5a4630", dash: [3, 3], opacity: 0.82, glow: false }
+        : { fillTop: "#1a2335", fillBot: "#0d1320", stroke: "#475569", innerStroke: "rgba(148,163,184,0.22)", iconColor: "#94a3b8", dash: [3, 3], opacity: 0.74, glow: false };
     }
     if (st === "pending") {
-      return { fillTop: "#78350f", fillBot: "#3b1704", stroke: "#f59e0b", innerStroke: "#fde68a", iconColor: "#fef3c7", dash: [], opacity: 1, glow: true };
+      return { fillTop: "#9a4712", fillBot: "#572406", stroke: "#f59e0b", innerStroke: "#fde68a", iconColor: "#fef3c7", dash: [], opacity: 1, glow: true };
     }
     if (st === "draft") {
       return { fillTop: "#1e4d7b", fillBot: "#0f2942", stroke: "#38bdf8", innerStroke: "#bae6fd", iconColor: "#e0f2fe", dash: [5, 2.5], opacity: 1, glow: true };
     }
     if (st === "current") {
-      return { fillTop: "#facc15", fillBot: "#a16207", stroke: "#fef08a", innerStroke: "#ffffff", iconColor: "#1c1304", dash: [], opacity: 1, glow: true };
+      return { fillTop: "#facc15", fillBot: "#a16207", stroke: isLight ? "#7a4e10" : "#fef08a", innerStroke: "#ffffff", iconColor: "#1c1304", dash: [], opacity: 1, glow: true };
     }
     if (node.bough === "root") {
       return {
-        fillTop: (theme && theme.trunkColor) || "#b45309",
-        fillBot: (theme && theme.bgBot) || "#1c140e",
-        stroke: (theme && theme.accentGlow) || "#fde047",
+        fillTop: isLight ? "#784920" : ((theme && theme.trunkColor) || "#b45309"),
+        fillBot: isLight ? "#3d220d" : ((theme && theme.bgBot) || "#1c140e"),
+        stroke: isLight ? "#c49b4b" : ((theme && theme.accentGlow) || "#fde047"),
         innerStroke: (theme && theme.accent) || "#eab308",
         iconColor: "#fffbeb", dash: [], opacity: 1, glow: true
       };
     }
-    return {
-      fillTop: node.customFill || boughMeta.dark || "#1f2937",
-      fillBot: "#0b101b",
-      stroke: boughMeta.color || "#eab308",
-      innerStroke: boughMeta.glow || "rgba(255,255,255,0.45)",
-      iconColor: "#f8fafc", dash: [], opacity: 1, glow: true
-    };
+    return isLight
+      ? {
+          fillTop: "#fcf6e8",
+          fillBot: "#e5d3ae",
+          stroke: boughMeta.color || "#8a6420",
+          innerStroke: boughMeta.glow || "#c49b4b",
+          iconColor: "#2a1c11", dash: [], opacity: 1, glow: true
+        }
+      : {
+          fillTop: node.customFill || boughMeta.dark || "#1f2937",
+          fillBot: "#0b101b",
+          stroke: boughMeta.color || "#eab308",
+          innerStroke: boughMeta.glow || "rgba(255,255,255,0.45)",
+          iconColor: "#f8fafc", dash: [], opacity: 1, glow: true
+        };
   }
 
-  function drawBoughLabels(ctx, boughs, isBoughVisible, scale) {
+  function drawBoughLabels(ctx, boughs, isBoughVisible, scale, pal) {
     ctx.save();
-    ctx.font = "800 13px system-ui, -apple-system, sans-serif";
+    ctx.font = "800 13px Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     for (let i = 0; i < boughs.length; i++) {
       const b = boughs[i];
       if (!isBoughVisible(b.id) || !b.labelPos) continue;
-      const text = `${b.icon || ""} ${b.label || ""}`.trim();
-      const pillW = Math.max(122, ctx.measureText(text).width + 28);
+      const text = String(b.label || "").trim();
+      const pillW = Math.max(126, ctx.measureText(text).width + 32);
       const pillH = 28;
       const x = b.labelPos.x;
       const y = b.labelPos.y;
 
-      roundRectPath(ctx, x - pillW / 2, y - pillH / 2, pillW, pillH, 14);
-      ctx.fillStyle = "rgba(12, 16, 26, 0.94)";
+      roundRectPath(ctx, x - pillW / 2, y - pillH / 2, pillW, pillH, 7);
+      ctx.fillStyle = pal.labelBg;
       ctx.fill();
-      ctx.strokeStyle = b.color || "#eab308";
-      ctx.lineWidth = scale < 0.4 ? 2.4 : 1.7;
+      ctx.strokeStyle = b.color || pal.labelBorder;
+      ctx.lineWidth = scale < 0.4 ? 2.6 : 1.8;
       ctx.stroke();
 
-      ctx.fillStyle = b.glow || "#f8fafc";
+      ctx.fillStyle = pal.isLight ? pal.labelText : (b.glow || "#f8fafc");
       ctx.fillText(text, x, y + 0.5);
     }
     ctx.restore();
   }
 
-  function drawNodes(ctx, nodes, boughMap, theme, isBoughVisible, selectedId, hoveredId, scale, onAsyncThumb) {
-    const showAllLabels = scale >= 0.46;
+  function drawNodes(ctx, nodes, boughMap, theme, isBoughVisible, selectedId, hoveredId, scale, onAsyncThumb, pal) {
+    const showAllLabels = scale >= 0.44;
     const matApi = getMaterials();
     const metalPat = (matApi && typeof matApi.getPattern === "function" && !isMobileLayout())
       ? matApi.getPattern(ctx, "metal", 0.25, 0, 0)
@@ -888,27 +1226,27 @@
       if (!node.alwaysVisible && !isBoughVisible(node.bough)) continue;
 
       const bMeta = getBoughColors(boughMap, node.bough, theme);
-      const pal = getNodeVisualPalette(node, bMeta, theme);
+      const npal = getNodeVisualPalette(node, bMeta, theme, pal);
       const r = Number(node.r) || 18;
       const isSelected = selectedId === node.id;
       const isHovered = hoveredId === node.id;
 
       ctx.save();
       ctx.translate(node.x, node.y);
-      ctx.globalAlpha = pal.opacity;
+      ctx.globalAlpha = npal.opacity;
 
       // Halo leve via anéis concêntricos (sem shadowBlur)
-      if (pal.glow) {
+      if (npal.glow) {
         ctx.beginPath();
         ctx.arc(0, 0, r + (isSelected ? 11 : 7), 0, Math.PI * 2);
-        ctx.fillStyle = pal.stroke;
+        ctx.fillStyle = npal.stroke;
         ctx.globalAlpha = isSelected ? 0.24 : 0.12;
         ctx.fill();
-        ctx.globalAlpha = pal.opacity;
+        ctx.globalAlpha = npal.opacity;
       }
 
       if (isSelected) {
-        ctx.strokeStyle = "#fef08a";
+        ctx.strokeStyle = pal.isLight ? "#85181d" : "#fef08a";
         ctx.lineWidth = 3.0;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
@@ -916,7 +1254,7 @@
         ctx.stroke();
         ctx.setLineDash([]);
       } else if (isHovered) {
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+        ctx.strokeStyle = pal.isLight ? "rgba(133, 24, 29, 0.72)" : "rgba(254, 240, 138, 0.72)";
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
@@ -924,8 +1262,8 @@
       }
 
       const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.15, 0, 0, r);
-      grad.addColorStop(0, pal.fillTop);
-      grad.addColorStop(1, pal.fillBot);
+      grad.addColorStop(0, npal.fillTop);
+      grad.addColorStop(1, npal.fillBot);
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fillStyle = grad;
@@ -937,15 +1275,15 @@
         ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.clip();
         ctx.globalCompositeOperation = "soft-light";
-        ctx.globalAlpha = 0.32;
+        ctx.globalAlpha = pal.isLight ? 0.2 : 0.32;
         ctx.fillStyle = metalPat;
         ctx.fillRect(-r, -r, r * 2, r * 2);
         ctx.restore();
       }
 
-      ctx.strokeStyle = pal.stroke;
+      ctx.strokeStyle = npal.stroke;
       ctx.lineWidth = node.bough === "root" ? 4.0 : (isSelected || isHovered ? 3.2 : 2.5);
-      if (pal.dash.length) ctx.setLineDash(pal.dash);
+      if (npal.dash.length) ctx.setLineDash(npal.dash);
       ctx.stroke();
       ctx.setLineDash([]);
 
@@ -966,7 +1304,7 @@
 
       if (!drewThumb) {
         const fontSize = r >= 30 ? 20 : (r >= 24 ? 17 : (r >= 19 ? 14 : 11.5));
-        ctx.fillStyle = pal.iconColor;
+        ctx.fillStyle = npal.iconColor;
         ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -982,9 +1320,9 @@
         const by = -r - 8;
 
         roundRectPath(ctx, bx, by, bw, bh, 7.5);
-        ctx.fillStyle = "#0b1120";
+        ctx.fillStyle = pal.isLight ? "#2f2014" : "#0b1120";
         ctx.fill();
-        ctx.strokeStyle = pal.stroke;
+        ctx.strokeStyle = npal.stroke;
         ctx.lineWidth = 1.25;
         ctx.stroke();
 
@@ -1002,13 +1340,13 @@
         const ly = r + 5;
 
         roundRectPath(ctx, -lw / 2, ly, lw, lh, 5);
-        ctx.fillStyle = isSelected ? "rgba(28, 19, 4, 0.94)" : "rgba(9, 13, 24, 0.88)";
+        ctx.fillStyle = isSelected ? pal.labelBgSel : pal.labelBg;
         ctx.fill();
-        ctx.strokeStyle = isSelected ? "#fde047" : (isHovered ? "rgba(254,240,138,0.55)" : "rgba(255,255,255,0.16)");
-        ctx.lineWidth = isSelected ? 1.4 : 0.9;
+        ctx.strokeStyle = isSelected ? (pal.isLight ? "#c49b4b" : "#fde047") : (isHovered ? pal.sapGlow : pal.labelBorder);
+        ctx.lineWidth = isSelected ? 1.5 : 1.0;
         ctx.stroke();
 
-        ctx.fillStyle = node.status === "lost" ? "#94a3b8" : (isSelected ? "#fef08a" : "#f8fafc");
+        ctx.fillStyle = node.status === "lost" ? (pal.isLight ? "#7a6a58" : "#94a3b8") : (isSelected ? pal.labelTextSel : pal.labelText);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(lbl, 0, ly + lh / 2 + 0.4);
@@ -1406,10 +1744,12 @@
             stState.cam = nextCam;
           },
           onRender: (ctx, vpApi) => {
-            drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible);
-            drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel);
-            drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, stState.selectedNodeId);
-            drawBoughLabels(ctx, boughs, isBoughVisible, vpApi.cam.scale);
+            const pal = getBotanicalPalette(theme);
+            drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible, pal);
+            drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel);
+            drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal);
+            drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, stState.selectedNodeId, pal);
+            drawBoughLabels(ctx, boughs, isBoughVisible, vpApi.cam.scale, pal);
             drawNodes(
               ctx,
               nodes,
@@ -1419,7 +1759,8 @@
               stState.selectedNodeId,
               vpApi.isExport ? null : hoveredNodeId,
               vpApi.cam.scale,
-              () => { if (!destroyed && vp) vp.requestRender(); }
+              () => { if (!destroyed && vp) vp.requestRender(); },
+              pal
             );
           },
           onHover: ({ wx, wy }) => {
@@ -1527,8 +1868,25 @@
 
     updateInspector();
 
+    let themeObs = null;
+    if (!isTrailMode && typeof global.MutationObserver === "function" && global.document && global.document.documentElement) {
+      themeObs = new global.MutationObserver(() => {
+        if (!destroyed && vp && typeof vp.requestRender === "function") {
+          vp.requestRender();
+        }
+      });
+      themeObs.observe(global.document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme-tone", "data-theme-mode", "data-theme-class"]
+      });
+    }
+
     const cleanup = () => {
       destroyed = true;
+      if (themeObs) {
+        try { themeObs.disconnect(); } catch (_) {}
+        themeObs = null;
+      }
       if (vp && typeof vp.destroy === "function") vp.destroy();
     };
     activeCleanupByHost.set(hostEl, cleanup);

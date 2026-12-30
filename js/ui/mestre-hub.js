@@ -819,34 +819,44 @@
           </div>
           <div class="muted-note" style="font-size:0.74rem;">${esc(styM.label)} • ${esc(tObj.summary)}</div>
           <p style="font-size:0.78rem;">${esc(tObj.effect)}</p>
-          <div class="inline-controls wrap no-glossary" style="margin-top:0.3rem; justify-content:space-between;">
-            ${prof
-              ? (owned
-                ? `<button type="button" class="btn btn-wax btn-sm" data-gm-rev-tit="${esc(tObj.id)}">✕ Revogar</button>`
-                : `<button type="button" class="btn btn-emerald btn-sm" data-gm-grant-tit="${esc(tObj.id)}">Conceder a ${esc(prof.character.name)}</button>`)
-              : `<span class="muted-note">Sem herói ativo</span>`}
-            <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">QR</button>
+          <div class="la-card-footer-split no-glossary">
+            <div class="la-bar-left">
+              ${prof
+                ? (owned
+                  ? `<button type="button" class="btn btn-wax btn-sm" data-gm-rev-tit="${esc(tObj.id)}">✕ Revogar</button>`
+                  : `<button type="button" class="btn btn-emerald btn-sm" data-gm-grant-tit="${esc(tObj.id)}">Conceder a ${esc(prof.character.name)}</button>`)
+                : `<span class="muted-note">Sem herói ativo</span>`}
+            </div>
+            <div class="la-bar-right">
+              <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">QR</button>
+            </div>
           </div>
         </article>`;
     };
 
     bodyEl.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
-        <div class="box-header" style="margin-bottom:0.15rem;">
-          <strong>Biblioteca Exclusiva dos ${titApi.COUNTS.total} Títulos (Zero-Spoiler p/ Jogadores)</strong>
-          <span class="badge badge-gold">${filtered.length} exibido(s)</span>
+        <div class="la-split-bar" style="margin-bottom:0.25rem;">
+          <div class="la-bar-left">
+            <strong>Biblioteca Exclusiva dos ${titApi.COUNTS.total} Títulos (Zero-Spoiler p/ Jogadores)</strong>
+          </div>
+          <div class="la-bar-right">
+            <span class="badge badge-gold">${filtered.length} exibido(s)</span>
+          </div>
         </div>
         <div class="tag-list">
           ${titApi.TIER_ORDER.map((tk) => `<span class="badge ${titApi.TIERS[tk].badgeClass}">${titApi.TIERS[tk].name}: ${titApi.COUNTS.byTier[tk] || 0}</span>`).join("")}
         </div>
       </div>
 
-      <div class="shelf-controls-row no-glossary">
-        <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
-        <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].name}</option>`).join("")}</select>
-        <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].label}</option>`).join("")}</select>
-        <select id="gm-tit-sty" name="gmTitleStyle"><option value="all">Todos Estilos (9)</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].label}</option>`).join("")}</select>
-        <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
+      <div class="la-filter-strip no-glossary">
+        <div class="la-bar-left">
+          <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
+          <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].name}</option>`).join("")}</select>
+          <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].label}</option>`).join("")}</select>
+          <select id="gm-tit-sty" name="gmTitleStyle"><option value="all">Todos Estilos (9)</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].label}</option>`).join("")}</select>
+          <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
+        </div>
       </div>
 
       <div id="gm-titulos-grid" class="card-grid" style="max-height:540px; overflow-y:auto;"></div>
@@ -967,17 +977,24 @@
             }).join("")}
           </div>
 
-          <div class="inline-controls wrap" style="margin-top:0.45rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
-            <label for="gm-new-pin" class="inline-field">Novo PIN do Mestre:
-              <input type="password" id="gm-new-pin" name="gmNewPinCode" placeholder="Ex.: 4321" style="width:110px;">
-            </label>
-            <button type="button" id="btn-gm-save-pin" class="btn btn-gold btn-sm">Atualizar PIN</button>
+          <div class="la-card-footer-split">
+            <div class="la-bar-left">
+              <label for="gm-new-pin" class="inline-field">Novo PIN do Mestre:
+                <input type="password" id="gm-new-pin" name="gmNewPinCode" placeholder="Ex.: 4321" style="width:110px;">
+              </label>
+            </div>
+            <div class="la-bar-right">
+              <button type="button" id="btn-gm-save-pin" class="btn btn-gold btn-sm">Atualizar PIN</button>
+            </div>
           </div>
 
-          <div class="inline-controls wrap" style="margin-top:0.6rem;">
-            <button type="button" id="btn-gm-goto-oficina" class="btn btn-gold btn-sm">Calculadora de Oficina</button>
-            <button type="button" id="btn-gm-open-crits" class="btn btn-wax btn-sm">Tabelas Críticos Brutais</button>
-            <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">Emissor QR</button>
+          <div class="la-card-footer-split">
+            <div class="la-bar-left"><span class="muted-note" style="font-size:0.75rem;">Atalhos do Mestre</span></div>
+            <div class="la-bar-right">
+              <button type="button" id="btn-gm-goto-oficina" class="btn btn-gold btn-sm">Oficina</button>
+              <button type="button" id="btn-gm-open-crits" class="btn btn-wax btn-sm">Críticos Brutais</button>
+              <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">Emissor QR</button>
+            </div>
           </div>
         </div>
 
@@ -991,33 +1008,44 @@
                 ${heroCanAsc ? `<span class="badge badge-emerald">Ascensão Pendente!</span>` : ""}
               </div>
 
-              <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
-                <label for="gm-xp-amt" class="inline-field">XP:<input type="number" id="gm-xp-amt" name="gmGrantXp" value="300" min="1" style="width:86px;"></label>
-                <button type="button" id="btn-gm-give-xp" class="btn btn-emerald btn-sm">+ Somar XP</button>
-                <button type="button" id="btn-gm-give-milestone" class="btn btn-arcane btn-sm">+1 Marco</button>
+              <div class="la-split-bar" style="margin-bottom:0.45rem;">
+                <div class="la-bar-left">
+                  <label for="gm-xp-amt" class="inline-field">XP:<input type="number" id="gm-xp-amt" name="gmGrantXp" value="300" min="1" style="width:86px;"></label>
+                </div>
+                <div class="la-bar-right">
+                  <button type="button" id="btn-gm-give-xp" class="btn btn-emerald btn-sm">+ Somar XP</button>
+                  <button type="button" id="btn-gm-give-milestone" class="btn btn-arcane btn-sm">+1 Marco</button>
+                </div>
               </div>
 
-              <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
-                <label for="gm-po-amt" class="inline-field">PO:<input type="number" id="gm-po-amt" name="gmGrantPo" value="100" min="1" style="width:86px;"></label>
-                <button type="button" id="btn-gm-give-po" class="btn btn-gold btn-sm">+ Conceder PO</button>
-                <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">Dar Inspiração</button>
+              <div class="la-split-bar" style="margin-bottom:0.55rem;">
+                <div class="la-bar-left">
+                  <label for="gm-po-amt" class="inline-field">PO:<input type="number" id="gm-po-amt" name="gmGrantPo" value="100" min="1" style="width:86px;"></label>
+                </div>
+                <div class="la-bar-right">
+                  <button type="button" id="btn-gm-give-po" class="btn btn-gold btn-sm">+ Conceder PO</button>
+                  <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">Dar Inspiração</button>
+                </div>
               </div>
 
-              <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
-                <button type="button" id="btn-gm-short-rest" class="btn btn-emerald btn-sm">Descanso Curto</button>
-                <button type="button" id="btn-gm-long-rest" class="btn btn-gold btn-sm">Descanso Longo</button>
-              </div>
-
-              <div class="inline-controls wrap">
-                <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">Curar 100% PV &amp; Limpar Condições</button>
-                <button type="button" id="btn-gm-recalc-bloom" class="btn btn-ink btn-sm">Reavaliar Desabrochar</button>
+              <div class="la-card-footer-split">
+                <div class="la-bar-left">
+                  <button type="button" id="btn-gm-short-rest" class="btn btn-emerald btn-sm">Descanso Curto</button>
+                  <button type="button" id="btn-gm-long-rest" class="btn btn-gold btn-sm">Descanso Longo</button>
+                </div>
+                <div class="la-bar-right">
+                  <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">Curar 100% PV</button>
+                  <button type="button" id="btn-gm-recalc-bloom" class="btn btn-ink btn-sm">Reavaliar Desabrochar</button>
+                </div>
               </div>` : `<p class="muted-note">Nenhum personagem selecionado no Capítulo 0.</p>`}
           </div>
 
           <div class="feature-card" style="border-left-color:var(--steel);">
-            <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Contador da Crônica: Dia ${curDay}</strong>
-              <div class="inline-controls">
+            <div class="la-split-bar" style="margin-bottom:0.35rem;">
+              <div class="la-bar-left">
+                <strong>Contador da Crônica: Dia ${curDay}</strong>
+              </div>
+              <div class="la-bar-right">
                 <button type="button" id="btn-gm-day-sub" class="btn btn-ink btn-sm" ${curDay <= 1 ? "disabled" : ""}>−1 Dia</button>
                 <button type="button" id="btn-gm-day-add" class="btn btn-gold btn-sm">+1 Dia</button>
               </div>
@@ -1258,11 +1286,15 @@
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--arcane);">
           <h4>Gerar Pergaminho QR de Fórmula de Veneno (${poisonsList.length})</h4>
-          <div class="inline-controls wrap" style="margin-top:0.4rem;">
-            <select id="gm-ven-qr-sel" style="flex:1;">
-              ${poisonsList.map((v) => `<option value="${esc(v.id)}" ${ui.selectedPoisonQrId === v.id ? "selected" : ""}>${v.isIllegal ? "[ILEGAL] " : ""}${esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
-            </select>
-            <button type="button" id="btn-gm-ven-qr" class="btn btn-arcane btn-sm">Gerar Pergaminho QR</button>
+          <div class="la-split-bar" style="margin-top:0.45rem;">
+            <div class="la-bar-left" style="flex:1 1 240px;">
+              <select id="gm-ven-qr-sel" style="width:100%;">
+                ${poisonsList.map((v) => `<option value="${esc(v.id)}" ${ui.selectedPoisonQrId === v.id ? "selected" : ""}>${v.isIllegal ? "[ILEGAL] " : ""}${esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
+              </select>
+            </div>
+            <div class="la-bar-right">
+              <button type="button" id="btn-gm-ven-qr" class="btn btn-arcane btn-sm">Gerar Pergaminho QR</button>
+            </div>
           </div>
         </div>`;
     }
@@ -1614,12 +1646,12 @@
     ];
 
     root.innerHTML = `
-      <div class="box-header no-glossary" style="margin-bottom:0.5rem;">
-        <div>
-          <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("crown", 20)} Escudo do Mestre</h2>
-          <p class="muted-note">Personagem Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
+      <div class="la-split-bar no-glossary" style="margin-bottom:0.55rem;">
+        <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.15rem;">
+          <h2 style="display:inline-flex; align-items:center; gap:0.4rem; margin:0;">${ico("crown", 20)} Escudo do Mestre</h2>
+          <p class="muted-note" style="margin:0;">Personagem Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
         </div>
-        <div class="inline-controls wrap">
+        <div class="la-bar-right">
           <button type="button" id="btn-gm-hub-omni" class="btn btn-gold btn-sm" title="Busca Global (Ctrl+K)">${ico("search", 13)} Busca Global</button>
           <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Dados do Mestre (Alt+D)">${ico("dice", 13)} Dados</button>
           <button type="button" id="btn-gm-hub-crits" class="btn btn-ink btn-sm" title="Consultar Tabelas de Críticos Brutais">${ico("swords", 13)} Críticos</button>

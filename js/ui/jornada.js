@@ -673,16 +673,16 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     const fogHorizon = Math.min(20, Math.max(clsLvl + 2, clsLvl < subGate ? subGate : clsLvl + 2));
     const maxLvl = isOpen ? 20 : fogHorizon;
 
-    const W = 2880;
-    const H = 1440;
-    const ROOT_X = 1440;
-    const ROOT_Y = 1275;
+    const W = 3000;
+    const H = 1640;
+    const ROOT_X = 1500;
+    const ROOT_Y = 1455;
 
     const nodes = [];
     const edges = [];
     const addNode = (n) => { nodes.push(n); return n; };
-    const addEdge = (from, to, bough, state, curve) => {
-      edges.push({ fromId: from.id, toId: to.id, bough, state, curve: curve || "organic" });
+    const addEdge = (from, to, bough, state, curve, extra) => {
+      edges.push(Object.assign({ fromId: from.id, toId: to.id, bough, state, curve: curve || "organic" }, extra || {}));
     };
 
     const sp = spApi && spApi.getById ? spApi.getById(ch.speciesId) : null;
@@ -698,15 +698,15 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     }
 
     // ==================== RAIZ CENTRAL ====================
-    addNode({
+    const rootNodeObj = addNode({
       id: "soul_root",
       x: ROOT_X,
       y: ROOT_Y,
-      r: 36,
+      r: 38,
       bough: "root",
       alwaysVisible: true,
       status: "reached",
-      icon: (clsTheme && clsTheme.emblem) || "🌱",
+      icon: "✦",
       badge: `Nv.${totalLvl}`,
       shortLabel: trunc(ch.name || "Herói", 16),
       title: `Raiz da Alma — ${ch.name || "Aventureiro"}`,
@@ -720,16 +720,17 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     });
 
     /* ========================================================================
-       RAMO 1 (EXTREMA ESQUERDA): 🌿 ESPÉCIE, ORIGEM, ASI & TALENTOS
+       RAMO 1 (EXTREMA ESQUERDA): LINHAGEM, ESPÉCIE, ORIGEM, ASI & TALENTOS
+       Cresce do tronco para a esquerda e para cima formando o braço ocidental da copa
        ======================================================================== */
     const leftEntry = addNode({
       id: "bough_left_root",
-      x: 340,
-      y: 1100,
+      x: 970,
+      y: 1120,
       r: 26,
       bough: "left",
       status: "reached",
-      icon: "🧬",
+      icon: "✿",
       badge: "",
       shortLabel: trunc((sp && sp.name) || "Espécie", 15),
       title: `Linhagem & Espécie: ${(sp && sp.name) || ch.speciesId || "Espécie"}`,
@@ -737,13 +738,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       desc: (sp && (sp.summary || sp.flavor)) || "Características herdadas da sua espécie e origem.",
       details: ((sp && sp.traits) || []).map((t) => `${t.name}: ${t.desc || ""}`)
     });
-    edges.push({
-      fromId: "soul_root",
-      toId: leftEntry.id,
-      d: `M ${ROOT_X - 28} ${ROOT_Y} C ${ROOT_X - 300} ${ROOT_Y - 40}, 620 1185, ${leftEntry.x} ${leftEntry.y}`,
-      bough: "left",
-      state: "active"
-    });
+    addEdge(rootNodeObj, leftEntry, "left", "active", "organic", { isPrimaryBough: true, tapered: true });
 
     const subraces = (sp && Array.isArray(sp.subraces)) ? sp.subraces : [];
     if (subraces.length) {
@@ -751,12 +746,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       const pickedSub = subraces.find((s) => norm(s.id) === norm(pickedSubId) || norm(s.name) === norm(pickedSubId)) || subraces[0];
       const chosenSubNode = addNode({
         id: `subrace_${pickedSub.id || "main"}`,
-        x: 185,
-        y: 1055,
+        x: 745,
+        y: 1035,
         r: 20,
         bough: "left",
         status: "reached",
-        icon: "✨",
+        icon: "✦",
         badge: "✓",
         shortLabel: trunc(pickedSub.name, 15),
         title: `Linhagem Escolhida: ${pickedSub.name}`,
@@ -769,8 +764,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       if (showLost) {
         const lostSubs = subraces.filter((s) => s !== pickedSub).slice(0, 5);
         lostSubs.forEach((ls, idx) => {
-          const lx = 95 + (idx % 2) * 86;
-          const ly = 960 + Math.floor(idx / 2) * 72;
+          const lx = 515 + (idx % 2) * 95;
+          const ly = 965 - Math.floor(idx / 2) * 74;
           const lNode = addNode({
             id: `subrace_lost_${ls.id || idx}`,
             x: lx,
@@ -800,12 +795,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     });
     const origNode = addNode({
       id: "left_origin",
-      x: 230,
+      x: 780,
       y: 915,
       r: 20,
       bough: "left",
       status: "reached",
-      icon: "📜",
+      icon: "§",
       badge: originFeats.length ? `${originFeats.length}` : "",
       shortLabel: trunc((orig && orig.name) || "Origem", 15),
       title: `Origem: ${(orig && orig.name) || "Personalizada"}`,
@@ -814,7 +809,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       details: originFeats.length
         ? originFeats.map((f) => {
             const d = resolveFeatDef(f);
-            return `🌱 ${(d && d.name) || (typeof f === "string" ? f : f.name)}: ${(d && d.summary) || ""}`;
+            return `• ${(d && d.name) || (typeof f === "string" ? f : f.name)}: ${(d && d.summary) || ""}`;
           })
         : ["Nenhum talento de origem registrado."]
     });
@@ -852,8 +847,9 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     asiGates.forEach((gateLvl, idx) => {
       if (!isOpen && gateLvl > maxLvl) return;
       const t = asiGates.length > 1 ? idx / (asiGates.length - 1) : 0;
-      const ax = Math.round(355 - t * 130 + Math.sin(t * Math.PI) * 28);
-      const ay = Math.round(835 - t * 650);
+      // Arco frondoso abrindo para fora-esquerda e curvando para a copa superior
+      const ax = Math.round(765 - Math.sin(t * Math.PI * 0.85) * 355 - t * 95);
+      const ay = Math.round(975 - t * 655);
 
       const reached = clsLvl >= gateLvl;
       const rec = spentRecords[idx] || null;
@@ -929,18 +925,18 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const magicEntry = addNode({
       id: "bough_magic_root",
-      x: 730,
-      y: 1100,
+      x: 1125,
+      y: 1005,
       r: 25,
       bough: "magic",
       status: hasMagicAccess ? "reached" : "future",
-      icon: "🔮",
-      badge: hasMagicAccess ? `${cantripCount + preparedCount}` : "🔒",
+      icon: "✧",
+      badge: hasMagicAccess ? `${cantripCount + preparedCount}` : "•",
       shortLabel: "Grimório",
       title: "Ramo Arcano & Divino — Grimório & Círculos",
       subtitle: castHeaderTxt,
       desc: hasMagicAccess
-        ? (spellInfo.concentration ? `🧠 Concentração ativa: ${spellInfo.concentration}. Explore seus círculos de magia acima ou abra o Grimório completo.` : "Visão panorâmica de Truques, Círculos de Magia (1º–9º), Pacto e Magias Inatas.")
+        ? (spellInfo.concentration ? `Concentração ativa: ${spellInfo.concentration}. Explore seus círculos de magia acima ou abra o Grimório completo.` : "Visão panorâmica de Truques, Círculos de Magia (1º–9º), Pacto e Magias Inatas.")
         : "Desbloqueia automaticamente ao ganhar nível em classe conjuradora, traço de espécie inata ou talento como Iniciado em Magia.",
       details: hasMagicAccess
         ? [
@@ -951,19 +947,13 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         : [],
       action: hasMagicAccess ? { kind: "open_grimorio" } : null
     });
-    edges.push({
-      fromId: "soul_root",
-      toId: magicEntry.id,
-      d: `M ${ROOT_X - 18} ${ROOT_Y} C ${ROOT_X - 200} ${ROOT_Y - 55}, 900 1165, ${magicEntry.x} ${magicEntry.y}`,
-      bough: "magic",
-      state: hasMagicAccess ? "active" : "future"
-    });
+    addEdge(rootNodeObj, magicEntry, "magic", hasMagicAccess ? "active" : "future", "organic", { isPrimaryBough: true, tapered: true });
 
     if (hasMagicAccess) {
       const cantNode = addNode({
         id: "magic_circle_0",
-        x: 625,
-        y: 965,
+        x: 945,
+        y: 880,
         r: 19,
         bough: "magic",
         status: cantripCount > 0 ? "reached" : "pending",
@@ -979,12 +969,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
       const innateNode = addNode({
         id: "magic_innate",
-        x: 830,
-        y: 965,
+        x: 1080,
+        y: 840,
         r: 17,
         bough: "magic",
         status: innateExtrasCount > 0 ? "reached" : "future",
-        icon: "🧬",
+        icon: "✦",
         badge: `${innateExtrasCount}`,
         shortLabel: "Inatas/Extras",
         title: "Magias Inatas, Talentos & Títulos",
@@ -1014,11 +1004,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         const pactAvail = isPactC ? Math.max(0, spellInfo.pact.slots - (Number(spState.pactSpent) || 0)) : 0;
 
         const unlocked = maxStd > 0 || isPactC || c <= highestUnlockedCircle;
-        const slotTxt = maxStd > 0 ? `${availStd}/${maxStd}` : (isPactC ? `P:${pactAvail}/${spellInfo.pact.slots}` : "🔒");
+        const slotTxt = maxStd > 0 ? `${availStd}/${maxStd}` : (isPactC ? `P:${pactAvail}/${spellInfo.pact.slots}` : "—");
 
         const t = circlesToDraw > 1 ? (c - 1) / (circlesToDraw - 1) : 0;
-        const mx = Math.round(730 + (c % 2 === 0 ? -52 : 52));
-        const my = Math.round(865 - t * 675);
+        // Ramo arcano sobe em arco gracioso para esquerda-cima e fecha em copa
+        const mx = Math.round(975 - Math.sin(t * Math.PI * 0.92) * 215 + (c % 2 === 0 ? -36 : 36));
+        const my = Math.round(810 - t * 565);
 
         const cNode = addNode({
           id: `magic_circle_${c}`,
@@ -1027,7 +1018,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           r: unlocked ? 20 : 15,
           bough: "magic",
           status: !unlocked ? "future" : ((availStd > 0 || pactAvail > 0) ? "reached" : "pending"),
-          icon: unlocked ? `${c}º` : "🔒",
+          icon: unlocked ? `${c}º` : "•",
           badge: slotTxt,
           shortLabel: `${c}º Círculo`,
           title: `Magias de ${c}º Círculo`,
@@ -1039,7 +1030,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
             : "Continue evoluindo sua classe conjuradora para liberar espaços deste círculo.",
           action: { kind: "open_grimorio" }
         });
-        addEdge(prevMagicNode, cNode, "magic", unlocked ? ((availStd > 0 || pactAvail > 0) ? "active" : "pending") : "future", "vertical");
+        addEdge(prevMagicNode, cNode, "magic", unlocked ? ((availStd > 0 || pactAvail > 0) ? "active" : "pending") : "future", "organic");
         prevMagicNode = cNode;
       }
     }
@@ -1064,13 +1055,13 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const compEntry = addNode({
       id: "bough_comp_root",
-      x: 1055,
-      y: 1100,
+      x: 1265,
+      y: 910,
       r: 24,
       bough: "companions",
       status: hasCompBranch ? "reached" : "future",
-      icon: "🐾",
-      badge: totalCompCount > 0 ? `${totalCompCount}` : (hasCompBranch ? "OK" : "🔒"),
+      icon: "◈",
+      badge: totalCompCount > 0 ? `${totalCompCount}` : (hasCompBranch ? "OK" : "•"),
       shortLabel: "Companheiros",
       title: `Companheiros, Familiares & Montarias (${totalCompCount} ativo[s])`,
       subtitle: hasCompBranch ? "Vínculos bestiais, constructos, formas selvagens e montarias" : "Desbloqueia via classe (Druida, Patrulheiro, Paladino, Artífice, Bruxo, Mago) ou montaria",
@@ -1078,28 +1069,22 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         ? "Gerencie PV, CA e habilidades dos seus companheiros ativos ou invoque novas criaturas elegíveis (modo Zero-Spoiler)."
         : "Ao adquirir montaria no Inventário ou desbloquear características de Familiar, Forma Selvagem, Fera ou Constructo, este ramo floresce.",
       details: [
-        ...(compEl.canWildShape ? [`🐺 Forma Selvagem: ND máx. ${compEl.wildShapeMaxCr}${compEl.wildShapeAllowSwim ? " • Natação" : ""}${compEl.wildShapeAllowFly ? " • Voo" : ""}`] : []),
-        ...(compEl.canFamiliar ? [`🦉 Familiar${compEl.canPactChain ? " (Pacto da Corrente)" : ""}`] : []),
-        ...(compEl.canRangerBeast ? ["🐾 Companheiro Animal (Patrulheiro)"] : []),
-        ...(compEl.canSteed ? ["🐎 Montaria Sagrada (Paladino)"] : []),
-        ...(compEl.canArtificerConstruct ? ["⚙️ Constructo / Defensor (Artífice)"] : []),
-        ...(mountsList.length ? [`🐴 Montaria(s) no Inventário: ${mountsList.map((m) => m.name).join(", ")}`] : [])
+        ...(compEl.canWildShape ? [`Forma Selvagem: ND máx. ${compEl.wildShapeMaxCr}${compEl.wildShapeAllowSwim ? " • Natação" : ""}${compEl.wildShapeAllowFly ? " • Voo" : ""}`] : []),
+        ...(compEl.canFamiliar ? [`Familiar${compEl.canPactChain ? " (Pacto da Corrente)" : ""}`] : []),
+        ...(compEl.canRangerBeast ? ["Companheiro Animal (Patrulheiro)"] : []),
+        ...(compEl.canSteed ? ["Montaria Sagrada (Paladino)"] : []),
+        ...(compEl.canArtificerConstruct ? ["Constructo / Defensor (Artífice)"] : []),
+        ...(mountsList.length ? [`Montaria(s) no Inventário: ${mountsList.map((m) => m.name).join(", ")}`] : [])
       ],
       action: hasCompBranch ? { kind: "open_companheiros" } : null
     });
-    edges.push({
-      fromId: "soul_root",
-      toId: compEntry.id,
-      d: `M ${ROOT_X - 8} ${ROOT_Y} C ${ROOT_X - 95} ${ROOT_Y - 70}, 1140 1165, ${compEntry.x} ${compEntry.y}`,
-      bough: "companions",
-      state: hasCompBranch ? "active" : "future"
-    });
+    addEdge(rootNodeObj, compEntry, "companions", hasCompBranch ? "active" : "future", "organic", { isPrimaryBough: true, tapered: true });
 
     if (hasCompBranch) {
       const compTraits = [];
       if (compEl.canWildShape) {
         compTraits.push({
-          id: "comp_wildshape", icon: "🐺", short: `Selvagem ND${compEl.wildShapeMaxCr}`,
+          id: "comp_wildshape", icon: "◈", short: `Selvagem ND${compEl.wildShapeMaxCr}`,
           title: `Forma Selvagem (ND até ${compEl.wildShapeMaxCr})`,
           sub: `${compEl.wildShapeAllowSwim ? "Natação ✓" : "Sem natação"} • ${compEl.wildShapeAllowFly ? "Voo ✓" : "Sem voo"}`,
           desc: "Transformação bestial disponível na sub-aba Companheiros com filtro Zero-Spoiler."
@@ -1107,27 +1092,27 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       }
       if (compEl.canFamiliar) {
         compTraits.push({
-          id: "comp_familiar", icon: "🦉", short: compEl.canPactChain ? "Pacto Corrente" : "Familiar",
+          id: "comp_familiar", icon: "✦", short: compEl.canPactChain ? "Pacto Corrente" : "Familiar",
           title: compEl.canPactChain ? "Familiar do Pacto da Corrente" : "Vínculo de Familiar",
           sub: "Espírito aliado vinculado ao conjurador",
           desc: "Permite invocar e controlar seu Familiar diretamente pela sub-aba Companheiros."
         });
       }
       if (compEl.canRangerBeast) {
-        compTraits.push({ id: "comp_ranger", icon: "🦊", short: "Fera Aliada", title: "Companheiro Bestial", sub: "Mestre das Feras", desc: "Aliado fiel que evolui junto ao seu nível de Patrulheiro." });
+        compTraits.push({ id: "comp_ranger", icon: "◆", short: "Fera Aliada", title: "Companheiro Bestial", sub: "Mestre das Feras", desc: "Aliado fiel que evolui junto ao seu nível de Patrulheiro." });
       }
       if (compEl.canSteed) {
-        compTraits.push({ id: "comp_steed", icon: "🐎", short: "Montaria Div.", title: "Convocar Montaria", sub: "Paladino / Magia", desc: "Montaria celestial, feérica ou infernal vinculada à sua mente." });
+        compTraits.push({ id: "comp_steed", icon: "♞", short: "Montaria Div.", title: "Convocar Montaria", sub: "Paladino / Magia", desc: "Montaria celestial, feérica ou infernal vinculada à sua mente." });
       }
       if (compEl.canArtificerConstruct) {
-        compTraits.push({ id: "comp_construct", icon: "🤖", short: "Constructo", title: "Constructo do Artífice", sub: "Defensor de Aço / Homúnculo", desc: "Autômato arcano criado pela sua engenharia." });
+        compTraits.push({ id: "comp_construct", icon: "⚙", short: "Constructo", title: "Constructo do Artífice", sub: "Defensor de Aço / Homúnculo", desc: "Autômato arcano criado pela sua engenharia." });
       }
 
       let prevComp = compEntry;
-      let curY = 955;
+      let curY = 775;
 
       compTraits.forEach((ct, idx) => {
-        const cx = 1055 + (idx % 2 === 0 ? -42 : 42);
+        const cx = Math.round(1185 - idx * 24 + (idx % 2 === 0 ? -28 : 34));
         const node = addNode({
           id: ct.id,
           x: cx,
@@ -1145,20 +1130,20 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         });
         addEdge(prevComp, node, "companions", "active", "organic");
         prevComp = node;
-        curY -= 105;
+        curY -= 104;
       });
 
       const activeCreatures = [
         ...ownedCompanions.map((c, idx) => ({
           id: `comp_owned_${c.id || idx}`,
-          icon: "🐾",
+          icon: "◈",
           name: c.name || c.creatureName || "Companheiro",
           sub: `${c.kind || "Aliado"} • PV ${c.hpCurrent != null ? c.hpCurrent : "?"}/${c.hpMax || "?"}${c.ac ? ` • CA ${c.ac}` : ""}`,
           desc: c.notes || "Companheiro ativo registrado no seu perfil."
         })),
         ...mountsList.slice(0, 3).map((m, idx) => ({
           id: `comp_mount_${m.id || idx}`,
-          icon: "🐴",
+          icon: "♞",
           name: m.name || "Montaria",
           sub: "Montaria física no Inventário",
           desc: m.desc || "Montaria disponível para viagem e transporte de carga."
@@ -1166,8 +1151,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       ].slice(0, 6);
 
       activeCreatures.forEach((cr, idx) => {
-        const cx = 1055 + (idx % 2 === 0 ? 46 : -46);
-        const cy = Math.max(180, curY - idx * 96);
+        const cx = Math.round(1165 + (idx % 2 === 0 ? 44 : -42) + idx * 14);
+        const cy = Math.max(230, curY - idx * 96);
         const node = addNode({
           id: cr.id,
           x: cx,
@@ -1178,7 +1163,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           icon: cr.icon,
           badge: "Ativo",
           shortLabel: trunc(cr.name, 14),
-          title: `${cr.icon} ${cr.name}`,
+          title: cr.name,
           subtitle: cr.sub,
           desc: cr.desc,
           action: { kind: "open_companheiros" }
@@ -1203,9 +1188,9 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     for (let lvl = 1; lvl <= maxLvl; lvl++) {
       const t = (lvl - 1) / 19;
-      const cy = Math.round(1085 - t * 945);
+      const cy = Math.round(1235 - t * 1025);
       const isKeystone = keystones.has(lvl);
-      const cx = isKeystone ? ROOT_X : (lvl % 2 === 0 ? ROOT_X - 58 : ROOT_X + 58);
+      const cx = isKeystone ? ROOT_X : (lvl % 2 === 0 ? ROOT_X - 42 : ROOT_X + 42);
       const r = lvl === 1 || lvl === subGate || lvl === 20 ? 23 : (isKeystone ? 20 : 15);
 
       const reached = lvl <= clsLvl;
@@ -1234,7 +1219,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         r,
         bough: "center",
         status,
-        icon: isSubLvl ? "🔱" : (lvl === 20 ? "👑" : String(lvl)),
+        icon: isSubLvl ? "✦" : (lvl === 20 ? "♛" : String(lvl)),
         badge: isSubLvl && entry && entry.subclass ? "✓" : (bpUp ? `BP+${getBpSafe(lvl)}` : ""),
         shortLabel: isSubLvl
           ? (entry && entry.subclass ? trunc(entry.subclass, 16) : `Subclasse Nv.${lvl}`)
@@ -1245,20 +1230,14 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           ? featsAtLvl.map((f) => `${f.name}: ${f.desc || f.summary || ""}`).join("\n")
           : "Evolução de Dados de Vida, espaços de magia e recursos da classe.",
         details: [
-          ...(tierName ? [`📖 Evolução física do Livro: ${tierName}`] : []),
-          ...(bpUp ? [`⬆️ Bônus de Proficiência sobe para +${getBpSafe(lvl)}`] : []),
-          ...(isSubLvl ? [entry && entry.subclass ? `🔏 Subclasse selada: ${entry.subclass}` : "⚠️ Escolha de Subclasse pendente!"] : [])
+          ...(tierName ? [`Evolução física do Livro: ${tierName}`] : []),
+          ...(bpUp ? [`Bônus de Proficiência sobe para +${getBpSafe(lvl)}`] : []),
+          ...(isSubLvl ? [entry && entry.subclass ? `Subclasse selada: ${entry.subclass}` : "Escolha de Subclasse pendente!"] : [])
         ]
       });
 
       if (lvl === 1) {
-        edges.push({
-          fromId: "soul_root",
-          toId: lvlNode.id,
-          d: `M ${ROOT_X} ${ROOT_Y} L ${ROOT_X} ${lvlNode.y}`,
-          bough: "center",
-          state: "active"
-        });
+        addEdge(rootNodeObj, lvlNode, "center", "active", "vertical", { isPrimaryBough: true, tapered: true });
       } else if (prevCenterNode) {
         addEdge(prevCenterNode, lvlNode, "center", reached ? (hasPendingChoice ? "pending" : "active") : "future", "vertical");
       }
@@ -1381,12 +1360,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const rightEntry = addNode({
       id: "bough_right_root",
-      x: 1935,
-      y: 1100,
+      x: 1875,
+      y: 1005,
       r: 26,
       bough: "right",
       status: totalLvl >= 4 || maxGrau >= 1 ? "reached" : "future",
-      icon: "🔥",
+      icon: "◆",
       artItem: maxGrau >= 1 ? mainRelicArt : null,
       badge: maxGrau > 0 ? `G.${GRAU_ROMAN[maxGrau]}` : "",
       shortLabel: "Relíquias",
@@ -1396,24 +1375,19 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         : "Despertar disponível a partir do Nível 4 (Grau I)",
       desc: "Suas armas, armaduras, escudos e focos despertam junto à sua alma em 5 Graus evolutivos e 1 Trilha definitiva no Grau II.",
       details: awakenedRelics.length
-        ? awakenedRelics.map((r) => `⚔️ ${r.customName}: Grau ${GRAU_ROMAN[r.grau]}${r.element ? ` • ${r.element}` : ""}`)
+        ? awakenedRelics.map((r) => `• ${r.customName}: Grau ${GRAU_ROMAN[r.grau]}${r.element ? ` • ${r.element}` : ""}`)
         : ["Acesse Arsenal & Bancadas → Despertar & Relíquias para vincular seu primeiro item no Nível 4."],
       action: { kind: "open_relics" }
     });
-    edges.push({
-      fromId: "soul_root",
-      toId: rightEntry.id,
-      d: `M ${ROOT_X + 16} ${ROOT_Y} C ${ROOT_X + 170} ${ROOT_Y - 55}, 1785 1170, ${rightEntry.x} ${rightEntry.y}`,
-      bough: "right",
-      state: maxGrau >= 1 || totalLvl >= 4 ? "active" : "future"
-    });
+    addEdge(rootNodeObj, rightEntry, "right", maxGrau >= 1 || totalLvl >= 4 ? "active" : "future", "organic", { isPrimaryBough: true, tapered: true });
 
+    // Arco ascendente abrindo para direita-cima em forma de copa
     const grauCoords = [
-      { x: 1965, y: 940 },
-      { x: 1995, y: 770 },
-      { x: 1975, y: 585 },
-      { x: 2010, y: 405 },
-      { x: 2035, y: 220 }
+      { x: 2020, y: 860 },
+      { x: 2135, y: 710 },
+      { x: 2180, y: 550 },
+      { x: 2140, y: 395 },
+      { x: 2035, y: 265 }
     ];
     let prevRelNode = rightEntry;
 
@@ -1449,10 +1423,10 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         const sealedTrilhaId = (mainRelic && mainRelic.trilhaSealed && mainRelic.trilhaId) ? mainRelic.trilhaId : "";
         const draftTrilhaId = (mainRelic && !mainRelic.trilhaSealed && mainRelic.trilhaId) ? mainRelic.trilhaId : "";
         const trCoords = [
-          { x: 2145, y: 880 },
-          { x: 2185, y: 795 },
-          { x: 2185, y: 705 },
-          { x: 2140, y: 620 }
+          { x: 2295, y: 745 },
+          { x: 2325, y: 655 },
+          { x: 2305, y: 565 },
+          { x: 2265, y: 485 }
         ];
 
         trilhas.slice(0, 4).forEach((tr, ti) => {
@@ -1461,7 +1435,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           const isDraft = Boolean(!sealedTrilhaId && draftTrilhaId && norm(tr.id) === norm(draftTrilhaId));
           if (isLost && !showLost) return;
 
-          const tc = trCoords[ti] || { x: 2165, y: 720 + ti * 45 };
+          const tc = trCoords[ti] || { x: 2295, y: 640 - ti * 45 };
           const trNode = addNode({
             id: `rel_trilha_${tr.id}`,
             x: tc.x,
@@ -1487,12 +1461,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const titleHub = addNode({
       id: "right_titles_hub",
-      x: 1815,
-      y: 660,
+      x: 1785,
+      y: 780,
       r: 20,
       bough: "right",
       status: activeTitles.length > 0 ? "reached" : "future",
-      icon: "👑",
+      icon: "♛",
       badge: `${activeTitles.length}`,
       shortLabel: `Títulos (${activeTitles.length})`,
       title: `Legado & Títulos Conquistados (${activeTitles.length})`,
@@ -1500,14 +1474,14 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       desc: activeTitles.length
         ? "Seus títulos ativos concedem passivas, técnicas e prestígio em toda a campanha."
         : "Títulos são conquistados por grandes feitos em mesa ou entregues via QR pelo Mestre (Zero-Spoiler).",
-      details: activeTitles.length ? activeTitles.map((t) => `👑 ${t.name}${t.summary ? ` — ${t.summary}` : ""}`) : ["Nenhum título conquistado ainda."],
+      details: activeTitles.length ? activeTitles.map((t) => `• ${t.name}${t.summary ? ` — ${t.summary}` : ""}`) : ["Nenhum título conquistado ainda."],
       action: { kind: "open_cronica" }
     });
     addEdge(rightEntry, titleHub, "right", activeTitles.length > 0 ? "active" : "future", "organic");
 
     activeTitles.slice(0, 5).forEach((tObj, ti) => {
-      const tx = 1795 + (ti % 2) * 62;
-      const ty = Math.max(165, 535 - ti * 78);
+      const tx = 1780 + (ti % 2) * 72 + ti * 12;
+      const ty = Math.max(255, 650 - ti * 86);
       const tNode = addNode({
         id: `right_title_${tObj.id || ti}`,
         x: tx,
@@ -1528,7 +1502,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     });
 
     /* ========================================================================
-       RAMO 6 (EXTREMA DIREITA): ⚒️ AS 9 BANCADAS DO JOGADOR
+       RAMO 6 (EXTREMA DIREITA): AS 9 BANCADAS DO JOGADOR EM LEQUE ASCENDENTE
        ======================================================================== */
     const benchChecks = WORKBENCH_META_9.map((bm) => {
       let chk = { ok: false, hasProf: false, hasPhys: false, blockedByDroppedPack: false, reasons: [] };
@@ -1555,57 +1529,66 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const benchEntry = addNode({
       id: "bough_benches_root",
-      x: 2450,
-      y: 1100,
+      x: 2045,
+      y: 1120,
       r: 26,
       bough: "benches",
       status: unlockedBenchesCount > 0 ? "reached" : "future",
-      icon: "⚒️",
+      icon: "⚒",
       badge: `${unlockedBenchesCount}/9`,
       shortLabel: "9 Bancadas",
       title: `Ofícios & 9 Bancadas do Jogador (${unlockedBenchesCount}/9 liberadas)`,
       subtitle: "Trava Dupla: Proficiência + Kit Físico Acessível no Inventário",
       desc: "Cada bancada de criação de mesa aparece acima. Bancadas liberadas exibem a ilustração do seu kit; bancadas amarelas indicam kit guardado na mochila largada ou falta de apenas 1 dos requisitos.",
-      details: benchChecks.map(({ meta, chk }) => `${chk.ok ? "✅" : (chk.hasProf || chk.hasPhys ? "⏳" : "🔒")} ${meta.name} (${meta.tool})`),
+      details: benchChecks.map(({ meta, chk }) => `${chk.ok ? "[OK]" : (chk.hasProf || chk.hasPhys ? "[PARCIAL]" : "[BLOQ]")} ${meta.name} (${meta.tool})`),
       action: { kind: "open_bench", benchId: (benchChecks.find((x) => x.chk.ok) || benchChecks[0]).meta.id, benchName: "Bancadas" }
     });
-    edges.push({
-      fromId: "soul_root",
-      toId: benchEntry.id,
-      d: `M ${ROOT_X + 28} ${ROOT_Y} C ${ROOT_X + 320} ${ROOT_Y - 40}, 2180 1185, ${benchEntry.x} ${benchEntry.y}`,
-      bough: "benches",
-      state: unlockedBenchesCount > 0 ? "active" : "future"
-    });
+    addEdge(rootNodeObj, benchEntry, "benches", unlockedBenchesCount > 0 ? "active" : "future", "organic", { isPrimaryBough: true, tapered: true });
 
+    // 9 Bancadas distribuídas em 3 sub-galhos ascendentes formando a lateral direita frondosa da árvore
+    const benchArcCoords = [
+      { x: 2230, y: 990 },
+      { x: 2435, y: 905 },
+      { x: 2605, y: 785 },
+      { x: 2350, y: 790 },
+      { x: 2525, y: 655 },
+      { x: 2645, y: 525 },
+      { x: 2410, y: 560 },
+      { x: 2525, y: 415 },
+      { x: 2345, y: 345 }
+    ];
+    const benchNodes = [];
     benchChecks.forEach(({ meta, chk }, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const bx = 2425 + col * 225;
-      const by = 945 - row * 176;
+      const pos = benchArcCoords[idx] || { x: 2440, y: 900 - idx * 70 };
       const status = chk.ok ? "reached" : ((chk.hasProf || chk.hasPhys || chk.blockedByDroppedPack) ? "pending" : "future");
 
       const bNode = addNode({
         id: `bench_${meta.id}`,
-        x: bx,
-        y: by,
+        x: pos.x,
+        y: pos.y,
         r: chk.ok ? 22 : 17,
         bough: "benches",
         status,
-        icon: meta.icon,
+        icon: "⚒",
         artItem: chk.ok ? meta.artSpec : null,
-        badge: chk.ok ? "OK" : (chk.blockedByDroppedPack ? "🎒" : "🔒"),
+        badge: chk.ok ? "OK" : (chk.blockedByDroppedPack ? "Moch." : "•"),
         shortLabel: trunc(meta.name, 15),
-        title: `${meta.icon} Bancada: ${meta.name}`,
+        title: `Bancada: ${meta.name}`,
         subtitle: chk.ok
-          ? `✓ Liberada (${meta.tool})`
-          : (chk.blockedByDroppedPack ? "🎒 Kit dentro de mochila largada no chão" : `🔒 Requer: ${meta.tool}`),
+          ? `Liberada (${meta.tool})`
+          : (chk.blockedByDroppedPack ? "Kit dentro de mochila largada no chão" : `Requer: ${meta.tool}`),
         desc: meta.desc,
         details: chk.ok
           ? ["Proficiência e posse física confirmadas.", "Clique abaixo para abrir diretamente esta bancada."]
           : (chk.reasons && chk.reasons.length ? chk.reasons : [`Exige proficiência e posse física de ${meta.tool} no Inventário.`]),
         action: { kind: "open_bench", benchId: meta.id, benchName: meta.name }
       });
-      addEdge(benchEntry, bNode, "benches", chk.ok ? "active" : (status === "pending" ? "pending" : "future"), "organic");
+      benchNodes.push(bNode);
+      // Liga cada bancada ao seu sub-ramo natural para formar bifurcações vegetais reais (e não um leque de fios soltos)
+      const parentNode = idx === 0 || idx === 3 || idx === 6
+        ? benchEntry
+        : benchNodes[idx - 1];
+      addEdge(parentNode, bNode, "benches", chk.ok ? "active" : (status === "pending" ? "pending" : "future"), "organic");
     });
 
     const lostCount = nodes.filter((n) => n.status === "lost").length;
@@ -1617,73 +1600,73 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         id: "left",
         label: "Linhagem & Talentos",
         shortLabel: "Linhagem",
-        icon: "🌿",
-        color: "#22d37a",
+        icon: "",
+        color: "#22a866",
         glow: "#4ade80",
         dark: "#0a2a1a",
         text: "#042111",
         count: leftCount,
-        labelPos: { x: 340, y: 1175 }
+        labelPos: { x: 930, y: 1205 }
       },
       {
         id: "magic",
         label: "Grimório & Magias",
         shortLabel: "Grimório",
-        icon: "🔮",
-        color: "#a855f7",
+        icon: "",
+        color: "#9348dc",
         glow: "#c084fc",
         dark: "#26103c",
         text: "#faf5ff",
         count: cantripCount + preparedCount,
-        labelPos: { x: 730, y: 1175 }
+        labelPos: { x: 1105, y: 1085 }
       },
       {
         id: "companions",
         label: "Companheiros",
         shortLabel: "Companh.",
-        icon: "🐾",
-        color: "#14b8a6",
+        icon: "",
+        color: "#0e9b8a",
         glow: "#5eead4",
         dark: "#0b2a27",
         text: "#f0fdfa",
         count: totalCompCount,
-        labelPos: { x: 1055, y: 1175 }
+        labelPos: { x: 1275, y: 985 }
       },
       {
         id: "center",
         label: clsName,
         shortLabel: "Classe",
-        icon: "⚔️",
-        color: clsTheme.accent || "#facc15",
+        icon: "",
+        color: clsTheme.accent || "#d4a024",
         glow: clsTheme.accentGlow || "#fde047",
         dark: clsTheme.bgBot || "#2b2006",
         text: "#1f1404",
         countText: `NV. ${clsLvl}`,
-        labelPos: { x: ROOT_X, y: 1170 }
+        labelPos: { x: ROOT_X, y: 1340 }
       },
       {
         id: "right",
         label: "Relíquias & Títulos",
         shortLabel: "Relíquias",
-        icon: "🔥",
-        color: "#f43f5e",
+        icon: "",
+        color: "#d43f5e",
         glow: "#fb7185",
         dark: "#2d0b14",
         text: "#fff1f2",
         count: rightCount,
-        labelPos: { x: 1935, y: 1175 }
+        labelPos: { x: 1895, y: 1085 }
       },
       {
         id: "benches",
         label: "9 Bancadas",
         shortLabel: "Bancadas",
-        icon: "⚒️",
-        color: "#38bdf8",
+        icon: "",
+        color: "#2b92cc",
         glow: "#7dd3fc",
         dark: "#0c2438",
         text: "#f0f9ff",
         countText: `${unlockedBenchesCount}/9`,
-        labelPos: { x: 2450, y: 1175 }
+        labelPos: { x: 2085, y: 1205 }
       }
     ];
 
@@ -1697,7 +1680,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       edges,
       lostCount,
       fogBannerText: !isOpen && maxLvl < 20
-        ? `🌫️ Névoa da Jornada — Níveis ${maxLvl + 1}–20 ocultos (ative "1–20" para explorar tudo)`
+        ? `Névoa da Jornada — Níveis ${maxLvl + 1}–20 ocultos (ative "1–20" para explorar tudo)`
         : ""
     };
   }
@@ -1729,44 +1712,49 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       const subDraftKey = `subclass:${act.classId}:${act.classIdx}`;
       const isDrafting = ui.draftSelections[subDraftKey] === act.subName;
       actionHtml = `
-        <div class="inline-controls wrap" style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
-          <button type="button" class="btn btn-ink btn-sm" id="btn-st-draft-sub" data-dkey="${esc(subDraftKey)}" data-subname="${esc(act.subName)}">
-            ${isDrafting ? "✓ Em Rascunho" : "📝 Marcar em Rascunho"}
-          </button>
-          <button type="button" class="btn btn-gold btn-sm" id="btn-st-seal-sub-direct" data-cidx="${act.classIdx}" data-subname="${esc(act.subName)}">
-            🔏 Selar "${esc(act.subName)}" Definitivamente
-          </button>
+        <div class="la-card-footer-split">
           <span class="muted-note" style="font-size:0.74rem;">Ao selar, todas as outras subclasses viram Ramos Perdidos (⊘).</span>
+          <div class="la-bar-right">
+            <button type="button" class="btn btn-ink btn-sm" id="btn-st-draft-sub" data-dkey="${esc(subDraftKey)}" data-subname="${esc(act.subName)}">
+              ${isDrafting ? "✓ Em Rascunho" : "Marcar em Rascunho"}
+            </button>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-st-seal-sub-direct" data-cidx="${act.classIdx}" data-subname="${esc(act.subName)}">
+              Selar "${esc(act.subName)}" Definitivamente
+            </button>
+          </div>
         </div>`;
     } else if (act && act.kind === "pick_class_choice") {
       actionHtml = `
-        <div class="inline-controls wrap" style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
-          <button type="button" class="btn btn-ink btn-sm" id="btn-st-draft-choice" data-ckey="${esc(act.choiceKey)}" data-cid="${esc(act.choiceId)}">📝 Testar Rascunho</button>
-          <button type="button" class="btn btn-gold btn-sm" id="btn-st-seal-choice-direct"
-            data-ckey="${esc(act.choiceKey)}" data-cid="${esc(act.choiceId)}" data-cname="${esc(act.choiceName)}"
-            data-fname="${esc(act.featName)}" data-clsid="${esc(act.classId)}" data-lvl="${act.level}">
-            🔏 Selar "${esc(act.choiceName)}"
-          </button>
+        <div class="la-card-footer-split">
+          <span class="muted-note" style="font-size:0.74rem;">Escolha definitiva de progressão.</span>
+          <div class="la-bar-right">
+            <button type="button" class="btn btn-ink btn-sm" id="btn-st-draft-choice" data-ckey="${esc(act.choiceKey)}" data-cid="${esc(act.choiceId)}">Testar Rascunho</button>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-st-seal-choice-direct"
+              data-ckey="${esc(act.choiceKey)}" data-cid="${esc(act.choiceId)}" data-cname="${esc(act.choiceName)}"
+              data-fname="${esc(act.featName)}" data-clsid="${esc(act.classId)}" data-lvl="${act.level}">
+              Selar "${esc(act.choiceName)}"
+            </button>
+          </div>
         </div>`;
     } else if (act && act.kind === "open_talentos") {
-      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-gold btn-sm" id="btn-st-goto-talentos">🏆 Abrir Talentos &amp; ASI</button></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-gold btn-sm" id="btn-st-goto-talentos">Abrir Talentos &amp; ASI</button></div></div>`;
     } else if (act && act.kind === "open_grimorio") {
-      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-grimorio">🔮 Abrir Grimório Completo</button></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-grimorio">Abrir Grimório Completo</button></div></div>`;
     } else if (act && act.kind === "open_companheiros") {
-      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-emerald btn-sm" id="btn-st-goto-companheiros">🐾 Abrir Companheiros &amp; Vínculos</button></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-emerald btn-sm" id="btn-st-goto-companheiros">Abrir Companheiros &amp; Vínculos</button></div></div>`;
     } else if (act && act.kind === "open_relics") {
-      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-wax btn-sm" id="btn-st-goto-relics">✨ Ir para Despertar &amp; Relíquias</button></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-wax btn-sm" id="btn-st-goto-relics">Ir para Despertar &amp; Relíquias</button></div></div>`;
     } else if (act && act.kind === "open_cronica") {
-      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">👑 Abrir Crônica &amp; Títulos</button></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">Abrir Crônica &amp; Títulos</button></div></div>`;
     } else if (act && act.kind === "open_bench") {
-      actionHtml = `<div class="inline-controls wrap" style="margin-top:0.55rem;"><button type="button" class="btn btn-steel btn-sm" id="btn-st-goto-bench" data-bench-id="${esc(act.benchId || "forja")}">⚒️ Abrir Bancada: ${esc(act.benchName || "Bancadas")}</button></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-steel btn-sm" id="btn-st-goto-bench" data-bench-id="${esc(act.benchId || "forja")}">Abrir Bancada: ${esc(act.benchName || "Bancadas")}</button></div></div>`;
     }
 
     return `
       <div class="parchment-box st-inspector-card" style="border-color:${statusMeta.border};">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>${esc(node.icon)} ${esc(node.title)}</h3>
+            <h3>${esc(node.title)}</h3>
             <div class="muted-note" style="font-size:0.8rem;">${esc(node.subtitle || "")}</div>
           </div>
           <span class="badge ${statusMeta.cls}">${statusMeta.label}</span>
@@ -2003,30 +1991,30 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     container.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header">
-          <div>
-            <h2>🌳 Árvore da Alma Unificada &amp; Evolução</h2>
-            <div class="tag-list" style="margin-top:0.2rem;">
+        <div class="la-split-bar" style="margin-bottom:0.45rem;">
+          <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.25rem;">
+            <h2 style="margin:0;">Árvore da Alma &amp; Evolução</h2>
+            <div class="tag-list">
               <span class="badge badge-gold">Nível ${totalLvl} / 20</span>
               <span class="badge badge-steel">BP +${bp}</span>
-              <span class="badge badge-arcane">${esc(tier.icon)} ${esc(tier.name)}</span>
+              <span class="badge badge-arcane">${esc(tier.name)}</span>
               <span class="badge ${budget.available > 0 ? "badge-emerald" : "badge-ink"}" title="Marcos de ASI / Talento ganhos: ${budget.earned} • Usados: ${budget.spent}">
                 Pontos de Evolução: ${budget.available} disp. (${budget.spent}/${budget.earned})
               </span>
               ${styleBudget.available > 0 ? `<span class="badge badge-emerald">Estilo de Luta: ${styleBudget.available} pendente</span>` : ""}
             </div>
           </div>
-          <div class="inline-controls wrap">
+          <div class="la-bar-right">
             ${xpProg.canLevelUp
-              ? `<button type="button" id="btn-jn-ascend" class="btn btn-gold btn-ascend-pulse">✨ Ascender para o Nível ${xpProg.nextLevel}!</button>`
+              ? `<button type="button" id="btn-jn-ascend" class="btn btn-gold btn-ascend-pulse">Ascender para o Nível ${xpProg.nextLevel}</button>`
               : (gmMode && totalLvl < 20
                   ? `<button type="button" id="btn-jn-gm-milestone" class="btn btn-gold btn-sm">+1 Marco de Nível (GM)</button>`
                   : "")}
           </div>
         </div>
 
-        <div style="margin:0.45rem 0 0.6rem;">
-          <div class="inline-controls wrap" style="justify-content:space-between; font-size:0.8rem; margin-bottom:0.2rem;">
+        <div style="margin:0.45rem 0 0.65rem;">
+          <div class="la-split-bar" style="font-size:0.8rem; margin-bottom:0.2rem;">
             <span><strong>Experiência:</strong> ${xpProg.xp.toLocaleString("pt-BR")} XP${totalLvl < 20 ? ` / ${xpProg.xpNextThreshold.toLocaleString("pt-BR")} XP` : " (Nível Máximo)"}</span>
             <span class="muted-note">
               ${xpProg.milestoneLevels > 0
@@ -2041,14 +2029,16 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           </div>
         </div>
 
-        <div class="inline-controls wrap" style="justify-content:space-between; gap:0.5rem;">
-          <div class="segmented wrap">
-            <button type="button" class="seg-btn ${ui.activeSection === "arvore" ? "active" : ""}" data-jn-sec="arvore">🌳 Árvore da Alma (6 Ramos)</button>
-            <button type="button" class="seg-btn ${ui.activeSection === "talentos" ? "active" : ""}" data-jn-sec="talentos">🏆 Talentos (${ch.feats.length}) &amp; ASI</button>
-            <button type="button" class="seg-btn ${ui.activeSection === "proficiencias" ? "active" : ""}" data-jn-sec="proficiencias">🛠️ Proficiências &amp; Idiomas</button>
+        <div class="la-split-bar">
+          <div class="la-bar-left">
+            <div class="segmented wrap">
+              <button type="button" class="seg-btn ${ui.activeSection === "arvore" ? "active" : ""}" data-jn-sec="arvore">Árvore da Alma (6 Ramos)</button>
+              <button type="button" class="seg-btn ${ui.activeSection === "talentos" ? "active" : ""}" data-jn-sec="talentos">Talentos (${ch.feats.length}) &amp; ASI</button>
+              <button type="button" class="seg-btn ${ui.activeSection === "proficiencias" ? "active" : ""}" data-jn-sec="proficiencias">Proficiências &amp; Idiomas</button>
+            </div>
           </div>
 
-          <div class="inline-controls wrap">
+          <div class="la-bar-right">
             <label for="jn-xp-add-inp" class="inline-field" style="font-size:0.8rem;">+XP:
               <input type="number" id="jn-xp-add-inp" name="jornadaAddXp" min="1" value="100" style="width:76px;">
             </label>
@@ -2151,23 +2141,25 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       body.innerHTML = `
         ${layoutMode !== "lista" && !hasCanvasEngine ? `<div class="lock-notice" style="margin-bottom:0.55rem;">Motor <code>js/core/canvas-viewport.js</code> ou <code>js/core/soul-tree-engine.js</code> não carregado no <code>index.html</code> — exibindo modo Lista Vertical.</div>` : ""}
         <div class="parchment-box" style="margin-bottom:0.7rem;">
-          <div class="inline-controls wrap" style="justify-content:space-between; gap:0.5rem;">
-            <div class="inline-controls wrap">
+          <div class="la-split-bar">
+            <div class="la-bar-left">
               <div class="segmented">
-                <button type="button" class="seg-btn" data-tree-layout="arvore">🌳 Árvore (Canvas 2D)</button>
-                <button type="button" class="seg-btn active" data-tree-layout="lista">📋 Lista Vertical</button>
+                <button type="button" class="seg-btn" data-tree-layout="arvore">Árvore Frondosa</button>
+                <button type="button" class="seg-btn active" data-tree-layout="lista">Lista Vertical</button>
               </div>
               <div class="segmented">
-                <button type="button" class="seg-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">🌫️ Névoa</button>
-                <button type="button" class="seg-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">🗺️ Completo (1–20)</button>
+                <button type="button" class="seg-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">Névoa</button>
+                <button type="button" class="seg-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">Completo (1–20)</button>
               </div>
             </div>
             ${classes.length > 1 ? `
-              <div class="segmented">
-                ${classes.map((ce, idx) => {
-                  const cd = clsApi && clsApi.getClassById ? clsApi.getClassById(ce.classId) : null;
-                  return `<button type="button" class="seg-btn ${idx === ui.treeClassIdx ? "active" : ""}" data-tree-cls="${idx}">${esc((cd && cd.name) || ce.classId)} ${ce.level}</button>`;
-                }).join("")}
+              <div class="la-bar-right">
+                <div class="segmented">
+                  ${classes.map((ce, idx) => {
+                    const cd = clsApi && clsApi.getClassById ? clsApi.getClassById(ce.classId) : null;
+                    return `<button type="button" class="seg-btn ${idx === ui.treeClassIdx ? "active" : ""}" data-tree-cls="${idx}">${esc((cd && cd.name) || ce.classId)} ${ce.level}</button>`;
+                  }).join("")}
+                </div>
               </div>` : ""}
           </div>
         </div>
@@ -2225,11 +2217,11 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         subBarHtml,
         legendExtraHtml: `<span class="st-leg-item"><span class="st-dot" style="background:#64748b; border:1px dashed #cbd5e1;"></span> ⊘ Ramo Perdido</span>`,
         extraTopControlsHtml: `
-          <button type="button" class="st-hud-btn active" data-tree-layout="arvore">🌳 Árvore</button>
-          <button type="button" class="st-hud-btn" data-tree-layout="lista">📋 Lista</button>
+          <button type="button" class="st-hud-btn active" data-tree-layout="arvore">Árvore</button>
+          <button type="button" class="st-hud-btn" data-tree-layout="lista">Lista</button>
           <span style="opacity:0.35;">|</span>
-          <button type="button" class="st-hud-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">🌫️ Névoa</button>
-          <button type="button" class="st-hud-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">🗺️ 1–20</button>
+          <button type="button" class="st-hud-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">Névoa</button>
+          <button type="button" class="st-hud-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">1–20</button>
           <button type="button" class="st-hud-btn ${ui.showLostBranches ? "active" : ""}" data-st-toggle-lost="1" title="Mostra ou oculta galhos perdidos por suas escolhas">
             ⊘ Perdidos${built.lostCount ? ` (${built.lostCount})` : ""}
           </button>`,
@@ -2753,23 +2745,23 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     body.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header">
-          <div>
-            <h3>Seus Talentos Ativos (${ch.feats.length})</h3>
+        <div class="la-split-bar" style="margin-bottom:0.55rem;">
+          <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.15rem;">
+            <h3 style="margin:0;">Seus Talentos Ativos (${ch.feats.length})</h3>
             <div class="muted-note" style="font-size:0.8rem;">
               Orçamento de Evolução (ASI / Geral / Épica): <strong>${budget.available} disponível(is)</strong> de ${budget.earned} marco(s) ganho(s)
               ${styleBudget.earned > 0 ? ` • Estilos de Luta pendentes: <strong>${styleBudget.available}</strong>/${styleBudget.earned}` : ""}
               ${gmMode ? " • Modo Mestre (livre)" : ""}.
             </div>
           </div>
-          <div class="inline-controls wrap">
+          <div class="la-bar-right">
             <button type="button" id="btn-jn-open-asi" class="btn btn-gold btn-sm" ${!canSpendAsi ? "disabled" : ""} title="${canSpendAsi ? "Gasta 1 Ponto de Evolução para +2 ou +1/+1" : "Sem Pontos de Evolução disponíveis"}">+2 ASI (Atributos)</button>
             <button type="button" id="btn-jn-toggle-feats" class="btn ${ui.showFeatPicker ? "btn-ink" : (canPickAny ? "btn-wax" : "btn-ink")} btn-sm">
               ${ui.showFeatPicker
                 ? "✕ Fechar Catálogo"
                 : (canPickAny
                     ? (gmMode ? `+ Gerenciar Talentos (GM • ${allFeats.length})` : `+ Escolher Talento (${totalPending} disp.)`)
-                    : `Consultar Talentos (${favIds.length} ⭐)`)}
+                    : `Consultar Talentos (${favIds.length} ★)`)}
             </button>
           </div>
         </div>
@@ -2777,7 +2769,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         ${!gmMode && !canPickAny ? `
           <div class="lock-notice" style="margin-bottom:0.55rem;">
             <strong>Novos talentos travados fora dos marcos de evolução:</strong>
-            Talentos de <strong>Origem (50)</strong> só entram na Criação do Personagem; <strong>Estilos de Luta</strong> nos marcos de classe; <strong>Gerais</strong> e <strong>Épicas</strong> exigem Ponto de Evolução (Nv. 4, 8, 12, 16, 19; Guerreiro 6/14; Ladino 10) ou concessão do Mestre. Use <strong>⭐</strong> no catálogo para favoritar talentos para os próximos níveis!
+            Talentos de <strong>Origem (50)</strong> só entram na Criação do Personagem; <strong>Estilos de Luta</strong> nos marcos de classe; <strong>Gerais</strong> e <strong>Épicas</strong> exigem Ponto de Evolução (Nv. 4, 8, 12, 16, 19; Guerreiro 6/14; Ladino 10) ou concessão do Mestre. Use <strong>★</strong> no catálogo para favoritar talentos para os próximos níveis!
           </div>` : ""}
 
         ${ch.feats.length ? `
@@ -2788,7 +2780,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
               return `
                 <article class="feat-card" style="border-left-color:var(--gold);">
                   <div class="spell-card-head">
-                    <strong>${catMeta.icon} ${esc((def && def.name) || (typeof f === "string" ? f : f.name))}</strong>
+                    <strong>${esc((def && def.name) || (typeof f === "string" ? f : f.name))}</strong>
                     ${gmMode ? `<button type="button" class="btn btn-ink btn-sm" data-rem-feat="${idx}" title="Remover talento (Modo Mestre)">✕</button>` : `<span class="badge badge-emerald">Selado</span>`}
                   </div>
                   <div class="muted-note" style="font-size:0.75rem;">
@@ -2802,10 +2794,12 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
       ${ui.showFeatPicker ? `
         <div class="parchment-box">
-          <div class="box-header">
-            <h3>Catálogo de Talentos (${visibleEntries.length} exibidos de ${allFeats.length})${!canPickAny ? " — Planejamento" : ""}</h3>
-            <div class="inline-controls wrap">
-              <button type="button" id="btn-jn-feat-fav-only" class="btn btn-sm ${ui.featFavoritesOnly ? "btn-gold" : "btn-ink"}">⭐ Favoritos (${favIds.length})</button>
+          <div class="la-split-bar" style="margin-bottom:0.55rem;">
+            <div class="la-bar-left">
+              <h3 style="margin:0;">Catálogo de Talentos (${visibleEntries.length} exibidos de ${allFeats.length})${!canPickAny ? " — Planejamento" : ""}</h3>
+            </div>
+            <div class="la-bar-right">
+              <button type="button" id="btn-jn-feat-fav-only" class="btn btn-sm ${ui.featFavoritesOnly ? "btn-gold" : "btn-ink"}">★ Favoritos (${favIds.length})</button>
               <label class="check-pill" for="jn-feat-show-locked" style="font-size:0.78rem;">
                 <input type="checkbox" id="jn-feat-show-locked" name="jornadaShowLockedFeats" ${ui.showLockedFeats ? "checked" : ""}>
                 <span>Bloqueados (${filteredRes.hiddenCount || 0})</span>
@@ -2813,7 +2807,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
             </div>
           </div>
 
-          <div class="shelf-controls-row" style="margin-bottom:0.55rem;">
+          <div class="la-filter-strip" style="margin-bottom:0.65rem;">
             <input type="text" id="jn-feat-search" name="jornadaFeatSearch" placeholder="Filtrar por nome, benefício ou pré-requisito..." value="${esc(ui.featQuery)}">
             <select id="jn-feat-cat" name="jornadaFeatCategory" aria-label="Filtrar categoria">
               ${FEAT_CATEGORIES.map((c) => `<option value="${c.id}" ${ui.featCat === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
@@ -2834,8 +2828,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
                 <article class="feat-card" style="border-left-color:${isOwnedLocked ? "var(--emerald)" : (isFav ? "var(--gold)" : (gate.canPick ? "var(--arcane)" : "var(--border-strong)"))}; opacity:${gate.canPick || isOwnedLocked || isFav ? "1" : "0.75"};">
                   <div class="spell-card-head">
                     <div class="inline-controls" style="gap:0.25rem;">
-                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-feat="${esc(ft.id)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar talento para próximos níveis"}">${isFav ? "⭐" : "☆"}</button>
-                      <strong>${catMeta.icon} ${esc(ft.name)}</strong>
+                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-feat="${esc(ft.id)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar talento para próximos níveis"}">${isFav ? "★" : "☆"}</button>
+                      <strong>${esc(ft.name)}</strong>
                     </div>
                     <span class="badge ${catMeta.badgeClass}">${esc(catMeta.label)}</span>
                   </div>
@@ -2844,10 +2838,13 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
                   </div>
                   <p style="font-size:0.79rem; margin:0.2rem 0;">${esc(ft.summary || "")}</p>
                   ${!isOwnedLocked && gate.reason ? `<div style="font-size:0.73rem; color:var(--wax-dark); margin-bottom:0.25rem;">${esc(gate.reason)}</div>` : ""}
-                  <div class="inline-controls" style="justify-content:flex-end; margin-top:0.2rem;">
-                    ${isOwnedLocked
-                      ? `<span class="badge badge-emerald">Já Possui</span>`
-                      : `<button type="button" class="btn btn-sm ${gate.canPick ? "btn-gold" : "btn-ink"}" data-add-feat="${esc(ft.id)}" ${!gate.canPick ? "disabled" : ""}>${gate.canPick ? (gmMode && !gate.costsBudget && !gate.usesStyleSlot ? "+ Conceder (GM)" : "+ Selecionar") : "Travado"}</button>`}
+                  <div class="la-card-footer-split">
+                    <span></span>
+                    <div class="la-bar-right">
+                      ${isOwnedLocked
+                        ? `<span class="badge badge-emerald">Já Possui</span>`
+                        : `<button type="button" class="btn btn-sm ${gate.canPick ? "btn-gold" : "btn-ink"}" data-add-feat="${esc(ft.id)}" ${!gate.canPick ? "disabled" : ""}>${gate.canPick ? (gmMode && !gate.costsBudget && !gate.usesStyleSlot ? "+ Conceder (GM)" : "+ Selecionar") : "Travado"}</button>`}
+                    </div>
                   </div>
                 </article>`;
             }).join("") : `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:0.75rem;">Nenhum talento corresponde aos filtros atuais.</div>`}

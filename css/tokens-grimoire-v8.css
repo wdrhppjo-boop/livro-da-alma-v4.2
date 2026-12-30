@@ -186,37 +186,42 @@ html, body {
   gap: 0.45rem;
 }
 
-/* Variante com 4 Rosetas Carmesim Reais (Card PONTOS DE VIDA Mobile) */
+/* Variante com 4 Rosetas Carmesim Reais (Card PONTOS DE VIDA) */
 .la-card-rosette {
+  position: relative;
   border: 2px solid var(--la-gold-dark);
   border-image: none;
   border-radius: var(--la-radius-md);
-  padding: 1.05rem 1.05rem 0.95rem;
+  padding: 1.15rem 1.25rem 1.05rem;
   box-shadow:
     0 6px 18px rgba(42, 26, 14, 0.22),
     inset 0 0 0 3px rgba(252, 248, 238, 0.55),
     inset 0 0 0 4.5px rgba(133, 24, 29, 0.36);
 }
 
-.la-card-rosette::before,
-.la-card-rosette::after {
+/* Fallback 2-cantos (TL 0deg + BR 180deg) apenas se .la-corners não estiver presente */
+.la-card-rosette:not(:has(> .la-corners))::before,
+.la-card-rosette:not(:has(> .la-corners))::after {
   content: "";
   position: absolute;
-  inset: -4px;
+  width: 40px;
+  height: 40px;
   pointer-events: none;
+  background-image: var(--la-ui-rosette);
   background-repeat: no-repeat;
-  background-size: 38px 38px, 38px 38px;
+  background-size: contain;
   filter: drop-shadow(0 2px 3px rgba(34, 14, 10, 0.36));
 }
 
-.la-card-rosette::before {
-  background-image: var(--la-ui-rosette), var(--la-ui-rosette);
-  background-position: left top, right top;
+.la-card-rosette:not(:has(> .la-corners))::before {
+  top: -4px;
+  left: -4px;
 }
 
-.la-card-rosette::after {
-  background-image: var(--la-ui-rosette), var(--la-ui-rosette);
-  background-position: left bottom, right bottom;
+.la-card-rosette:not(:has(> .la-corners))::after {
+  bottom: -4px;
+  right: -4px;
+  transform: scale(-1, -1);
 }
 
 /* ----------------------------------------------------------------------------

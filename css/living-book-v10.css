@@ -1093,6 +1093,385 @@ html[data-theme-tone="dark"] .la-turn-chip.is-conc {
   cursor: pointer;
 }
 
+/* ============================================================================
+   8. ORNAMENTOS DE CANTO ESPELHADOS (⌜ ⌝ ⌞ ⌟) & MAGIAS ILUMINADAS
+   ============================================================================ */
+.la-corners {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+
+.la-corners > i {
+  position: absolute;
+  display: block;
+  width: var(--la-c-size, 34px);
+  height: var(--la-c-size, 34px);
+  background-image: var(--la-c-img, var(--la-ui-rosette));
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: contain;
+  opacity: var(--la-c-opacity, 0.96);
+  filter: var(--la-c-filter, drop-shadow(0 2px 3px rgba(34, 14, 10, 0.34)));
+}
+
+/* Cada quadrante espelhado perfeitamente a partir do canto superior esquerdo original */
+.la-corners > .la-c-tl {
+  top: var(--la-c-offset, -4px);
+  left: var(--la-c-offset, -4px);
+  transform: none;
+}
+
+.la-corners > .la-c-tr {
+  top: var(--la-c-offset, -4px);
+  right: var(--la-c-offset, -4px);
+  transform: scaleX(-1);
+}
+
+.la-corners > .la-c-bl {
+  bottom: var(--la-c-offset, -4px);
+  left: var(--la-c-offset, -4px);
+  transform: scaleY(-1);
+}
+
+.la-corners > .la-c-br {
+  bottom: var(--la-c-offset, -4px);
+  right: var(--la-c-offset, -4px);
+  transform: scale(-1, -1);
+}
+
+/* Variante: Card Pontos de Vida (Rosetas Carmesim-Ouro em 4 cantos) */
+.la-corners-rosette {
+  --la-c-size: 42px;
+  --la-c-offset: -5px;
+  --la-c-img: var(--la-ui-rosette);
+  --la-c-opacity: 0.98;
+}
+
+/* Variante: Magia Aprendida (Permanente — 4 cantos completos em roseta) */
+.spell-card {
+  position: relative;
+}
+
+.spell-card.la-spell-learned {
+  border: 1.5px solid rgba(154, 114, 46, 0.72) !important;
+  border-left-width: 3px !important;
+  padding: 0.9rem 1rem 0.85rem !important;
+  box-shadow:
+    0 4px 12px rgba(42, 26, 14, 0.14),
+    inset 0 0 0 2px rgba(252, 248, 238, 0.48),
+    inset 0 0 0 3px rgba(133, 24, 29, 0.22);
+}
+
+.la-corners-learned {
+  --la-c-size: 27px;
+  --la-c-offset: -3px;
+  --la-c-img: var(--la-ui-rosette);
+  --la-c-opacity: 0.95;
+  --la-c-filter: drop-shadow(0 1px 2px rgba(34, 14, 10, 0.34));
+}
+
+/* Variante: Magia Preparada (Temporária — 4 cantos discretos em filigrana fina + filete tracejado) */
+.spell-card.la-spell-prepared {
+  border: 1px dashed rgba(154, 114, 46, 0.62) !important;
+  border-left: 3px solid var(--la-gold) !important;
+  padding: 0.82rem 0.92rem 0.78rem !important;
+  box-shadow:
+    0 2px 8px rgba(42, 26, 14, 0.08),
+    inset 0 0 0 2px rgba(252, 248, 238, 0.32);
+}
+
+.la-corners-prepared {
+  --la-c-size: 21px;
+  --la-c-offset: -2px;
+  --la-c-img: var(--la-ui-sidebar-corner);
+  --la-c-opacity: 0.62;
+  --la-c-filter: drop-shadow(0 1px 1px rgba(34, 14, 10, 0.22));
+}
+
+/* Conteúdo acima da camada de cantos quando necessário */
+.spell-card.la-spell-learned > :not(.la-corners),
+.spell-card.la-spell-prepared > :not(.la-corners),
+.la-card-rosette > :not(.la-corners) {
+  position: relative;
+  z-index: 3;
+}
+
+html[data-theme-tone="dark"] .spell-card.la-spell-learned {
+  border-color: rgba(206, 172, 102, 0.64) !important;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.38),
+    inset 0 0 0 2px rgba(255, 245, 220, 0.06),
+    inset 0 0 0 3px rgba(206, 172, 102, 0.18);
+}
+
+html[data-theme-tone="dark"] .spell-card.la-spell-prepared {
+  border-color: rgba(206, 172, 102, 0.44) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+
+/* ============================================================================
+   9. SISTEMA UNIFICADO DE BARRAS DIVIDIDAS & ORGANIZAÇÃO DE COMANDOS
+   Padrão: Título & Filtros à Esquerda | Ações Principais à Direita
+   ============================================================================ */
+.la-split-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  width: 100%;
+}
+
+.la-split-bar + .la-split-bar,
+.la-split-bar + .la-filter-strip,
+.la-filter-strip + .la-split-bar {
+  margin-top: 0.55rem;
+}
+
+.la-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.42rem 0.55rem;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.la-bar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
+  flex: 0 1 auto;
+}
+
+.la-filter-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+  padding: 0.48rem 0.65rem;
+  margin: 0.55rem 0 0.7rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(156, 122, 62, 0.32);
+  background: color-mix(in srgb, var(--la-vital-bg) 78%, transparent);
+}
+
+.la-filter-strip .la-bar-left {
+  flex: 1 1 320px;
+}
+
+.la-filter-strip input[type="text"],
+.la-filter-strip input[type="search"] {
+  flex: 1 1 190px;
+  min-width: 150px;
+  min-height: 34px;
+}
+
+.la-filter-strip select {
+  flex: 0 1 auto;
+  min-height: 34px;
+}
+
+.la-card-footer-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.42rem 0.65rem;
+  margin-top: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(156, 122, 62, 0.24);
+}
+
+.la-card-footer-split .la-bar-left {
+  flex: 1 1 140px;
+}
+
+.la-card-footer-split .la-bar-right {
+  margin-left: auto;
+}
+
+/* Padronização global de cabeçalhos .box-header e .shelf-controls-row existentes */
+.box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+}
+
+.box-header > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+.box-header .inline-controls {
+  justify-content: flex-end;
+}
+
+.box-header > .inline-controls:first-child {
+  justify-content: flex-start;
+}
+
+.shelf-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.55rem;
+  padding: 0.48rem 0.62rem;
+  margin: 0.45rem 0 0.68rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(156, 122, 62, 0.3);
+  background: color-mix(in srgb, var(--la-vital-bg) 76%, transparent);
+}
+
+.shelf-controls-row > input[type="text"],
+.shelf-controls-row > input[type="search"] {
+  flex: 1 1 200px;
+  min-width: 155px;
+  min-height: 34px;
+}
+
+.shelf-controls-row > select {
+  min-height: 34px;
+}
+
+.shelf-controls-row > .badge:last-child,
+.shelf-controls-row > .btn:last-child {
+  margin-left: auto;
+}
+
+/* Barras de ação dos 13 Geradores Narrativos, Home e Wizard */
+.la-nar-toolbar-actions {
+  justify-content: flex-end;
+  gap: 0.42rem 0.5rem;
+}
+
+.la-nar-toolbar-actions > .badge:first-child,
+.la-nar-toolbar-actions > .muted-note:first-child,
+.la-nar-toolbar-actions > span:first-child {
+  margin-right: auto;
+}
+
+.home-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.home-hero-head > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.home-cta-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.48rem;
+  margin-left: auto;
+}
+
+.wizard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(156, 122, 62, 0.28);
+}
+
+/* Alturas e ritmo uniforme para botões em barras */
+.la-split-bar .btn,
+.la-filter-strip .btn,
+.shelf-controls-row .btn,
+.box-header .btn,
+.la-card-footer-split .btn,
+.la-nar-toolbar-actions .btn,
+.wizard-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  min-height: 34px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.la-split-bar .btn.btn-sm,
+.la-filter-strip .btn.btn-sm,
+.shelf-controls-row .btn.btn-sm,
+.box-header .btn.btn-sm,
+.la-card-footer-split .btn.btn-sm,
+.la-nar-toolbar-actions .btn.btn-sm {
+  min-height: 32px;
+  padding: 0.28rem 0.62rem;
+}
+
+.la-spell-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+  color: var(--la-ink-muted);
+}
+
+.la-spell-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.la-swatch-learned,
+.la-swatch-prepared {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.la-swatch-learned {
+  border: 1.5px solid var(--la-wax);
+  background: linear-gradient(135deg, rgba(196, 155, 75, 0.45), rgba(133, 24, 29, 0.28));
+}
+
+.la-swatch-prepared {
+  border: 1.5px dashed var(--la-gold-dark);
+  background: rgba(196, 155, 75, 0.16);
+}
+
+html[data-theme-tone="dark"] .la-filter-strip,
+html[data-theme-tone="dark"] .shelf-controls-row {
+  border-color: rgba(206, 172, 102, 0.28);
+  background: rgba(18, 14, 10, 0.52);
+}
+
+@media (max-width: 720px) {
+  .la-bar-right,
+  .home-cta-group {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+  .la-filter-strip .la-bar-left,
+  .la-split-bar .la-bar-left {
+    flex-basis: 100%;
+  }
+}
+
 /* Redução de movimento acessível */
 @media (prefers-reduced-motion: reduce) {
   .la-page-turn-in {

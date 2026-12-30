@@ -582,16 +582,16 @@
       ${renderActiveWildShapeBannerHtml(prof)}
 
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header">
-          <div>
-            <h2>🐾 Companheiros, Montarias &amp; Formas Selvagens</h2>
-            <div class="tag-list" style="margin-top:0.25rem;">
-              ${eligBadges.map((b) => `<span class="badge ${b.cls}" title="${esc(b.detail)}">${b.icon} ${esc(b.label)}</span>`).join("")}
+        <div class="la-split-bar" style="margin-bottom:0.6rem;">
+          <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.25rem;">
+            <h2 style="margin:0;">Companheiros, Montarias &amp; Formas Selvagens</h2>
+            <div class="tag-list">
+              ${eligBadges.map((b) => `<span class="badge ${b.cls}" title="${esc(b.detail)}">${esc(b.label)}</span>`).join("")}
             </div>
           </div>
-          <div class="inline-controls wrap">
-            <button type="button" id="btn-comp-qr" class="btn btn-ink btn-sm" title="Receber companheiro concedido pelo Mestre via QR">📷 Receber QR</button>
-            ${gmMode ? `<button type="button" id="btn-comp-custom" class="btn btn-emerald btn-sm">✏️ Criar Aliado</button>` : ""}
+          <div class="la-bar-right">
+            <button type="button" id="btn-comp-qr" class="btn btn-ink btn-sm" title="Receber companheiro concedido pelo Mestre via QR">Receber QR</button>
+            ${gmMode ? `<button type="button" id="btn-comp-custom" class="btn btn-emerald btn-sm">+ Criar Aliado</button>` : ""}
             <button type="button" id="btn-comp-toggle-cat" class="btn ${ui.showCatalog ? "btn-ink" : "btn-gold"} btn-sm">
               ${ui.showCatalog ? "✕ Fechar Catálogo" : `+ Catálogo Elegível (${eligibleCatalog.length})`}
             </button>
@@ -600,9 +600,9 @@
 
         ${ui.showCatalog ? `
           <div class="parchment-box" style="margin-bottom:0.65rem; border-color:var(--gold);">
-            <div class="muted-note" style="font-size:0.76rem; margin-bottom:0.35rem;">🔒 <strong>Zero-Spoiler ativo:</strong> exibindo apenas criaturas elegíveis para as suas classes, magias e montarias comuns.</div>
-            <div class="shelf-controls-row">
-              <input type="text" id="comp-cat-search" name="companionCatalogSearch" placeholder="🔍 Filtrar criaturas elegíveis..." value="${esc(ui.catalogQuery)}">
+            <div class="muted-note" style="font-size:0.76rem; margin-bottom:0.4rem;"><strong>Zero-Spoiler ativo:</strong> exibindo apenas criaturas elegíveis para as suas classes, magias e montarias comuns.</div>
+            <div class="la-filter-strip" style="margin-bottom:0.6rem;">
+              <input type="text" id="comp-cat-search" name="companionCatalogSearch" placeholder="Filtrar criaturas elegíveis..." value="${esc(ui.catalogQuery)}">
               <select id="comp-cat-tag" name="companionCatalogTag" aria-label="Filtrar categoria">
                 <option value="all">Todas Elegíveis (${eligibleCatalog.length})</option>
                 ${Object.keys(ROLE_LABELS).filter((k) => k !== "gm_granted").map((k) => `<option value="${k}" ${ui.catalogTag === k ? "selected" : ""}>${ROLE_LABELS[k]}</option>`).join("")}
@@ -621,7 +621,12 @@
                       <div class="muted-note" style="font-size:0.75rem;">${esc(m.size)} • ${esc(m.type)} • CA ${m.ac} • PV ${m.hp} • ${esc(m.speed)}</div>
                     </div>
                   </div>
-                  <button type="button" class="btn btn-emerald btn-sm" style="margin-top:0.3rem;" data-add-comp="${esc(m.id)}">+ Vincular à Ficha</button>
+                  <div class="la-card-footer-split">
+                    <span></span>
+                    <div class="la-bar-right">
+                      <button type="button" class="btn btn-emerald btn-sm" data-add-comp="${esc(m.id)}">+ Vincular à Ficha</button>
+                    </div>
+                  </div>
                 </div>`).join("") : `<div class="muted-note">Nenhuma criatura elegível para este filtro.</div>`}
             </div>
           </div>` : ""}
@@ -881,12 +886,16 @@
           <button type="button" class="btn btn-emerald btn-sm" data-comp-hp-step="5">+5</button>
         </div>
 
-        <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
-          <label for="comp-hp-delta" class="inline-field">Valor:<input type="number" id="comp-hp-delta" name="companionHpDelta" min="1" value="5" style="width:62px;"></label>
-          <button type="button" id="btn-comp-dmg" class="btn btn-wax btn-sm">− Dano</button>
-          <button type="button" id="btn-comp-heal" class="btn btn-emerald btn-sm">+ Cura</button>
-          <button type="button" id="btn-comp-temp" class="btn btn-gold btn-sm">+ Temp</button>
-          <button type="button" id="btn-comp-full" class="btn btn-ink btn-sm">↺ Cheios</button>
+        <div class="la-split-bar" style="margin-bottom:0.55rem;">
+          <div class="la-bar-left">
+            <label for="comp-hp-delta" class="inline-field">Valor:<input type="number" id="comp-hp-delta" name="companionHpDelta" min="1" value="5" style="width:62px;"></label>
+          </div>
+          <div class="la-bar-right">
+            <button type="button" id="btn-comp-dmg" class="btn btn-wax btn-sm">− Dano</button>
+            <button type="button" id="btn-comp-heal" class="btn btn-emerald btn-sm">+ Cura</button>
+            <button type="button" id="btn-comp-temp" class="btn btn-gold btn-sm">+ Temp</button>
+            <button type="button" id="btn-comp-full" class="btn btn-ink btn-sm">↺ Cheios</button>
+          </div>
         </div>
 
         ${c.scalingNote ? `<div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.5rem; font-size:0.78rem;"><strong>📈 Escalonamento com o Dono:</strong> ${esc(c.scalingNote)}</div>` : ""}

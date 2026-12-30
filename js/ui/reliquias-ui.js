@@ -614,17 +614,19 @@
       antiEl.classList.remove("hidden");
       antiEl.innerHTML = `
         <div class="feature-card" style="margin-bottom:0.55rem; border-left-color:${relBud.totalAvailable > 0 || gmMode ? "var(--emerald)" : "var(--gold)"};">
-          <div class="inline-controls wrap" style="justify-content:space-between; font-size:0.8rem;">
-            <div>
-              <strong>✨ Créditos de Despertar:</strong>
+          <div class="la-split-bar" style="font-size:0.8rem;">
+            <div class="la-bar-left">
+              <strong>Créditos de Despertar:</strong>
               <span class="badge ${relBud.reservedAvailable > 0 ? "badge-emerald" : "badge-ink"}">${relBud.reservedAvailable} reservado(s)</span>
               <span class="badge ${relBud.ascensionRemaining > 0 ? "badge-gold" : "badge-ink"}">${relBud.ascensionRemaining} Ponto(s) de Evolução</span>
-              ${gmMode ? `<span class="badge badge-arcane">👑 Livre (GM)</span>` : ""}
+              ${gmMode ? `<span class="badge badge-arcane">Livre (Mestre)</span>` : ""}
             </div>
-            <span class="muted-note" style="font-size:0.74rem;">${isHighLoot() ? "⚡ High Loot (+1 Atrib. em G. I, III, V)" : "Padrão (+1 Atrib. em G. I–V)"}</span>
+            <div class="la-bar-right">
+              <span class="muted-note" style="font-size:0.74rem;">${isHighLoot() ? "High Loot (+1 Atrib. em G. I, III, V)" : "Padrão (+1 Atrib. em G. I–V)"}</span>
+            </div>
           </div>
-          ${otherG2Item ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;">⚠️ <strong>Regra Anti-Combo:</strong> <em>${esc(otherG2Item.name)}</em> já está em Grau II+. Este equipamento só pode ir até o Grau I.</div>` : ""}
-          ${activeDropped ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;">🔒 <strong>Mochila Largada:</strong> este item está inacessível no chão. Recolha a mochila no Inventário para equipar ou sintonizar.</div>` : ""}
+          ${otherG2Item ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;"><strong>Regra Anti-Combo:</strong> <em>${esc(otherG2Item.name)}</em> já está em Grau II+. Este equipamento só pode ir até o Grau I.</div>` : ""}
+          ${activeDropped ? `<div style="font-size:0.76rem; color:var(--wax-dark); margin-top:0.25rem;"><strong>Mochila Largada:</strong> este item está inacessível no chão. Recolha a mochila no Inventário para equipar ou sintonizar.</div>` : ""}
         </div>`;
     }
 
@@ -635,22 +637,30 @@
         <canvas id="relic-icon-canvas" width="128" height="128" style="width:92px; height:92px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.28);"></canvas>
         <span class="tier-ribbon tier-${esc(stats.primaryMat.tier)}" style="margin-top:0.3rem;">T${esc(stats.primaryMat.tier)}</span>
       </div>
-      <div style="display:flex; flex-direction:column; gap:0.35rem; min-width:0;">
-        <div class="inline-controls wrap">
-          <input type="text" id="relic-custom-name" name="relicCustomName" value="${esc(rec.customName || activeItem.name)}" placeholder="Nome lendário da Relíquia..." style="flex:1; font-weight:700;">
-          <span class="badge ${curGrau > 0 ? "badge-wax" : "badge-ink"}">Grau ${GRAU_ROMAN[curGrau]}</span>
+      <div style="display:flex; flex-direction:column; gap:0.38rem; min-width:0;">
+        <div class="la-split-bar">
+          <div class="la-bar-left" style="flex:1 1 180px;">
+            <input type="text" id="relic-custom-name" name="relicCustomName" value="${esc(rec.customName || activeItem.name)}" placeholder="Nome lendário da Relíquia..." style="flex:1; font-weight:700;">
+          </div>
+          <div class="la-bar-right">
+            <span class="badge ${curGrau > 0 ? "badge-wax" : "badge-ink"}">Grau ${GRAU_ROMAN[curGrau]}</span>
+          </div>
         </div>
         <div class="tag-list">
           <span class="tag-chip">${esc(inferItemGroup(activeItem, def))}</span>
-          <span class="tag-chip">💎 ${esc(stats.primaryMat.name)}</span>
-          ${rec.trilhaName ? `<span class="badge badge-gold">🔱 ${esc(rec.trilhaName)}</span>` : ""}
-          ${elemMeta ? `<span class="badge badge-arcane">${elemMeta.icon} ${esc(elemMeta.id)}</span>` : ""}
+          <span class="tag-chip">${esc(stats.primaryMat.name)}</span>
+          ${rec.trilhaName ? `<span class="badge badge-gold">${esc(rec.trilhaName)}</span>` : ""}
+          ${elemMeta ? `<span class="badge badge-arcane">${esc(elemMeta.id)}</span>` : ""}
         </div>
-        <div class="inline-controls wrap">
-          <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" ${activeDropped && !isAttuned ? "disabled title='Recolha a mochila primeiro'" : ""}>
-            ${isAttuned ? `🔮 Sintonizado (${(prof.inventory.attunedIds || []).length}/${maxAttune})` : `○ Sintonizar (${(prof.inventory.attunedIds || []).length}/${maxAttune})`}
-          </button>
-          <span class="muted-note" style="font-size:0.75rem;">${activeDropped ? "🔒 Na mochila largada" : (equippedNow ? "✅ Equipado no Loadout" : "Na mochila")}</span>
+        <div class="la-split-bar">
+          <div class="la-bar-left">
+            <span class="muted-note" style="font-size:0.75rem;">${activeDropped ? "Na mochila largada" : (equippedNow ? "Equipado no Loadout" : "Na mochila")}</span>
+          </div>
+          <div class="la-bar-right">
+            <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" ${activeDropped && !isAttuned ? "disabled title='Recolha a mochila primeiro'" : ""}>
+              ${isAttuned ? `Sintonizado (${(prof.inventory.attunedIds || []).length}/${maxAttune})` : `Sintonizar (${(prof.inventory.attunedIds || []).length}/${maxAttune})`}
+            </button>
+          </div>
         </div>
       </div>`;
 
@@ -689,22 +699,24 @@
     combatEl.innerHTML = `
       <div class="tag-list" style="margin-bottom:0.45rem;">
         ${stats.badges.map((b) => `<span class="badge ${b.cls}">${esc(b.text)}</span>`).join("")}
-        ${stats.mastery ? `<span class="tag-chip">⚔️ Maestria: ${esc(stats.mastery)}</span>` : ""}
+        ${stats.mastery ? `<span class="tag-chip">Maestria: ${esc(stats.mastery)}</span>` : ""}
       </div>`;
 
     physEl.innerHTML = `
       <div class="feature-card" style="border-left-color:${stats.durPen < 0 ? "var(--wax)" : "var(--steel)"}; margin-bottom:0.55rem; font-size:0.79rem;">
-        <div class="inline-controls wrap" style="justify-content:space-between; gap:0.35rem;">
-          <div class="tag-list">
+        <div class="la-split-bar">
+          <div class="la-bar-left tag-list">
             <span class="tag-chip">Dureza: ${esc(stats.primaryMat.hardness || "d6")}</span>
             <span class="tag-chip">Desgaste: <strong style="color:${stats.durPen < 0 ? "var(--wax)" : "var(--emerald)"};">${stats.durPen}</strong></span>
-            ${rec.isMasterwork || activeItem.isMasterwork ? `<span class="badge badge-gold">★ Obra-Prima</span>` : ""}
-            ${rec.oilProtected || (Number(rec.oilActiveUntilDay) > 0) ? `<span class="badge badge-emerald">🧴 Óleo de Linhaça</span>` : ""}
+            ${rec.isMasterwork || activeItem.isMasterwork ? `<span class="badge badge-gold">Obra-Prima</span>` : ""}
+            ${rec.oilProtected || (Number(rec.oilActiveUntilDay) > 0) ? `<span class="badge badge-emerald">Óleo de Linhaça</span>` : ""}
           </div>
           ${stats.durPen < 0 ? `
-            <button type="button" id="btn-rel-goto-forja" class="btn btn-sm btn-wax" title="Ir para a Forja do Jogador para reparo de campanha">
-              🔧 Reparar na Forja
-            </button>` : ""}
+            <div class="la-bar-right">
+              <button type="button" id="btn-rel-goto-forja" class="btn btn-sm btn-wax" title="Ir para a Forja do Jogador para reparo de campanha">
+                Reparar na Forja
+              </button>
+            </div>` : ""}
         </div>
         ${stats.props.length ? `<div class="muted-note" style="margin-top:0.2rem;">Propriedades: ${esc(stats.props.join(", "))}</div>` : ""}
         ${stats.mods.length ? `<div class="muted-note" style="margin-top:0.15rem;">Modificações Estruturais: <strong>${esc(stats.mods.join(", "))}</strong></div>` : ""}
@@ -734,7 +746,7 @@
     enhanceScope(grauPanel);
 
     if (btnEquip) {
-      btnEquip.textContent = activeDropped ? "🔒 No Chão" : (equippedNow ? "✓ Equipado" : "⚔️ Equipar");
+      btnEquip.textContent = activeDropped ? "No Chão" : (equippedNow ? "Equipado" : "Equipar");
       btnEquip.className = `btn btn-sm ${activeDropped || equippedNow ? "btn-ink" : "btn-emerald"}`;
       btnEquip.onclick = () => {
         if (activeDropped) {
@@ -813,7 +825,7 @@
     }
 
     const creditSourceLabel = gmMode
-      ? "👑 Modo Mestre"
+      ? "Modo Mestre"
       : (relBud.reservedAvailable > 0
           ? "Consome 1 Crédito de Despertar reservado"
           : "Consome 1 Ponto de Evolução (ASI/Talento/Relíquia)");
@@ -826,18 +838,22 @@
 
     panelEl.innerHTML = `
       <div class="feature-card" style="border-left-color:${alreadyForged ? "var(--emerald)" : "var(--gold)"}; margin-bottom:0.55rem;">
-        <div class="box-header" style="margin-bottom:0.25rem;">
-          <strong>✨ Grau ${GRAU_ROMAN[g]} — ${esc(meta.title)} (Nv. ${meta.minLvl}+)</strong>
-          <span class="badge ${alreadyForged ? "badge-emerald" : (canForgeNow ? "badge-gold" : "badge-ink")}">
-            ${alreadyForged ? "✓ Selado" : (canForgeNow ? "Pronto p/ Despertar" : "Bloqueado")}
-          </span>
+        <div class="la-split-bar" style="margin-bottom:0.25rem;">
+          <div class="la-bar-left">
+            <strong>Grau ${GRAU_ROMAN[g]} — ${esc(meta.title)} (Nv. ${meta.minLvl}+)</strong>
+          </div>
+          <div class="la-bar-right">
+            <span class="badge ${alreadyForged ? "badge-emerald" : (canForgeNow ? "badge-gold" : "badge-ink")}">
+              ${alreadyForged ? "Selado" : (canForgeNow ? "Pronto p/ Despertar" : "Bloqueado")}
+            </span>
+          </div>
         </div>
         <p style="font-size:0.81rem; margin:0 0 0.4rem;">${esc(meta.desc)}</p>
 
         ${needsAttr ? `
           <div style="margin-bottom:0.45rem;">
             ${alreadyForged && rec.evoAttrChoices && rec.evoAttrChoices[g] ? `
-              <span class="badge badge-gold">📈 Atributo Selado: +1 ${esc(rec.evoAttrChoices[g])}</span>` : `
+              <span class="badge badge-gold">Atributo Selado: +1 ${esc(rec.evoAttrChoices[g])}</span>` : `
               <label for="rel-attr-pick" class="inline-field">Atributo (+1 • teto ${attrCap}):
                 <select id="rel-attr-pick" name="relicAttrChoice" ${alreadyForged ? "disabled" : ""}>
                   ${ATTRS.map((k) => `<option value="${k}" ${chosenAttr === k ? "selected" : ""}>+1 ${k}</option>`).join("")}
@@ -846,20 +862,34 @@
           </div>` : ""}
 
         ${!alreadyForged ? `
-          ${reasons.length ? `<div class="lock-notice" style="margin-bottom:0.45rem; font-size:0.78rem;">🔒 ${esc(reasons.join(" • "))}</div>` : ""}
-          <button type="button" id="btn-rel-seal-grau" class="btn ${canForgeNow ? "btn-wax" : "btn-ink"} full-width" ${!canForgeNow ? "disabled" : ""}>
-            🔏 Selar Grau ${GRAU_ROMAN[g]} (${esc(creditSourceLabel)})
-          </button>` : (gmMode ? `
-          <div style="text-align:right;">
-            <button type="button" id="btn-rel-gm-revert" class="btn btn-ink btn-sm">👑 Reverter para Grau ${GRAU_ROMAN[g - 1]}</button>
+          ${reasons.length ? `<div class="lock-notice" style="margin-bottom:0.45rem; font-size:0.78rem;">${esc(reasons.join(" • "))}</div>` : ""}
+          <div class="la-card-footer-split">
+            <div class="la-bar-left">
+              <span class="muted-note" style="font-size:0.74rem;">${esc(creditSourceLabel)}</span>
+            </div>
+            <div class="la-bar-right">
+              <button type="button" id="btn-rel-seal-grau" class="btn ${canForgeNow ? "btn-wax" : "btn-ink"} btn-sm" ${!canForgeNow ? "disabled" : ""}>
+                Selar Grau ${GRAU_ROMAN[g]}
+              </button>
+            </div>
+          </div>` : (gmMode ? `
+          <div class="la-card-footer-split">
+            <div class="la-bar-left"><span class="muted-note" style="font-size:0.74rem;">Controle do Mestre</span></div>
+            <div class="la-bar-right">
+              <button type="button" id="btn-rel-gm-revert" class="btn btn-ink btn-sm">Reverter para Grau ${GRAU_ROMAN[g - 1]}</button>
+            </div>
           </div>` : "")}
       </div>
 
       ${g >= 2 ? `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
-          <div class="box-header" style="margin-bottom:0.25rem;">
-            <strong>🔱 Elemento &amp; Trilha Evolutiva (Grau II — Irreversível)</strong>
-            <span class="badge ${trilhaSealed ? "badge-emerald" : "badge-gold"}">${trilhaSealed ? "🔒 Trilha Selada" : "📝 Modo Rascunho"}</span>
+          <div class="la-split-bar" style="margin-bottom:0.25rem;">
+            <div class="la-bar-left">
+              <strong>Elemento &amp; Trilha Evolutiva (Grau II — Irreversível)</strong>
+            </div>
+            <div class="la-bar-right">
+              <span class="badge ${trilhaSealed ? "badge-emerald" : "badge-gold"}">${trilhaSealed ? "Trilha Selada" : "Modo Rascunho"}</span>
+            </div>
           </div>
 
           ${curGrau < 2 && !gmMode ? `<p class="muted-note" style="font-size:0.78rem;">Desperte o <strong>Grau II</strong> acima para poder selar sua Trilha definitiva (você já pode pré-visualizar abaixo).</p>` : ""}
@@ -867,7 +897,7 @@
           <div class="field-pair" style="margin-top:0.3rem;">
             <label for="rel-elem-sel">Elemento da Relíquia
               <select id="rel-elem-sel" name="relicElementSelect" ${trilhaSealed && !gmMode ? "disabled" : ""}>
-                ${ELEMENTS.map((e) => `<option value="${esc(e.id)}" ${draftElem === e.id ? "selected" : ""}>${e.icon} ${esc(e.id)}</option>`).join("")}
+                ${ELEMENTS.map((e) => `<option value="${esc(e.id)}" ${draftElem === e.id ? "selected" : ""}>${esc(e.id)}</option>`).join("")}
               </select>
             </label>
             <label for="rel-trilha-sel">Trilha Evolutiva
@@ -886,12 +916,15 @@
               ${activeTrilhaObj.t5 ? `<div><strong>Grau V:</strong> ${esc(activeTrilhaObj.t5)}</div>` : ""}
             </div>` : ""}
 
-          <div class="inline-controls wrap" style="margin-top:0.45rem; justify-content:flex-end;">
-            ${!trilhaSealed ? `
-              <button type="button" id="btn-rel-seal-trilha" class="btn btn-gold btn-sm" ${(curGrau < 2 && !gmMode) ? "disabled" : ""}>
-                🔏 Selar Trilha &amp; Elemento Definitivamente
-              </button>` : (gmMode ? `
-              <button type="button" id="btn-rel-gm-unseal-trilha" class="btn btn-ink btn-sm">👑 Destravar Trilha (GM)</button>` : "")}
+          <div class="la-card-footer-split">
+            <div class="la-bar-left"><span class="muted-note" style="font-size:0.74rem;">${trilhaSealed ? "Selo permanente ativo" : "Pré-visualização livre até selar"}</span></div>
+            <div class="la-bar-right">
+              ${!trilhaSealed ? `
+                <button type="button" id="btn-rel-seal-trilha" class="btn btn-gold btn-sm" ${(curGrau < 2 && !gmMode) ? "disabled" : ""}>
+                  Selar Trilha &amp; Elemento
+                </button>` : (gmMode ? `
+                <button type="button" id="btn-rel-gm-unseal-trilha" class="btn btn-ink btn-sm">Destravar Trilha (Mestre)</button>` : "")}
+            </div>
           </div>
         </div>` : ""}
     `;
@@ -964,15 +997,19 @@
 
     chargesEl.innerHTML = `
       <div class="feature-card" style="border-left-color:var(--gold);">
-        <div class="box-header" style="margin-bottom:0.25rem;">
-          <strong>⚡ Cargas da Trilha (Recupera em Descanso Curto)</strong>
-          <span class="badge ${rem > 0 ? "badge-emerald" : "badge-wax"}">${rem} / ${maxCh}</span>
+        <div class="la-split-bar" style="margin-bottom:0.25rem;">
+          <div class="la-bar-left">
+            <strong>Cargas da Trilha (Recupera em Descanso Curto)</strong>
+          </div>
+          <div class="la-bar-right">
+            <span class="badge ${rem > 0 ? "badge-emerald" : "badge-wax"}">${rem} / ${maxCh}</span>
+          </div>
         </div>
-        <div class="inline-controls wrap" style="justify-content:space-between;">
-          <div style="font-size:1.15rem; letter-spacing:0.2rem;">
+        <div class="la-split-bar">
+          <div class="la-bar-left" style="font-size:1.15rem; letter-spacing:0.2rem;">
             ${"◆".repeat(rem)}${"◇".repeat(spent)}
           </div>
-          <div class="inline-controls">
+          <div class="la-bar-right">
             <button type="button" id="btn-rel-use-chg" class="btn btn-wax btn-sm" ${rem <= 0 ? "disabled" : ""}>−1 Carga</button>
             <button type="button" id="btn-rel-rest-chg" class="btn btn-emerald btn-sm" ${spent <= 0 ? "disabled" : ""}>↺ Recarregar</button>
           </div>

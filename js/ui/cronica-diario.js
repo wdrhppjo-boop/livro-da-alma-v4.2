@@ -569,14 +569,14 @@
 
     container.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header" style="align-items:center;">
-          <div style="display:flex; align-items:center; gap:0.65rem; min-width:0; flex:1;">
+        <div class="la-split-bar" style="margin-bottom:0.55rem;">
+          <div class="la-bar-left" style="gap:0.65rem; min-width:0; flex:1;">
             ${crestHtml ? `
               <button type="button" id="cr-crest-slot" class="no-glossary" data-cr-crest-zoom="1" title="Ampliar Brasão e Honrarias da Crônica" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
                 ${crestHtml}
               </button>` : ""}
             <div style="min-width:0; flex:1;">
-              <h2>${ico("scroll", 18, "gold")} Crônica, Identidade &amp; Despertares</h2>
+              <h2 style="margin:0;">${ico("scroll", 18, "gold")} Crônica, Identidade &amp; Despertares</h2>
               <div class="la-meta-line" style="margin-top:0.2rem;">
                 <span>${ico("crown", 13, "gold")} <strong>${activeTitles.length}</strong> Título(s)</span>
                 <span class="la-meta-dot">·</span>
@@ -592,7 +592,7 @@
                 </div>` : ""}
             </div>
           </div>
-          <div class="inline-controls wrap">
+          <div class="la-bar-right">
             <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">${ico("qr", 13)} Ler QR</button>
             <button type="button" id="btn-cr-copy-summary" class="btn btn-ink btn-sm" title="Copiar resumo pronto para colar no grupo da mesa">${ico("copy", 13)} Resumo</button>
             <button type="button" id="btn-cr-legacy-json" class="btn btn-ink btn-sm" title="Colar código enviado pelo Mestre ou fórmula">Colar Código</button>
@@ -600,7 +600,7 @@
           </div>
         </div>
 
-        <div class="segmented wrap" style="margin-top:0.5rem;">
+        <div class="segmented wrap">
           <button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">Títulos (${activeTitles.length}) &amp; Despertares</button>
           <button type="button" class="seg-btn ${ui.activeTab === "missoes" ? "active" : ""}" data-cr-tab="missoes">Missões (${chr.quests.length}) &amp; Cartas (${chr.documents.length})</button>
           <button type="button" class="seg-btn ${ui.activeTab === "diario" ? "active" : ""}" data-cr-tab="diario">Diário, Juramentos &amp; Linha do Tempo</button>
@@ -785,12 +785,16 @@
     const doneCount = chr.quests.length - activeCount;
 
     body.innerHTML = `
-      <div class="shelf-controls-row" style="margin-bottom:0.65rem;">
-        <input type="text" id="cr-search-quests" name="chronicleSearchQuests" placeholder="Filtrar missões, contratos, remetentes ou pistas..." value="${esc(ui.searchQuests)}">
-        <div class="segmented">
-          <button type="button" class="seg-btn ${ui.questFilter === "all" ? "active" : ""}" data-qf="all">Todas (${chr.quests.length})</button>
-          <button type="button" class="seg-btn ${ui.questFilter === "active" ? "active" : ""}" data-qf="active">Ativas (${activeCount})</button>
-          <button type="button" class="seg-btn ${ui.questFilter === "done" ? "active" : ""}" data-qf="done">Concluídas (${doneCount})</button>
+      <div class="la-split-bar" style="margin-bottom:0.65rem;">
+        <div class="la-filter-strip" style="flex:1;">
+          <input type="text" id="cr-search-quests" name="chronicleSearchQuests" placeholder="Filtrar missões, contratos, remetentes ou pistas..." value="${esc(ui.searchQuests)}">
+        </div>
+        <div class="la-bar-right">
+          <div class="segmented">
+            <button type="button" class="seg-btn ${ui.questFilter === "all" ? "active" : ""}" data-qf="all">Todas (${chr.quests.length})</button>
+            <button type="button" class="seg-btn ${ui.questFilter === "active" ? "active" : ""}" data-qf="active">Ativas (${activeCount})</button>
+            <button type="button" class="seg-btn ${ui.questFilter === "done" ? "active" : ""}" data-qf="done">Concluídas (${doneCount})</button>
+          </div>
         </div>
       </div>
 
@@ -1152,16 +1156,19 @@
             </div>
           </div>
 
-          <div class="shelf-controls-row no-glossary" style="margin-bottom:0.45rem;">
-            <input type="text" id="cr-search-timeline" name="chronicleSearchTimeline" placeholder="Filtrar linha do tempo por sessão, NPC ou dia..." value="${esc(ui.searchTimeline)}">
-          </div>
-
-          <div class="segmented wrap no-glossary" style="margin-bottom:0.55rem;">
-            <button type="button" class="seg-btn ${ui.timelineCat === "all" ? "active" : ""}" data-tl-cat="all">Todos</button>
-            <button type="button" class="seg-btn ${ui.timelineCat === "marcos" ? "active" : ""}" data-tl-cat="marcos">Marcos</button>
-            <button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>
-            <button type="button" class="seg-btn ${ui.timelineCat === "votos" ? "active" : ""}" data-tl-cat="votos">Juramentos &amp; Cicatrizes</button>
-            <button type="button" class="seg-btn ${ui.timelineCat === "diario" ? "active" : ""}" data-tl-cat="diario">Diário</button>
+          <div class="la-split-bar no-glossary" style="margin-bottom:0.55rem;">
+            <div class="la-filter-strip" style="flex:1;">
+              <input type="text" id="cr-search-timeline" name="chronicleSearchTimeline" placeholder="Filtrar linha do tempo por sessão, NPC ou dia..." value="${esc(ui.searchTimeline)}">
+            </div>
+            <div class="la-bar-right">
+              <div class="segmented wrap">
+                <button type="button" class="seg-btn ${ui.timelineCat === "all" ? "active" : ""}" data-tl-cat="all">Todos</button>
+                <button type="button" class="seg-btn ${ui.timelineCat === "marcos" ? "active" : ""}" data-tl-cat="marcos">Marcos</button>
+                <button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>
+                <button type="button" class="seg-btn ${ui.timelineCat === "votos" ? "active" : ""}" data-tl-cat="votos">Juramentos &amp; Cicatrizes</button>
+                <button type="button" class="seg-btn ${ui.timelineCat === "diario" ? "active" : ""}" data-tl-cat="diario">Diário</button>
+              </div>
+            </div>
           </div>
 
           <div style="max-height:680px; overflow-y:auto; padding-right:0.2rem;">

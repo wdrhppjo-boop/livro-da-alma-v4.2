@@ -166,10 +166,14 @@
     const dcBadge = o.dcText ? `<span class="badge badge-steel">${esc(o.dcText)}</span>` : "";
 
     return `
-      <div class="inline-controls wrap" style="gap:0.35rem; align-items:center;">
-        ${dcBadge}
-        <button type="button" class="btn btn-emerald btn-sm" ${okAttr} ${dis}>${ico("check", 13)} ${esc(okLabel)}</button>
-        <button type="button" class="btn btn-wax btn-sm" ${failAttr} ${dis}>${esc(failLabel)}</button>
+      <div class="la-card-footer-split" style="margin-top:0.45rem;">
+        <div class="la-bar-left">
+          ${dcBadge || `<span class="muted-note" style="font-size:0.75rem;">Resultado do teste</span>`}
+        </div>
+        <div class="la-bar-right">
+          <button type="button" class="btn btn-emerald btn-sm" ${okAttr} ${dis}>${ico("check", 13)} ${esc(okLabel)}</button>
+          <button type="button" class="btn btn-wax btn-sm" ${failAttr} ${dis}>${esc(failLabel)}</button>
+        </div>
       </div>`;
   }
 
@@ -209,10 +213,15 @@
 
     return `
       <div class="lock-notice" style="margin-bottom:0.55rem;">
-        <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("lock", 14)} Trava Dupla Ativa:</strong> ${esc(msg)}
-        <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">${ico("bag", 13)} Abrir Inventário / Mercado</button>` : ""}
-          ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">${ico("anvil", 13)} Ver Proficiências</button>` : ""}
+        <div class="la-split-bar">
+          <div class="la-bar-left" style="flex:1 1 240px;">
+            <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("lock", 14)} Trava Dupla Ativa:</strong>
+            <span>${esc(msg)}</span>
+          </div>
+          <div class="la-bar-right">
+            ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">${ico("bag", 13)} Abrir Inventário / Mercado</button>` : ""}
+            ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">${ico("anvil", 13)} Ver Proficiências</button>` : ""}
+          </div>
         </div>
       </div>`;
   }

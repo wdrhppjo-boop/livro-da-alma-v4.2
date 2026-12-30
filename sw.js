@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.6.0";
-const CACHE_NAME = "livro-da-alma-v8.6.0";
+const SW_VERSION = "8.7.0";
+const CACHE_NAME = "livro-da-alma-v8.7.0";
 
 const CORE_ASSETS = [
   "./",

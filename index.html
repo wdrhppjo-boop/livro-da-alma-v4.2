@@ -15,11 +15,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="css/mobile-mode.css">
-  <link rel="stylesheet" href="css/tokens-grimoire-v8.css?v=8.6.0">
+  <link rel="stylesheet" href="css/tokens-grimoire-v8.css?v=8.7.0">
   <link rel="stylesheet" href="css/desktop-shell-v8.css?v=8.6.0">
   <link rel="stylesheet" href="css/mobile-shell-v8.css?v=8.6.0">
   <link rel="stylesheet" href="css/layout-reorg-v9.css?v=8.6.0">
-  <link rel="stylesheet" href="css/living-book-v10.css?v=8.6.0">
+  <link rel="stylesheet" href="css/living-book-v10.css?v=8.7.0">
 </head>
 <body>
   <!-- ======================================================================
@@ -359,9 +359,9 @@
       <div id="sub-arsenal-forja" class="char-subpanel active">
         <div class="two-col-layout">
           <div class="parchment-box">
-            <div class="box-header">
-              <h3>Seus Equipamentos Proficientes</h3>
-              <span id="shelf-count-badge" class="badge badge-ink">0</span>
+            <div class="la-split-bar" style="margin-bottom:0.4rem;">
+              <div class="la-bar-left"><h3 style="margin:0;">Seus Equipamentos Proficientes</h3></div>
+              <div class="la-bar-right"><span id="shelf-count-badge" class="badge badge-ink">0</span></div>
             </div>
             <div class="shelf-controls-row">
               <input type="text" id="shelf-search" name="shelfSearch" placeholder="Filtrar equipamento..." aria-label="Filtrar equipamento">
@@ -378,20 +378,20 @@
                 <option value="Escudos">Escudos</option>
                 <option value="Focos">Focos</option>
               </select>
-              <button type="button" id="btn-clear-filters" class="btn btn-ink btn-sm">✕</button>
+              <button type="button" id="btn-clear-filters" class="btn btn-ink btn-sm" title="Limpar filtros">✕</button>
             </div>
             <div id="weapon-shelf" class="weapon-shelf"></div>
-            <div class="box-header" style="margin-top:0.65rem;">
-              <h4>Cofre de Relíquias</h4>
-              <button type="button" id="btn-save-vault" class="btn btn-gold btn-sm">Arquivar</button>
+            <div class="la-split-bar" style="margin-top:0.7rem; margin-bottom:0.35rem;">
+              <div class="la-bar-left"><h4 style="margin:0;">Cofre de Relíquias</h4></div>
+              <div class="la-bar-right"><button type="button" id="btn-save-vault" class="btn btn-gold btn-sm">Arquivar</button></div>
             </div>
             <div id="vault-list" class="vault-list"></div>
           </div>
 
           <div class="parchment-box">
-            <div class="box-header">
-              <h3>Inspeção &amp; Despertar</h3>
-              <div class="inline-controls">
+            <div class="la-split-bar" style="margin-bottom:0.45rem;">
+              <div class="la-bar-left"><h3 style="margin:0;">Inspeção &amp; Despertar</h3></div>
+              <div class="la-bar-right">
                 <button type="button" id="btn-forja-equip-loadout" class="btn btn-emerald btn-sm">Equipar</button>
                 <button type="button" id="btn-export-relic-png" class="btn btn-gold btn-sm">Cartão PNG</button>
               </div>
@@ -417,19 +417,23 @@
       <!-- SUB-ABA 3.2: 9 BANCADAS DO JOGADOR -->
       <div id="sub-arsenal-bancada" class="char-subpanel">
         <div class="parchment-box">
-          <div class="box-header">
-            <div class="segmented wrap" id="bancada-tabs">
-              <button type="button" class="seg-btn active" data-bancada="forja">Forja (D–C)</button>
-              <button type="button" class="seg-btn" data-bancada="herbalismo">Herbalismo</button>
-              <button type="button" class="seg-btn" data-bancada="venenos" id="btn-ban-venenos">Venenos</button>
-              <button type="button" class="seg-btn" data-bancada="bombas">Bombas</button>
-              <button type="button" class="seg-btn" data-bancada="cozinha">Cozinha</button>
-              <button type="button" class="seg-btn" data-bancada="alquimia">Alquimia</button>
-              <button type="button" class="seg-btn" data-bancada="cervejeiro">Cervejeiro</button>
-              <button type="button" class="seg-btn" data-bancada="artifice">Artífice</button>
-              <button type="button" class="seg-btn" data-bancada="xama">Xamã</button>
+          <div class="la-split-bar">
+            <div class="la-bar-left">
+              <div class="segmented wrap" id="bancada-tabs">
+                <button type="button" class="seg-btn active" data-bancada="forja">Forja (D–C)</button>
+                <button type="button" class="seg-btn" data-bancada="herbalismo">Herbalismo</button>
+                <button type="button" class="seg-btn" data-bancada="venenos" id="btn-ban-venenos">Venenos</button>
+                <button type="button" class="seg-btn" data-bancada="bombas">Bombas</button>
+                <button type="button" class="seg-btn" data-bancada="cozinha">Cozinha</button>
+                <button type="button" class="seg-btn" data-bancada="alquimia">Alquimia</button>
+                <button type="button" class="seg-btn" data-bancada="cervejeiro">Cervejeiro</button>
+                <button type="button" class="seg-btn" data-bancada="artifice">Artífice</button>
+                <button type="button" class="seg-btn" data-bancada="xama">Xamã</button>
+              </div>
             </div>
-            <span id="bancada-prof-badge" class="badge badge-ink">Verificando...</span>
+            <div class="la-bar-right">
+              <span id="bancada-prof-badge" class="badge badge-ink">Verificando...</span>
+            </div>
           </div>
 
           <div class="two-col-layout" style="margin-top:0.55rem;">
@@ -568,7 +572,7 @@
 
   <!-- RESTANTE DO NÚCLEO -->
   <script src="js/core/canvas-viewport.js"></script>
-  <script src="js/core/soul-tree-engine.js?v=8.3.2"></script>
+  <script src="js/core/soul-tree-engine.js?v=8.7.0"></script>
   <script src="js/core/glossary-inline.js?v=8.3.2"></script>
   <script src="js/core/search-engine.js?v=8.3.2"></script>
   <script src="js/core/dice-engine.js?v=8.3.2"></script>
@@ -784,18 +788,18 @@
   <script src="data/titulos/marut.js"></script>
 
   <!-- UI: CASCA, CRIAÇÃO & FICHA -->
-  <script src="js/ui/shell.js?v=8.6.0"></script>
+  <script src="js/ui/shell.js?v=8.7.0"></script>
   <script src="js/ui/wizard.js?v=8.3.2"></script>
-  <script src="js/ui/personagem-status.js?v=8.6.0"></script>
-  <script src="js/ui/personagem-grimorio.js?v=8.4.0"></script>
-  <script src="js/ui/personagem-companheiros.js?v=8.3.2"></script>
-  <script src="js/ui/jornada.js?v=8.3.2"></script>
-  <script src="js/ui/cronica-diario.js?v=8.6.0"></script>
+  <script src="js/ui/personagem-status.js?v=8.7.0"></script>
+  <script src="js/ui/personagem-grimorio.js?v=8.7.0"></script>
+  <script src="js/ui/personagem-companheiros.js?v=8.7.0"></script>
+  <script src="js/ui/jornada.js?v=8.7.0"></script>
+  <script src="js/ui/cronica-diario.js?v=8.7.0"></script>
 
   <!-- UI: INVENTÁRIO, RELÍQUIAS & 9 BANCADAS DO JOGADOR -->
-  <script src="js/ui/inventario.js?v=8.3.2"></script>
-  <script src="js/ui/reliquias-ui.js?v=8.3.2"></script>
-  <script src="js/ui/bancadas/hub-bancadas.js?v=8.3.2"></script>
+  <script src="js/ui/inventario.js?v=8.7.0"></script>
+  <script src="js/ui/reliquias-ui.js?v=8.7.0"></script>
+  <script src="js/ui/bancadas/hub-bancadas.js?v=8.7.0"></script>
   <script src="js/ui/bancadas/forja-ui.js?v=8.3.2"></script>
   <script src="js/ui/bancadas/herbalismo-ui.js?v=8.3.2"></script>
   <script src="js/ui/bancadas/venenos-ui.js?v=8.3.2"></script>
@@ -807,8 +811,8 @@
   <script src="js/ui/bancadas/xama-ui.js?v=8.3.2"></script>
 
   <!-- UI: CÓDEX VIVO & HUB DO MESTRE -->
-  <script src="js/ui/codex-ui.js?v=8.3.2"></script>
-  <script src="js/ui/mestre-hub.js?v=8.3.2"></script>
+  <script src="js/ui/codex-ui.js?v=8.7.0"></script>
+  <script src="js/ui/mestre-hub.js?v=8.7.0"></script>
   <script src="js/ui/mestre/mestre-itens.js?v=8.3.2"></script>
   <script src="js/ui/mestre/mestre-oficina.js?v=8.3.2"></script>
   <script src="data/mestre/phb-referencia-mestre.js"></script>

@@ -873,6 +873,7 @@
 
         <!-- 1. CARD PONTOS DE VIDA COM 4 ROSETAS CARMESIM & 4 DISCOS TÁTEIS -->
         <div class="la-grimoire-card la-card-rosette no-glossary">
+          <span class="la-corners la-corners-rosette" aria-hidden="true"><i class="la-c-tl"></i><i class="la-c-tr"></i><i class="la-c-bl"></i><i class="la-c-br"></i></span>
           <div class="la-mobile-hp-title">PONTOS DE VIDA</div>
           <div class="la-hp-huge">
             ${hp.current} <small>/ ${hp.max}</small>
@@ -907,14 +908,14 @@
 
         <!-- 2. ATAQUES E COMBATE -->
         <div>
-          <div class="la-mobile-section-head no-glossary">
-            <div class="inline-controls wrap" style="gap:0.35rem;">
+          <div class="la-mobile-section-head la-split-bar no-glossary">
+            <div class="la-bar-left">
               <span style="display:inline-flex; align-items:center; gap:0.35rem;">${ico("swords", 16, "gold")} ATAQUES E COMBATE</span>
               ${atkTag}
             </div>
-            <div class="inline-controls" style="gap:0.25rem;">
-              ${snap.rules.optCriticosBrutais ? `<button type="button" id="btn-st-brutal-crit-top" class="btn btn-ink btn-sm" style="min-height:30px; padding:0.16rem 0.48rem;">Crít.</button>` : ""}
-              <button type="button" id="btn-cc-actions24" class="btn btn-ink btn-sm" style="min-height:30px; padding:0.16rem 0.48rem;">Ações</button>
+            <div class="la-bar-right">
+              ${snap.rules.optCriticosBrutais ? `<button type="button" id="btn-st-brutal-crit-top" class="btn btn-ink btn-sm" style="min-height:30px; padding:0.16rem 0.54rem;">Crít.</button>` : ""}
+              <button type="button" id="btn-cc-actions24" class="btn btn-ink btn-sm" style="min-height:30px; padding:0.16rem 0.54rem;">Ações</button>
             </div>
           </div>
 
@@ -1291,16 +1292,24 @@
               </div>
 
               ${hpAdjustOpen ? `
-                <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--la-gold-hairline); display:flex; flex-direction:column; gap:0.4rem;">
-                  <div class="inline-controls wrap">
-                    <label for="st-hp-delta" class="inline-field">Valor:<input type="number" id="st-hp-delta" name="hpDeltaValue" min="1" value="5" style="width:60px;"></label>
-                    <button type="button" id="btn-hp-dmg" class="btn btn-wax btn-sm">− Dano</button>
-                    <button type="button" id="btn-hp-heal" class="btn btn-ink btn-sm">+ Cura</button>
-                    <button type="button" id="btn-hp-temp" class="btn btn-gold btn-sm">+ Temp</button>
+                <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--la-gold-hairline); display:flex; flex-direction:column; gap:0.45rem;">
+                  <div class="la-split-bar">
+                    <div class="la-bar-left">
+                      <label for="st-hp-delta" class="inline-field">Valor:<input type="number" id="st-hp-delta" name="hpDeltaValue" min="1" value="5" style="width:62px;"></label>
+                    </div>
+                    <div class="la-bar-right">
+                      <button type="button" id="btn-hp-dmg" class="btn btn-wax btn-sm">− Dano</button>
+                      <button type="button" id="btn-hp-heal" class="btn btn-ink btn-sm">+ Cura</button>
+                      <button type="button" id="btn-hp-temp" class="btn btn-gold btn-sm">+ Temp</button>
+                    </div>
                   </div>
-                  <div class="inline-controls wrap" style="justify-content:space-between;">
-                    <label for="st-hp-max" class="inline-field">PV Máx:<input type="number" id="st-hp-max" name="hpMaxManual" min="1" value="${hp.max}" style="width:68px;"></label>
-                    <span class="muted-note" style="font-size:0.74rem;">Inv. ${snap.passives.investigation} · Intuição ${snap.passives.insight}</span>
+                  <div class="la-split-bar">
+                    <div class="la-bar-left">
+                      <label for="st-hp-max" class="inline-field">PV Máx:<input type="number" id="st-hp-max" name="hpMaxManual" min="1" value="${hp.max}" style="width:68px;"></label>
+                    </div>
+                    <div class="la-bar-right">
+                      <span class="muted-note" style="font-size:0.74rem;">Inv. ${snap.passives.investigation} · Intuição ${snap.passives.insight}</span>
+                    </div>
                   </div>
                 </div>` : ""}
 

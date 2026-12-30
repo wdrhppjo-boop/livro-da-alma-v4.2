@@ -721,12 +721,12 @@
 
       <!-- TABELAS d100 DE CRÍTICOS BRUTAIS -->
       <div class="parchment-box" style="border-color:var(--wax); margin-bottom:0.75rem;">
-        <div class="box-header no-glossary" style="margin-bottom:0.4rem;">
-          <div>
-            <h3>Tabelas de Críticos Brutais</h3>
-            <p class="muted-note" style="font-size:0.77rem;">Em um 20 natural, escolha um Efeito Neutro ou role 1d100 na mesa e informe o valor abaixo para localizar o efeito.</p>
+        <div class="la-split-bar no-glossary" style="margin-bottom:0.45rem;">
+          <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.12rem;">
+            <h3 style="margin:0;">Tabelas de Críticos Brutais</h3>
+            <p class="muted-note" style="font-size:0.77rem; margin:0;">Em um 20 natural, escolha um Efeito Neutro ou role 1d100 na mesa e informe o valor abaixo para localizar o efeito.</p>
           </div>
-          <div class="inline-controls wrap">
+          <div class="la-bar-right">
             <select id="cdx-bc-type" name="codexBrutalCritType" aria-label="Escolher tipo de dano">
               ${dmgTypes.map((t) => `<option value="${esc(t.id)}" ${t.id === activeTable.id ? "selected" : ""}>${esc(t.name)} (${esc(t.group)})</option>`).join("")}
             </select>
@@ -897,20 +897,24 @@
           <strong>Modo Zero-Spoiler Ativo:</strong> exibindo <strong>${access.visible.length}</strong> material(is) conhecido(s) ou já forjado(s) pelo personagem (${access.hiddenCount} materiais exóticos ainda por descobrir na campanha).
         </div>` : ""}
 
-      <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar materiais por nome ou efeito..." value="${esc(ui.query)}">
-        <select id="cdx-mat-fam" name="codexMatFamily" aria-label="Filtrar família">
-          <option value="all">Todas Famílias</option>
-          <option value="Metal" ${ui.matFamily === "Metal" ? "selected" : ""}>Metal</option>
-          <option value="Vegetal" ${ui.matFamily === "Vegetal" ? "selected" : ""}>Vegetal</option>
-          <option value="Geológico" ${ui.matFamily === "Geológico" ? "selected" : ""}>Geológico</option>
-          <option value="Orgânico" ${ui.matFamily === "Orgânico" ? "selected" : ""}>Orgânico</option>
-        </select>
-        <select id="cdx-mat-tier" name="codexMatTier" aria-label="Filtrar tier">
-          <option value="all">Todos Tiers</option>
-          ${["D", "C", "B", "A", "S", "SS", "SA"].map((t) => `<option value="${t}" ${ui.matTier === t ? "selected" : ""}>Tier ${t}</option>`).join("")}
-        </select>
-        <span class="badge badge-ink">${list.length} material(is)</span>
+      <div class="la-filter-strip no-glossary">
+        <div class="la-bar-left">
+          <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar materiais por nome ou efeito..." value="${esc(ui.query)}">
+          <select id="cdx-mat-fam" name="codexMatFamily" aria-label="Filtrar família">
+            <option value="all">Todas Famílias</option>
+            <option value="Metal" ${ui.matFamily === "Metal" ? "selected" : ""}>Metal</option>
+            <option value="Vegetal" ${ui.matFamily === "Vegetal" ? "selected" : ""}>Vegetal</option>
+            <option value="Geológico" ${ui.matFamily === "Geológico" ? "selected" : ""}>Geológico</option>
+            <option value="Orgânico" ${ui.matFamily === "Orgânico" ? "selected" : ""}>Orgânico</option>
+          </select>
+          <select id="cdx-mat-tier" name="codexMatTier" aria-label="Filtrar tier">
+            <option value="all">Todos Tiers</option>
+            ${["D", "C", "B", "A", "S", "SS", "SA"].map((t) => `<option value="${t}" ${ui.matTier === t ? "selected" : ""}>Tier ${t}</option>`).join("")}
+          </select>
+        </div>
+        <div class="la-bar-right">
+          <span class="badge badge-ink">${list.length} material(is)</span>
+        </div>
       </div>
 
       <div id="cdx-materiais-grid" class="card-grid"></div>`;
@@ -978,13 +982,17 @@
     });
 
     return `
-      <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar armas, armas de fogo, armaduras, escudos e focos..." value="${esc(ui.query)}">
-        <select id="cdx-eq-grp" name="codexEquipGroup" aria-label="Filtrar grupo de equipamento">
-          <option value="all">Todos Grupos (${all.length})</option>
-          ${groups.map((g) => `<option value="${esc(g)}" ${ui.equipGroup === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
-        </select>
-        <span class="badge badge-ink">${list.length} item(ns)</span>
+      <div class="la-filter-strip no-glossary">
+        <div class="la-bar-left">
+          <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar armas, armas de fogo, armaduras, escudos e focos..." value="${esc(ui.query)}">
+          <select id="cdx-eq-grp" name="codexEquipGroup" aria-label="Filtrar grupo de equipamento">
+            <option value="all">Todos Grupos (${all.length})</option>
+            ${groups.map((g) => `<option value="${esc(g)}" ${ui.equipGroup === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="la-bar-right">
+          <span class="badge badge-ink">${list.length} item(ns)</span>
+        </div>
       </div>
 
       <div id="cdx-equip-grid" class="card-grid"></div>`;
@@ -1229,32 +1237,40 @@
     }
 
     return `
-      <div class="inline-controls wrap no-glossary" style="margin-bottom:0.45rem; justify-content:space-between;">
-        <div class="segmented wrap">
-          <button type="button" class="seg-btn ${ui.consultaMode === "magias" ? "active" : ""}" data-cdx-cm="magias">Magias (${allSp.length})</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "talentos" ? "active" : ""}" data-cdx-cm="talentos">Talentos (${allF.length})</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "maestrias" ? "active" : ""}" data-cdx-cm="maestrias">Maestrias</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "especies" ? "active" : ""}" data-cdx-cm="especies">Espécies (${allSpecies.length})</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "origens" ? "active" : ""}" data-cdx-cm="origens">Origens (${allOrigins.length})</button>
+      <div class="la-split-bar no-glossary" style="margin-bottom:0.45rem;">
+        <div class="la-bar-left">
+          <div class="segmented wrap">
+            <button type="button" class="seg-btn ${ui.consultaMode === "magias" ? "active" : ""}" data-cdx-cm="magias">Magias (${allSp.length})</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "talentos" ? "active" : ""}" data-cdx-cm="talentos">Talentos (${allF.length})</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "maestrias" ? "active" : ""}" data-cdx-cm="maestrias">Maestrias</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "especies" ? "active" : ""}" data-cdx-cm="especies">Espécies (${allSpecies.length})</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "origens" ? "active" : ""}" data-cdx-cm="origens">Origens (${allOrigins.length})</button>
+          </div>
         </div>
-        ${ui.consultaMode === "magias" ? `
-          <select id="cdx-sp-circ" name="codexSpellCircle" aria-label="Filtrar círculo de magia">
-            <option value="all">Todos Círculos</option>
-            <option value="0" ${ui.spellCircle === "0" ? "selected" : ""}>Truques (0)</option>
-            ${[1,2,3,4,5,6,7,8,9].map((c) => `<option value="${c}" ${ui.spellCircle === String(c) ? "selected" : ""}>${c}º Círculo</option>`).join("")}
-          </select>` : ""}
-        ${ui.consultaMode === "talentos" ? `
-          <select id="cdx-ft-cat" name="codexFeatCategory" aria-label="Filtrar categoria de talento">
-            <option value="all" ${ui.featCategory === "all" ? "selected" : ""}>Todas Categorias</option>
-            <option value="origem" ${ui.featCategory === "origem" ? "selected" : ""}>Origem</option>
-            <option value="estilo" ${ui.featCategory === "estilo" ? "selected" : ""}>Estilos de Luta</option>
-            <option value="geral" ${ui.featCategory === "geral" ? "selected" : ""}>Gerais (Nv. 4+)</option>
-            <option value="epica" ${ui.featCategory === "epica" ? "selected" : ""}>Dádivas Épicas</option>
-          </select>` : ""}
+        <div class="la-bar-right">
+          ${ui.consultaMode === "magias" ? `
+            <select id="cdx-sp-circ" name="codexSpellCircle" aria-label="Filtrar círculo de magia">
+              <option value="all">Todos Círculos</option>
+              <option value="0" ${ui.spellCircle === "0" ? "selected" : ""}>Truques (0)</option>
+              ${[1,2,3,4,5,6,7,8,9].map((c) => `<option value="${c}" ${ui.spellCircle === String(c) ? "selected" : ""}>${c}º Círculo</option>`).join("")}
+            </select>` : ""}
+          ${ui.consultaMode === "talentos" ? `
+            <select id="cdx-ft-cat" name="codexFeatCategory" aria-label="Filtrar categoria de talento">
+              <option value="all" ${ui.featCategory === "all" ? "selected" : ""}>Todas Categorias</option>
+              <option value="origem" ${ui.featCategory === "origem" ? "selected" : ""}>Origem</option>
+              <option value="estilo" ${ui.featCategory === "estilo" ? "selected" : ""}>Estilos de Luta</option>
+              <option value="geral" ${ui.featCategory === "geral" ? "selected" : ""}>Gerais (Nv. 4+)</option>
+              <option value="epica" ${ui.featCategory === "epica" ? "selected" : ""}>Dádivas Épicas</option>
+            </select>` : ""}
+        </div>
       </div>
-      <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="Pesquisar no acervo..." value="${esc(ui.query)}">
-        <span class="badge badge-ink">${esc(countLabel)}</span>
+      <div class="la-filter-strip no-glossary">
+        <div class="la-bar-left">
+          <input type="text" id="cdx-search" name="codexSearch" placeholder="Pesquisar no acervo..." value="${esc(ui.query)}">
+        </div>
+        <div class="la-bar-right">
+          <span class="badge badge-ink">${esc(countLabel)}</span>
+        </div>
       </div>
       <div id="cdx-consultas-grid" class="card-grid"></div>`;
   }
@@ -1307,12 +1323,12 @@
     else bodyHtml = renderConsultasHtml();
 
     root.innerHTML = `
-      <div class="box-header no-glossary" style="margin-bottom:0.55rem;">
-        <div>
-          <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("codex", 20)} Códex Vivo</h2>
-          <p class="muted-note">Consulta rápida de regras, condições, críticos, espécies, origens, materiais, equipamentos e marcadores.</p>
+      <div class="la-split-bar no-glossary" style="margin-bottom:0.6rem;">
+        <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.15rem;">
+          <h2 style="display:inline-flex; align-items:center; gap:0.4rem; margin:0;">${ico("codex", 20)} Códex Vivo</h2>
+          <p class="muted-note" style="margin:0;">Consulta rápida de regras, condições, críticos, espécies, origens, materiais, equipamentos e marcadores.</p>
         </div>
-        <div class="inline-controls wrap">
+        <div class="la-bar-right">
           <button type="button" id="btn-cdx-open-omni" class="btn btn-gold btn-sm" title="Busca Global (Ctrl+K)">${ico("search", 13)} Busca Global</button>
           <button type="button" id="btn-cdx-open-act24" class="btn btn-ink btn-sm" title="Abrir Guia Rápido de Ações de Combate">${ico("swords", 13)} Ações de Combate</button>
         </div>

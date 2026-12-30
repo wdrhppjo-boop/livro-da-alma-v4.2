@@ -98,6 +98,14 @@
     return ic && typeof ic.render === "function" ? ic.render(name, size || 15) : "";
   }
 
+  function renderSpellCorners(kind) {
+    if (!kind) return "";
+    const cls = kind === "learned" ? "la-corners la-corners-learned" : "la-corners la-corners-prepared";
+    return `<span class="${cls}" aria-hidden="true"><i class="la-c-tl"></i><i class="la-c-tr"></i><i class="la-c-bl"></i><i class="la-c-br"></i></span>`;
+  }
+
+  const PERMANENT_CASTER_IDS = new Set(["bardo", "feiticeiro", "bruxo", "guerreiro", "ladino", "psionico"]);
+
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   }
@@ -791,21 +799,23 @@
 
     return `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header">
-          <div>
-            <h3>🧬 Magias Inatas — ${esc((spObj && spObj.name) || ch.speciesId)}</h3>
-            <div class="tag-list" style="margin-top:0.2rem;">
+        <div class="la-split-bar" style="margin-bottom:0.55rem;">
+          <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.25rem;">
+            <h3 style="display:inline-flex; align-items:center; gap:0.36rem; margin:0;">${ico("sparkle", 16)} Magias Inatas — ${esc((spObj && spObj.name) || ch.speciesId)}</h3>
+            <div class="tag-list">
               <span class="badge badge-arcane">Atributo Racial: ${racialAttr} (${fmtMod(racialMod)})</span>
-              <span class="badge badge-wax">🎯 CD ${racialDC}</span>
-              <span class="badge badge-gold">⚡ Ataque ${fmtMod(racialAtk)}</span>
+              <span class="badge badge-wax">CD ${racialDC}</span>
+              <span class="badge badge-gold">Ataque ${fmtMod(racialAtk)}</span>
             </div>
           </div>
-          <label for="gr-racial-attr" class="inline-field" style="font-size:0.8rem;">
-            Atrib. Racial:
-            <select id="gr-racial-attr" name="grimorioRacialAttr">
-              ${["INT", "SAB", "CAR"].map((a) => `<option value="${a}" ${racialAttr === a ? "selected" : ""}>${a} (${fmtMod(getMod(finals[a]))})</option>`).join("")}
-            </select>
-          </label>
+          <div class="la-bar-right">
+            <label for="gr-racial-attr" class="inline-field" style="font-size:0.8rem;">
+              Atrib. Racial:
+              <select id="gr-racial-attr" name="grimorioRacialAttr">
+                ${["INT", "SAB", "CAR"].map((a) => `<option value="${a}" ${racialAttr === a ? "selected" : ""}>${a} (${fmtMod(getMod(finals[a]))})</option>`).join("")}
+              </select>
+            </label>
+          </div>
         </div>
 
         ${racialSpells.length ? `
@@ -819,22 +829,26 @@
               const isCantrip = Number(rs.circle) === 0 || maxFree === 0;
 
               return `
-                <article class="spell-card" style="border-left-color:var(--emerald);">
+                <article class="spell-card la-spell-learned" style="border-left-color:var(--emerald);">
+                  ${renderSpellCorners("learned")}
                   <div class="spell-card-head">
-                    <strong>🧬 ${esc(rs.name)}</strong>
+                    <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("sparkle", 14)} ${esc(rs.name)}</strong>
                     <span class="badge ${isCantrip ? "badge-emerald" : "badge-gold"}">
                       ${isCantrip ? (Number(rs.circle) === 0 ? "Truque (À vontade)" : "À vontade") : `Grátis: ${avail}/${maxFree} (Longo)`}
                     </span>
                   </div>
                   <div class="muted-note" style="font-size:0.75rem;">Origem: ${esc(rs.origin || (spObj && spObj.name) || "Espécie")}${def ? ` • ${esc(def.t || "1 Ação")} • ${esc(def.r || "—")}` : ""}</div>
                   ${def && def.desc ? `<p style="font-size:0.79rem; margin-top:0.2rem;">${esc(def.desc)}</p>` : ""}
-                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.3rem;">
-                    ${!isCantrip && spent > 0 ? `<button type="button" class="btn btn-ink btn-sm" data-innate-rec="${esc(iKey)}">↺ Rec.</button>` : ""}
-                    <button type="button" class="btn btn-wax btn-sm" data-cast-innate="${esc(rs.name)}" data-innate-key="${isCantrip ? "" : esc(iKey)}" data-innate-circle="${Number(rs.circle) || 0}" ${!isCantrip && avail <= 0 ? "disabled" : ""}>
-                      ⚡ ${isCantrip ? "Conjurar" : "Usar Grátis"}
-                    </button>
-                    ${!isCantrip && slotsInfo && (slotsInfo.standard[(Number(rs.circle) || 1) - 1] > 0 || slotsInfo.pact.slots > 0) ? `
-                      <button type="button" class="btn btn-arcane btn-sm" data-cast-innate-slot="${esc(rs.name)}" data-innate-circle="${Number(rs.circle) || 1}">🔮 Usar Slot</button>` : ""}
+                  <div class="la-card-footer-split">
+                    <div class="la-bar-left"><span class="badge badge-ink">Inata</span></div>
+                    <div class="la-bar-right">
+                      ${!isCantrip && spent > 0 ? `<button type="button" class="btn btn-ink btn-sm" data-innate-rec="${esc(iKey)}">↺ Rec.</button>` : ""}
+                      <button type="button" class="btn btn-wax btn-sm" data-cast-innate="${esc(rs.name)}" data-innate-key="${isCantrip ? "" : esc(iKey)}" data-innate-circle="${Number(rs.circle) || 0}" ${!isCantrip && avail <= 0 ? "disabled" : ""}>
+                        ${ico("bolt", 13)} ${isCantrip ? "Conjurar" : "Usar Grátis"}
+                      </button>
+                      ${!isCantrip && slotsInfo && (slotsInfo.standard[(Number(rs.circle) || 1) - 1] > 0 || slotsInfo.pact.slots > 0) ? `
+                        <button type="button" class="btn btn-arcane btn-sm" data-cast-innate-slot="${esc(rs.name)}" data-innate-circle="${Number(rs.circle) || 1}">${ico("magic", 13)} Usar Slot</button>` : ""}
+                    </div>
                   </div>
                 </article>`;
             }).join("")}
@@ -842,17 +856,19 @@
       </div>
 
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header">
-          <div>
-            <h3>Magias de Talentos &amp; Adicionais (${extraKeys.length})</h3>
+        <div class="la-split-bar" style="margin-bottom:0.5rem;">
+          <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.22rem;">
+            <h3 style="margin:0;">Magias de Talentos &amp; Adicionais (${extraKeys.length})</h3>
             ${grantFeats.length
-              ? `<div class="tag-list" style="margin-top:0.2rem;">${grantFeats.map((gf) => `<span class="badge badge-gold">${esc(gf.name)}</span>`).join("")}</div>`
+              ? `<div class="tag-list">${grantFeats.map((gf) => `<span class="badge badge-gold">${esc(gf.name)}</span>`).join("")}</div>`
               : `<div class="muted-note">Adicione truques ou magias de 1º/2º círculo concedidas por Talentos.</div>`}
           </div>
         </div>
 
-        <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
-          <input type="text" id="gr-extra-search" name="grimorioExtraSpellSearch" placeholder="Buscar truque ou magia (0–2º círc.) para vincular..." value="${esc(ui.extraSearchQuery)}" style="flex:1;">
+        <div class="la-filter-strip">
+          <div class="la-bar-left">
+            <input type="text" id="gr-extra-search" name="grimorioExtraSpellSearch" placeholder="Buscar truque ou magia (0–2º círc.) para vincular..." value="${esc(ui.extraSearchQuery)}">
+          </div>
         </div>
 
         ${extraCatalogMatches.length ? `
@@ -875,16 +891,20 @@
               const nm = (def && (def.n || def.name)) || ek;
               const lvl = getSpellLevel(def);
               return `
-                <article class="spell-card" style="border-left-color:var(--gold);">
+                <article class="spell-card la-spell-learned" style="border-left-color:var(--gold);">
+                  ${renderSpellCorners("learned")}
                   <div class="spell-card-head">
-                    <strong>✨ ${esc(nm)}</strong>
-                    <div class="inline-controls">
-                      <span class="badge badge-gold">${lvl === 0 ? "Truque" : `${lvl}º Círc.`}</span>
-                      <button type="button" class="btn btn-wax btn-sm" data-cast-innate="${esc(nm)}" data-innate-circle="${lvl}">⚡ Conjurar</button>
-                      <button type="button" class="btn btn-ink btn-sm" data-toggle-extra="${esc(ek)}" title="Remover">✕</button>
-                    </div>
+                    <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("sparkle", 14)} ${esc(nm)}</strong>
+                    <span class="badge badge-gold">${lvl === 0 ? "Truque" : `${lvl}º Círc.`}</span>
                   </div>
                   ${def && def.desc ? `<p style="font-size:0.79rem; margin-top:0.2rem;">${esc(def.desc)}</p>` : ""}
+                  <div class="la-card-footer-split">
+                    <div class="la-bar-left"><span class="badge badge-ink">Aprendida</span></div>
+                    <div class="la-bar-right">
+                      <button type="button" class="btn btn-ink btn-sm" data-toggle-extra="${esc(ek)}" title="Remover">Remover</button>
+                      <button type="button" class="btn btn-wax btn-sm" data-cast-innate="${esc(nm)}" data-innate-circle="${lvl}">${ico("bolt", 13)} Conjurar</button>
+                    </div>
+                  </div>
                 </article>`;
             }).join("")}
           </div>` : `<p class="muted-note">Nenhuma magia extra vinculada ainda.</p>`}
@@ -892,19 +912,27 @@
 
       ${titleInnates.length ? `
         <div class="parchment-box">
-          <div class="box-header"><h3>👑 Magias Concedidas por Títulos (${titleInnates.length})</h3></div>
+          <div class="la-split-bar" style="margin-bottom:0.5rem;">
+            <div class="la-bar-left">
+              <h3 style="display:inline-flex; align-items:center; gap:0.35rem; margin:0;">${ico("crown", 16)} Magias Concedidas por Títulos (${titleInnates.length})</h3>
+            </div>
+          </div>
           <div class="card-grid">
             ${titleInnates.map((inSp) => `
-              <div class="spell-card" style="border-left-color:var(--arcane);">
+              <article class="spell-card la-spell-learned" style="border-left-color:var(--arcane);">
+                ${renderSpellCorners("learned")}
                 <div class="spell-card-head">
-                  <strong>👑 ${esc(inSp.name)}</strong>
+                  <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("crown", 14)} ${esc(inSp.name)}</strong>
                   <span class="badge badge-gold">${esc(inSp.titleName || "Título")}</span>
                 </div>
                 <div class="muted-note">Usos: ${esc(inSp.uses || "1")} • Recarga: ${inSp.rest === "none" ? "À vontade" : "Descanso Longo"}</div>
-                <div style="text-align:right; margin-top:0.3rem;">
-                  <button type="button" class="btn btn-wax btn-sm" data-cast-innate="${esc(inSp.name)}" data-innate-circle="1">⚡ Conjurar</button>
+                <div class="la-card-footer-split">
+                  <div class="la-bar-left"><span class="badge badge-ink">Título</span></div>
+                  <div class="la-bar-right">
+                    <button type="button" class="btn btn-wax btn-sm" data-cast-innate="${esc(inSp.name)}" data-innate-circle="1">${ico("bolt", 13)} Conjurar</button>
+                  </div>
                 </div>
-              </div>`).join("")}
+              </article>`).join("")}
           </div>
         </div>` : ""}
     `;
@@ -1026,32 +1054,32 @@
 
     container.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
-        <div class="box-header">
-          <div class="inline-controls wrap">
-            <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("magic", 20)} Grimório — ${esc(activeCaster.name)} (Nv. ${activeCaster.level})</h2>
+        <div class="la-split-bar" style="margin-bottom:0.55rem;">
+          <div class="la-bar-left">
+            <h2 style="display:inline-flex; align-items:center; gap:0.4rem; margin:0;">${ico("magic", 20)} Grimório — ${esc(activeCaster.name)} (Nv. ${activeCaster.level})</h2>
             ${casters.length > 1 ? `
               <div class="segmented">
                 ${casters.map((c) => `<button type="button" class="seg-btn ${c.classId === activeCaster.classId ? "active" : ""}" data-gr-cls="${esc(c.classId)}">${esc(c.name)} ${c.level}</button>`).join("")}
               </div>` : ""}
           </div>
-          <div class="tag-list">
+          <div class="la-bar-right">
             <span class="badge badge-arcane">Atributo: ${activeCaster.spellAttr} (${fmtMod(spellMod)})</span>
             <span class="badge badge-wax">CD Magia: ${spellDC}</span>
             <span class="badge badge-gold">Ataque Mágico: ${fmtMod(spellAtk)}</span>
           </div>
         </div>
 
-        <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.55rem;">
-          <div class="tag-list">
+        <div class="la-split-bar" style="margin-bottom:0.55rem;">
+          <div class="la-bar-left">
             <span class="badge ${cantripCount >= limits.maxCantrips ? "badge-gold" : "badge-emerald"}">Truques: ${cantripCount} / ${titleBon.knowsAllCantrips ? "Todos" : limits.maxCantrips}</span>
             <span class="badge ${prepCount >= limits.maxPrepared ? "badge-wax" : "badge-emerald"}">Preparadas: ${prepCount} / ${limits.maxPrepared}</span>
             ${activeCaster.usesSpellbook ? `<span class="badge badge-steel">Livro: ${bucket.spellbook.length} / ${limits.maxSpellbook}+</span>` : ""}
             <span class="badge badge-ink">Círculo Máx.: ${limits.maxCircle}º</span>
           </div>
-          <div class="inline-controls wrap">
+          <div class="la-bar-right">
             ${spState.concentration
               ? `<span class="badge badge-arcane">Conc.: ${esc(spState.concentration)}</span>
-                 <button type="button" id="btn-gr-drop-conc" class="btn btn-ink btn-sm">✕ Encerrar</button>`
+                 <button type="button" id="btn-gr-drop-conc" class="btn btn-ink btn-sm">Encerrar</button>`
               : `<span class="muted-note">Sem Concentração ativa</span>`}
           </div>
         </div>
@@ -1087,31 +1115,44 @@
       </div>
 
       <div class="parchment-box">
-        <div class="box-header">
-          <div class="segmented wrap">
-            <button type="button" class="seg-btn ${ui.viewMode === "prepared" ? "active" : ""}" data-gr-mode="prepared" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("book", 14)} <span>Meu Grimório (${cantripCount + prepCount})</span></button>
-            <button type="button" class="seg-btn ${ui.viewMode === "catalog" ? "active" : ""}" data-gr-mode="catalog" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("codex", 14)} <span>Catálogo ${esc(activeCaster.name)} (${classSpells.length})</span></button>
-            <button type="button" class="seg-btn ${ui.viewMode === "innate" ? "active" : ""}" data-gr-mode="innate" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("sparkle", 14)} <span>Inatas &amp; Talentos (${innateTotalCount + grantFeats.length})</span></button>
-            ${hasOptionsTab ? `<button type="button" class="seg-btn ${ui.viewMode === "options" ? "active" : ""}" data-gr-mode="options" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("magic", 14)} <span>${activeCaster.classId === "feiticeiro" ? "Metamagias" : "Invocações"}</span></button>` : ""}
+        <div class="la-split-bar" style="margin-bottom:0.45rem;">
+          <div class="la-bar-left">
+            <div class="segmented wrap">
+              <button type="button" class="seg-btn ${ui.viewMode === "prepared" ? "active" : ""}" data-gr-mode="prepared" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("book", 14)} <span>Meu Grimório (${cantripCount + prepCount})</span></button>
+              <button type="button" class="seg-btn ${ui.viewMode === "catalog" ? "active" : ""}" data-gr-mode="catalog" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("codex", 14)} <span>Catálogo ${esc(activeCaster.name)} (${classSpells.length})</span></button>
+              <button type="button" class="seg-btn ${ui.viewMode === "innate" ? "active" : ""}" data-gr-mode="innate" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("sparkle", 14)} <span>Inatas &amp; Talentos (${innateTotalCount + grantFeats.length})</span></button>
+              ${hasOptionsTab ? `<button type="button" class="seg-btn ${ui.viewMode === "options" ? "active" : ""}" data-gr-mode="options" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("magic", 14)} <span>${activeCaster.classId === "feiticeiro" ? "Metamagias" : "Invocações"}</span></button>` : ""}
+            </div>
           </div>
-          ${ui.viewMode === "prepared" || ui.viewMode === "catalog" ? `<span class="badge badge-ink">${filteredSpells.length} exibida(s)</span>` : ""}
+          <div class="la-bar-right">
+            ${(ui.viewMode === "prepared" || ui.viewMode === "catalog") ? `
+              <div class="la-spell-legend">
+                <span class="la-spell-legend-item" title="Cantos completos: conhecimento permanente"><i class="la-swatch-learned"></i> Aprendida</span>
+                <span class="la-spell-legend-item" title="Cantos discretos: preparação temporária do dia"><i class="la-swatch-prepared"></i> Preparada</span>
+              </div>
+              <span class="badge badge-ink">${filteredSpells.length} exibida(s)</span>` : ""}
+          </div>
         </div>
 
         ${(ui.viewMode === "prepared" || ui.viewMode === "catalog") ? `
-          <div class="shelf-controls-row">
-            <input type="text" id="gr-search" name="grimorioSearch" placeholder="Buscar magia por nome ou efeito..." value="${esc(ui.searchQuery)}">
-            <select id="gr-circle" name="grimorioCircle" aria-label="Filtrar círculo">
-              <option value="all">Todos Círculos</option>
-              <option value="0" ${ui.circleFilter === "0" ? "selected" : ""}>Truques (0)</option>
-              ${Array.from({ length: limits.maxCircle }, (_, i) => i + 1).map((c) => `<option value="${c}" ${ui.circleFilter === String(c) ? "selected" : ""}>${c}º Círculo</option>`).join("")}
-            </select>
-            <select id="gr-school" name="grimorioSchool" aria-label="Filtrar escola">
-              <option value="all">Todas Escolas</option>
-              ${["Abjuração", "Adivinhação", "Conjuração", "Encantamento", "Evocação", "Ilusão", "Necromancia", "Transmutação"].map((sc) => `<option value="${sc}" ${ui.schoolFilter === sc ? "selected" : ""}>${sc}</option>`).join("")}
-            </select>
-            <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">${ico("star", 13)} Favoritas (${favCountInPool})</button>
-            <label class="check-pill" for="gr-ritual"><input type="checkbox" id="gr-ritual" name="grimorioRitual" ${ui.ritualOnly ? "checked" : ""}><span>Ritual</span></label>
-            <label class="check-pill" for="gr-conc"><input type="checkbox" id="gr-conc" name="grimorioConc" ${ui.concOnly ? "checked" : ""}><span>Conc.</span></label>
+          <div class="la-filter-strip">
+            <div class="la-bar-left">
+              <input type="text" id="gr-search" name="grimorioSearch" placeholder="Buscar magia por nome ou efeito..." value="${esc(ui.searchQuery)}">
+              <select id="gr-circle" name="grimorioCircle" aria-label="Filtrar círculo">
+                <option value="all">Todos Círculos</option>
+                <option value="0" ${ui.circleFilter === "0" ? "selected" : ""}>Truques (0)</option>
+                ${Array.from({ length: limits.maxCircle }, (_, i) => i + 1).map((c) => `<option value="${c}" ${ui.circleFilter === String(c) ? "selected" : ""}>${c}º Círculo</option>`).join("")}
+              </select>
+              <select id="gr-school" name="grimorioSchool" aria-label="Filtrar escola">
+                <option value="all">Todas Escolas</option>
+                ${["Abjuração", "Adivinhação", "Conjuração", "Encantamento", "Evocação", "Ilusão", "Necromancia", "Transmutação"].map((sc) => `<option value="${sc}" ${ui.schoolFilter === sc ? "selected" : ""}>${sc}</option>`).join("")}
+              </select>
+            </div>
+            <div class="la-bar-right">
+              <label class="check-pill" for="gr-ritual"><input type="checkbox" id="gr-ritual" name="grimorioRitual" ${ui.ritualOnly ? "checked" : ""}><span>Ritual</span></label>
+              <label class="check-pill" for="gr-conc"><input type="checkbox" id="gr-conc" name="grimorioConc" ${ui.concOnly ? "checked" : ""}><span>Conc.</span></label>
+              <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">${ico("star", 13)} Favoritas (${favCountInPool})</button>
+            </div>
           </div>
 
           <div id="gr-spells-grid" class="card-grid"></div>
@@ -1180,7 +1221,7 @@
             else {
               if (!gmMode && bucket.cantrips.length >= limits.maxCantrips) {
                 playSfx("jam");
-                toast(`🔒 Limite atingido: máximo ${limits.maxCantrips} Truque(s).`);
+                toast(`Limite atingido: máximo ${limits.maxCantrips} Truque(s).`);
                 return;
               }
               bucket.cantrips.push(key);
@@ -1191,7 +1232,7 @@
             else {
               if (!gmMode && bucket.prepared.length >= limits.maxPrepared) {
                 playSfx("jam");
-                toast(`🔒 Limite de Preparadas atingido (${bucket.prepared.length}/${limits.maxPrepared})!`);
+                toast(`Limite de Preparadas atingido (${bucket.prepared.length}/${limits.maxPrepared}).`);
                 return;
               }
               if (activeCaster.usesSpellbook && !bucket.spellbook.includes(key)) bucket.spellbook.push(key);
@@ -1382,46 +1423,69 @@
     const lvl = getSpellLevel(s);
     const key = getSpellKey(s);
     const isFav = Boolean(prof && isFavoriteSpell(prof, key));
+    const isAlways = (bucket.alwaysPrepared || []).includes(key);
+    const isPrepared = lvl > 0 && bucket.prepared.includes(key);
     const isOwned = lvl === 0
       ? (titleBon.knowsAllCantrips || bucket.cantrips.includes(key))
-      : (bucket.prepared.includes(key) || (bucket.alwaysPrepared || []).includes(key));
+      : (isPrepared || isAlways);
     const inBook = caster.usesSpellbook && lvl > 0 && bucket.spellbook.includes(key);
 
+    // Regra visual confirmada:
+    // - Cantos completos (.la-spell-learned): conhecimento permanente (truques, livro do mago, sempre preparadas, conjuradores de repertório fixo)
+    // - Cantos discretos (.la-spell-prepared): preparação temporária do dia (clérigo, druida, paladino, artífice, etc.)
+    const isPermanentCaster = PERMANENT_CASTER_IDS.has(caster.classId) || caster.casterType === "pact" || caster.casterType === "third";
+    const isLearnedPermanent = lvl === 0
+      ? isOwned
+      : (inBook || isAlways || (isPermanentCaster && isPrepared));
+    const isTempPrepared = !isLearnedPermanent && isPrepared;
+    const ornamentKind = isLearnedPermanent ? "learned" : (isTempPrepared ? "prepared" : "");
+    const cardStateClass = isLearnedPermanent ? " la-spell-learned" : (isTempPrepared ? " la-spell-prepared" : "");
+
+    const statusBadge = isLearnedPermanent && isPrepared && caster.usesSpellbook
+      ? `<span class="badge badge-gold">No Livro · Preparada</span>`
+      : (isLearnedPermanent
+        ? `<span class="badge badge-ink">${lvl === 0 ? "Aprendida" : (inBook ? "No Livro" : "Aprendida")}</span>`
+        : (isTempPrepared ? `<span class="badge badge-gold">Preparada</span>` : ""));
+
     return `
-      <article class="spell-card" style="border-left-color:${isFav ? "var(--gold)" : (isOwned ? "var(--arcane)" : "var(--border-strong)")};">
+      <article class="spell-card${cardStateClass}" style="border-left-color:${isFav ? "var(--gold)" : (isLearnedPermanent ? "var(--arcane)" : (isTempPrepared ? "var(--la-gold)" : "var(--border-strong)"))};">
+        ${renderSpellCorners(ornamentKind)}
         <div class="spell-card-head">
-          <div class="inline-controls" style="gap:0.25rem;">
-            <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-spell="${esc(key)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar magia"}">${isFav ? "⭐" : "☆"}</button>
-            <strong style="font-size:0.92rem;">${lvl === 0 ? "✨" : "🔮"} ${esc(s.n || s.name)}</strong>
+          <div class="inline-controls" style="gap:0.28rem;">
+            <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-spell="${esc(key)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar magia"}">${ico("star", 13)}</button>
+            <strong style="display:inline-flex; align-items:center; gap:0.28rem; font-size:0.92rem;">${ico(lvl === 0 ? "sparkle" : "magic", 14)} ${esc(s.n || s.name)}</strong>
           </div>
           <div class="inline-controls">
             <span class="badge ${lvl === 0 ? "badge-emerald" : "badge-arcane"}">${lvl === 0 ? "Truque" : `${lvl}º Círc.`}</span>
-            ${isOwned ? `<button type="button" class="btn btn-wax btn-sm" data-cast-spell="${esc(key)}">⚡ Conjurar</button>` : ""}
+            ${isOwned ? `<button type="button" class="btn btn-wax btn-sm" data-cast-spell="${esc(key)}">${ico("bolt", 13)} Conjurar</button>` : ""}
           </div>
         </div>
         <div class="tag-list">
           <span class="tag-chip">${esc(s.s || "Magia")}</span>
-          <span class="tag-chip">⏱️ ${esc(s.t || "1 Ação")}</span>
-          <span class="tag-chip">📏 ${esc(s.r || "—")}</span>
-          <span class="tag-chip">⏳ ${esc(s.d || "Inst.")}</span>
+          <span class="tag-chip">${esc(s.t || "1 Ação")}</span>
+          <span class="tag-chip">${esc(s.r || "—")}</span>
+          <span class="tag-chip">${esc(s.d || "Inst.")}</span>
           ${s.conc ? `<span class="badge badge-gold">Conc.</span>` : ""}
           ${s.rit ? `<span class="badge badge-steel">Ritual</span>` : ""}
           ${s.atk ? `<span class="badge badge-wax">Atq ${fmtMod(spellAtk)}</span>` : ""}
           ${s.save ? `<span class="badge badge-wax">TR ${esc(s.save)} CD ${spellDC}</span>` : ""}
-          ${s.dmg ? `<span class="badge badge-gold">💥 ${esc(s.dmg)} ${esc(s.dmgType || "")}</span>` : ""}
-          ${s.heal ? `<span class="badge badge-emerald">💚 ${esc(s.heal)}</span>` : ""}
+          ${s.dmg ? `<span class="badge badge-gold">${esc(s.dmg)} ${esc(s.dmgType || "")}</span>` : ""}
+          ${s.heal ? `<span class="badge badge-emerald">Cura ${esc(s.heal)}</span>` : ""}
         </div>
         <p style="font-size:0.8rem; margin-top:0.2rem;">${esc(s.desc || "")}</p>
         ${s.up ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Em círculos superiores:</strong> ${esc(s.up)}</div>` : ""}
         ${s.mat ? `<div class="muted-note" style="font-size:0.74rem;"><strong>Material:</strong> ${esc(s.mat)}</div>` : ""}
-        <div class="inline-controls wrap" style="margin-top:0.3rem; justify-content:flex-end;">
-          ${caster.usesSpellbook && lvl > 0 ? `
-            <button type="button" class="btn btn-sm ${inBook ? "btn-steel" : "btn-ink"}" data-toggle-book="${esc(key)}">
-              ${inBook ? "📚 No Livro" : "+ Copiar p/ Livro"}
-            </button>` : ""}
-          <button type="button" class="btn btn-sm ${isOwned ? "btn-emerald" : "btn-gold"}" data-toggle-spell="${esc(key)}" data-spell-lvl="${lvl}">
-            ${isOwned ? "✓ Preparada" : (lvl === 0 ? "+ Aprender Truque" : "+ Preparar")}
-          </button>
+        <div class="la-card-footer-split">
+          <div class="la-bar-left">${statusBadge}</div>
+          <div class="la-bar-right">
+            ${caster.usesSpellbook && lvl > 0 ? `
+              <button type="button" class="btn btn-sm ${inBook ? "btn-steel" : "btn-ink"}" data-toggle-book="${esc(key)}">
+                ${ico("book", 13)} ${inBook ? "No Livro" : "+ Copiar p/ Livro"}
+              </button>` : ""}
+            <button type="button" class="btn btn-sm ${isOwned ? "btn-emerald" : "btn-gold"}" data-toggle-spell="${esc(key)}" data-spell-lvl="${lvl}">
+              ${isOwned ? (lvl === 0 || isPermanentCaster ? "✓ Aprendida" : "✓ Preparada") : (lvl === 0 || isPermanentCaster ? "+ Aprender" : "+ Preparar")}
+            </button>
+          </div>
         </div>
       </article>`;
   }
@@ -1435,14 +1499,15 @@
           ${list.map((m) => {
             const on = spState.metamagicIds.includes(m.id);
             return `
-              <div class="spell-card" style="border-left-color:${on ? "var(--gold)" : "var(--border)"};">
+              <article class="spell-card${on ? " la-spell-learned" : ""}" style="border-left-color:${on ? "var(--gold)" : "var(--border)"};">
+                ${on ? renderSpellCorners("learned") : ""}
                 <div class="spell-card-head">
-                  <strong>✨ ${esc(m.name)}</strong>
+                  <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("sparkle", 14)} ${esc(m.name)}</strong>
                   <button type="button" class="btn btn-sm ${on ? "btn-emerald" : "btn-ink"}" data-toggle-meta="${esc(m.id)}">${on ? "✓ Conhecida" : "+ Selecionar"}</button>
                 </div>
                 <div class="muted-note">Custo: ${esc(m.cost || "1 PF")}</div>
                 <p style="font-size:0.8rem;">${esc(m.desc || "")}</p>
-              </div>`;
+              </article>`;
           }).join("")}
         </div>`;
     }
@@ -1453,14 +1518,15 @@
         ${invs.map((inv) => {
           const on = spState.invocationIds.includes(inv.id);
           return `
-            <div class="spell-card" style="border-left-color:${on ? "var(--arcane)" : "var(--border)"};">
+            <article class="spell-card${on ? " la-spell-learned" : ""}" style="border-left-color:${on ? "var(--arcane)" : "var(--border)"};">
+              ${on ? renderSpellCorners("learned") : ""}
               <div class="spell-card-head">
-                <strong>👁️ ${esc(inv.name)}</strong>
+                <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("magic", 14)} ${esc(inv.name)}</strong>
                 <button type="button" class="btn btn-sm ${on ? "btn-emerald" : "btn-ink"}" data-toggle-invoc="${esc(inv.id)}">${on ? "✓ Ativa" : "+ Selecionar"}</button>
               </div>
               ${inv.prereq ? `<div class="muted-note">Prérreq.: ${esc(inv.prereq)}</div>` : ""}
               <p style="font-size:0.8rem;">${esc(inv.desc || "")}</p>
-            </div>`;
+            </article>`;
         }).join("")}
       </div>`;
   }

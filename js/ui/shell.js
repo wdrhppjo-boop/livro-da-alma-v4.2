@@ -4033,12 +4033,12 @@
             <span class="la-meta-dot">·</span>
             <span style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("coins", 13, "gold")} ${fmtPo(getProfileTotalGoldPo(p))}</span>
           </div>
-          <div class="inline-controls wrap" style="justify-content:space-between; gap:0.4rem;">
-            <div class="inline-controls" style="gap:0.35rem;">
+          <div class="la-card-footer-split">
+            <div class="la-bar-left">
               <button type="button" class="btn btn-wax btn-sm" data-open-profile="${esc(p.id)}">Abrir Ficha</button>
               <button type="button" class="btn btn-gold btn-sm" data-combat-profile="${esc(p.id)}" title="Abrir diretamente em Modo Combate">Combate</button>
             </div>
-            <div class="inline-controls" style="gap:0.28rem;">
+            <div class="la-bar-right">
               <button type="button" class="btn btn-ink btn-sm" data-share-profile="${esc(p.id)}" title="Compartilhar ficha (.json)">Exportar</button>
               <button type="button" class="btn btn-ink btn-sm" data-dup-profile="${esc(p.id)}" title="Duplicar perfil">Duplicar</button>
               <button type="button" class="btn btn-ink btn-sm" data-del-profile="${esc(p.id)}" title="Excluir perfil">✕</button>
