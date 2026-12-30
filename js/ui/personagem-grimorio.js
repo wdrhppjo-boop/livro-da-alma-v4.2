@@ -1452,7 +1452,7 @@
         ${renderSpellCorners(ornamentKind)}
         <div class="spell-card-head">
           <div class="inline-controls" style="gap:0.28rem;">
-            <button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-fav-spell="${esc(key)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar magia"}">${ico("star", 13)}</button>
+            <button type="button" class="btn btn-ink btn-sm" style="padding:0.18rem 0.42rem; min-height:28px;" data-fav-spell="${esc(key)}" title="${isFav ? "Remover dos Favoritos" : "Favoritar magia"}">${ico(isFav ? "star" : "starOutline", 14)}</button>
             <strong style="display:inline-flex; align-items:center; gap:0.28rem; font-size:0.92rem;">${ico(lvl === 0 ? "sparkle" : "magic", 14)} ${esc(s.n || s.name)}</strong>
           </div>
           <div class="inline-controls">

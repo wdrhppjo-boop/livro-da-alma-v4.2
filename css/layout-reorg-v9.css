@@ -209,13 +209,13 @@ html[data-theme-tone="dark"] .la-tb-menu-btn {
 }
 
 .la-tb-btn-wax {
-  background: linear-gradient(180deg, var(--la-wax-bright) 0%, var(--la-wax) 100%);
-  border-color: var(--la-wax-dark);
-  color: #f9efdc;
+  background: linear-gradient(180deg, #74282b 0%, #52181b 100%);
+  border-color: #3f1214;
+  color: #f7ecda;
 }
 
 .la-tb-btn-wax:hover:not(:disabled) {
-  background: var(--la-wax-bright);
+  background: linear-gradient(180deg, #863033 0%, #611d21 100%);
   color: #ffffff;
   border-color: var(--la-gold-bright);
 }
@@ -227,20 +227,33 @@ html[data-theme-tone="dark"] .la-tb-menu-btn {
 }
 
 .la-tb-btn.active {
-  background: var(--la-wax);
-  border-color: var(--la-wax-dark);
-  color: #f9efdc;
+  background: linear-gradient(180deg, #74282b 0%, #52181b 100%);
+  border-color: #3f1214;
+  color: #f7ecda;
 }
 
 html[data-theme-tone="dark"] .la-tb-btn {
-  background: rgba(44, 36, 28, 0.86);
-  border-color: rgba(214, 180, 108, 0.38);
+  background: rgba(44, 36, 28, 0.88);
+  border-color: rgba(214, 180, 108, 0.36);
   color: var(--la-ink-soft);
 }
 
 html[data-theme-tone="dark"] .la-tb-btn:hover:not(:disabled) {
-  background: rgba(184, 142, 61, 0.24);
+  background: rgba(184, 142, 61, 0.22);
   color: #fff6e4;
+}
+
+html[data-theme-tone="dark"] .la-tb-btn-gold {
+  background: linear-gradient(180deg, #523f21 0%, #362914 100%);
+  border-color: rgba(218, 182, 108, 0.54);
+  color: #f6e4bc;
+}
+
+html[data-theme-tone="dark"] .la-tb-btn-wax,
+html[data-theme-tone="dark"] .la-tb-btn.active {
+  background: linear-gradient(180deg, #542427 0%, #381618 100%);
+  border-color: rgba(196, 126, 118, 0.48);
+  color: #f6e6d8;
 }
 
 /* Popover compacto de Descanso na Barra Superior */

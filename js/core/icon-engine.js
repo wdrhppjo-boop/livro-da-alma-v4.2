@@ -411,6 +411,7 @@
     NAMES: Object.keys(ICONS),
     get,
     html: get,
+    render: (name, size, tone) => get(name, { size: size || 15, tone: tone || "current" }),
     fromEmoji,
     mapEmoji,
     stripEmojis,

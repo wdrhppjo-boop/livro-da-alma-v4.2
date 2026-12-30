@@ -607,7 +607,7 @@ input:focus, select:focus, textarea:focus {
   border-left: 4px solid var(--gold);
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -942,8 +942,7 @@ input:focus, select:focus, textarea:focus {
 .feature-card,
 .spell-card,
 .feat-card {
-  overflow-x: hidden;
-  overflow-y: visible;
+  overflow: visible;
 }
 
 .shelf-controls-row input[type="checkbox"],

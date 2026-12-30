@@ -539,18 +539,18 @@ html:not([data-high-contrast="true"]) .btn-gold {
   text-shadow: 0 1px 0 rgba(255, 249, 232, 0.55);
 }
 
-/* Botão Lacre Carmesim (reservado para ação principal / confirmação / alerta crítico) */
+/* Botão Lacre Carmesim (tom de cera envelhecida, sem vermelhos gritantes) */
 html:not([data-high-contrast="true"]) .btn-wax {
-  background-color: #7c2024;
-  background-image: linear-gradient(180deg, rgba(142, 38, 42, 0.94) 0%, rgba(96, 20, 23, 0.97) 100%), var(--la-tex-leather);
+  background-color: #6b2226;
+  background-image: linear-gradient(180deg, rgba(124, 42, 46, 0.94) 0%, rgba(84, 24, 27, 0.97) 100%), var(--la-tex-leather);
   background-size: 100% 100%, 180px 180px;
-  border-color: #541215;
-  color: #f9efdc;
-  text-shadow: 0 1px 2px rgba(24, 4, 5, 0.55);
+  border-color: #4a1518;
+  color: #f7ecda;
+  text-shadow: 0 1px 2px rgba(24, 4, 5, 0.5);
   box-shadow:
-    0 2px 5px rgba(42, 10, 10, 0.28),
-    inset 0 1px 0 rgba(255, 214, 200, 0.24),
-    inset 0 0 0 1px rgba(218, 178, 98, 0.26);
+    0 2px 5px rgba(42, 10, 10, 0.24),
+    inset 0 1px 0 rgba(255, 224, 206, 0.2),
+    inset 0 0 0 1px rgba(214, 176, 102, 0.24);
 }
 
 /* Botões antes verdes/azuis/roxos → harmonizados em Pergaminho Cunhado & Sépia-Bronze */
@@ -582,43 +582,57 @@ html:not([data-high-contrast="true"]) .btn-arcane {
   text-shadow: none;
 }
 
-/* Harmonização de botões no Tema Escuro */
+/* Harmonização de botões no Tema Escuro (paleta sóbria de couro escuro & latão envelhecido) */
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn {
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 240, 208, 0.08);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 240, 208, 0.08);
 }
 
-html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-ink,
-html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-steel,
+html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-ink {
+  background-color: #2b221b;
+  background-image: linear-gradient(180deg, rgba(56, 45, 36, 0.95) 0%, rgba(36, 29, 23, 0.98) 100%);
+  border-color: rgba(206, 172, 102, 0.36);
+  color: #efe3cc;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 240, 208, 0.08);
+}
+
+html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-steel {
+  background-color: #2b2926;
+  background-image: linear-gradient(180deg, rgba(55, 53, 49, 0.95) 0%, rgba(37, 35, 32, 0.98) 100%);
+  border-color: rgba(186, 176, 158, 0.4);
+  color: #ece6da;
+}
+
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-arcane {
-  background-color: #322820;
-  background-image: linear-gradient(180deg, rgba(64, 52, 41, 0.94) 0%, rgba(42, 34, 27, 0.98) 100%);
-  border-color: rgba(214, 180, 108, 0.44);
-  color: #f4e8d2;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 240, 208, 0.09);
+  background-color: #2e2431;
+  background-image: linear-gradient(180deg, rgba(58, 46, 62, 0.94) 0%, rgba(39, 30, 42, 0.98) 100%);
+  border-color: rgba(184, 156, 198, 0.4);
+  color: #ede2f2;
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-emerald {
-  background-color: #214530;
-  background-image: linear-gradient(180deg, #356c4d 0%, #244b35 100%);
-  border-color: #65b586;
-  color: #f2fbf5;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(200, 255, 224, 0.14);
+  background-color: #252d24;
+  background-image: linear-gradient(180deg, rgba(49, 60, 47, 0.95) 0%, rgba(33, 41, 32, 0.98) 100%);
+  border-color: rgba(154, 174, 138, 0.44);
+  color: #e4ecdc;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(220, 240, 212, 0.09);
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-gold {
-  background-color: #6b5122;
-  background-image: linear-gradient(180deg, #b58d3f 0%, #866323 100%);
-  border-color: rgba(235, 208, 139, 0.72);
-  color: #fffaf0;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  background-color: #3d2f18;
+  background-image: linear-gradient(180deg, rgba(84, 65, 34, 0.95) 0%, rgba(54, 41, 20, 0.98) 100%);
+  border-color: rgba(218, 182, 108, 0.56);
+  color: #f6e4bc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 236, 186, 0.14);
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .btn-wax {
-  background-color: #8f242a;
-  background-image: linear-gradient(180deg, #b8373e 0%, #831f25 100%);
-  border-color: rgba(235, 160, 164, 0.52);
-  color: #fff7ec;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+  background-color: #421c1f;
+  background-image: linear-gradient(180deg, rgba(86, 36, 39, 0.95) 0%, rgba(56, 22, 24, 0.98) 100%);
+  border-color: rgba(196, 126, 118, 0.48);
+  color: #f6e6d8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 220, 206, 0.12);
 }
 
 /* ---- BADGES & NOTAÇÕES DE MANUSCRITO (DISCRETOS, SEM CÁPSULAS COLORIDAS) ---- */
@@ -664,33 +678,33 @@ html:not([data-high-contrast="true"]) .badge-steel {
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge,
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge-ink,
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge-steel {
-  background: rgba(54, 44, 35, 0.86);
-  color: #ece0c8;
-  border-color: rgba(214, 180, 108, 0.38);
+  background: rgba(50, 41, 33, 0.84);
+  color: #e8dcc4;
+  border-color: rgba(206, 172, 102, 0.32);
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge-gold {
-  background: rgba(196, 155, 75, 0.24);
-  color: #f2d896;
-  border-color: rgba(235, 208, 139, 0.5);
+  background: rgba(184, 144, 68, 0.16);
+  color: #ebd39a;
+  border-color: rgba(214, 180, 108, 0.42);
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge-emerald {
-  background: rgba(54, 122, 82, 0.28);
-  color: #c2f0d4;
-  border-color: rgba(112, 196, 146, 0.46);
+  background: rgba(112, 138, 102, 0.16);
+  color: #d6e2cc;
+  border-color: rgba(154, 176, 140, 0.38);
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge-arcane {
-  background: rgba(132, 84, 174, 0.28);
-  color: #e6d0fa;
-  border-color: rgba(192, 148, 230, 0.46);
+  background: rgba(128, 98, 144, 0.18);
+  color: #e2d5eb;
+  border-color: rgba(178, 150, 194, 0.38);
 }
 
 html[data-theme-tone="dark"]:not([data-high-contrast="true"]) .badge-wax {
-  background: rgba(176, 48, 54, 0.28);
-  color: #facacc;
-  border-color: rgba(224, 104, 110, 0.5);
+  background: rgba(146, 58, 60, 0.2);
+  color: #edd2ce;
+  border-color: rgba(194, 120, 116, 0.4);
 }
 
 /* Tags, Selos de Etapa e Chips discretos de pergaminho */
