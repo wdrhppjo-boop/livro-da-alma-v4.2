@@ -893,6 +893,29 @@
     vpApi.applyWorldTransform(ctx);
   }
 
+  function computeArtWorldRect(worldW, rootNode, img) {
+    const rx = rootNode ? rootNode.x : (worldW || 3000) / 2;
+    const ry = rootNode ? rootNode.y : 1455;
+    const aspect = (img && img.naturalWidth > 0 && img.naturalHeight > 0)
+      ? (img.naturalHeight / img.naturalWidth)
+      : (768 / 1376);
+    const imgW = worldW || 3000;
+    const imgH = Math.round(imgW * aspect);
+    const imgX = Math.round(rx - imgW / 2);
+    // Alinha o coração das raízes da ilustração (87.5% da altura) exatamente em ROOT_Y
+    const imgY = Math.round(ry - imgH * 0.875);
+    return {
+      x: imgX,
+      y: imgY,
+      w: imgW,
+      h: imgH,
+      minX: imgX,
+      minY: imgY,
+      maxX: imgX + imgW,
+      maxY: imgY + imgH
+    };
+  }
+
   function drawEpicTreeArtwork(ctx, worldW, worldH, rootNode, nodes, boughs, isBoughVisible, pal, heroLevel, onArtReady) {
     if (!rootNode) return false;
     const img = getEpicTreeImage(pal.isLight, onArtReady);
@@ -900,42 +923,14 @@
 
     const rx = rootNode.x;
     const ry = rootNode.y;
-    const imgW = worldW || 3000;
-    const imgH = Math.round(imgW * (img.naturalHeight / img.naturalWidth || (9 / 16)));
-    const imgX = Math.round(rx - imgW / 2);
-    // Alinha o coração das raízes da ilustração (87.5% da altura) exatamente em ROOT_Y
-    const imgY = Math.round(ry - imgH * 0.875);
+    const rect = computeArtWorldRect(worldW, rootNode, img);
+    const imgX = rect.x;
+    const imgY = rect.y;
+    const imgW = rect.w;
+    const imgH = rect.h;
 
     ctx.save();
     ctx.drawImage(img, imgX, imgY, imgW, imgH);
-
-    // Fusão suave nas 4 bordas para que a obra derreta sem costura no fundo infinito do pergaminho/grimório
-    const feather = 175;
-    const col = pal.edgeBlend;
-
-    const gLeft = ctx.createLinearGradient(imgX, 0, imgX + feather, 0);
-    gLeft.addColorStop(0, col);
-    gLeft.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gLeft;
-    ctx.fillRect(imgX - 4, imgY - 4, feather + 6, imgH + 8);
-
-    const gRight = ctx.createLinearGradient(imgX + imgW, 0, imgX + imgW - feather, 0);
-    gRight.addColorStop(0, col);
-    gRight.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gRight;
-    ctx.fillRect(imgX + imgW - feather - 2, imgY - 4, feather + 6, imgH + 8);
-
-    const gTop = ctx.createLinearGradient(0, imgY, 0, imgY + feather * 0.72);
-    gTop.addColorStop(0, col);
-    gTop.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gTop;
-    ctx.fillRect(imgX - 4, imgY - 4, imgW + 8, feather * 0.72 + 6);
-
-    const gBot = ctx.createLinearGradient(0, imgY + imgH, 0, imgY + imgH - feather * 0.65);
-    gBot.addColorStop(0, col);
-    gBot.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gBot;
-    ctx.fillRect(imgX - 4, imgY + imgH - feather * 0.65 - 2, imgW + 8, feather * 0.65 + 6);
 
     // Véu de despertar suave: heróis de níveis iniciais veem a copa ligeiramente velada e as regiões alcançadas brilham em folha de ouro
     const lvl = clamp(Number(heroLevel) || 1, 1, 20);
@@ -1634,20 +1629,30 @@
     let hoveredNodeId = null;
     let destroyed = false;
 
+    const artBounds = computeArtWorldRect(worldW, rootNode, null);
+
     function getFullTreeBounds() {
-      const nb = computeBoundsForNodes(nodes, (n) => n.alwaysVisible || isBoughVisible(n.bough), worldW, worldH);
-      if (stState.isolatedBough) return nb;
+      if (stState.isolatedBough) {
+        return computeBoundsForNodes(nodes, (n) => n.alwaysVisible || isBoughVisible(n.bough), worldW, worldH);
+      }
       return {
-        minX: Math.min(nb.minX, 110),
-        maxX: Math.max(nb.maxX, worldW - 110),
-        minY: Math.min(nb.minY, 35),
-        maxY: Math.max(nb.maxY, worldH - 12)
+        minX: artBounds.minX,
+        maxX: artBounds.maxX,
+        minY: artBounds.minY,
+        maxY: artBounds.maxY
       };
     }
 
     function fitAll(animate) {
       if (!vp) return;
-      vp.fitBounds(getFullTreeBounds(), { animate: animate !== false, maxScale: 1.75 });
+      const isIsolated = Boolean(stState.isolatedBough);
+      vp.fitBounds(getFullTreeBounds(), {
+        animate: animate !== false,
+        maxScale: 1.75,
+        cover: !isIsolated,
+        padX: isIsolated ? 28 : 0,
+        padY: isIsolated ? 36 : 0
+      });
     }
 
     function focusOnNode(node, desiredScale) {
@@ -1747,7 +1752,14 @@
           heightPx: stState.fullscreen ? null : baseHeightPx,
           initialCam: stState.cam || null,
           worldBounds: visibleBounds,
+          clampBounds: {
+            minX: artBounds.minX,
+            minY: artBounds.minY,
+            maxX: artBounds.maxX,
+            maxY: artBounds.maxY
+          },
           autoFit: !stState.cam,
+          autoFitCover: !stState.isolatedBough,
           showDock: true,
           inertia: true,
           onCameraChange: (nextCam) => {
@@ -1755,7 +1767,21 @@
           },
           onRender: (ctx, vpApi) => {
             const pal = getBotanicalPalette(theme);
-            const onArtReady = () => { if (!destroyed && vp) vp.requestRender(); };
+            const onArtReady = () => {
+              if (destroyed || !vp) return;
+              const loadedImg = getEpicTreeImage(isLightDocumentTheme());
+              if (loadedImg && typeof vp.setClampBounds === "function") {
+                const liveRect = computeArtWorldRect(worldW, rootNode, loadedImg);
+                vp.setClampBounds({
+                  minX: liveRect.minX,
+                  minY: liveRect.minY,
+                  maxX: liveRect.maxX,
+                  maxY: liveRect.maxY
+                });
+              } else {
+                vp.requestRender();
+              }
+            };
             drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible, pal);
             const drewArt = drawEpicTreeArtwork(ctx, worldW, worldH, rootNode, nodes, boughs, isBoughVisible, pal, heroLevel, onArtReady);
             if (!drewArt) {

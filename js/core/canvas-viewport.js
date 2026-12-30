@@ -200,8 +200,40 @@
     let animRaf = null;
     let inertiaRaf = null;
     let lastBounds = opts.worldBounds || null;
+    let clampBounds = opts.clampBounds || null;
+
+    function getEffectiveMinScale() {
+      if (!clampBounds) return minScale;
+      const bw = Math.max(1, clampBounds.maxX - clampBounds.minX);
+      const bh = Math.max(1, clampBounds.maxY - clampBounds.minY);
+      const coverScale = Math.max(width / bw, height / bh);
+      return Math.min(maxScale, Math.max(minScale, coverScale));
+    }
+
+    function clampCameraState(x, y, scale) {
+      const effMin = getEffectiveMinScale();
+      const s = clamp(Number(scale) || 1, effMin, maxScale);
+      let cx = Number(x) || 0;
+      let cy = Number(y) || 0;
+      if (clampBounds) {
+        const minCamX = width - clampBounds.maxX * s;
+        const maxCamX = -clampBounds.minX * s;
+        const minCamY = height - clampBounds.maxY * s;
+        const maxCamY = -clampBounds.minY * s;
+        cx = minCamX <= maxCamX ? clamp(cx, minCamX, maxCamX) : (minCamX + maxCamX) / 2;
+        cy = minCamY <= maxCamY ? clamp(cy, minCamY, maxCamY) : (minCamY + maxCamY) / 2;
+      }
+      return { x: cx, y: cy, scale: s };
+    }
+
+    function syncSliderMin() {
+      if (!sliderEl) return;
+      const minPct = Math.ceil(getEffectiveMinScale() * 100);
+      sliderEl.min = String(Math.min(Math.round(maxScale * 100), Math.max(1, minPct)));
+    }
 
     function updateDockReadout() {
+      syncSliderMin();
       const pct = Math.round(cam.scale * 100);
       if (sliderEl) sliderEl.value = String(pct);
       if (pctEl) pctEl.textContent = `${pct}%`;
@@ -255,6 +287,16 @@
       height = nextH;
       dpr = nextDpr;
 
+      if (clampBounds) {
+        const clamped = clampCameraState(cam.x, cam.y, cam.scale);
+        cam.x = clamped.x;
+        cam.y = clamped.y;
+        cam.scale = clamped.scale;
+        updateDockReadout();
+      } else {
+        syncSliderMin();
+      }
+
       if (changed) {
         canvas.width = Math.max(1, Math.round(width * dpr));
         canvas.height = Math.max(1, Math.round(height * dpr));
@@ -293,16 +335,17 @@
 
     function setCamera(x, y, scale) {
       cancelMotion();
-      cam.x = Number(x) || 0;
-      cam.y = Number(y) || 0;
-      cam.scale = clamp(Number(scale) || 1, minScale, maxScale);
+      const clamped = clampCameraState(x, y, scale);
+      cam.x = clamped.x;
+      cam.y = clamped.y;
+      cam.scale = clamped.scale;
       notifyCameraChange();
       requestRender();
     }
 
     function animateTo(tx, ty, tScale, durationMs) {
       cancelMotion();
-      const targetScale = clamp(Number(tScale) || 1, minScale, maxScale);
+      const target = clampCameraState(tx, ty, tScale);
       const sx = cam.x;
       const sy = cam.y;
       const ss = cam.scale;
@@ -313,9 +356,14 @@
         if (destroyed) return;
         const t = clamp((nowMs() - start) / dur, 0, 1);
         const ease = 1 - Math.pow(1 - t, 3);
-        cam.x = sx + (tx - sx) * ease;
-        cam.y = sy + (ty - sy) * ease;
-        cam.scale = ss + (targetScale - ss) * ease;
+        const step = clampCameraState(
+          sx + (target.x - sx) * ease,
+          sy + (target.y - sy) * ease,
+          ss + (target.scale - ss) * ease
+        );
+        cam.x = step.x;
+        cam.y = step.y;
+        cam.scale = step.scale;
         notifyCameraChange();
         requestRender();
         if (t < 1) animRaf = global.requestAnimationFrame(tick);
@@ -325,7 +373,8 @@
     }
 
     function zoomAt(sx, sy, targetScale, animate) {
-      const nextS = clamp(Number(targetScale) || cam.scale, minScale, maxScale);
+      const effMin = getEffectiveMinScale();
+      const nextS = clamp(Number(targetScale) || cam.scale, effMin, maxScale);
       const wPt = screenToWorld(sx, sy);
       const nx = sx - wPt.x * nextS;
       const ny = sy - wPt.y * nextS;
@@ -338,7 +387,8 @@
     }
 
     function focusPoint(wx, wy, targetScale, animate) {
-      const sc = clamp(Number(targetScale) || cam.scale, minScale, maxScale);
+      const effMin = getEffectiveMinScale();
+      const sc = clamp(Number(targetScale) || cam.scale, effMin, maxScale);
       const tx = width / 2 - wx * sc;
       const ty = height / 2 - wy * sc;
       if (animate === false) setCamera(tx, ty, sc);
@@ -350,18 +400,32 @@
       if (!b) return;
       lastBounds = b;
       const fo = fitOpts || {};
-      const padX = Number(fo.padX != null ? fo.padX : 28);
-      const padY = Number(fo.padY != null ? fo.padY : 36);
-      const maxFitScale = Number(fo.maxScale || 1.85);
+      const effMin = getEffectiveMinScale();
+      const padX = Number(fo.padX != null ? fo.padX : (fo.cover ? 0 : 28));
+      const padY = Number(fo.padY != null ? fo.padY : (fo.cover ? 0 : 36));
+      const maxFitScale = Math.max(effMin, Number(fo.maxScale || 1.85));
       const bw = Math.max(80, (b.maxX - b.minX));
       const bh = Math.max(80, (b.maxY - b.minY));
-      const sc = clamp(Math.min((width - padX * 2) / bw, (height - padY * 2) / bh), minScale, maxFitScale);
+      const rawScale = fo.cover
+        ? Math.max((width - padX * 2) / bw, (height - padY * 2) / bh)
+        : Math.min((width - padX * 2) / bw, (height - padY * 2) / bh);
+      const sc = clamp(rawScale, effMin, maxFitScale);
       const cx = (b.minX + b.maxX) / 2;
       const cy = (b.minY + b.maxY) / 2;
       const tx = width / 2 - cx * sc;
       const ty = height / 2 - cy * sc;
       if (fo.animate === false) setCamera(tx, ty, sc);
       else animateTo(tx, ty, sc, 240);
+    }
+
+    function setClampBounds(nextBounds) {
+      clampBounds = nextBounds || null;
+      const clamped = clampCameraState(cam.x, cam.y, cam.scale);
+      cam.x = clamped.x;
+      cam.y = clamped.y;
+      cam.scale = clamped.scale;
+      notifyCameraChange();
+      requestRender();
     }
 
     function setCursorPointer(isPointer) {
@@ -447,8 +511,13 @@
         if (destroyed) return;
         velX *= friction;
         velY *= friction;
-        cam.x += velX;
-        cam.y += velY;
+        const nextX = cam.x + velX;
+        const nextY = cam.y + velY;
+        const clamped = clampCameraState(nextX, nextY, cam.scale);
+        if (Math.abs(clamped.x - nextX) > 0.01) velX = 0;
+        if (Math.abs(clamped.y - nextY) > 0.01) velY = 0;
+        cam.x = clamped.x;
+        cam.y = clamped.y;
         notifyCameraChange();
         requestRender();
         if (Math.hypot(velX, velY) > 0.35) {
@@ -511,11 +580,12 @@
         cam.y += (my - pinchPrev.my);
 
         const factor = dist / pinchPrev.dist;
-        const nextS = clamp(cam.scale * factor, minScale, maxScale);
+        const nextS = clamp(cam.scale * factor, getEffectiveMinScale(), maxScale);
         const wPt = screenToWorld(mx, my);
-        cam.scale = nextS;
-        cam.x = mx - wPt.x * nextS;
-        cam.y = my - wPt.y * nextS;
+        const clamped = clampCameraState(mx - wPt.x * nextS, my - wPt.y * nextS, nextS);
+        cam.scale = clamped.scale;
+        cam.x = clamped.x;
+        cam.y = clamped.y;
 
         pinchPrev = { dist, mx, my };
         notifyCameraChange();
@@ -541,8 +611,9 @@
           dragStart.prevY = pt.y;
           lastMoveTs = ts;
 
-          cam.x = dragStart.camX + dx;
-          cam.y = dragStart.camY + dy;
+          const clamped = clampCameraState(cam.x + stepX, cam.y + stepY, cam.scale);
+          cam.x = clamped.x;
+          cam.y = clamped.y;
           notifyCameraChange();
           requestRender();
         }
@@ -582,7 +653,7 @@
           if (typeof opts.onDoubleTap === "function") {
             opts.onDoubleTap({ wx: w.x, wy: w.y, sx: pt.x, sy: pt.y, originalEvent: ev });
           } else {
-            if (cam.scale >= maxScale * 0.72) fitBounds(lastBounds, { animate: true });
+            if (cam.scale >= maxScale * 0.72) fitBounds(lastBounds, { animate: true, cover: Boolean(clampBounds) });
             else zoomAt(pt.x, pt.y, cam.scale * 1.9, true);
           }
         } else {
@@ -617,7 +688,7 @@
           const act = btn.getAttribute("data-cvp-act");
           if (act === "zin") zoomBy(1.38, true);
           else if (act === "zout") zoomBy(1 / 1.38, true);
-          else if (act === "fit") fitBounds(lastBounds, { animate: true });
+          else if (act === "fit") fitBounds(lastBounds, { animate: true, cover: Boolean(clampBounds) });
         });
       });
       if (sliderEl) {
@@ -672,6 +743,8 @@
       zoomBy,
       focusPoint,
       fitBounds,
+      setClampBounds,
+      getEffectiveMinScale,
       setCursorPointer,
       screenToWorld,
       worldToScreen,
@@ -684,7 +757,7 @@
     // Inicializa dimensões e enquadramento inicial se fornecido
     resize();
     if (opts.autoFit && lastBounds) {
-      fitBounds(lastBounds, { animate: false });
+      fitBounds(lastBounds, { animate: false, cover: Boolean(opts.autoFitCover || clampBounds) });
     } else {
       updateDockReadout();
       requestRender();
@@ -694,7 +767,7 @@
   }
 
   global.LIVRO_ALMA_CANVAS_VIEWPORT = {
-    VERSION: "7.2.0",
+    VERSION: "7.3.0",
     DEFAULT_MIN_SCALE,
     DEFAULT_MAX_SCALE,
     create

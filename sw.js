@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.8.0";
-const CACHE_NAME = "livro-da-alma-v8.8.0";
+const SW_VERSION = "8.9.0";
+const CACHE_NAME = "livro-da-alma-v8.9.0";
 
 const CORE_ASSETS = [
   "./",
@@ -330,8 +330,10 @@ const OPTIONAL_ASSETS = [
   "./assets/textures/gouache.webp",
   /* Peças de fachada editorial v8.2 */
   "./assets/ui/scroll-banner.webp",
+  "./assets/ui/scroll-banner-dark.webp",
   "./assets/ui/rosette-corner.webp",
   "./assets/ui/attr-shield.webp",
+  "./assets/ui/attr-shield-dark.webp",
   "./assets/ui/frame-filigree-9slice.webp",
   "./assets/ui/sidebar-corner.webp",
   "./assets/ui/scroll-banner.png",

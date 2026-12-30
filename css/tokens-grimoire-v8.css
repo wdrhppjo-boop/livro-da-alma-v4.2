@@ -108,6 +108,12 @@
   --font-sans: var(--la-font-ui);
 }
 
+html[data-theme-tone="dark"],
+html[data-theme-mode="class-dark"] {
+  --la-ui-scroll-banner: url("../assets/ui/scroll-banner-dark.webp");
+  --la-ui-attr-shield: url("../assets/ui/attr-shield-dark.webp");
+}
+
 html[data-theme-mode="class-dark"] {
   --la-parch-light: #26201a;
   --la-parch-base: #1b1612;
@@ -751,11 +757,16 @@ html:not([data-high-contrast="true"]) .toast-msg {
 /* Alto Contraste */
 html[data-high-contrast="true"] .la-grimoire-card,
 html[data-high-contrast="true"] .la-scroll-banner,
+html[data-high-contrast="true"] .la-attr-shield,
 html[data-high-contrast="true"] .la-atk-card,
 html[data-high-contrast="true"] .la-vital-cell,
 html[data-high-contrast="true"] .la-hp-disk,
 html[data-high-contrast="true"] .la-desktop-sidebar {
   background: #000000 !important; color: #ffffff !important; border-color: #ffd700 !important; border-image: none !important; box-shadow: none !important;
+}
+html[data-high-contrast="true"] .la-attr-shield {
+  border: 2px solid #ffd700 !important;
+  border-radius: 10px !important;
 }
 html[data-high-contrast="true"] .la-attr-mod,
 html[data-high-contrast="true"] .la-pip.filled { background: #ffd700 !important; color: #000000 !important; }
