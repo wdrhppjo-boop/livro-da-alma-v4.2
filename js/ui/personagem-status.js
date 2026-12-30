@@ -1183,8 +1183,8 @@
                   const sv = snap.saves[k];
                   const saveMark = sv.autoFail ? " ✕" : (sv.disadvantage ? " ▼" : "");
                   return `
-                    <div style="display:flex; flex-direction:column; align-items:center;">
-                      <div class="la-attr-shield" style="width:100%;" title="${esc(sheet.ATTR_LABELS[k])}: Valor ${sc} • Mod ${fmtMod(mod)}">
+                    <div style="width:100%; min-width:0; display:flex; flex-direction:column; align-items:center;">
+                      <div class="la-attr-shield" title="${esc(sheet.ATTR_LABELS[k])}: Valor ${sc} • Mod ${fmtMod(mod)}">
                         <span class="la-attr-label">${k}</span>
                         <span class="la-attr-score">${sc}</span>
                         <span class="la-attr-mod">${fmtMod(mod)}</span>
@@ -1245,28 +1245,28 @@
               <div class="la-vitals-2x2">
                 <div class="la-vital-cell" style="${hp.current === 0 || hp.isBloodied ? "border-color:var(--la-wax); background:var(--la-blush-bg);" : ""}">
                   <span class="la-vital-ico">${ico("heart", 18, "wax")}</span>
-                  <div>
+                  <div style="min-width:0; flex:1;">
                     <span class="la-vital-lbl">PV${hp.temp > 0 ? ` (+${hp.temp} T)` : ""}</span>
                     <span class="la-vital-val">${hp.current} / ${hp.max}</span>
                   </div>
                 </div>
                 <div class="la-vital-cell" title="${esc(snap.ac.breakdown)}">
                   <span class="la-vital-ico">${ico("shield", 18, "gold")}</span>
-                  <div>
+                  <div style="min-width:0; flex:1;">
                     <span class="la-vital-lbl">CA</span>
                     <span class="la-vital-val">${snap.ac.total}</span>
                   </div>
                 </div>
                 <div class="la-vital-cell" title="${esc(snap.speed.breakdown)}">
                   <span class="la-vital-ico">${ico("compass", 18, "ink")}</span>
-                  <div>
+                  <div style="min-width:0; flex:1;">
                     <span class="la-vital-lbl">Deslocamento</span>
                     <span class="la-vital-val">${snap.speed.total} m</span>
                   </div>
                 </div>
                 <div class="la-vital-cell" title="${esc(snap.initiative.breakdown)}">
                   <span class="la-vital-ico">${ico("bolt", 18, "gold")}</span>
-                  <div>
+                  <div style="min-width:0; flex:1;">
                     <span class="la-vital-lbl">Iniciativa</span>
                     <span class="la-vital-val">${fmtMod(snap.initiative.total)}${initBadge}</span>
                   </div>

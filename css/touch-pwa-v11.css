@@ -1,0 +1,315 @@
+/* ============================================================================
+   LIVRO DA ALMA v8.11.0 — QUALIDADE DE VIDA MOBILE, TABLET & PWA
+   Arquivo: css/touch-pwa-v11.css
+   Cobertura: Celular (data-layout-resolved="mobile") E Tablet/Touch
+              (data-touch-device="true" / data-device-class="tablet")
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. PROTEÇÃO ANTI PULL-TO-REFRESH & OVERSCROLL CONTROLADO
+   -------------------------------------------------------------------------- */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+.la-drawer-panel,
+.modal-dialog,
+.dice-drawer-panel,
+.omni-panel,
+.soul-tree-stage,
+.st-canvas-wrap,
+canvas {
+  overscroll-behavior: contain;
+}
+
+/* Remove atraso de toque duplo e flash azul nativo em aparelhos touch */
+html[data-touch-device="true"] button,
+html[data-touch-device="true"] a,
+html[data-touch-device="true"] summary,
+html[data-touch-device="true"] label,
+html[data-layout-resolved="mobile"] button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(184, 142, 61, 0.18);
+}
+
+/* --------------------------------------------------------------------------
+   2. ERGONOMIA TOUCH (ALVOS >= 44px & ANTI-ZOOM NO iOS/iPadOS)
+   -------------------------------------------------------------------------- */
+html[data-touch-device="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-touch-device="true"] select,
+html[data-touch-device="true"] textarea,
+html[data-layout-resolved="mobile"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-layout-resolved="mobile"] select,
+html[data-layout-resolved="mobile"] textarea {
+  font-size: max(16px, 1rem);
+}
+
+/* Alvos táteis confortáveis (>= 44px) no Celular E no Tablet */
+html[data-touch-device="true"] .btn,
+html[data-touch-device="true"] .char-subtab,
+html[data-touch-device="true"] .seg-btn,
+html[data-touch-device="true"] .la-sb-item,
+html[data-touch-device="true"] .la-menu-tile,
+html[data-touch-device="true"] .la-drawer-close,
+html[data-layout-resolved="mobile"] .btn,
+html[data-layout-resolved="mobile"] .char-subtab,
+html[data-layout-resolved="mobile"] .seg-btn,
+html[data-layout-resolved="mobile"] .la-menu-tile {
+  min-height: 44px;
+}
+
+html[data-touch-device="true"] .btn-sm,
+html[data-layout-resolved="mobile"] .btn-sm {
+  min-height: 40px;
+  padding-top: 0.36rem;
+  padding-bottom: 0.36rem;
+}
+
+html[data-layout-resolved="mobile"] .la-mh-search-btn {
+  width: 44px;
+  height: 44px;
+}
+
+html[data-touch-device="true"] .la-sb-util-grid .la-sb-util-btn {
+  min-height: 42px;
+}
+
+/* --------------------------------------------------------------------------
+   3. ALÇA DE ARRASTE (BOTTOM SHEETS PULL-TO-DISMISS — CELULAR & TABLET)
+   -------------------------------------------------------------------------- */
+.la-sheet-grabber {
+  display: none;
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(168, 134, 72, 0.52);
+  margin: 0.5rem auto 0.2rem;
+  flex-shrink: 0;
+  cursor: grab;
+}
+
+html[data-touch-device="true"] .la-sheet-grabber,
+html[data-layout-resolved="mobile"] .la-sheet-grabber {
+  display: block;
+}
+
+html[data-theme-tone="dark"] .la-sheet-grabber {
+  background: rgba(214, 180, 108, 0.45);
+}
+
+/* Em telas móveis, modais universais abrem como gaveta inferior elegante (Bottom Sheet) */
+html[data-layout-resolved="mobile"] .modal-backdrop {
+  align-items: flex-end;
+  padding: 0;
+}
+
+html[data-layout-resolved="mobile"] .modal-dialog {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 90dvh;
+  margin: 0;
+  border-radius: 20px 20px 0 0 !important;
+  border-bottom: none;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: laSheetRise 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes laSheetRise {
+  from { transform: translateY(36px); opacity: 0.72; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   4. SINALIZADOR SUTIL DE SWIPE HORIZONTAL ENTRE ABAS
+   -------------------------------------------------------------------------- */
+.la-swipe-edge-hint {
+  position: fixed;
+  top: 22%;
+  bottom: 22%;
+  width: 18px;
+  pointer-events: none;
+  z-index: 260;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.la-swipe-edge-hint.from-right {
+  right: 0;
+  background: radial-gradient(ellipse at right center, rgba(196, 155, 75, 0.55) 0%, transparent 72%);
+}
+
+.la-swipe-edge-hint.from-left {
+  left: 0;
+  background: radial-gradient(ellipse at left center, rgba(196, 155, 75, 0.55) 0%, transparent 72%);
+}
+
+.la-swipe-edge-hint.show {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   5. BOTÕES FLUTUANTES DE POLEGAR (VOLTAR AO TOPO & TELA ACESA + CANHOTO/DESTRO)
+   -------------------------------------------------------------------------- */
+.la-thumb-fab-bar {
+  position: fixed;
+  bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  right: 1rem;
+  z-index: 92;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+html[data-layout-resolved="mobile"] .la-thumb-fab-bar {
+  bottom: calc(4.85rem + env(safe-area-inset-bottom, 0px));
+  right: 0.75rem;
+}
+
+html[data-handedness="left"] .la-thumb-fab-bar {
+  right: auto;
+  left: 1rem;
+}
+
+html[data-layout-resolved="mobile"][data-handedness="left"] .la-thumb-fab-bar {
+  right: auto;
+  left: 0.75rem;
+}
+
+/* No desktop com barra lateral expandida e modo canhoto, desloca para não cobrir a sidebar */
+html[data-layout-resolved="desktop"][data-handedness="left"] .la-thumb-fab-bar {
+  left: calc(var(--la-sidebar-w, 240px) + 1rem);
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"][data-handedness="left"] .la-thumb-fab-bar {
+  left: calc(var(--la-sidebar-collapsed-w, 72px) + 1rem);
+}
+
+.la-thumb-fab {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(168, 134, 72, 0.62);
+  background: linear-gradient(180deg, rgba(248, 239, 218, 0.94) 0%, rgba(224, 206, 170, 0.96) 100%);
+  color: var(--la-ink, #2a1d13);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(24, 14, 6, 0.24), inset 0 1px 0 rgba(255, 250, 236, 0.75);
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background 0.16s ease, border-color 0.16s ease, opacity 0.18s ease;
+}
+
+.la-thumb-fab:active {
+  transform: scale(0.92);
+}
+
+.la-thumb-fab.active {
+  background: linear-gradient(180deg, #e7d19f 0%, #c9a763 100%);
+  border-color: #7c5c22;
+  color: #211408;
+  box-shadow: 0 4px 16px rgba(138, 98, 28, 0.34), inset 0 1px 0 rgba(255, 248, 224, 0.7);
+}
+
+html[data-theme-tone="dark"] .la-thumb-fab {
+  background: linear-gradient(180deg, rgba(50, 40, 32, 0.95) 0%, rgba(31, 24, 19, 0.97) 100%);
+  border-color: rgba(214, 180, 108, 0.46);
+  color: #efe2c6;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 238, 200, 0.1);
+}
+
+html[data-theme-tone="dark"] .la-thumb-fab.active {
+  background: linear-gradient(180deg, #5c4623 0%, #3d2d16 100%);
+  border-color: #e4c174;
+  color: #fff5dc;
+}
+
+/* Em desktop puro (sem touch), esconde o botão flutuante de Wake Lock para manter a tela limpa (fica acessível nas Configs) */
+html[data-device-class="desktop"] .la-thumb-wake {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   6. INDICADOR DISCRETO DE MODO OFFLINE & BANNER PWA MOBILE
+   -------------------------------------------------------------------------- */
+.la-offline-chip {
+  position: fixed;
+  top: calc(0.55rem + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 210;
+  padding: 0.28rem 0.78rem;
+  border-radius: 6px;
+  border: 1px solid rgba(176, 140, 74, 0.58);
+  background: rgba(36, 27, 20, 0.94);
+  color: #f3e4c6;
+  font-family: var(--la-font-body, serif);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+html[data-layout-resolved="mobile"] .la-offline-chip {
+  top: calc(var(--la-mobile-header-h, 64px) + env(safe-area-inset-top, 0px) + 6px);
+}
+
+/* Passos do guia de instalação iOS */
+.la-ios-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+/* Grid de toggles de experiência Mobile & Tablet nas Configurações */
+.la-touch-cfg-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.la-touch-cfg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid rgba(168, 134, 72, 0.26);
+  background: rgba(255, 250, 238, 0.35);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+html[data-theme-tone="dark"] .la-touch-cfg-row {
+  background: rgba(42, 34, 27, 0.55);
+  border-color: rgba(214, 180, 108, 0.24);
+}
+
+.la-touch-cfg-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--la-gold-dark, #8c6724);
+}
+
+/* --------------------------------------------------------------------------
+   7. REDUCED MOTION COMPLIANCE
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-layout-resolved="mobile"] .modal-dialog {
+    animation: none;
+  }
+  .la-thumb-fab,
+  .la-swipe-edge-hint {
+    transition: none;
+  }
+}

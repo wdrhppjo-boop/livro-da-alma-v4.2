@@ -7,19 +7,21 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Livro Alma">
   <meta name="description" content="Livro da Alma — Grimório digital completo para gestão de personagens, magias, inventário, oficinas de criação, códex de regras e ferramentas do Mestre.">
   <title>Livro da Alma</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=8.10.1">
-  <link rel="stylesheet" href="css/mobile-mode.css">
-  <link rel="stylesheet" href="css/tokens-grimoire-v8.css?v=8.10.1">
-  <link rel="stylesheet" href="css/desktop-shell-v8.css?v=8.10.0">
-  <link rel="stylesheet" href="css/mobile-shell-v8.css?v=8.10.0">
-  <link rel="stylesheet" href="css/layout-reorg-v9.css?v=8.10.1">
-  <link rel="stylesheet" href="css/living-book-v10.css?v=8.10.1">
+  <link rel="stylesheet" href="style.css?v=8.11.3">
+  <link rel="stylesheet" href="css/mobile-mode.css?v=8.11.3">
+  <link rel="stylesheet" href="css/tokens-grimoire-v8.css?v=8.11.3">
+  <link rel="stylesheet" href="css/desktop-shell-v8.css?v=8.11.3">
+  <link rel="stylesheet" href="css/mobile-shell-v8.css?v=8.11.3">
+  <link rel="stylesheet" href="css/layout-reorg-v9.css?v=8.11.3">
+  <link rel="stylesheet" href="css/living-book-v10.css?v=8.11.3">
+  <link rel="stylesheet" href="css/touch-pwa-v11.css?v=8.11.3">
 </head>
 <body>
   <!-- ======================================================================
@@ -260,6 +262,7 @@
           </div>
           <div class="home-cta-group">
             <button type="button" id="btn-home-new-hero" class="btn btn-wax btn-cta">Criar Novo Personagem</button>
+            <button type="button" id="btn-home-install-pwa" class="btn btn-gold btn-cta hidden"><span data-la-icon="download" data-la-size="15"></span> Instalar no Aparelho</button>
             <button type="button" id="btn-home-import-json" class="btn btn-gold btn-cta">Importar Backup (.json)</button>
             <button type="button" id="btn-home-export-json" class="btn btn-ink btn-cta">Exportar Backup (.json)</button>
             <input type="file" id="input-home-import-json" name="importBackupJson" accept=".json,application/json" class="hidden">
@@ -549,7 +552,7 @@
 
   <!-- MATERIAIS TÁTEIS + ÍCONES AUTORAIS SVG -->
   <script src="js/core/material-engine.js?v=8.1.1"></script>
-  <script src="js/core/icon-engine.js?v=8.10.1"></script>
+  <script src="js/core/icon-engine.js?v=8.11.0"></script>
 
   <!-- SUÍTE DE ARTE PROCEDURAL + FOTO DO PERSONAGEM -->
   <script src="js/core/art-engine.js?v=8.1.0"></script>
@@ -788,9 +791,10 @@
   <script src="data/titulos/marut.js"></script>
 
   <!-- UI: CASCA, CRIAÇÃO & FICHA -->
-  <script src="js/ui/shell.js?v=8.10.0"></script>
+  <script src="js/core/touch-pwa-engine.js?v=8.11.0"></script>
+  <script src="js/ui/shell.js?v=8.11.0"></script>
   <script src="js/ui/wizard.js?v=8.10.0"></script>
-  <script src="js/ui/personagem-status.js?v=8.10.0"></script>
+  <script src="js/ui/personagem-status.js?v=8.11.3"></script>
   <script src="js/ui/personagem-grimorio.js?v=8.10.1"></script>
   <script src="js/ui/personagem-companheiros.js?v=8.7.0"></script>
   <script src="js/ui/jornada.js?v=8.10.0"></script>

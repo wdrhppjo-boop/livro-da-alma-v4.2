@@ -302,8 +302,17 @@ html[data-theme-tone="dark"] .la-scroll-ascend-link {
 
 html[data-theme-tone="dark"] .parchment-box,
 html[data-theme-tone="dark"] .gm-stat-panel,
-html[data-theme-tone="dark"] .la-grimoire-card,
-html[data-theme-tone="dark"] .la-accordion,
+html[data-theme-tone="dark"] .la-accordion:not(.la-filigree-card) {
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-tint);
+  border-color: rgba(214, 180, 108, 0.42);
+  color: var(--la-ink);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.44),
+    inset 0 0 0 3px rgba(18, 14, 10, 0.48),
+    inset 0 0 0 4px rgba(214, 180, 108, 0.16);
+}
+
 html[data-theme-tone="dark"] .service-card,
 html[data-theme-tone="dark"] .feature-card,
 html[data-theme-tone="dark"] .spell-card,
@@ -319,7 +328,7 @@ html[data-theme-tone="dark"] .la-nar-fav-drawer {
   background-image: var(--la-card-tint);
   border-color: rgba(214, 180, 108, 0.36);
   color: var(--la-ink);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 240, 210, 0.07);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 240, 210, 0.07);
 }
 
 html[data-theme-tone="dark"] .la-card-rosette {
@@ -338,19 +347,27 @@ html[data-theme-tone="dark"] .la-corners-prepared {
   --la-c-opacity: 0.78;
 }
 
-html[data-theme-tone="dark"] .la-accordion.la-filigree-card {
+html[data-theme-tone="dark"] .la-accordion.la-filigree-card,
+html[data-theme-tone="dark"] .la-grimoire-card {
   border-image-source: var(--la-ui-frame-9slice);
+  border-image-slice: 540;
+  border-image-width: 54px;
+  border-image-outset: 5px;
+  border-image-repeat: stretch;
   border-color: transparent;
   background-color: var(--la-parch-light);
   background-image: var(--la-card-tint);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.46);
+  color: var(--la-ink);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
 }
 
 html[data-theme-tone="dark"] .la-ficha-vitals-bar.has-hero {
   background-color: var(--la-parch-light);
-  background-image: linear-gradient(180deg, rgba(44, 36, 29, 0.96) 0%, rgba(28, 22, 17, 0.98) 100%);
-  border-color: rgba(214, 180, 108, 0.42);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  background-image: linear-gradient(180deg, rgba(44, 36, 29, 0.97) 0%, rgba(28, 22, 17, 0.99) 100%);
+  border-color: rgba(214, 180, 108, 0.44);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 2px rgba(214, 180, 108, 0.12);
 }
 
 html[data-theme-tone="dark"] .la-fvb-step,
@@ -725,7 +742,7 @@ html[data-theme-tone="dark"] textarea::placeholder {
 
 html[data-theme-tone="dark"] .la-attr-shield {
   background-image: var(--la-ui-attr-shield);
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.54));
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.62)) brightness(1.06);
 }
 
 html[data-theme-tone="dark"] .la-attr-label {
@@ -773,13 +790,23 @@ html[data-theme-tone="dark"] .la-nar-section-banner.player {
   color: var(--la-gold-bright);
 }
 
-/* Tema Velo de Marfim (Claro Luminoso) */
+/* Tema Velo de Marfim (Claro Luminoso — moldura dupla marfim & bordô real) */
 html[data-theme-mode="ivory-royal"][data-layout-resolved="desktop"] body {
   background-color: var(--la-parch-base);
   background-image:
     linear-gradient(90deg, rgba(46, 19, 25, 0.18) 0px, rgba(46, 19, 25, 0.05) 20px, rgba(46, 19, 25, 0) 48px),
     radial-gradient(ellipse at 56% 18%, rgba(255, 254, 250, 0.72) 0%, rgba(235, 226, 207, 0.35) 72%, rgba(188, 168, 134, 0.28) 100%),
     var(--la-tex-parchment);
+}
+
+html[data-theme-mode="ivory-royal"] .parchment-box,
+html[data-theme-mode="ivory-royal"] .gm-stat-panel,
+html[data-theme-mode="ivory-royal"] .la-accordion:not(.la-filigree-card) {
+  border-color: rgba(169, 130, 54, 0.68);
+  box-shadow:
+    0 5px 16px rgba(46, 19, 25, 0.12),
+    inset 0 0 0 3px rgba(255, 253, 248, 0.65),
+    inset 0 0 0 4px rgba(169, 130, 54, 0.26);
 }
 
 /* Tema Alma da Classe (Claro): lavagem sutil de cor da classe sobre pergaminho */
@@ -789,6 +816,23 @@ html[data-theme-mode="class-light"][data-layout-resolved="desktop"] body {
     linear-gradient(90deg, rgba(32, 20, 12, 0.2) 0px, rgba(32, 20, 12, 0.06) 20px, rgba(32, 20, 12, 0) 48px),
     radial-gradient(ellipse at 60% 18%, color-mix(in srgb, var(--la-gold) 12%, transparent) 0%, rgba(128, 94, 48, 0.16) 100%),
     var(--la-tex-parchment);
+}
+
+html[data-theme-mode="class-light"] .parchment-box,
+html[data-theme-mode="class-light"] .gm-stat-panel,
+html[data-theme-mode="class-light"] .la-accordion:not(.la-filigree-card) {
+  border-color: color-mix(in srgb, var(--la-gold) 66%, var(--la-wax) 18%);
+}
+
+/* Tema Alma da Classe (Noturno): moldura dupla harmônica com brilho discreto da classe */
+html[data-theme-mode="class-dark"] .parchment-box,
+html[data-theme-mode="class-dark"] .gm-stat-panel,
+html[data-theme-mode="class-dark"] .la-accordion:not(.la-filigree-card) {
+  border-color: color-mix(in srgb, var(--la-gold) 54%, rgba(255, 240, 210, 0.2));
+  box-shadow:
+    0 7px 20px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 3px rgba(16, 12, 9, 0.52),
+    inset 0 0 0 4px color-mix(in srgb, var(--la-gold) 24%, transparent);
 }
 
 /* Galeria Visual do Seletor de Temas */
@@ -1371,7 +1415,7 @@ html[data-theme-tone="dark"] .la-turn-chip.is-conc {
 .spell-card.la-spell-learned {
   border: 1.5px solid rgba(154, 114, 46, 0.72) !important;
   border-left-width: 3px !important;
-  padding: 0.9rem 1rem 0.85rem !important;
+  padding: 1rem 1.08rem 0.94rem !important;
   box-shadow:
     0 4px 12px rgba(42, 26, 14, 0.14),
     inset 0 0 0 2px rgba(252, 248, 238, 0.48),
@@ -1379,10 +1423,10 @@ html[data-theme-tone="dark"] .la-turn-chip.is-conc {
 }
 
 .la-corners-learned {
-  --la-c-size: 27px;
-  --la-c-offset: -3px;
+  --la-c-size: 24px;
+  --la-c-offset: -2px;
   --la-c-img: var(--la-ui-rosette);
-  --la-c-opacity: 0.95;
+  --la-c-opacity: 0.94;
   --la-c-filter: drop-shadow(0 1px 2px rgba(34, 14, 10, 0.34));
 }
 
@@ -1390,15 +1434,15 @@ html[data-theme-tone="dark"] .la-turn-chip.is-conc {
 .spell-card.la-spell-prepared {
   border: 1px dashed rgba(154, 114, 46, 0.62) !important;
   border-left: 3px solid var(--la-gold) !important;
-  padding: 0.82rem 0.92rem 0.78rem !important;
+  padding: 0.92rem 1.02rem 0.88rem !important;
   box-shadow:
     0 2px 8px rgba(42, 26, 14, 0.08),
     inset 0 0 0 2px rgba(252, 248, 238, 0.32);
 }
 
 .la-corners-prepared {
-  --la-c-size: 21px;
-  --la-c-offset: -2px;
+  --la-c-size: 19px;
+  --la-c-offset: -1px;
   --la-c-img: var(--la-ui-sidebar-corner);
   --la-c-opacity: 0.62;
   --la-c-filter: drop-shadow(0 1px 1px rgba(34, 14, 10, 0.22));
@@ -1410,6 +1454,13 @@ html[data-theme-tone="dark"] .la-turn-chip.is-conc {
 .la-card-rosette > :not(.la-corners) {
   position: relative;
   z-index: 3;
+}
+
+.spell-card > .la-card-footer-split,
+.feature-card > .la-card-footer-split,
+.feat-card > .la-card-footer-split {
+  margin-top: auto;
+  padding-top: 0.55rem;
 }
 
 html[data-theme-tone="dark"] .spell-card.la-spell-learned {
@@ -1492,6 +1543,29 @@ html[data-theme-tone="dark"] .spell-card.la-spell-prepared {
   min-height: 34px;
 }
 
+.la-filter-strip .check-pill,
+.shelf-controls-row .check-pill {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.22rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--la-gold-dark);
+}
+
+html[data-theme-tone="dark"] input[type="checkbox"],
+html[data-theme-tone="dark"] input[type="radio"] {
+  color-scheme: dark;
+  accent-color: var(--la-gold);
+}
+
 .la-card-footer-split {
   display: flex;
   align-items: center;
@@ -1562,7 +1636,7 @@ html[data-theme-tone="dark"] .spell-card.la-spell-prepared {
 
 /* Barras de ação dos 13 Geradores Narrativos, Home e Wizard */
 .la-nar-toolbar-actions {
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.42rem 0.5rem;
 }
 
@@ -1570,6 +1644,21 @@ html[data-theme-tone="dark"] .spell-card.la-spell-prepared {
 .la-nar-toolbar-actions > .muted-note:first-child,
 .la-nar-toolbar-actions > span:first-child {
   margin-right: auto;
+}
+
+/* Simetria universal de grades de cartões em todas as abas */
+.card-grid,
+.profiles-grid,
+.service-item-list,
+.diag-grid,
+.la-theme-grid {
+  align-items: stretch;
+}
+
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .home-hero-head {

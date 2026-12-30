@@ -440,8 +440,8 @@ html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .app-main {
     padding: 0.35rem 0.85rem 0.05rem;
   }
   html[data-layout-resolved="desktop"] .la-scroll-banner {
-    min-height: 82px;
-    padding: 0.5rem 5.4rem 0.5rem 3.4rem;
+    min-height: 98px;
+    padding: 0.85rem 5.4rem;
   }
   html[data-layout-resolved="desktop"] .la-tb-btn .la-tb-lbl-opt {
     display: none;
@@ -460,42 +460,47 @@ html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .app-main {
 
 html[data-layout-resolved="desktop"] .la-ficha-vitals-bar.has-hero {
   position: sticky;
-  top: 0.45rem;
+  top: 0.4rem;
   z-index: 65;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem 1rem;
-  margin: -0.2rem 0 0.85rem;
-  padding: 0.58rem 0.9rem;
+  gap: 0.5rem 0.72rem;
+  margin: 0 0 0.85rem;
+  padding: 0.52rem 0.82rem;
   border-radius: var(--la-radius-md);
   background-color: var(--la-parch-light);
   background-image:
-    linear-gradient(180deg, rgba(255, 252, 245, 0.72) 0%, rgba(232, 215, 179, 0.55) 100%),
+    linear-gradient(180deg, rgba(255, 252, 245, 0.78) 0%, rgba(232, 215, 179, 0.62) 100%),
     var(--la-tex-parchment);
   background-size: 100% 100%, 320px 320px;
-  border: 1.4px solid var(--la-gold-hairline);
-  box-shadow: 0 4px 14px rgba(38, 24, 12, 0.14);
+  border: 1.5px solid var(--la-gold-hairline);
+  box-shadow:
+    0 6px 18px rgba(38, 24, 12, 0.16),
+    inset 0 0 0 2px rgba(255, 251, 240, 0.34);
 }
 
 html[data-layout-resolved="desktop"][data-theme-tone="dark"] .la-ficha-vitals-bar.has-hero {
   background-color: var(--la-parch-light);
-  background-image: linear-gradient(180deg, rgba(44, 36, 29, 0.96) 0%, rgba(28, 22, 17, 0.98) 100%);
-  border-color: rgba(214, 180, 108, 0.42);
+  background-image: linear-gradient(180deg, rgba(44, 36, 29, 0.97) 0%, rgba(28, 22, 17, 0.99) 100%);
+  border-color: rgba(214, 180, 108, 0.44);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 2px rgba(214, 180, 108, 0.12);
 }
 
 .la-fvb-hp-cluster {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+  gap: 0.48rem;
+  flex-wrap: nowrap;
 }
 
 .la-fvb-hp-readout {
   display: flex;
   flex-direction: column;
-  min-width: 112px;
+  min-width: 96px;
 }
 
 .la-fvb-hp-num {
@@ -547,15 +552,15 @@ html[data-layout-resolved="desktop"][data-theme-tone="dark"] .la-ficha-vitals-ba
 }
 
 .la-fvb-step {
-  min-width: 32px;
-  height: 30px;
-  padding: 0 0.4rem;
-  border-radius: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 0.36rem;
+  border-radius: 5px;
   border: 1px solid rgba(146, 112, 56, 0.45);
   background: rgba(255, 250, 238, 0.76);
   color: var(--la-ink);
   font-family: var(--la-font-ui);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -587,7 +592,7 @@ html[data-theme-tone="dark"] .la-fvb-step {
 .la-fvb-stats {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.62rem;
   flex-wrap: wrap;
 }
 
@@ -595,7 +600,7 @@ html[data-theme-tone="dark"] .la-fvb-step {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 0.12rem 0.25rem;
+  padding: 0.1rem 0.22rem;
   border: none;
   background: transparent;
   color: inherit;
@@ -605,7 +610,7 @@ html[data-theme-tone="dark"] .la-fvb-step {
 button.la-fvb-stat {
   cursor: pointer;
   border-radius: 6px;
-  padding: 0.18rem 0.42rem;
+  padding: 0.14rem 0.38rem;
   transition: background 0.14s ease;
 }
 
@@ -614,38 +619,41 @@ button.la-fvb-stat:hover {
 }
 
 .la-fvb-lbl {
-  font-size: 0.65rem;
+  font-size: 0.63rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--la-ink-muted);
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .la-fvb-val {
   font-family: var(--la-font-display);
-  font-size: 1rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--la-ink);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .la-fvb-divider {
   width: 1px;
-  height: 26px;
+  height: 24px;
   background: rgba(146, 112, 56, 0.35);
 }
 
 .la-fvb-right {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
+  gap: 0.38rem;
+  flex-wrap: nowrap;
+  margin-left: auto;
 }
 
 .la-fvb-cond-note {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--la-wax-dark);
   background: var(--la-blush-bg);
@@ -653,24 +661,26 @@ button.la-fvb-stat:hover {
   border-radius: 6px;
   padding: 0.2rem 0.5rem;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-/* Barra de sub-abas da Ficha em 1 linha limpa (sem embolar nem quebrar) */
+/* Barra de sub-abas da Ficha alinhada na linha de base sem degrau */
 .la-ficha-subbar {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
+  gap: 0.6rem;
   border-bottom: 1.5px solid rgba(140, 103, 41, 0.42);
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
+  min-height: 40px;
 }
 
 .la-ficha-subbar .char-subtabs {
   display: flex;
   flex-wrap: nowrap !important;
-  align-items: center;
-  gap: 0.06rem;
-  margin-bottom: 0 !important;
+  align-items: flex-end;
+  gap: 0.12rem;
+  margin-bottom: -1.5px !important;
   border-bottom: none !important;
   padding-bottom: 0 !important;
   flex: 1;
@@ -686,9 +696,10 @@ button.la-fvb-stat:hover {
 
 html[data-layout-resolved="desktop"] .char-subtab {
   font-size: 0.76rem;
-  letter-spacing: 0.025em;
-  padding: 0.36rem 0.56rem;
-  gap: 0.26rem;
+  letter-spacing: 0.03em;
+  min-height: 38px;
+  padding: 0.44rem 0.66rem;
+  gap: 0.28rem;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -718,11 +729,12 @@ html[data-layout-resolved="desktop"] .la-ficha-mode-switch {
   align-items: center;
   gap: 2px;
   padding: 2px;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
   border-radius: var(--la-radius-sm);
   background: rgba(122, 88, 28, 0.11);
   border: 1px solid rgba(146, 112, 56, 0.36);
   flex-shrink: 0;
+  align-self: center;
 }
 
 .la-ficha-mode-btn {
@@ -771,11 +783,11 @@ html[data-theme-tone="dark"] .la-ficha-mode-btn.active {
 }
 
 /* ============================================================================
-   4. FICHA ILUMINADA EM 3 COLUNAS + ACORDEÕES COM FILIGRANA 9-SLICE
+   4. FICHA ILUMINADA EM 3 COLUNAS + ACORDEÕES COM MOLDURA ARQUITETÔNICA LIMPA
    ============================================================================ */
 .la-sheet-3col {
   display: grid;
-  grid-template-columns: minmax(270px, 1.02fr) minmax(300px, 1.15fr) minmax(245px, 0.93fr);
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.12fr) minmax(0, 0.96fr);
   gap: 0.95rem;
   align-items: start;
 }
@@ -783,19 +795,20 @@ html[data-theme-tone="dark"] .la-ficha-mode-btn.active {
 .la-sheet-3col .la-sheet-col {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.95rem;
   min-width: 0;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   html[data-layout-resolved="desktop"] .la-sheet-3col {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   html[data-layout-resolved="desktop"] .la-sheet-3col > .la-sheet-col:nth-child(3) {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 0.85rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    align-items: start;
   }
 }
 
@@ -810,15 +823,15 @@ html[data-theme-tone="dark"] .la-ficha-mode-btn.active {
 
 .la-sheet-2col {
   display: grid;
-  grid-template-columns: minmax(290px, 0.92fr) minmax(360px, 1.38fr);
-  gap: 1.05rem;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.36fr);
+  gap: 1rem;
   align-items: start;
 }
 
 .la-sheet-2col .la-sheet-col {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.92rem;
   min-width: 0;
 }
 
@@ -831,41 +844,58 @@ html[data-theme-tone="dark"] .la-ficha-mode-btn.active {
 
 /* Acordeão Editorial Base */
 .la-accordion {
+  position: relative;
   background-color: var(--la-parch-light);
   background-image: var(--la-card-tint), var(--la-tex-parchment);
   background-size: 100% 100%, 380px 380px;
-  border: 1.4px solid var(--la-gold-hairline);
+  border: 1.5px solid var(--la-gold-hairline);
   border-radius: var(--la-radius-md);
-  box-shadow: var(--la-shadow-card);
+  box-shadow:
+    var(--la-shadow-card),
+    inset 0 0 0 3px rgba(255, 251, 240, 0.34),
+    inset 0 0 0 4px rgba(168, 135, 75, 0.22);
   overflow: hidden;
+  min-width: 0;
 }
 
-/* Variante Iluminada com Filigrana Dourada 9-Slice (Cartões da Ficha do Livro da Alma) */
+/* Variante Iluminada — Moldura Barroca 9-Slice Autêntica com Fatiamento Exato (540px) */
 .la-accordion.la-filigree-card {
   position: relative;
-  border: 12px solid transparent;
+  border: 6px solid transparent;
   border-image-source: var(--la-ui-frame-9slice);
-  border-image-slice: 95;
+  border-image-slice: 540;
+  border-image-width: 54px;
+  border-image-outset: 5px;
   border-image-repeat: stretch;
-  border-radius: 4px;
-  box-shadow: 0 6px 16px rgba(42, 26, 14, 0.16);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(42, 26, 14, 0.16);
   overflow: visible;
 }
 
 html[data-theme-tone="dark"] .la-accordion {
   background-color: var(--la-parch-light);
   background-image: var(--la-card-tint);
-  border-color: rgba(214, 180, 108, 0.36);
+  border-color: rgba(214, 180, 108, 0.4);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.42),
+    inset 0 0 0 3px rgba(18, 14, 10, 0.46),
+    inset 0 0 0 4px rgba(214, 180, 108, 0.16);
 }
 
 html[data-theme-tone="dark"] .la-accordion.la-filigree-card {
   border-image-source: var(--la-ui-frame-9slice);
+  border-image-slice: 540;
+  border-image-width: 54px;
+  border-image-outset: 5px;
+  border-image-repeat: stretch;
   border-color: transparent;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
 }
 
 html[data-high-contrast="true"] .la-accordion.la-filigree-card {
   border: 2px solid #ffd700 !important;
   border-image: none !important;
+  box-shadow: none !important;
 }
 
 .la-accordion > summary {
@@ -874,14 +904,14 @@ html[data-high-contrast="true"] .la-accordion.la-filigree-card {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  padding: 0.68rem 0.88rem;
+  padding: 0.74rem 1.05rem;
   cursor: pointer;
   user-select: none;
   transition: background 0.14s ease;
 }
 
 .la-accordion.la-filigree-card > summary {
-  padding: 0.28rem 0.42rem 0.46rem;
+  padding: 0.75rem 1.55rem 0.68rem;
 }
 
 .la-accordion > summary::-webkit-details-marker {
@@ -935,15 +965,15 @@ html[data-high-contrast="true"] .la-accordion.la-filigree-card {
 }
 
 .la-accordion[open] > summary {
-  border-bottom: 1px solid rgba(154, 120, 62, 0.42);
+  border-bottom: 1px solid rgba(154, 120, 62, 0.36);
 }
 
 .la-acc-body {
-  padding: 0.75rem 0.88rem 0.85rem;
+  padding: 0.85rem 1.05rem 0.95rem;
 }
 
 .la-accordion.la-filigree-card .la-acc-body {
-  padding: 0.6rem 0.36rem 0.36rem;
+  padding: 0.85rem 1.3rem 1.05rem;
 }
 
 /* Divisor interno de manuscrito (ex: Atributos → Perícias dentro do mesmo cartão iluminado) */
@@ -958,9 +988,9 @@ html[data-high-contrast="true"] .la-accordion.la-filigree-card {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin: 0.82rem 0 0.48rem;
-  padding-top: 0.62rem;
-  border-top: 1px solid rgba(154, 120, 62, 0.44);
+  margin: 0.85rem 0 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(154, 120, 62, 0.4);
 }
 
 /* Lista com marcador de manuscrito (Recursos, Condições & Equipamento Rápido) */
@@ -988,7 +1018,7 @@ html[data-high-contrast="true"] .la-accordion.la-filigree-card {
   justify-content: space-between;
   gap: 0.55rem;
   padding: 0.48rem 0.55rem;
-  margin: 0 -0.55rem;
+  margin: 0;
   border-radius: 6px;
   border-bottom: 1px solid rgba(168, 136, 82, 0.24);
   cursor: pointer;

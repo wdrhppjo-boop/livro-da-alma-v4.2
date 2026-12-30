@@ -570,6 +570,11 @@
       btnCol.title = uiState.sidebarCollapsed ? "Expandir menu lateral" : "Recolher menu lateral";
     }
     syncMobileBottomNav();
+    if (global.LIVRO_ALMA_TOUCH) {
+      if (typeof global.LIVRO_ALMA_TOUCH.detectDeviceCapabilities === "function") global.LIVRO_ALMA_TOUCH.detectDeviceCapabilities();
+      if (typeof global.LIVRO_ALMA_TOUCH.syncWakeLock === "function") global.LIVRO_ALMA_TOUCH.syncWakeLock();
+      if (typeof global.LIVRO_ALMA_TOUCH.syncThemeColor === "function") global.LIVRO_ALMA_TOUCH.syncThemeColor();
+    }
   }
 
   function getTotalLevelSafe(prof) {
@@ -1052,6 +1057,9 @@
         sbAudio.title = muted ? "Som silenciado — clique para abrir a Mesa de Som" : "Som ativo — clique para abrir a Mesa de Som";
         sbAudio.classList.toggle("is-muted", muted);
       }
+    }
+    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.syncThemeColor === "function") {
+      global.LIVRO_ALMA_TOUCH.syncThemeColor();
     }
   }
 
@@ -1612,6 +1620,69 @@
             </div>
           </div>
 
+          ${(() => {
+            const touchApi = global.LIVRO_ALMA_TOUCH;
+            if (!touchApi) return "";
+            const tp = touchApi.getPrefs();
+            const td = touchApi.getDeviceInfo();
+            const devLbl = td.deviceClass === "phone" ? "Celular" : (td.deviceClass === "tablet" ? "Tablet (Toque)" : "Computador");
+            return `
+              <div class="parchment-box">
+                <div class="box-header" style="margin-bottom:0.35rem;">
+                  <strong>Celular, Tablet &amp; Qualidade de Vida</strong>
+                  <span class="badge badge-ink">${esc(devLbl)}</span>
+                </div>
+                <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.48rem;">
+                  Gestos táteis, botão Voltar inteligente, tela acesa e vibração funcionam no celular e também em tablets (mesmo no layout de computador).
+                </p>
+                <div class="inline-controls wrap" style="gap:0.45rem; margin-bottom:0.5rem;">
+                  ${td.canInstall ? `<button type="button" id="cfg-btn-pwa-install" class="btn btn-gold btn-sm">${ico("download", 14)} Instalar no Aparelho</button>` : ""}
+                  ${td.wakeLockSupported ? `<button type="button" id="cfg-btn-wakelock-now" class="btn ${td.wakeLockActive ? "btn-gold" : "btn-ink"} btn-sm">${ico("sun", 14)} ${td.wakeLockActive ? "Tela Acesa: Ativa" : "Manter Tela Acesa"}</button>` : ""}
+                </div>
+                <div class="mini-label" style="margin-bottom:0.25rem;">Lado dos Atalhos de Polegar</div>
+                <div class="segmented wrap" style="margin-bottom:0.55rem;">
+                  <button type="button" class="seg-btn ${tp.handedness === "right" ? "active" : ""}" data-cfg-hand="right">Destro (Direita)</button>
+                  <button type="button" class="seg-btn ${tp.handedness === "left" ? "active" : ""}" data-cfg-hand="left">Canhoto (Esquerda)</button>
+                </div>
+                <div class="la-touch-cfg-grid">
+                  ${td.wakeLockSupported ? `
+                    <label class="la-touch-cfg-row" for="cfg-tp-autowake">
+                      <span><strong>Tela acesa automática em Combate</strong><div class="muted-note" style="font-size:0.72rem;">Evita que o visor apague durante os turnos</div></span>
+                      <input type="checkbox" id="cfg-tp-autowake" data-cfg-touch="autoWakeInCombat" ${tp.autoWakeInCombat ? "checked" : ""}>
+                    </label>` : ""}
+                  <label class="la-touch-cfg-row" for="cfg-tp-haptics">
+                    <span><strong>Vibração tátil (Háptico)</strong><div class="muted-note" style="font-size:0.72rem;">Toques sutis em PV, magias, dados e críticos</div></span>
+                    <input type="checkbox" id="cfg-tp-haptics" data-cfg-touch="hapticsEnabled" ${tp.hapticsEnabled ? "checked" : ""}>
+                  </label>
+                  <label class="la-touch-cfg-row" for="cfg-tp-swipe">
+                    <span><strong>Deslizar entre sub-abas (Swipe)</strong><div class="muted-note" style="font-size:0.72rem;">Arraste horizontalmente na Ficha e no Arsenal</div></span>
+                    <input type="checkbox" id="cfg-tp-swipe" data-cfg-touch="swipeTabsEnabled" ${tp.swipeTabsEnabled ? "checked" : ""}>
+                  </label>
+                  <label class="la-touch-cfg-row" for="cfg-tp-pull">
+                    <span><strong>Arrastar para fechar gavetas</strong><div class="muted-note" style="font-size:0.72rem;">Puxe a alça superior para baixo para dispensar</div></span>
+                    <input type="checkbox" id="cfg-tp-pull" data-cfg-touch="pullDismissEnabled" ${tp.pullDismissEnabled ? "checked" : ""}>
+                  </label>
+                  <label class="la-touch-cfg-row" for="cfg-tp-longpress">
+                    <span><strong>Toque longo acelerado em PV</strong><div class="muted-note" style="font-size:0.72rem;">Segure −1/+1 ou −5/+5 para ajustar continuamente</div></span>
+                    <input type="checkbox" id="cfg-tp-longpress" data-cfg-touch="longPressEnabled" ${tp.longPressEnabled ? "checked" : ""}>
+                  </label>
+                  ${td.shakeSupported ? `
+                    <label class="la-touch-cfg-row" for="cfg-tp-shake">
+                      <span><strong>Sacudir para rolar dados</strong><div class="muted-note" style="font-size:0.72rem;">Chacoalhe o aparelho com a gaveta de dados aberta</div></span>
+                      <input type="checkbox" id="cfg-tp-shake" data-cfg-touch-shake="1" ${tp.shakeToRoll ? "checked" : ""}>
+                    </label>` : ""}
+                  <label class="la-touch-cfg-row" for="cfg-tp-scroll">
+                    <span><strong>Memória de rolagem por aba</strong><div class="muted-note" style="font-size:0.72rem;">Volta ao ponto exato onde você parou na lista</div></span>
+                    <input type="checkbox" id="cfg-tp-scroll" data-cfg-touch="scrollMemoryEnabled" ${tp.scrollMemoryEnabled ? "checked" : ""}>
+                  </label>
+                  <label class="la-touch-cfg-row" for="cfg-tp-thumb">
+                    <span><strong>Botões flutuantes de polegar</strong><div class="muted-note" style="font-size:0.72rem;">Exibe Voltar ao Topo e atalho de Tela Acesa</div></span>
+                    <input type="checkbox" id="cfg-tp-thumb" data-cfg-touch="thumbToolsEnabled" ${tp.thumbToolsEnabled ? "checked" : ""}>
+                  </label>
+                </div>
+              </div>`;
+          })()}
+
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>Aparência, Foto do Personagem &amp; Áudio</strong>
@@ -1707,6 +1778,10 @@
               <button type="button" id="cfg-btn-art-clear" class="btn btn-ink btn-sm">Limpar Cache de Arte</button>
               <button type="button" id="cfg-btn-check-update" class="btn btn-steel btn-sm">Verificar Atualização</button>
               <button type="button" id="cfg-btn-refresh-cache" class="btn ${pwaState.updateAvailable ? "btn-gold" : "btn-emerald"} btn-sm">Recarregar Aplicativo</button>
+              ${global.LIVRO_ALMA_TOUCH && global.LIVRO_ALMA_TOUCH.getStoragePersisted() === false
+                ? `<button type="button" id="cfg-btn-persist-storage" class="btn btn-gold btn-sm">Proteger Dados Locais</button>`
+                : (global.LIVRO_ALMA_TOUCH && global.LIVRO_ALMA_TOUCH.getStoragePersisted() === true
+                  ? `<span class="badge badge-emerald">Dados Protegidos</span>` : "")}
             </div>
           </div>
 
@@ -1750,6 +1825,51 @@
           renderSettingsBody(body);
         };
       });
+
+      const touchApi = global.LIVRO_ALMA_TOUCH;
+      if (touchApi) {
+        const bInstall = body.querySelector("#cfg-btn-pwa-install");
+        if (bInstall) {
+          bInstall.onclick = async () => {
+            await touchApi.promptInstall();
+            renderSettingsBody(body);
+          };
+        }
+        const bWakeNow = body.querySelector("#cfg-btn-wakelock-now");
+        if (bWakeNow) {
+          bWakeNow.onclick = async () => {
+            await touchApi.toggleManualWakeLock(true);
+            renderSettingsBody(body);
+          };
+        }
+        body.querySelectorAll("[data-cfg-hand]").forEach((btn) => {
+          btn.onclick = () => {
+            touchApi.setPref("handedness", btn.dataset.cfgHand);
+            playSfx("click");
+            renderSettingsBody(body);
+          };
+        });
+        body.querySelectorAll("[data-cfg-touch]").forEach((chk) => {
+          chk.onchange = () => {
+            touchApi.setPref(chk.dataset.cfgTouch, chk.checked);
+            playSfx("click");
+          };
+        });
+        const chkShake = body.querySelector("[data-cfg-touch-shake]");
+        if (chkShake) {
+          chkShake.onchange = async () => {
+            const on = await touchApi.toggleShakeToRoll(true);
+            chkShake.checked = Boolean(on);
+          };
+        }
+        const bPersist = body.querySelector("#cfg-btn-persist-storage");
+        if (bPersist) {
+          bPersist.onclick = async () => {
+            await touchApi.requestPersistentStorage();
+            renderSettingsBody(body);
+          };
+        }
+      }
 
       const bHeroPhoto = body.querySelector("#cfg-btn-hero-photo");
       if (bHeroPhoto) {
@@ -1922,6 +2042,9 @@
       const combatActive = uiState.activeView === "view-ficha" && uiState.activeFichaSub === "sub-ficha-status" && isCompact;
       global.document.documentElement.dataset.combatCompact = combatActive ? "true" : "false";
     }
+    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.syncWakeLock === "function") {
+      global.LIVRO_ALMA_TOUCH.syncWakeLock();
+    }
 
     if (!nav) return;
 
@@ -1971,8 +2094,11 @@
         : { id: "gm_unlock", iconName: "lock", label: "Modo Mestre (PIN)" }
     ];
 
+    const touchApi = global.LIVRO_ALMA_TOUCH;
     const prefTiles = [
       { id: "theme", iconName: "palette", label: `Temas (${getThemeLabel(uiState.themeMode).split(" ")[0]})` },
+      ...(touchApi && touchApi.isWakeLockSupported() ? [{ id: "wakelock", iconName: "sun", label: touchApi.isWakeLockActive() ? "Tela Acesa: ON" : "Manter Tela Acesa" }] : []),
+      ...(touchApi && touchApi.canShowInstallAction() ? [{ id: "install_pwa", iconName: "download", label: "Instalar App" }] : []),
       ...(prof ? [{ id: "print_sheet", iconName: "print", label: "Imprimir Ficha" }] : []),
       { id: "contrast", iconName: "eye", label: uiState.highContrast ? "Contraste: Ativo" : "Alto Contraste" },
       { id: "audio", iconName: muted ? "audioOff" : "audioOn", label: muted ? "Som: Mudo" : "Mesa de Som" },
@@ -2033,6 +2159,8 @@
               else toast("Motor QR não carregado.");
             } else if (act === "settings") openSettingsModal();
             else if (act === "theme") openThemePickerModal();
+            else if (act === "wakelock" && global.LIVRO_ALMA_TOUCH) global.LIVRO_ALMA_TOUCH.toggleManualWakeLock(true);
+            else if (act === "install_pwa" && global.LIVRO_ALMA_TOUCH) global.LIVRO_ALMA_TOUCH.promptInstall();
             else if (act === "print_sheet") openPrintableSheetModal(prof);
             else if (act === "contrast") toggleHighContrast();
             else if (act === "audio") {
@@ -4275,6 +4403,9 @@
     triggerPageTurn(activeSec);
     renderHeaderAndChrome();
     renderActiveView();
+    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.recordNavigation === "function") {
+      global.LIVRO_ALMA_TOUCH.recordNavigation();
+    }
     global.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -4299,6 +4430,9 @@
     triggerPageTurn(activePan);
     renderHeaderAndChrome();
     renderActiveView();
+    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.recordNavigation === "function") {
+      global.LIVRO_ALMA_TOUCH.recordNavigation();
+    }
   }
 
   function switchArsenalSub(subId) {
@@ -4318,6 +4452,9 @@
     triggerPageTurn(activePan);
     renderHeaderAndChrome();
     renderActiveView();
+    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.recordNavigation === "function") {
+      global.LIVRO_ALMA_TOUCH.recordNavigation();
+    }
   }
 
   function renderAll() {
@@ -4334,6 +4471,13 @@
 
     if (byId("btn-sb-collapse")) byId("btn-sb-collapse").onclick = () => toggleSidebarCollapsed();
     if (byId("btn-tb-sidebar-toggle")) byId("btn-tb-sidebar-toggle").onclick = () => toggleSidebarCollapsed();
+    if (byId("btn-home-install-pwa")) {
+      byId("btn-home-install-pwa").onclick = () => {
+        if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.promptInstall === "function") {
+          global.LIVRO_ALMA_TOUCH.promptInstall();
+        }
+      };
+    }
 
     if (byId("btn-sb-crest")) {
       byId("btn-sb-crest").onclick = () => {
@@ -4792,6 +4936,9 @@
     hydrateIcons(global.document);
     renderAll();
     registerServiceWorker();
+    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.init === "function") {
+      global.LIVRO_ALMA_TOUCH.init(API);
+    }
   }
 
   /* --------------------------------------------------------------------------

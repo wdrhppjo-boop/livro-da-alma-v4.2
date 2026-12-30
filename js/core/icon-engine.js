@@ -41,6 +41,8 @@
     menu: `<path d="M4 6h16M4 12h16M4 18h16"/>`,
     chevronLeft: `<path d="m15 18-6-6 6-6"/>`,
     chevronRight: `<path d="m9 18 6-6-6-6"/>`,
+    chevronUp: `<path d="m18 15-6-6-6 6"/>`,
+    download: `<path d="M12 3v12m0 0-4.2-4.2M12 15l4.2-4.2M4 17.5v1.2A1.8 1.8 0 0 0 5.8 20.5h12.4a1.8 1.8 0 0 0 1.8-1.8v-1.2"/>`,
     copy: `<rect x="9" y="9" width="11" height="11" rx="1.8"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>`,
     bookmark: `<path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1Z"/>`,
     refresh: `<path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/>`,

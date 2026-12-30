@@ -1,12 +1,12 @@
 {
-  "id": "./",
+  "id": "/",
   "name": "Livro da Alma",
-  "short_name": "Livro da Alma",
+  "short_name": "Livro Alma",
   "description": "Grimório digital completo para mesas de RPG com fichas de personagem, Árvore da Alma, Relíquias, oficinas de criação, Códex de regras, Bestiário e ferramentas do Mestre.",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#16110e",
   "theme_color": "#2c1810",
@@ -15,22 +15,52 @@
   "categories": ["games", "entertainment", "utilities"],
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Modo Combate",
+      "short_name": "Combate",
+      "description": "Abrir direto na visão de combate e pontos de vida",
+      "url": "/?shortcut=combate",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Grimório de Magias",
+      "short_name": "Grimório",
+      "description": "Consultar magias aprendidas e preparadas",
+      "url": "/?shortcut=grimorio",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Rolar Dados",
+      "short_name": "Dados",
+      "description": "Abrir a gaveta rápida de dados",
+      "url": "/?shortcut=dados",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Busca Global",
+      "short_name": "Buscar",
+      "description": "Pesquisar magias, itens, monstros e regras",
+      "url": "/?shortcut=busca",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

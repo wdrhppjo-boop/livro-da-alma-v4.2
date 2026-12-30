@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.10.1";
-const CACHE_NAME = "livro-da-alma-v8.10.1";
+const SW_VERSION = "8.11.3";
+const CACHE_NAME = "livro-da-alma-v8.11.3";
 
 const CORE_ASSETS = [
   "./",
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
   "./css/mobile-shell-v8.css",
   "./css/layout-reorg-v9.css",
   "./css/living-book-v10.css",
+  "./css/touch-pwa-v11.css",
   "./manifest.json",
 
   /* ==================== NÚCLEO (js/core/) ==================== */
@@ -56,6 +57,7 @@ const CORE_ASSETS = [
   "./js/core/narrative-engine.js",
   "./js/core/audio-ambiente.js",
   "./js/core/qr-engine.js",
+  "./js/core/touch-pwa-engine.js",
 
   /* ==================== CÓDEX BASE, ITENS MÁGICOS & TREVAS/ARKANUM ==================== */
   "./data/codex/regras-maestrias.js",
@@ -321,6 +323,8 @@ const OPTIONAL_ASSETS = [
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./apple-touch-icon.png",
   /* Micro-texturas táteis v8.1 */
   "./assets/textures/parchment.webp",
   "./assets/textures/leather.webp",
@@ -331,10 +335,13 @@ const OPTIONAL_ASSETS = [
   /* Peças de fachada editorial v8.2 */
   "./assets/ui/scroll-banner.webp",
   "./assets/ui/scroll-banner-dark.webp",
+  "./assets/ui/scroll-banner-baroque-light.webp",
+  "./assets/ui/scroll-banner-baroque-dark.webp",
   "./assets/ui/rosette-corner.webp",
   "./assets/ui/attr-shield.webp",
   "./assets/ui/attr-shield-dark.webp",
   "./assets/ui/frame-filigree-9slice.webp",
+  "./assets/ui/frame-filigree-9slice-clean.webp",
   "./assets/ui/sidebar-corner.webp",
   "./assets/ui/scroll-banner.png",
   "./assets/ui/rosette-corner.png",
