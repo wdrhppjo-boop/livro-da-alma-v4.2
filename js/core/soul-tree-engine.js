@@ -655,43 +655,78 @@
     return mode === "parchment" || mode === "ivory-royal" || mode === "class-light";
   }
 
+  const TREE_ART_URLS = {
+    light: "assets/ui/soul-tree-light.jpg",
+    dark: "assets/ui/soul-tree-dark.jpg"
+  };
+  const treeArtCache = new Map();
+
+  function getEpicTreeImage(isLight, onLoadCallback) {
+    const key = isLight ? "light" : "dark";
+    const url = TREE_ART_URLS[key];
+    let rec = treeArtCache.get(key);
+    if (!rec) {
+      const img = new global.Image();
+      rec = { img, loaded: false, failed: false, callbacks: [] };
+      treeArtCache.set(key, rec);
+      img.onload = () => {
+        rec.loaded = true;
+        const cbs = rec.callbacks.splice(0, rec.callbacks.length);
+        cbs.forEach((fn) => { try { fn(); } catch (_) {} });
+      };
+      img.onerror = () => {
+        rec.failed = true;
+      };
+      img.src = url;
+    }
+    if (rec.loaded && rec.img && rec.img.naturalWidth > 0) return rec.img;
+    if (!rec.failed && typeof onLoadCallback === "function") {
+      rec.callbacks.push(onLoadCallback);
+    }
+    return null;
+  }
+
   function getBotanicalPalette(theme) {
     const light = isLightDocumentTheme();
     if (light) {
       return {
         isLight: true,
-        skyTop: "#f7eedb",
-        skyMid: "#ecddb9",
-        skyBot: "#dec799",
-        ambientGlow: "rgba(196, 155, 75, 0.24)",
+        skyTop: "#ede0c2",
+        skyMid: "#e8d8b5",
+        skyBot: "#e0cca4",
+        edgeBlend: "#e8d8b5",
+        ambientGlow: "rgba(210, 166, 78, 0.22)",
         soilTop: "#c4a772",
         soilBot: "#9a7b49",
         soilLine: "rgba(104, 72, 34, 0.45)",
         barkDark: "#3e2613",
         barkMid: "#623e21",
         barkLight: "#875933",
-        sapGlow: "#b88424",
-        canopyBack: "rgba(62, 96, 56, 0.18)",
-        canopyMid: "rgba(88, 124, 68, 0.20)",
-        canopyHi: "rgba(186, 148, 66, 0.16)",
-        leafFill: "rgba(74, 112, 58, 0.72)",
-        leafAccent: "rgba(176, 134, 52, 0.78)",
-        particleColor: "rgba(138, 100, 35, 0.55)",
-        labelBg: "rgba(252, 246, 232, 0.94)",
-        labelBgSel: "rgba(116, 24, 29, 0.94)",
-        labelText: "#2a1c11",
+        sapGlow: "#c89228",
+        veinShadow: "rgba(38, 22, 10, 0.62)",
+        veinHighlight: "#fff6d6",
+        canopyBack: "rgba(62, 96, 56, 0.14)",
+        canopyMid: "rgba(88, 124, 68, 0.16)",
+        canopyHi: "rgba(212, 170, 74, 0.24)",
+        leafFill: "rgba(74, 112, 58, 0.68)",
+        leafAccent: "rgba(186, 140, 48, 0.78)",
+        particleColor: "rgba(166, 120, 38, 0.62)",
+        labelBg: "rgba(252, 246, 232, 0.95)",
+        labelBgSel: "rgba(116, 24, 29, 0.96)",
+        labelText: "#28190e",
         labelTextSel: "#fff8e8",
-        labelBorder: "rgba(140, 103, 41, 0.65)",
-        futureTwig: "rgba(122, 98, 68, 0.46)",
-        lostTwig: "rgba(126, 114, 102, 0.36)"
+        labelBorder: "rgba(140, 103, 41, 0.75)",
+        futureTwig: "rgba(78, 56, 32, 0.34)",
+        lostTwig: "rgba(106, 92, 78, 0.32)"
       };
     }
     return {
       isLight: false,
-      skyTop: (theme && theme.bgTop) || "#0a0f1c",
-      skyMid: (theme && theme.bgMid) || "#121a2a",
-      skyBot: (theme && theme.bgBot) || "#1c150e",
-      ambientGlow: (theme && theme.ambientGlow) || "rgba(234, 179, 8, 0.18)",
+      skyTop: "#120d08",
+      skyMid: "#150f09",
+      skyBot: "#120c07",
+      edgeBlend: "#140e08",
+      ambientGlow: (theme && theme.ambientGlow) || "rgba(234, 179, 8, 0.16)",
       soilTop: "#241910",
       soilBot: "#120c07",
       soilLine: "rgba(206, 172, 102, 0.32)",
@@ -699,19 +734,21 @@
       barkMid: "#432815",
       barkLight: "#6a4224",
       sapGlow: (theme && theme.accentGlow) || "#fde047",
-      canopyBack: "rgba(20, 74, 54, 0.28)",
-      canopyMid: "rgba(32, 106, 74, 0.22)",
-      canopyHi: "rgba(212, 174, 98, 0.14)",
-      leafFill: "rgba(46, 148, 98, 0.62)",
-      leafAccent: "rgba(234, 190, 96, 0.72)",
+      veinShadow: "rgba(8, 5, 2, 0.76)",
+      veinHighlight: "#fef3c7",
+      canopyBack: "rgba(20, 74, 54, 0.22)",
+      canopyMid: "rgba(32, 106, 74, 0.18)",
+      canopyHi: "rgba(234, 190, 96, 0.22)",
+      leafFill: "rgba(46, 148, 98, 0.58)",
+      leafAccent: "rgba(234, 190, 96, 0.76)",
       particleColor: (theme && theme.particleColor) || "#fde68a",
-      labelBg: "rgba(14, 18, 28, 0.92)",
-      labelBgSel: "rgba(38, 24, 8, 0.96)",
+      labelBg: "rgba(16, 12, 8, 0.92)",
+      labelBgSel: "rgba(46, 28, 10, 0.97)",
       labelText: "#f6ecd6",
       labelTextSel: "#fef08a",
-      labelBorder: "rgba(212, 174, 98, 0.48)",
-      futureTwig: "rgba(118, 134, 158, 0.46)",
-      lostTwig: "rgba(100, 116, 139, 0.38)"
+      labelBorder: "rgba(212, 174, 98, 0.58)",
+      futureTwig: "rgba(196, 168, 118, 0.26)",
+      lostTwig: "rgba(128, 120, 110, 0.28)"
     };
   }
 
@@ -856,7 +893,95 @@
     vpApi.applyWorldTransform(ctx);
   }
 
+  function drawEpicTreeArtwork(ctx, worldW, worldH, rootNode, nodes, boughs, isBoughVisible, pal, heroLevel, onArtReady) {
+    if (!rootNode) return false;
+    const img = getEpicTreeImage(pal.isLight, onArtReady);
+    if (!img) return false;
+
+    const rx = rootNode.x;
+    const ry = rootNode.y;
+    const imgW = worldW || 3000;
+    const imgH = Math.round(imgW * (img.naturalHeight / img.naturalWidth || (9 / 16)));
+    const imgX = Math.round(rx - imgW / 2);
+    // Alinha o coração das raízes da ilustração (87.5% da altura) exatamente em ROOT_Y
+    const imgY = Math.round(ry - imgH * 0.875);
+
+    ctx.save();
+    ctx.drawImage(img, imgX, imgY, imgW, imgH);
+
+    // Fusão suave nas 4 bordas para que a obra derreta sem costura no fundo infinito do pergaminho/grimório
+    const feather = 175;
+    const col = pal.edgeBlend;
+
+    const gLeft = ctx.createLinearGradient(imgX, 0, imgX + feather, 0);
+    gLeft.addColorStop(0, col);
+    gLeft.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gLeft;
+    ctx.fillRect(imgX - 4, imgY - 4, feather + 6, imgH + 8);
+
+    const gRight = ctx.createLinearGradient(imgX + imgW, 0, imgX + imgW - feather, 0);
+    gRight.addColorStop(0, col);
+    gRight.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gRight;
+    ctx.fillRect(imgX + imgW - feather - 2, imgY - 4, feather + 6, imgH + 8);
+
+    const gTop = ctx.createLinearGradient(0, imgY, 0, imgY + feather * 0.72);
+    gTop.addColorStop(0, col);
+    gTop.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gTop;
+    ctx.fillRect(imgX - 4, imgY - 4, imgW + 8, feather * 0.72 + 6);
+
+    const gBot = ctx.createLinearGradient(0, imgY + imgH, 0, imgY + imgH - feather * 0.65);
+    gBot.addColorStop(0, col);
+    gBot.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gBot;
+    ctx.fillRect(imgX - 4, imgY + imgH - feather * 0.65 - 2, imgW + 8, feather * 0.65 + 6);
+
+    // Véu de despertar suave: heróis de níveis iniciais veem a copa ligeiramente velada e as regiões alcançadas brilham em folha de ouro
+    const lvl = clamp(Number(heroLevel) || 1, 1, 20);
+    const veilAlpha = pal.isLight
+      ? clamp(0.16 - (lvl / 20) * 0.12, 0.03, 0.16)
+      : clamp(0.22 - (lvl / 20) * 0.15, 0.04, 0.22);
+    if (veilAlpha > 0.02) {
+      ctx.fillStyle = pal.isLight ? `rgba(232, 214, 176, ${veilAlpha.toFixed(3)})` : `rgba(12, 8, 5, ${veilAlpha.toFixed(3)})`;
+      ctx.fillRect(imgX, imgY, imgW, imgH);
+    }
+
+    // Aura dourada viva de folha de ouro atrás da Raiz e dos nós conquistados/ativos
+    ctx.globalCompositeOperation = pal.isLight ? "soft-light" : "screen";
+
+    const rootAura = ctx.createRadialGradient(rx, ry - 40, 28, rx, ry - 60, 320);
+    rootAura.addColorStop(0, pal.isLight ? "rgba(255, 224, 130, 0.62)" : "rgba(248, 200, 86, 0.34)");
+    rootAura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rootAura;
+    ctx.beginPath();
+    ctx.arc(rx, ry - 50, 320, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n || (!n.alwaysVisible && !isBoughVisible(n.bough))) continue;
+      if (n.status !== "reached" && n.status !== "current" && n.status !== "pending") continue;
+      const haloR = n.bough === "root" ? 185 : (n.status === "current" ? 145 : 96);
+      const g = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, haloR);
+      if (n.status === "pending") {
+        g.addColorStop(0, pal.isLight ? "rgba(245, 168, 52, 0.55)" : "rgba(245, 158, 11, 0.32)");
+      } else {
+        g.addColorStop(0, pal.isLight ? "rgba(255, 226, 138, 0.58)" : "rgba(242, 198, 92, 0.26)");
+      }
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    return true;
+  }
+
   function drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel) {
+    // Fallback leve caso a imagem ainda esteja carregando no primeiro milissegundo
     if (!rootNode) return;
     const rx = rootNode.x;
     const ry = rootNode.y;
@@ -864,184 +989,31 @@
     const lush = 0.86 + (lvl / 20) * 0.24;
 
     ctx.save();
-
-    // 1. Grande silhueta de copa frondosa atrás de toda a árvore (forma orgânica de copa arqueada)
-    const crownClusters = [
-      { x: rx,       y: ry - 980, rx: 560 * lush, ry: 310 * lush, col: pal.canopyBack },
-      { x: rx - 460, y: ry - 830, rx: 470 * lush, ry: 280 * lush, col: pal.canopyBack },
-      { x: rx + 460, y: ry - 830, rx: 470 * lush, ry: 280 * lush, col: pal.canopyBack },
-      { x: rx - 880, y: ry - 640, rx: 380 * lush, ry: 255 * lush, col: pal.canopyBack },
-      { x: rx + 880, y: ry - 640, rx: 380 * lush, ry: 255 * lush, col: pal.canopyBack },
-      // Camada média mais luminosa
-      { x: rx,       y: ry - 1030, rx: 420 * lush, ry: 230 * lush, col: pal.canopyMid },
-      { x: rx - 420, y: ry - 870,  rx: 340 * lush, ry: 215 * lush, col: pal.canopyMid },
-      { x: rx + 420, y: ry - 870,  rx: 340 * lush, ry: 215 * lush, col: pal.canopyMid },
-      { x: rx - 820, y: ry - 690,  rx: 290 * lush, ry: 195 * lush, col: pal.canopyMid },
-      { x: rx + 820, y: ry - 690,  rx: 290 * lush, ry: 195 * lush, col: pal.canopyMid },
-      // Coroa dourada superior
-      { x: rx,       y: ry - 1120, rx: 290 * lush, ry: 165 * lush, col: pal.canopyHi },
-      { x: rx - 310, y: ry - 960,  rx: 230 * lush, ry: 145 * lush, col: pal.canopyHi },
-      { x: rx + 310, y: ry - 960,  rx: 230 * lush, ry: 145 * lush, col: pal.canopyHi }
-    ];
-
-    for (let i = 0; i < crownClusters.length; i++) {
-      const c = crownClusters[i];
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = c.col;
-      ctx.fill();
-    }
-
-    // 2. Aglomerados folhosos delicados ao redor dos nós superiores ativos (dando textura frondosa real)
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (!n || n.bough === "root" || !isBoughVisible(n.bough)) continue;
-      if (n.y > ry - 220) continue;
-      const isReached = n.status === "reached" || n.status === "current" || n.status === "pending";
-      const rad = isReached ? 76 : 48;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y - 8, rad, 0, Math.PI * 2);
-      ctx.fillStyle = isReached ? pal.canopyMid : pal.canopyBack;
-      ctx.globalAlpha = isReached ? 0.55 : 0.22;
-      ctx.fill();
-
-      // 3 pequenas folhas estilizadas na borda dos nós alcançados
-      if (isReached && (i % 2 === 0)) {
-        const seedAng = ((i * 1.37) % 3.14) - 1.57;
-        ctx.globalAlpha = 0.65;
-        drawLeafIcon(ctx, n.x + Math.cos(seedAng) * (n.r + 16), n.y + Math.sin(seedAng) * (n.r + 16), seedAng - 0.35, 16, pal.leafFill);
-        drawLeafIcon(ctx, n.x - Math.cos(seedAng) * (n.r + 14), n.y - 12, seedAng + 1.2, 13, pal.leafAccent);
-      }
-    }
-
-    // 3. Halo cromático sutil por ramo visível
-    boughs.forEach((b) => {
-      if (!isBoughVisible(b.id) || !b.labelPos) return;
-      const g = ctx.createRadialGradient(b.labelPos.x, b.labelPos.y - 260, 20, b.labelPos.x, b.labelPos.y - 260, 360);
-      g.addColorStop(0, b.color);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.globalAlpha = pal.isLight ? 0.055 : 0.07;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(b.labelPos.x, b.labelPos.y - 260, 360, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
+    const g = ctx.createRadialGradient(rx, ry - 640, 80, rx, ry - 640, 960 * lush);
+    g.addColorStop(0, pal.canopyHi);
+    g.addColorStop(0.6, pal.canopyMid);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(rx, ry - 640, 960 * lush, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
   function drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal) {
+    // Usado apenas enquanto a ilustração épica carrega
     if (!rootNode) return;
     const rx = rootNode.x;
     const ry = rootNode.y;
-    const lvl = clamp(Number(heroLevel) || 1, 1, 20);
-    const tier = lvl >= 17 ? 4 : (lvl >= 11 ? 3 : (lvl >= 5 ? 2 : 1));
-    const depth = 130 + lvl * 4.5;
-
     ctx.save();
-
-    // 1. Monte de solo orgânico sob a árvore
-    const moundGrad = ctx.createLinearGradient(0, ry - 16, 0, worldH);
-    moundGrad.addColorStop(0, pal.soilTop);
-    moundGrad.addColorStop(1, pal.soilBot);
+    ctx.strokeStyle = pal.barkMid;
+    ctx.lineWidth = 14;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.35;
     ctx.beginPath();
-    ctx.moveTo(rx - 1350, worldH);
-    ctx.quadraticCurveTo(rx - 540, ry - 8, rx, ry - 26);
-    ctx.quadraticCurveTo(rx + 540, ry - 8, rx + 1350, worldH);
-    ctx.closePath();
-    ctx.globalAlpha = pal.isLight ? 0.52 : 0.65;
-    ctx.fillStyle = moundGrad;
-    ctx.fill();
-    ctx.globalAlpha = 0.72;
-    ctx.strokeStyle = pal.soilLine;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(rx - 1100, ry + 78);
-    ctx.quadraticCurveTo(rx, ry - 32, rx + 1100, ry + 78);
+    ctx.moveTo(rx, ry + 30);
+    ctx.lineTo(rx, ry - 520);
     ctx.stroke();
-
-    // 2. Tronco Central Esculpido (subindo da raiz até a bifurcação superior da copa)
-    const trunkGrad = ctx.createLinearGradient(rx - 68, 0, rx + 68, 0);
-    trunkGrad.addColorStop(0, pal.barkDark);
-    trunkGrad.addColorStop(0.32, pal.barkMid);
-    trunkGrad.addColorStop(0.55, pal.barkLight);
-    trunkGrad.addColorStop(0.82, pal.barkMid);
-    trunkGrad.addColorStop(1, pal.barkDark);
-
-    const trunkTopY = ry - 520;
-    ctx.globalAlpha = 0.96;
-    ctx.beginPath();
-    // Base alargada em sapopemba (raízes estruturais)
-    ctx.moveTo(rx - 86, ry + 34);
-    ctx.bezierCurveTo(rx - 48, ry - 30, rx - 38, ry - 190, rx - 32, ry - 340);
-    ctx.bezierCurveTo(rx - 28, ry - 420, rx - 22, ry - 475, rx - 15, trunkTopY);
-    ctx.lineTo(rx + 15, trunkTopY);
-    ctx.bezierCurveTo(rx + 22, ry - 475, rx + 28, ry - 420, rx + 32, ry - 340);
-    ctx.bezierCurveTo(rx + 38, ry - 190, rx + 48, ry - 30, rx + 86, ry + 34);
-    ctx.closePath();
-    ctx.fillStyle = trunkGrad;
-    ctx.fill();
-    ctx.strokeStyle = pal.barkDark;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-
-    // Veios longitudinais de casca e seiva luminosa no cerne do tronco
-    ctx.strokeStyle = pal.barkDark;
-    ctx.globalAlpha = 0.34;
-    ctx.lineWidth = 2;
-    [-20, -8, 9, 22].forEach((off, idx) => {
-      ctx.beginPath();
-      ctx.moveTo(rx + off * 1.6, ry + 18);
-      ctx.bezierCurveTo(rx + off * 1.1, ry - 120, rx + off * 0.7, ry - 290, rx + off * 0.35, trunkTopY + 18 + idx * 14);
-      ctx.stroke();
-    });
-
-    ctx.strokeStyle = pal.sapGlow;
-    ctx.globalAlpha = 0.32 + tier * 0.1;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(rx, ry + 12);
-    ctx.bezierCurveTo(rx - 6, ry - 150, rx + 6, ry - 320, rx, trunkTopY + 12);
-    ctx.stroke();
-
-    // 3. Raízes Sinuosas Afiladas ancoradas no solo
-    const mainRoots = [
-      { dx: -520, dy: depth * 0.76, c1x: -140, c1y: 35, c2x: -340, c2y: 20, w: 18 },
-      { dx: -330, dy: depth * 0.96, c1x: -90,  c1y: 52, c2x: -225, c2y: 78, w: 20 },
-      { dx: -155, dy: depth * 1.10, c1x: -38,  c1y: 72, c2x: -108, c2y: 112, w: 19 },
-      { dx: 0,    dy: depth * 1.18, c1x: -16,  c1y: 62, c2x: 18,   c2y: 112, w: 22 },
-      { dx: 155,  dy: depth * 1.10, c1x: 38,   c1y: 72, c2x: 108,  c2y: 112, w: 19 },
-      { dx: 330,  dy: depth * 0.96, c1x: 90,   c1y: 52, c2x: 225,  c2y: 78, w: 20 },
-      { dx: 520,  dy: depth * 0.76, c1x: 140,  c1y: 35, c2x: 340,  c2y: 20, w: 18 }
-    ];
-
-    ctx.globalAlpha = 0.94;
-    for (let i = 0; i < mainRoots.length; i++) {
-      const rt = mainRoots[i];
-      const b = {
-        x1: rx + (rt.dx === 0 ? 0 : (rt.dx < 0 ? -24 : 24)),
-        y1: ry + 14,
-        cx1: rx + rt.c1x,
-        cy1: ry + rt.c1y,
-        cx2: rx + rt.c2x,
-        cy2: ry + rt.c2y,
-        x2: rx + rt.dx,
-        y2: Math.min(worldH - 16, ry + rt.dy)
-      };
-      drawTaperedBranch(ctx, b, rt.w, 2.4, pal.barkMid, pal.barkDark);
-
-      // Veio de seiva na raiz
-      ctx.save();
-      ctx.globalAlpha = 0.22 + tier * 0.08;
-      ctx.strokeStyle = pal.sapGlow;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
     ctx.restore();
   }
 
@@ -1062,49 +1034,65 @@
       const isPending = edge.state === "pending";
       const isRootBranch = edge.fromId === "soul_root" || edge.isPrimaryBough;
       const isFocusLinked = Boolean(focusNodeId && (edge.fromId === focusNodeId || edge.toId === focusNodeId));
-
       const b = rec.bez;
 
-      // Galhos ativos / pendentes / primários: desenhados como madeira orgânica afilada com veio luminoso!
-      if (b && !isLost && !isFuture) {
-        const wStart = isRootBranch ? 24 : (edge.bough === "center" ? 13.5 : 9.2);
-        const wEnd = isRootBranch ? 10.5 : (edge.bough === "center" ? 7.5 : 4.2);
-        const barkFill = isRootBranch ? pal.barkMid : pal.barkLight;
-
-        ctx.globalAlpha = isFocusLinked ? 1 : 0.94;
-        drawTaperedBranch(ctx, b, wStart, wEnd, barkFill, pal.barkDark);
-
-        // Veio interno de seiva com a cor do ramo
+      const traceCurve = () => {
         ctx.beginPath();
-        ctx.moveTo(b.x1, b.y1);
-        ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
-        ctx.strokeStyle = isFocusLinked ? "#fef08a" : (isPending ? "#f59e0b" : bMeta.color);
-        ctx.lineWidth = isRootBranch ? 3.8 : (isFocusLinked ? 3.2 : 2.1);
-        ctx.globalAlpha = pal.isLight ? 0.84 : 0.92;
-        ctx.setLineDash([]);
-        ctx.stroke();
+        if (b) {
+          ctx.moveTo(b.x1, b.y1);
+          ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
+        }
+      };
 
-        // Broto de 2 pequenas folhinhas ao longo dos galhos vivos (exceto tronco inferior)
-        if (!isRootBranch && i % 2 === 0) {
-          const mid = sampleCubicBezier(b, 0.56);
-          const ang = Math.atan2(mid.ty, mid.tx);
-          ctx.globalAlpha = 0.78;
-          drawLeafIcon(ctx, mid.x + mid.nx * 5, mid.y + mid.ny * 5, ang + 0.65, 13, pal.leafFill);
-          drawLeafIcon(ctx, mid.x - mid.nx * 5, mid.y - mid.ny * 5, ang - 0.65, 11, pal.leafAccent);
+      // Caminhos conquistados / ativos / pendentes: veios luminosos de ouro e tinta sobre a árvore ilustrada
+      if (!isLost && !isFuture) {
+        const veinColor = isFocusLinked ? "#fef08a" : (isPending ? "#f59e0b" : bMeta.color);
+
+        // 1. Halo luminoso suave
+        traceCurve();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = isFocusLinked ? "#fef08a" : (bMeta.glow || pal.sapGlow);
+        ctx.lineWidth = isRootBranch ? 12 : (isFocusLinked ? 10 : 7.5);
+        ctx.globalAlpha = pal.isLight ? 0.2 : 0.24;
+        if (rec.pathObj && !b) ctx.stroke(rec.pathObj);
+        else ctx.stroke();
+
+        // 2. Sombra de gravura fina para contraste nítido sobre folhas e casca
+        traceCurve();
+        ctx.strokeStyle = pal.veinShadow;
+        ctx.lineWidth = isRootBranch ? 5.4 : (isFocusLinked ? 4.8 : 3.8);
+        ctx.globalAlpha = pal.isLight ? 0.56 : 0.72;
+        if (rec.pathObj && !b) ctx.stroke(rec.pathObj);
+        else ctx.stroke();
+
+        // 3. Veio principal de seiva / ouro
+        traceCurve();
+        ctx.strokeStyle = veinColor;
+        ctx.lineWidth = isRootBranch ? 3.2 : (isFocusLinked ? 2.8 : 2.1);
+        ctx.globalAlpha = 0.94;
+        if (isPending) ctx.setLineDash([8, 4]);
+        if (rec.pathObj && !b) ctx.stroke(rec.pathObj);
+        else ctx.stroke();
+
+        // 4. Fio especular dourado no centro dos ramos primários e ativos
+        if (!isPending) {
+          traceCurve();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = pal.veinHighlight;
+          ctx.lineWidth = isRootBranch ? 1.15 : 0.85;
+          ctx.globalAlpha = pal.isLight ? 0.62 : 0.55;
+          if (rec.pathObj && !b) ctx.stroke(rec.pathObj);
+          else ctx.stroke();
         }
         continue;
       }
 
-      // Ramos futuros ou perdidos: raminhos finos tracejados
-      ctx.beginPath();
-      if (b) {
-        ctx.moveTo(b.x1, b.y1);
-        ctx.bezierCurveTo(b.cx1, b.cy1, b.cx2, b.cy2, b.x2, b.y2);
-      }
+      // Ramos futuros ou perdidos: fios finos e sutis para não poluir a obra de arte
+      traceCurve();
       ctx.strokeStyle = isLost ? pal.lostTwig : pal.futureTwig;
-      ctx.lineWidth = isRootBranch ? 5.2 : 2.4;
-      ctx.globalAlpha = isLost ? 0.5 : 0.65;
-      ctx.setLineDash(isLost ? [7, 6] : [5, 5]);
+      ctx.lineWidth = isRootBranch ? 2.2 : 1.45;
+      ctx.globalAlpha = isLost ? 0.42 : 0.48;
+      ctx.setLineDash(isLost ? [6, 6] : [4, 5]);
       if (rec.pathObj && !b) ctx.stroke(rec.pathObj);
       else ctx.stroke();
     }
@@ -1235,12 +1223,18 @@
       ctx.translate(node.x, node.y);
       ctx.globalAlpha = npal.opacity;
 
+      // Sombra projetada nítida sem shadowBlur para destacar o medalhão sobre a copa ilustrada
+      ctx.beginPath();
+      ctx.arc(0, 3.5, r + 2, 0, Math.PI * 2);
+      ctx.fillStyle = pal.isLight ? "rgba(28, 16, 6, 0.36)" : "rgba(4, 2, 0, 0.62)";
+      ctx.fill();
+
       // Halo leve via anéis concêntricos (sem shadowBlur)
       if (npal.glow) {
         ctx.beginPath();
-        ctx.arc(0, 0, r + (isSelected ? 11 : 7), 0, Math.PI * 2);
+        ctx.arc(0, 0, r + (isSelected ? 12 : 7.5), 0, Math.PI * 2);
         ctx.fillStyle = npal.stroke;
-        ctx.globalAlpha = isSelected ? 0.24 : 0.12;
+        ctx.globalAlpha = isSelected ? 0.28 : 0.14;
         ctx.fill();
         ctx.globalAlpha = npal.opacity;
       }
@@ -1282,10 +1276,21 @@
       }
 
       ctx.strokeStyle = npal.stroke;
-      ctx.lineWidth = node.bough === "root" ? 4.0 : (isSelected || isHovered ? 3.2 : 2.5);
+      ctx.lineWidth = node.bough === "root" ? 4.2 : (isSelected || isHovered ? 3.2 : 2.6);
       if (npal.dash.length) ctx.setLineDash(npal.dash);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Filigrana interna dourada nos nós conquistados e raiz
+      if (node.status === "reached" || node.status === "current" || node.bough === "root") {
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(4, r - 3.6), 0, Math.PI * 2);
+        ctx.strokeStyle = npal.innerStroke;
+        ctx.lineWidth = 1.05;
+        ctx.globalAlpha = 0.65;
+        ctx.stroke();
+        ctx.globalAlpha = npal.opacity;
+      }
 
       let drewThumb = false;
       if (node.artItem && r >= 18) {
@@ -1629,10 +1634,20 @@
     let hoveredNodeId = null;
     let destroyed = false;
 
+    function getFullTreeBounds() {
+      const nb = computeBoundsForNodes(nodes, (n) => n.alwaysVisible || isBoughVisible(n.bough), worldW, worldH);
+      if (stState.isolatedBough) return nb;
+      return {
+        minX: Math.min(nb.minX, 110),
+        maxX: Math.max(nb.maxX, worldW - 110),
+        minY: Math.min(nb.minY, 35),
+        maxY: Math.max(nb.maxY, worldH - 12)
+      };
+    }
+
     function fitAll(animate) {
       if (!vp) return;
-      const b = computeBoundsForNodes(nodes, (n) => n.alwaysVisible || isBoughVisible(n.bough), worldW, worldH);
-      vp.fitBounds(b, { animate: animate !== false, maxScale: 1.75 });
+      vp.fitBounds(getFullTreeBounds(), { animate: animate !== false, maxScale: 1.75 });
     }
 
     function focusOnNode(node, desiredScale) {
@@ -1724,12 +1739,7 @@
       } else {
         const particles = buildBackdropParticles(`${treeId}_${theme.id}`, mobile ? 26 : 52);
         const compiledEdges = compileEdgesOnce(edges, nodeById);
-        const visibleBounds = computeBoundsForNodes(
-          nodes,
-          (n) => n.alwaysVisible || isBoughVisible(n.bough),
-          worldW,
-          worldH
-        );
+        const visibleBounds = getFullTreeBounds();
 
         vp = vpFactory.create(vpMount, {
           minScale: MIN_SCALE,
@@ -1745,9 +1755,13 @@
           },
           onRender: (ctx, vpApi) => {
             const pal = getBotanicalPalette(theme);
+            const onArtReady = () => { if (!destroyed && vp) vp.requestRender(); };
             drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible, pal);
-            drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel);
-            drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal);
+            const drewArt = drawEpicTreeArtwork(ctx, worldW, worldH, rootNode, nodes, boughs, isBoughVisible, pal, heroLevel, onArtReady);
+            if (!drewArt) {
+              drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel);
+              drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal);
+            }
             drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, stState.selectedNodeId, pal);
             drawBoughLabels(ctx, boughs, isBoughVisible, vpApi.cam.scale, pal);
             drawNodes(
@@ -1759,7 +1773,7 @@
               stState.selectedNodeId,
               vpApi.isExport ? null : hoveredNodeId,
               vpApi.cam.scale,
-              () => { if (!destroyed && vp) vp.requestRender(); },
+              onArtReady,
               pal
             );
           },

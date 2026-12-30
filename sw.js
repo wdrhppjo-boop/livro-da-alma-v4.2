@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.7.0";
-const CACHE_NAME = "livro-da-alma-v8.7.0";
+const SW_VERSION = "8.8.0";
+const CACHE_NAME = "livro-da-alma-v8.8.0";
 
 const CORE_ASSETS = [
   "./",
@@ -338,7 +338,9 @@ const OPTIONAL_ASSETS = [
   "./assets/ui/rosette-corner.png",
   "./assets/ui/attr-shield.png",
   "./assets/ui/frame-filigree-9slice.png",
-  "./assets/ui/sidebar-corner.png"
+  "./assets/ui/sidebar-corner.png",
+  "./assets/ui/soul-tree-light.jpg",
+  "./assets/ui/soul-tree-dark.jpg"
 ];
 
 self.addEventListener("install", (event) => {

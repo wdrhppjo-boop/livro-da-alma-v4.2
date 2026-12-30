@@ -725,8 +725,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
        ======================================================================== */
     const leftEntry = addNode({
       id: "bough_left_root",
-      x: 970,
-      y: 1120,
+      x: 965,
+      y: 965,
       r: 26,
       bough: "left",
       status: "reached",
@@ -925,8 +925,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const magicEntry = addNode({
       id: "bough_magic_root",
-      x: 1125,
-      y: 1005,
+      x: 1155,
+      y: 845,
       r: 25,
       bough: "magic",
       status: hasMagicAccess ? "reached" : "future",
@@ -1055,8 +1055,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const compEntry = addNode({
       id: "bough_comp_root",
-      x: 1265,
-      y: 910,
+      x: 1300,
+      y: 745,
       r: 24,
       bough: "companions",
       status: hasCompBranch ? "reached" : "future",
@@ -1360,8 +1360,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const rightEntry = addNode({
       id: "bough_right_root",
-      x: 1875,
-      y: 1005,
+      x: 1845,
+      y: 845,
       r: 26,
       bough: "right",
       status: totalLvl >= 4 || maxGrau >= 1 ? "reached" : "future",
@@ -1529,8 +1529,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
 
     const benchEntry = addNode({
       id: "bough_benches_root",
-      x: 2045,
-      y: 1120,
+      x: 2035,
+      y: 965,
       r: 26,
       bough: "benches",
       status: unlockedBenchesCount > 0 ? "reached" : "future",
@@ -1606,7 +1606,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         dark: "#0a2a1a",
         text: "#042111",
         count: leftCount,
-        labelPos: { x: 930, y: 1205 }
+        labelPos: { x: 935, y: 1045 }
       },
       {
         id: "magic",
@@ -1618,7 +1618,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         dark: "#26103c",
         text: "#faf5ff",
         count: cantripCount + preparedCount,
-        labelPos: { x: 1105, y: 1085 }
+        labelPos: { x: 1140, y: 925 }
       },
       {
         id: "companions",
@@ -1630,7 +1630,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         dark: "#0b2a27",
         text: "#f0fdfa",
         count: totalCompCount,
-        labelPos: { x: 1275, y: 985 }
+        labelPos: { x: 1300, y: 822 }
       },
       {
         id: "center",
@@ -1654,7 +1654,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         dark: "#2d0b14",
         text: "#fff1f2",
         count: rightCount,
-        labelPos: { x: 1895, y: 1085 }
+        labelPos: { x: 1860, y: 925 }
       },
       {
         id: "benches",
@@ -1666,7 +1666,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         dark: "#0c2438",
         text: "#f0f9ff",
         countText: `${unlockedBenchesCount}/9`,
-        labelPos: { x: 2085, y: 1205 }
+        labelPos: { x: 2065, y: 1045 }
       }
     ];
 
