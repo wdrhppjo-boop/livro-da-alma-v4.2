@@ -200,7 +200,7 @@
         <input type="text" id="art-plan-search" name="artificePlanSearch" placeholder="Filtrar planos conhecidos..." value="${hub.esc(planSearch)}">
       </div>
       ${filteredKnown.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.42rem;">
           ${filteredKnown.map((p) => {
             const isOn = activeIds.includes(p.id);
             return `

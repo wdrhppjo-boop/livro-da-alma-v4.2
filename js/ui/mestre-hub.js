@@ -126,9 +126,6 @@
         display: flex;
         flex-direction: column;
         gap: 0.3rem;
-        max-height: 540px;
-        overflow-y: auto;
-        padding-right: 0.15rem;
       }
       .gm-list-scroll > * {
         flex-shrink: 0;
@@ -199,9 +196,6 @@
       @media (max-width: 860px) {
         .gm-split-layout {
           grid-template-columns: 1fr;
-        }
-        .gm-list-scroll {
-          max-height: 290px;
         }
       }
     `;
@@ -859,7 +853,7 @@
         </div>
       </div>
 
-      <div id="gm-titulos-grid" class="card-grid" style="max-height:540px; overflow-y:auto;"></div>
+      <div id="gm-titulos-grid" class="card-grid"></div>
     `;
 
     const gridEl = bodyEl.querySelector("#gm-titulos-grid");
@@ -868,7 +862,7 @@
         activeTitlesRenderer = sr.createProgressiveRenderer({
           items: filtered,
           container: gridEl,
-          scrollRoot: gridEl,
+          scrollRoot: null,
           batchSize: TITLES_BATCH_SIZE,
           emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum Título corresponde aos filtros.</div>`,
           renderItemHtml: renderTitleCardHtml,

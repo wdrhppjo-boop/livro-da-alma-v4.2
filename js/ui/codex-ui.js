@@ -569,7 +569,7 @@
 
         <div class="parchment-box">
           <h4 style="margin-bottom:0.35rem;">Montarias, Serviços &amp; Equipamentos</h4>
-          <div style="max-height:310px; overflow-y:auto;">
+          <div>
             ${services.map((s) => `
               <div class="vault-item" style="margin-bottom:0.25rem;">
                 <div><strong>[${esc(s.kind)}] ${esc(s.name)}</strong><div class="muted-note" style="font-size:0.74rem;">${esc(s.note)}</div></div>

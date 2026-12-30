@@ -443,7 +443,7 @@
             <p class="muted-note" style="font-size:0.75rem; margin:0 0 0.45rem;">
               <strong>R</strong> = Resistência (½) • <strong>I</strong> = Imunidade (0) • <strong>V</strong> = Vulnerabilidade (×2)
             </p>
-            <div style="display:flex; flex-direction:column; gap:0.26rem; max-height:330px; overflow-y:auto;">
+            <div style="display:flex; flex-direction:column; gap:0.26rem;">
               ${types.map((t) => {
                 const isR = manual.resistances.includes(t.id);
                 const isI = manual.immunities.includes(t.id);

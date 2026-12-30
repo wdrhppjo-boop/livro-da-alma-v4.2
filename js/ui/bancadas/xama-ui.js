@@ -132,7 +132,7 @@
           </div>` : `<div class="muted-note" style="font-size:0.74rem; margin-bottom:0.2rem;">Puxe a carta ou role fisicamente na mesa e digite o número do Arcano acima.</div>`}
         <details style="margin-top:0.25rem;">
           <summary style="cursor:pointer; font-size:0.76rem; font-weight:600;">Consultar os 22 Arcanos</summary>
-          <div style="margin-top:0.35rem; font-size:0.74rem; max-height:190px; overflow-y:auto;">
+          <div style="margin-top:0.35rem; font-size:0.74rem;">
             ${tarotCards.map((c) => `<div><strong>${c.n}. ${hub.esc(c.name)}:</strong> ${hub.esc(c.meaning)}</div>`).join("")}
           </div>
         </details>
@@ -200,7 +200,7 @@
         <label class="check-pill" for="xama-show-locked"><input type="checkbox" id="xama-show-locked" ${showLockedBlock ? "checked" : ""}><span>Futuras</span></label>
       </div>
       ${filtered.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.42rem;">
           ${filtered.map((c) => {
             const isElig = eligibleIds.has(c.id);
             const stock = hubData.checkHerbStockForRecipe(herbsBag, c.ingredients, prof, { useBrownWildcard });

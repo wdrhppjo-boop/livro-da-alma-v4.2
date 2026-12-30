@@ -521,7 +521,7 @@
           <label class="check-pill" for="herb-poc-only-brew"><input type="checkbox" id="herb-poc-only-brew" ${potionOnlyBrewable ? "checked" : ""}><span>Preparáveis</span></label>
         </div>
         ${filteredKnownPotions.length ? `
-          <div style="display:flex; flex-direction:column; gap:0.45rem; max-height:460px; overflow-y:auto;">
+          <div style="display:flex; flex-direction:column; gap:0.45rem;">
             ${filteredKnownPotions.map((it) => {
               const chk = pocApi.canCraftPotion(it.id, prof, { useBrownWildcard });
               const canBrew = access.ok && chk.ok;
@@ -579,7 +579,7 @@
         <label class="check-pill" for="herb-only-brew"><input type="checkbox" id="herb-only-brew" name="herbalOnlyBrewable" ${onlyBrewable ? "checked" : ""}><span>Só preparáveis</span></label>
       </div>
       ${filteredKnown.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.45rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.45rem;">
           ${filteredKnown.map((r) => {
             const stockChk = hubData.checkHerbStockForRecipe(herbsBag, r.ingredients, prof, { useBrownWildcard });
             const canBrew = access.ok && stockChk.ok;

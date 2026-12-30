@@ -318,21 +318,21 @@
     const html = `
       <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.75rem;">
         <div class="la-nar-poster" id="la-bounty-poster-sheet">
-          <div style="text-align:center; font-family:var(--la-font-display); font-size:0.76rem; letter-spacing:0.16em; text-transform:uppercase; color:#7a581c; margin-bottom:0.25rem;">
+          <div style="text-align:center; font-family:var(--la-font-display); font-size:0.76rem; letter-spacing:0.16em; text-transform:uppercase; color:var(--la-gold-dark); margin-bottom:0.25rem;">
             Edital Público de Contrato • ${N.esc(d.titleBlock.kindLabel)}
           </div>
           <h2 class="la-nar-poster-title">${N.esc(d.titleBlock.title)}</h2>
 
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem; margin-bottom:0.85rem;">
-            <div style="padding:0.55rem 0.65rem; border:1px solid rgba(122,88,28,0.45); border-radius:4px; background:rgba(255,252,242,0.52);">
-              <div style="font-family:var(--la-font-display); font-size:0.72rem; text-transform:uppercase; color:#7a581c;">Contratante</div>
+            <div style="padding:0.55rem 0.65rem; border:1px solid var(--la-gold-hairline); border-radius:4px; background:var(--la-vital-bg);">
+              <div style="font-family:var(--la-font-display); font-size:0.72rem; text-transform:uppercase; color:var(--la-gold-dark);">Contratante</div>
               <div style="font-weight:700; font-size:1.02rem;">${N.esc(d.patron.name)}</div>
               <div style="font-size:0.88rem;">${N.esc(d.patron.role)} — ${N.esc(d.patron.faction)}</div>
               <div style="font-size:0.84rem; font-style:italic; margin-top:0.2rem;">Procurar em: ${N.esc(d.patron.contact)}</div>
             </div>
-            <div style="padding:0.55rem 0.65rem; border:1px solid rgba(122,88,28,0.45); border-radius:4px; background:rgba(255,252,242,0.52);">
-              <div style="font-family:var(--la-font-display); font-size:0.72rem; text-transform:uppercase; color:#7a581c;">Recompensa Oferta</div>
-              <div style="font-weight:700; font-size:1.15rem; color:#4b0d11;" class="tabular-nums">${N.esc(N.formatPo(d.payment.goldPo))}</div>
+            <div style="padding:0.55rem 0.65rem; border:1px solid var(--la-gold-hairline); border-radius:4px; background:var(--la-vital-bg);">
+              <div style="font-family:var(--la-font-display); font-size:0.72rem; text-transform:uppercase; color:var(--la-gold-dark);">Recompensa Oferta</div>
+              <div style="font-weight:700; font-size:1.15rem; color:var(--la-wax-dark);" class="tabular-nums">${N.esc(N.formatPo(d.payment.goldPo))}</div>
               ${d.payment.advancePo ? `<div style="font-size:0.85rem;">Adiantamento disponível: <strong>${N.esc(N.formatPo(d.payment.advancePo))}</strong></div>` : ""}
               <div style="font-size:0.85rem; margin-top:0.2rem;">${N.esc(d.payment.extra)}</div>
             </div>
@@ -344,7 +344,7 @@
             <p style="margin:0;"><strong>Situação Reportada:</strong> ${N.esc(d.announcedDanger.text)}</p>
           </div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; padding-top:0.65rem; border-top:1px dashed rgba(122,88,28,0.55); font-size:0.8rem; color:#6e563d;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; padding-top:0.65rem; border-top:1px dashed var(--la-gold-hairline); font-size:0.8rem; color:var(--la-ink-muted);">
             <span>Selo do Quadro de Avisos • Referência <strong class="tabular-nums">${N.esc(d.seed)}</strong></span>
             <span>Apresentar provas concretas ao contratante para quitação.</span>
           </div>

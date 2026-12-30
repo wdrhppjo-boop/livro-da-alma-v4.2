@@ -495,11 +495,11 @@
             title: "2 Falas Prontas no Tom",
             bodyHtml: `
               <div style="display:flex; flex-direction:column; gap:0.42rem;">
-                <div style="padding:0.38rem 0.5rem; border-left:3px solid var(--la-gold); background:rgba(255,250,238,0.45); font-style:italic;">
+                <div style="padding:0.38rem 0.5rem; border-left:3px solid var(--la-gold); background:var(--la-vital-bg); font-style:italic;">
                   <div class="la-nar-field-lbl" style="font-style:normal;">Abertura</div>
                   "${N.esc(d.quotesBlock.opener)}"
                 </div>
-                <div style="padding:0.38rem 0.5rem; border-left:3px solid var(--la-wax); background:rgba(124,28,33,0.05); font-style:italic;">
+                <div style="padding:0.38rem 0.5rem; border-left:3px solid var(--la-wax); background:color-mix(in srgb, var(--la-wax) 10%, var(--la-vital-bg)); font-style:italic;">
                   <div class="la-nar-field-lbl" style="font-style:normal;">Sob Pressão / Negociação</div>
                   "${N.esc(d.quotesBlock.pressure)}"
                 </div>

@@ -805,7 +805,7 @@
             ${renderLockBtn("stockPack")}
           </div>
 
-          <div id="sh-stock-list" style="max-height:430px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;">
+          <div id="sh-stock-list" style="display:flex; flex-direction:column; gap:0.35rem;">
             ${visibleStock.map((it) => {
               const realIdx = shop.stock.indexOf(it);
               const finalPo = roundPrice(it.basePo * ((Number(shop.pricePct) || 100) / 100));

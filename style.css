@@ -68,24 +68,30 @@ html[data-theme-mode="light"] {
   --border-strong: #9c8a6e;
 }
 
+html[data-theme-tone="dark"],
 html[data-theme-mode="dark"] {
   --bg-desk: #0d0b0a;
   --bg-desk-glow: #1d1613;
   --leather-dark: #150e0b;
   --leather-mid: #271710;
   --leather-edge: #56321f;
-  --parchment-light: #221c18;
-  --parchment-base: #1a1512;
-  --parchment-warm: #2a221c;
-  --parchment-card: rgba(38, 31, 26, 0.9);
-  --parchment-card-strong: #27201b;
-  --ink: #f3e9d8;
-  --ink-soft: #d9cbb5;
-  --ink-muted: #b09e85;
-  --border: #5a4632;
-  --border-strong: #876846;
-  --wax-dark: #e06d74;
-  --emerald-dark: #58c98a;
+  --parchment-light: #27201a;
+  --parchment-base: #1b1612;
+  --parchment-warm: #221c16;
+  --parchment-card: rgba(38, 31, 26, 0.92);
+  --parchment-card-strong: #2b231c;
+  --ink: #f4e8d2;
+  --ink-soft: #ddccb0;
+  --ink-muted: #b49f7f;
+  --border: rgba(214, 180, 108, 0.34);
+  --border-strong: #c8a258;
+  --gold-dark: #e3c173;
+  --wax-dark: #f29ca1;
+  --emerald: #66cf93;
+  --emerald-dark: #92e6b6;
+  --arcane: #cca1f5;
+  --steel: #b6c5d4;
+  --amber-warn: #f2bd52;
 }
 
 /* Evolução visual sutil pelos 4 Patamares Físicos do Livro da Alma */
@@ -637,8 +643,6 @@ input:focus, select:focus, textarea:focus {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   gap: 0.45rem;
-  max-height: 320px;
-  overflow-y: auto;
   padding: 0.15rem;
 }
 
@@ -743,8 +747,6 @@ input:focus, select:focus, textarea:focus {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 0.45rem;
-  max-height: 290px;
-  overflow-y: auto;
   padding: 0.15rem;
 }
 .service-card {
@@ -807,8 +809,6 @@ input:focus, select:focus, textarea:focus {
 }
 
 .combat-log {
-  max-height: 210px;
-  overflow-y: auto;
   padding: 0.45rem;
   border-radius: var(--radius-sm);
   background: var(--parchment-card);

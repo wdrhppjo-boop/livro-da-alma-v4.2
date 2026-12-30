@@ -956,7 +956,7 @@
                     <h4>📜 Diário de Exploração da Masmorra</h4>
                     <button type="button" id="btn-dng-clr-log" class="btn btn-ink btn-sm">Limpar</button>
                   </div>
-                  <div class="combat-log" style="max-height:130px;">
+                  <div class="combat-log">
                     ${ui.log.map((e) => `<div class="log-entry ${e.cls}"><small class="muted-note">[${e.time}]</small> ${e.html}</div>`).join("")}
                   </div>
                 </div>` : ""}

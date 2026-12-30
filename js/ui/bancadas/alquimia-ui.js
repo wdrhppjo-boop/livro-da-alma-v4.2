@@ -363,7 +363,7 @@
         <label class="check-pill" for="alq-only-brew"><input type="checkbox" id="alq-only-brew" ${onlyBrewable ? "checked" : ""}><span>Preparáveis</span></label>
       </div>
       ${filteredKnown.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.45rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.45rem;">
           ${filteredKnown.map((it) => {
             const chk = alqApi.canCraftPotion(it.id, prof, { useBrownWildcard });
             const canBrew = access.ok && chk.ok;

@@ -446,7 +446,7 @@
         <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.5rem;">
           Role o teste de <strong>Suplementos de Detonação</strong> na mesa contra a CD indicada e registre o resultado abaixo.
         </p>
-        <div style="display:flex; flex-direction:column; gap:0.45rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.45rem;">
           ${FIREARM_AMMO_RECIPES.map((rec) => {
             const finalCostPo = rec.isPowderPack
               ? activePowder.craft10Po
@@ -504,7 +504,7 @@
         <label class="check-pill" for="bmb-only-craft"><input type="checkbox" id="bmb-only-craft" name="bombaOnlyCraftable" ${onlyCraftable ? "checked" : ""}><span>Montáveis</span></label>
       </div>
       ${filtered.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.45rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.45rem;">
           ${filtered.map((b) => {
             const costPo = Math.max(1, Math.round((b.pricePo * (isBombinha ? 0.25 : 0.5)) * 100) / 100);
             const hasHerbs = b.herbs && Object.keys(b.herbs).length > 0;

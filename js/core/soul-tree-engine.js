@@ -391,6 +391,14 @@
         font-size: 0.73rem;
         color: #eadbc0;
       }
+      .st-bough-label {
+        font-size: 0.7rem;
+        color: #e6d2aa;
+        font-weight: 700;
+      }
+      html[data-theme-tone="light"] .st-bough-label {
+        color: #5c4018;
+      }
       html[data-theme-tone="light"] .st-bough-chip {
         background: rgba(252, 246, 232, 0.92);
         color: #2f2014;
@@ -494,9 +502,11 @@
         background-size: 100% 100%, 380px 380px;
         color: var(--la-ink, #26170d);
         padding: 0.7rem 0.65rem;
-        max-height: 54vh;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
+      }
+      html[data-theme-tone="dark"] .st-trail-wrap {
+        background-color: var(--la-card-surface, #1a1512);
+        background-image: var(--la-card-tint, none);
+        color: var(--la-ink, #efe4d1);
       }
       .st-trail-list {
         position: relative;
@@ -523,11 +533,16 @@
         padding: 0.52rem 0.65rem;
         border-radius: 8px;
         border: 1.3px solid var(--la-gold-hairline, #a8874b);
-        background: rgba(255, 250, 238, 0.72);
+        background: var(--la-vital-bg, rgba(255, 250, 238, 0.72));
         color: var(--la-ink, #26170d);
         text-align: left;
         cursor: pointer;
         transition: border-color 0.12s ease, background 0.12s ease;
+      }
+      html[data-theme-tone="dark"] .st-trail-item {
+        background: rgba(34, 28, 22, 0.92);
+        color: var(--la-ink, #efe4d1);
+        border-color: var(--la-gold-hairline, #96773e);
       }
       .st-trail-item::before {
         content: "";
@@ -546,9 +561,14 @@
         background: rgba(255, 246, 224, 0.96);
         box-shadow: 0 2px 8px rgba(42, 24, 12, 0.18), inset 3px 0 0 var(--la-wax, #85181d);
       }
+      html[data-theme-tone="dark"] .st-trail-item.is-selected {
+        border-color: var(--la-gold-bright, #e0bd6d);
+        background: rgba(54, 42, 30, 0.96);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), inset 3px 0 0 var(--la-gold-bright, #e0bd6d);
+      }
       .st-trail-item.status-future,
       .st-trail-item.status-lost {
-        opacity: 0.68;
+        opacity: 0.78;
       }
       .st-trail-medal {
         width: 36px;
@@ -581,16 +601,12 @@
         font-size: 0.86rem;
         font-weight: 700;
         color: var(--la-ink, #26170d);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
       .st-trail-sub {
         font-size: 0.74rem;
         color: var(--la-ink-muted, #6e563d);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
       .st-inspector-wrap {
         padding: 0.65rem;
@@ -600,9 +616,11 @@
         color: var(--la-ink, #26170d);
         border-top: 1.5px solid var(--la-gold-hairline, #a8874b);
       }
-      .st-shell.st-fullscreen .st-inspector-wrap {
-        max-height: 34dvh;
-        overflow-y: auto;
+      html[data-theme-tone="dark"] .st-inspector-wrap {
+        background-color: var(--la-card-surface, #1a1512);
+        background-image: var(--la-card-tint, none);
+        color: var(--la-ink, #efe4d1);
+        border-top-color: var(--la-gold-hairline, #96773e);
       }
       .st-inspector-tools {
         display: flex;
@@ -1566,7 +1584,7 @@
                   </span>`;
               }).join("")}
             ` : `
-              <span style="font-size:0.7rem; color:#cbb896; font-weight:700;">RAMOS:</span>
+              <span class="st-bough-label">RAMOS:</span>
               ${boughs.map((b) => {
                 const hidden = stState.hiddenBoughs.has(b.id);
                 const iso = stState.isolatedBough === b.id;

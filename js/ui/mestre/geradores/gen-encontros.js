@@ -910,7 +910,7 @@
             <h4>📋 Tabela d100 Dinâmica — ${terrain.icon} ${hub.esc(terrain.name)} (${hub.esc(budget.label)})</h4>
             <span class="badge badge-ink">Clique em qualquer linha para selecionar</span>
           </div>
-          <div style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:0.25rem;">
+          <div style="display:flex; flex-direction:column; gap:0.25rem;">
             ${tableRows.map((r) => `
               <button type="button" class="gm-list-item" data-enc-pick-roll="${r.min}">
                 <span>

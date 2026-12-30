@@ -556,7 +556,7 @@
       </div>
 
       ${filteredKnown.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.48rem; max-height:470px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.48rem;">
           ${filteredKnown.map((d) => {
             const catMeta = cervApi.CATEGORIES[d.category] || { icon: "", label: d.category };
             const gradeMeta = cervApi.ALCOHOL_GRADES[d.grade] || cervApi.ALCOHOL_GRADES[1];

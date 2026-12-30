@@ -260,7 +260,7 @@
       <div class="feature-card" style="border-left-color:var(--emerald); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;"><strong>Mutações no Prato (${pickedMutations.length})</strong><span class="badge badge-ink">${eligibleMuts.length} elegíveis</span></div>
         ${eligibleMuts.length ? `
-          <div class="tactical-checks" style="max-height:175px; overflow-y:auto;">
+          <div class="tactical-checks">
             ${eligibleMuts.map((m) => `
               <label class="check-pill" for="coz-mut-${hub.esc(m.id)}" title="${hub.esc(m.effect)}">
                 <input type="checkbox" id="coz-mut-${hub.esc(m.id)}" data-coz-mut="${hub.esc(m.id)}" ${pickedMutations.includes(m.id) ? "checked" : ""}>
@@ -360,7 +360,7 @@
           </div>
         </div>` : ""}
 
-      <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:430px; overflow-y:auto;">
+      <div style="display:flex; flex-direction:column; gap:0.42rem;">
         ${knownSpices.map((sp) => {
           const on = pickedSpices.includes(sp.id);
           const stock = hubData.checkHerbStockForRecipe(herbsBag, sp.ingredients, prof, { useBrownWildcard: canBrown && useBrownWildcard });

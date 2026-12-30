@@ -4382,11 +4382,11 @@
           title: "Escolher Descanso",
           bodyHtml: `
             <div style="display:flex; flex-direction:column; gap:0.55rem;">
-              <button type="button" id="dr-rest-short" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:rgba(255,251,242,0.72);">
+              <button type="button" id="dr-rest-short" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:var(--la-vital-bg);">
                 <span data-la-icon="camp" data-la-size="20"></span>
                 <span>Descanso Curto<small>Recuperar PV gastando Dados de Vida e recursos de descanso curto</small></span>
               </button>
-              <button type="button" id="dr-rest-long" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:rgba(255,251,242,0.72);">
+              <button type="button" id="dr-rest-long" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:var(--la-vital-bg);">
                 <span data-la-icon="moon" data-la-size="20"></span>
                 <span>Descanso Longo<small>Restaurar todos os PV, espaços de magia e metade dos Dados de Vida</small></span>
               </button>

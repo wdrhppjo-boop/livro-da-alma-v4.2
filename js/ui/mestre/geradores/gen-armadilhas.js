@@ -1000,7 +1000,7 @@
       activeListRenderer = sr.createProgressiveRenderer({
         items: filtered,
         container: listEl,
-        scrollRoot: listEl,
+        scrollRoot: null,
         batchSize: PROGRESSIVE_BATCH,
         emptyHtml: `<div class="muted-note">Nenhuma armadilha encontrada para este filtro.</div>`,
         renderItemHtml: (tr) => renderRowHtml(tr, db, hub)

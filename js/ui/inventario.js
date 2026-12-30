@@ -720,7 +720,7 @@
         <div class="parchment-box" style="margin-bottom:0.55rem;">
           <div class="mini-label" style="margin-bottom:0.3rem;">📦 Itens a Enviar</div>
           ${sendableItems.length ? `
-            <div style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:0.25rem;">
+            <div style="display:flex; flex-direction:column; gap:0.25rem;">
               ${sendableItems.map((it) => `
                 <label class="vault-item" for="xf-it-${esc(it.id)}" style="margin:0; cursor:pointer;">
                   <span><input type="checkbox" id="xf-it-${esc(it.id)}" name="xferItem" value="${esc(it.id)}"> <strong>${esc(it.name)}</strong> (disp.: ${it.qty})</span>
@@ -1080,7 +1080,7 @@
         </div>
 
         ${ui.marketMode === "buy" ? `
-          <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:420px; overflow-y:auto;">
+          <div style="display:flex; flex-direction:column; gap:0.35rem;">
             ${filteredBuy.slice(0, 120).map((cat) => {
               const tablePo = Number(cat.costPo) || 0;
               const buyPo = Math.round(tablePo * buyMult * 100) / 100;
@@ -1098,7 +1098,7 @@
             }).join("")}
           </div>
         ` : `
-          <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:420px; overflow-y:auto;">
+          <div style="display:flex; flex-direction:column; gap:0.35rem;">
             ${sellableItems.length ? sellableItems.map((it) => {
               const unitVal = Math.max(0, Number(it.valuePo) || 0);
               const sellUnit = Math.round(unitVal * sellMult * 100) / 100;
@@ -1738,7 +1738,7 @@
           </p>
 
           ${ui.showOrbGuide ? `
-            <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem; max-height:220px; overflow-y:auto; font-size:0.75rem;">
+            <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem; font-size:0.75rem;">
               <div style="display:flex; flex-direction:column; gap:0.25rem;">
                 ${orbCats.map((cId) => {
                   const cm = orbCatMeta[cId];
@@ -1767,7 +1767,7 @@
           </div>
 
           ${ownedOrbs.length ? `
-            <div style="display:flex; flex-direction:column; gap:0.3rem; max-height:360px; overflow-y:auto;">
+            <div style="display:flex; flex-direction:column; gap:0.3rem;">
               ${ownedOrbs.map((o) => {
                 const thumb = renderThumb({ name: "Orbe de Essência", subType: "orb", rarity: o.tierMeta.name }, { size: 34 });
                 return `

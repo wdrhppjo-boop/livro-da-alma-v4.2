@@ -1187,7 +1187,7 @@
                   <button type="button" id="btn-tv-reroll-drinks" class="btn btn-ink btn-sm">${ico("refresh", 13)} Nova Carta</button>
                 </div>
               </div>
-              <div id="tv-drinks-list" style="display:flex; flex-direction:column; gap:0.4rem; max-height:620px; overflow-y:auto;">
+              <div id="tv-drinks-list" style="display:flex; flex-direction:column; gap:0.4rem;">
                 ${tav.drinks.map((dr, idx) => `
                   <div class="feature-card" style="border-left-color:${dr.grade >= 4 ? "var(--wax)" : (dr.grade >= 3 ? "var(--gold)" : "var(--emerald)")}; margin:0;">
                     <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
@@ -1245,7 +1245,7 @@
                   <h4>Pratos do Dia (${tav.dishes.length})</h4>
                   <button type="button" id="btn-tv-reroll-dishes" class="btn btn-ink btn-sm">${ico("refresh", 13)} Novo Menu</button>
                 </div>
-                <div style="display:flex; flex-direction:column; gap:0.3rem; max-height:320px; overflow-y:auto;">
+                <div style="display:flex; flex-direction:column; gap:0.3rem;">
                   ${tav.dishes.map((p, idx) => `
                     <div class="vault-item" style="margin:0; gap:0.45rem;">
                       <div style="display:flex; align-items:center; gap:0.45rem; flex:1; min-width:0;">
@@ -1305,7 +1305,7 @@
                   <button type="button" class="btn btn-arcane btn-sm" data-tv-game="poco_sorte">🪙 Poço da Sorte (15+)</button>
                 </div>
                 ${ui.gameLog.length ? `
-                  <div class="combat-log" style="margin-top:0.35rem; max-height:110px;">
+                  <div class="combat-log" style="margin-top:0.35rem;">
                     ${ui.gameLog.map((e) => `<div class="log-entry"><small class="muted-note">[${e.time}]</small> ${e.html}</div>`).join("")}
                   </div>` : ""}
               </div>

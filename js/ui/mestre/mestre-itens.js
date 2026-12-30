@@ -1163,7 +1163,7 @@
         <!-- PREVIEW DE ARTE PROCEDURAL AO VIVO (v7.3) -->
         <div class="feature-card" style="border-left-color:var(--arcane); display:flex; gap:0.75rem; align-items:flex-start; flex-wrap:wrap;">
           <div style="display:flex; flex-direction:column; align-items:center; gap:0.25rem;">
-            <canvas id="hb-art-preview" width="192" height="192" style="width:96px; height:96px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.28); background:#efe2c4;"></canvas>
+            <canvas id="hb-art-preview" width="192" height="192" style="width:96px; height:96px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.28); background:var(--la-parch-warm);"></canvas>
             <span id="hb-art-detect-info" class="muted-note" style="font-size:0.68rem; text-align:center; max-width:110px;">Arte automática</span>
           </div>
 
@@ -1720,7 +1720,7 @@
       activeListRenderer = sr.createProgressiveRenderer({
         items: filtered,
         container: listEl,
-        scrollRoot: listEl,
+        scrollRoot: null,
         batchSize: PROGRESSIVE_BATCH,
         emptyHtml: `<div class="muted-note">${ui.homebrewOnly ? "Nenhum item Homebrew criado ainda. Clique em ✨ + Novo Homebrew no topo!" : (ui.favoritesOnly ? "Nenhum item favoritado neste filtro. Toque em ☆ no topo de qualquer item para favoritar!" : "Nenhum item encontrado para os filtros aplicados.")}</div>`,
         renderItemHtml: (it) => renderItemRowHtml(it, hub)

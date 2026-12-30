@@ -606,10 +606,18 @@
         line-height: 1.48;
         animation: laPopFade 0.14s ease-out;
       }
-      [data-theme-mode="class-dark"] .glossary-popover {
-        background: #1d1a17;
-        color: #f4ead9;
-        border-color: #d4a64a;
+      html[data-theme-tone="dark"] .glossary-popover {
+        background: var(--la-card-surface, #1d1a17);
+        color: var(--la-ink, #f4ead9);
+        border-color: var(--la-gold-bright, #d4a64a);
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+      }
+      html[data-theme-tone="dark"] .glossary-pop-title {
+        color: var(--la-gold-bright, #e6c678);
+      }
+      html[data-theme-tone="dark"] .glossary-pop-example {
+        background: rgba(212, 166, 74, 0.14);
+        color: var(--la-ink-soft, #e5dac6);
       }
       @keyframes laPopFade {
         from { opacity: 0; transform: translateY(4px) scale(0.98); }
@@ -1723,7 +1731,7 @@
               </button>`).join("")}
           </div>
 
-          <div id="act24-cards-grid" class="card-grid" style="max-height:56vh; overflow-y:auto; padding-right:0.15rem;">
+          <div id="act24-cards-grid" class="card-grid">
             ${filtered.map((a) => `
               <article class="feature-card" style="border-left-color:var(--gold);">
                 <div class="spell-card-head">
@@ -1800,7 +1808,7 @@
           </div>
           <div id="glossary-cat-bar" class="inline-controls wrap" style="margin-top:0.25rem;"></div>
         </div>
-        <div id="glossary-results-list" class="features-stack" style="max-height:54vh; overflow-y:auto;"></div>
+        <div id="glossary-results-list" class="features-stack"></div>
       </div>
     `, "modal-md");
 

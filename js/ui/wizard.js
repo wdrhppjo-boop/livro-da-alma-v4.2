@@ -616,7 +616,7 @@
           <input type="text" id="wiz-species-search" name="wizardSpeciesSearch" placeholder="Filtrar espécies por nome ou traço..." value="${esc(draft.speciesSearch)}">
         </label>
       </div>
-      <div id="wiz-species-grid" class="card-grid no-glossary" style="max-height:290px; overflow-y:auto; padding-right:2px;">
+      <div id="wiz-species-grid" class="card-grid no-glossary">
         ${filteredSp.map((s) => {
           const isSel = s.id === draft.speciesId;
           return `
@@ -842,7 +842,7 @@
       <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
         <input type="text" id="wiz-bg-search" name="wizardBgSearch" placeholder="Filtrar origens por nome, talento, perícia ou ferramenta (ex.: detonacao, fogo)..." value="${esc(draft.bgSearch)}">
       </div>
-      <div id="wiz-bg-grid" class="card-grid no-glossary" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height:290px; overflow-y:auto; padding-right:2px;">
+      <div id="wiz-bg-grid" class="card-grid no-glossary" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));">
         ${filteredBgs.map((b) => {
           const bAttrs = getBgAllowedAttrs(b);
           const attrTxt = bAttrs.length >= 6 ? "Livre (6)" : bAttrs.join("/");
@@ -1290,7 +1290,7 @@
             <h4>Sua Mochila Inicial (${draft.shopBag.length} itens • ${totalWeight} kg)</h4>
             <span class="badge badge-emerald">Valor Integral</span>
           </div>
-          <div class="features-stack" style="max-height:360px; overflow-y:auto;">
+          <div class="features-stack">
             ${!draft.shopBag.length
               ? `<div class="muted-note" style="padding:0.75rem; text-align:center;">Sua mochila está vazia. Compre itens na Loja Inicial ao lado!</div>`
               : draft.shopBag.map((entry) => {
@@ -1324,7 +1324,7 @@
               ${groups.map((g) => `<option value="${esc(g)}" ${draft.shopGroupFilter === g ? "selected" : ""}>${g === "ALL" ? "Todas Categorias" : esc(g)}</option>`).join("")}
             </select>
           </div>
-          <div class="features-stack" style="max-height:320px; overflow-y:auto;">
+          <div class="features-stack">
             ${filtered.slice(0, 90).map((cat) => {
               const costCp = Math.round((Number(cat.costPo) || 0) * 100);
               const canBuy = draft.shopCopper >= costCp;

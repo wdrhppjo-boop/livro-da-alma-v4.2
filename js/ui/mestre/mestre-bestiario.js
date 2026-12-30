@@ -1519,7 +1519,7 @@
       activeListRenderer = sr.createProgressiveRenderer({
         items: filtered,
         container: listEl,
-        scrollRoot: listEl,
+        scrollRoot: null,
         batchSize: PROGRESSIVE_BATCH,
         emptyHtml: `<div class="muted-note">${ui.favoritesOnly ? "Nenhuma criatura favoritada corresponde aos filtros. Toque em ☆ no topo de um statblock para favoritar!" : "Nenhuma criatura corresponde aos filtros."}</div>`,
         renderItemHtml: (m) => renderMonsterRowHtml(m, hub)

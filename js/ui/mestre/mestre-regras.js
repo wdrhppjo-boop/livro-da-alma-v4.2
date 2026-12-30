@@ -366,7 +366,7 @@
         <span class="badge badge-ink">${all.length} condições</span>
       </div>
 
-      <div id="mr-cond-grid" class="card-grid" style="max-height:540px; overflow-y:auto;">
+      <div id="mr-cond-grid" class="card-grid">
         ${all.map((c) => `
           <article class="feature-card" style="border-left-color:var(--wax);">
             <div class="spell-card-head" style="margin-bottom:0.2rem;">
@@ -503,7 +503,7 @@
       activeSpellsListRenderer = sr.createProgressiveRenderer({
         items: filtered,
         container: listEl,
-        scrollRoot: listEl,
+        scrollRoot: null,
         batchSize: SPELLS_BATCH_SIZE,
         emptyHtml: `<div class="muted-note">Nenhuma magia encontrada.</div>`,
         renderItemHtml: renderSpellRowHtml
@@ -667,7 +667,7 @@
             </div>` : ""}
 
           <div class="mini-label no-glossary" style="margin-bottom:0.25rem;">Progressão Completa (Níveis 1–20)</div>
-          <div style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:0.25rem;">
+          <div style="display:flex; flex-direction:column; gap:0.25rem;">
             ${Object.keys(byLvl).sort((a, b) => Number(a) - Number(b)).map((lvl) => `
               <div style="padding:0.35rem 0.45rem; border-radius:6px; border:1px solid var(--border); font-size:0.79rem;">
                 <strong style="color:var(--wax);">Nível ${lvl}:</strong>

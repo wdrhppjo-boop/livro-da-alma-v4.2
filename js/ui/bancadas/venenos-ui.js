@@ -497,7 +497,7 @@
         <label class="check-pill" for="ven-only-craft"><input type="checkbox" id="ven-only-craft" name="venenoOnlyCraftable" ${onlyCraftable ? "checked" : ""}><span>Destiláveis</span></label>
       </div>
       ${filteredKnown.length ? `
-        <div style="display:flex; flex-direction:column; gap:0.45rem; max-height:460px; overflow-y:auto;">
+        <div style="display:flex; flex-direction:column; gap:0.45rem;">
           ${filteredKnown.map((ps) => {
             const appMeta = venApi.APPLICATION_TYPES[ps.appType] || venApi.APPLICATION_TYPES.ferimento;
             const craftChk = venApi.canCraftPoison(ps.id, prof, { useBrownWildcard });

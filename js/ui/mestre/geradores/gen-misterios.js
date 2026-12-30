@@ -556,7 +556,7 @@
             bodyHtml: `
               <div style="display:flex; flex-direction:column; gap:0.45rem;">
                 ${d.cluesBlock.items.map((c) => `
-                  <div style="padding:0.42rem 0.55rem; border-radius:5px; border:1px solid rgba(146,112,56,0.38); background:rgba(255,250,238,0.45);">
+                  <div style="padding:0.42rem 0.55rem; border-radius:5px; border:1px solid var(--la-gold-hairline); background:var(--la-vital-bg);">
                     <div style="display:flex; flex-wrap:wrap; gap:0.3rem; align-items:center; margin-bottom:0.2rem;">
                       <span class="badge badge-emerald">Pista ${c.num} • ${N.esc(c.kind)}</span>
                       <span class="badge badge-gold tabular-nums">${N.esc(c.skill)} CD ${c.dc}</span>

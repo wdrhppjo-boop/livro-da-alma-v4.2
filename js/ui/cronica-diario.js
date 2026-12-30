@@ -702,7 +702,7 @@
           </div>
           <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.5rem;">Cada capítulo, bancada, patamar físico do livro e marco heroico desbloqueado na jornada fica eternizado abaixo.</p>
           ${filteredAwakenings.length ? `
-            <div style="display:flex; flex-direction:column; gap:0.38rem; max-height:460px; overflow-y:auto;">
+            <div style="display:flex; flex-direction:column; gap:0.38rem;">
               ${filteredAwakenings.map((aw) => `
                 <div class="feature-card" style="border-left-color:var(--gold);">
                   <div class="box-header" style="margin-bottom:0.1rem;">
@@ -836,7 +836,7 @@
           <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.5rem;">Documentos enviados pelo Mestre via QR recebem selo de cera e ficam arquivados automaticamente aqui.</p>
 
           ${visibleDocs.length ? `
-            <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:440px; overflow-y:auto;">
+            <div style="display:flex; flex-direction:column; gap:0.42rem;">
               ${visibleDocs.map((doc) => {
                 const sealHtml = renderDocumentSeal(doc, 42);
                 return `
@@ -1171,7 +1171,7 @@
             </div>
           </div>
 
-          <div style="max-height:680px; overflow-y:auto; padding-right:0.2rem;">
+          <div>
             ${visibleTimeline.length ? `
               <div class="la-timeline-rail">
                 ${visibleTimeline.map((ev) => {

@@ -1501,7 +1501,7 @@
             ${["Fogo", "Frio", "Elétrico", "Ácido"].map((el) => `<button type="button" class="btn btn-sm ${ui.selectedElementiumType === el ? "btn-wax" : "btn-ink"}" data-gmof-el="${el}">${el}</button>`).join("")}
           </div>` : ""}
 
-        <div class="service-item-list" style="margin-top:0.45rem; max-height:430px; overflow-y:auto;">
+        <div class="service-item-list" style="margin-top:0.45rem;">
           ${filtered.map((m) => {
             const itemOk = checkMaterialAllowedOnItem(item, m);
             const joinOk = ui.matMode === "join" && matApi && typeof matApi.validateMaterialJoin === "function"
@@ -1585,7 +1585,7 @@
       panel.innerHTML = `
         <input type="text" id="gm-of-mod-search" placeholder="🔍 Filtrar as ${mods.length} modificações estruturais..." value="${esc(ui.modSearch)}" style="width:100%;">
         ${extraConfigHtml}
-        <div class="service-item-list" style="margin-top:0.45rem; max-height:430px; overflow-y:auto;">
+        <div class="service-item-list" style="margin-top:0.45rem;">
           ${filtered.map((m) => {
             const compat = checkModCompat(m, item, rec);
             return `

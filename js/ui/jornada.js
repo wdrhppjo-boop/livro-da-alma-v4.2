@@ -2187,8 +2187,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     }
 
     const subBarHtml = classes.length > 1 ? `
-      <div style="display:flex; gap:0.35rem; flex-wrap:wrap; padding:0.35rem 0.72rem; background:rgba(8,12,22,0.74); border-bottom:1px solid rgba(255,255,255,0.08);">
-        <span style="font-size:0.72rem; color:#94a3b8; align-self:center;">Tronco da Classe:</span>
+      <div class="st-bough-bar" style="padding:0.35rem 0.72rem;">
+        <span class="st-bough-label" style="align-self:center;">Tronco da Classe:</span>
         ${classes.map((ce, idx) => {
           const cd = clsApi && clsApi.getClassById ? clsApi.getClassById(ce.classId) : null;
           return `<button type="button" class="st-hud-btn ${idx === ui.treeClassIdx ? "active" : ""}" data-tree-cls="${idx}">⚔️ ${esc((cd && cd.name) || ce.classId)} Nv.${ce.level}</button>`;

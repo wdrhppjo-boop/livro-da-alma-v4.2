@@ -787,7 +787,7 @@
               <strong>📜 Tabela Completa: ${esc(table.meta.icon)} ${esc(table.meta.name)} (01–100)</strong>
               <span class="badge badge-ink">${(table.rows || []).length} faixas</span>
             </div>
-            <div style="display:flex; flex-direction:column; gap:0.25rem; max-height:310px; overflow-y:auto; font-size:0.79rem;">
+            <div style="display:flex; flex-direction:column; gap:0.25rem; font-size:0.79rem;">
               ${(table.rows || []).map((row) => {
                 const isHit = matchedRow && matchedRow.min === row.min && matchedRow.max === row.max;
                 return `
@@ -968,6 +968,24 @@
         border-radius: 3px 3px 0 0;
         background: var(--emerald);
         min-height: 6px;
+      }
+      html[data-theme-tone="dark"] .dice-drawer-panel {
+        background: linear-gradient(180deg, var(--la-parch-base, #1d1814), var(--la-parch-warm, #16120f));
+        color: var(--la-ink, #efe4d1);
+      }
+      html[data-theme-tone="dark"] .dice-pad-btn,
+      html[data-theme-tone="dark"] .dice-result-hero,
+      html[data-theme-tone="dark"] .dice-hist-item {
+        background: var(--la-card-surface, #231d18);
+        color: var(--la-ink, #efe4d1);
+        border-color: var(--la-gold-hairline, #8c6f3b);
+      }
+      html[data-theme-tone="dark"] .dice-pad-btn:hover {
+        background: var(--la-card-sub-surface, #2c241d);
+        border-color: var(--la-gold-bright, #e0bd6d);
+      }
+      html[data-theme-tone="dark"] .dice-result-number {
+        color: var(--la-gold-bright, #f0d28b);
       }
     `;
     global.document.head.appendChild(style);

@@ -8,17 +8,17 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "8.3.2";
+  const VERSION = "8.10.0";
 
   const TONE_COLORS = {
     current: "currentColor",
-    gold:    "var(--la-gold-dark, #8c6729)",
+    gold:    "var(--la-ico-gold, var(--la-gold-dark, #8c6729))",
     goldHi:  "var(--la-gold-bright, #dfc074)",
-    wax:     "var(--la-wax, #85181d)",
-    emerald: "var(--la-emerald, #2a5d40)",
-    arcane:  "#5b3275",
-    steel:   "var(--la-steel, #4a5560)",
-    ink:     "var(--la-ink, #26170d)"
+    wax:     "var(--la-ico-wax, var(--la-wax, #85181d))",
+    emerald: "var(--la-ico-emerald, var(--la-emerald, #2a5d40))",
+    arcane:  "var(--la-ico-arcane, var(--la-arcane, #5b3275))",
+    steel:   "var(--la-ico-steel, var(--la-steel, #4a5560))",
+    ink:     "var(--la-ico-ink, var(--la-ink, #26170d))"
   };
 
   /* Biblioteca completa de ícones SVG autorais em viewBox 24×24 (traço de gravura) */
