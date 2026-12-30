@@ -320,7 +320,7 @@
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div class="inline-controls" style="gap:0.55rem; align-items:center;">
             ${wsThumb ? `
-              <button type="button" class="no-glossary" data-ws-zoom-art="1" title="Ampliar retrato HiDPI 256×256 da Forma Selvagem" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
+              <button type="button" class="no-glossary" data-ws-zoom-art="1" title="Ampliar retrato da Forma Selvagem" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
                 ${wsThumb}
               </button>` : ""}
             <div>
@@ -442,13 +442,13 @@
     const st = getStore();
     if (!sh || !st) return;
 
-    const body = sh.openDialog("🐾 Criar Aliado / Montaria Personalizada", `
+    const body = sh.openDialog("Criar Aliado / Montaria Personalizada", `
       <div class="no-glossary">
         <div class="feature-card" style="border-left-color:var(--gold); display:flex; gap:0.65rem; align-items:center; margin-bottom:0.5rem;">
           <canvas id="cc-art-preview" width="256" height="256" style="width:84px; height:84px; border-radius:8px; background:#18100c; box-shadow:0 2px 5px rgba(0,0,0,0.32);"></canvas>
           <div style="flex:1; min-width:170px;">
-            <div class="mini-label">🎨 Retrato Semântico v7.4 (Ao Vivo)</div>
-            <div id="cc-art-info" class="muted-note" style="font-size:0.74rem; margin-top:0.12rem;">Seleciona automaticamente entre 180 arquétipos conforme nome, tipo, CA e deslocamento (ex.: <em>Voo 18 m</em> adiciona asas).</div>
+            <div class="mini-label">Retrato Ilustrado (Prévia)</div>
+            <div id="cc-art-info" class="muted-note" style="font-size:0.74rem; margin-top:0.12rem;">Seleciona automaticamente o arquétipo visual conforme nome, tipo, CA e deslocamento.</div>
           </div>
         </div>
 
@@ -846,7 +846,7 @@
       <div class="parchment-box" style="border-color:var(--gold);">
         <div style="display:flex; gap:0.6rem; align-items:flex-start; margin-bottom:0.45rem; flex-wrap:wrap;">
           ${portraitHtml ? `
-            <button type="button" class="no-glossary" data-comp-zoom-art="1" title="Ampliar retrato HiDPI 256×256${archMeta ? ` • Arquétipo: ${esc(archMeta.label)}` : ""}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
+            <button type="button" class="no-glossary" data-comp-zoom-art="1" title="Ampliar retrato${archMeta ? ` • ${esc(archMeta.label)}` : ""}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
               ${portraitHtml}
             </button>` : ""}
           <div class="field-pair" style="flex:1; min-width:200px; margin-bottom:0;">
@@ -862,15 +862,15 @@
 
         <div class="tag-list" style="margin-bottom:0.45rem;">
           <span class="badge badge-gold">${esc(c.size || "Médio")} • ${esc(c.type || "Fera")} • ND ${esc(c.cr || "—")}</span>
-          <span class="badge badge-steel">🧭 ${esc(c.speed || "9 m")}</span>
-          <span class="badge ${c.hpCurrent === 0 ? "badge-wax" : (isBloodied ? "badge-gold" : "badge-emerald")}">❤️ PV ${c.hpCurrent}/${c.hpMax}${hpTemp > 0 ? ` (+${hpTemp} Temp)` : ""}</span>
-          ${archMeta && archMeta.label ? `<span class="badge badge-ink no-glossary">🎨 ${esc(archMeta.label)}</span>` : ""}
+          <span class="badge badge-steel">${esc(c.speed || "9 m")}</span>
+          <span class="badge ${c.hpCurrent === 0 ? "badge-wax" : (isBloodied ? "badge-gold" : "badge-emerald")}">PV ${c.hpCurrent}/${c.hpMax}${hpTemp > 0 ? ` (+${hpTemp} Temp)` : ""}</span>
+          ${archMeta && archMeta.label ? `<span class="badge badge-ink no-glossary">${esc(archMeta.label)}</span>` : ""}
         </div>
 
         ${canWildShapeThis ? `
           <div style="margin-bottom:0.5rem;">
             <button type="button" id="btn-comp-activate-ws" class="btn ${isCurrentWs ? "btn-emerald" : "btn-gold"} btn-sm full-width">
-              🐺 ${isCurrentWs ? "Forma Selvagem Ativa (Reaplicar +PV Temp)" : `Ativar Forma Selvagem 2024 (+${wsInfo.tempHpGrant} PV Temp • ${wsInfo.availUses}/${wsInfo.maxUses} usos)`}
+              ${isCurrentWs ? "Forma Selvagem Ativa (Reaplicar +PV Temp)" : `Ativar Forma Selvagem (+${wsInfo.tempHpGrant} PV Temp • ${wsInfo.availUses}/${wsInfo.maxUses} usos)`}
             </button>
           </div>` : ""}
 

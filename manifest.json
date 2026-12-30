@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Livro da Alma v6.0",
+  "name": "Livro da Alma",
   "short_name": "Livro da Alma",
-  "description": "Livro da Alma v6.0 — Compêndio Vivo de D&D 5.5e com 19 Classes, 40 Espécies, 40 Origens, Árvore da Alma, Relíquias, 6 Bancadas, Oficina NPC, Bestiário de 2.373 Criaturas, Hub do Mestre, Central QR e 150 Títulos.",
+  "description": "Grimório digital completo para mesas de RPG com fichas de personagem, Árvore da Alma, Relíquias, oficinas de criação, Códex de regras, Bestiário e ferramentas do Mestre.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -21,20 +21,21 @@
 (function (global) {
   "use strict";
 
+  const GEN_ID = "armadilhas";
   const PROGRESSIVE_BATCH = 60;
 
   const COND_LABELS = {
-    hemorragia:     "🩸 Hemorragia",
-    queimando:      "🔥 Queimando",
-    ensopado:       "💧 Ensopado",
-    inflamavel:     "🛢️ Inflamável",
-    membro_inut:    "🦴 Membro Inut.",
-    ferimento_int:  "💔 Ferim. Interno",
-    manco:          "🦿 Manco",
-    mudo:           "🤐 Mudo",
-    visao_prej:     "👁️ Visão Prej.",
-    vulneravel:     "🎯 Vulnerável",
-    atordoado_leve: "💫 Abalado"
+    hemorragia:     "Hemorragia",
+    queimando:      "Queimando",
+    ensopado:       "Ensopado",
+    inflamavel:     "Inflamável",
+    membro_inut:    "Membro Inut.",
+    ferimento_int:  "Ferim. Interno",
+    manco:          "Manco",
+    mudo:           "Mudo",
+    visao_prej:     "Visão Prej.",
+    vulneravel:     "Vulnerável",
+    atordoado_leve: "Abalado"
   };
 
   let activeListRenderer = null;
@@ -52,6 +53,8 @@
     selectedId: "trap_001",
     complexRound: 1,
     rollLog: [],
+    seed: "",
+    narContext: null,
 
     // Estado do Combinador Modular
     combTriggerId: "",
@@ -70,6 +73,117 @@
   function getDice()      { return global.LIVRO_ALMA_DICE || null; }
   function getGlossary()  { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getGeradores() { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getNar()       { return global.LIVRO_ALMA_NARRATIVE || null; }
+
+  const TRAP_LOC_TAG_MAP = {
+    porta: ["urbano", "militar"],
+    corredor: ["antigo", "militar"],
+    bau: ["submundo", "nobre"],
+    sala: ["antigo", "nobre"],
+    cripta: ["sombrio", "sagrado"],
+    floresta: ["selvagem"],
+    esgoto: ["submundo", "urbano"],
+    caverna: ["subterraneo", "selvagem"],
+    templo: ["sagrado", "antigo"],
+    porto: ["maritimo", "urbano"],
+    torre: ["arcano", "nobre"],
+    gelo: ["selvagem", "sombrio"],
+    deserto: ["antigo", "selvagem"]
+  };
+
+  const TRAP_WARNING_TEMPLATES = [
+    { text: "Pequenas marcas de #indicio# no piso a 1,5 m do ponto de disparo denunciam a zona de risco a olhos atentos.", tags: ["militar", "urbano", "antigo"], weight: 1.2 },
+    { text: "Um leve odor de #cheiro# paira rente ao chão, e a poeira está curiosamente ausente sobre #alvo#.", tags: ["arcano", "sombrio", "submundo"], weight: 1.2 },
+    { text: "Um ruído metálico quase inaudível — como uma mola sob tensão — vibra quando alguém pisa próximo a #alvo#.", tags: ["nobre", "subterraneo", "sagrado"], weight: 1.1 },
+    { text: "Folhas secas ou fragmentos de osso se acumulam em padrão irregular ao redor de #alvo#, evitando o centro exato do gatilho.", tags: ["selvagem", "maritimo", "sombrio"], weight: 1.1 }
+  ];
+
+  const TRAP_TACTICAL_TWISTS = [
+    { text: "Rearme automático em 1d4 rodadas: quem ficar parado na área após o primeiro disparo corre risco novamente.", tags: ["militar", "arcano"], weight: 1.2 },
+    { text: "Barulho de alerta: ao disparar, o mecanismo ecoa por até 18 m, atraindo sentinelas ou criaturas próximas.", tags: ["urbano", "submundo", "nobre"], weight: 1.2 },
+    { text: "Atalho de desvio: um símbolo discreto gravado pelos construtores indica exatamente onde pisar para atravessar sem disparar.", tags: ["sagrado", "antigo", "subterraneo"], weight: 1.1 },
+    { text: "Desarme arriscado: falhar por 5 ou mais no desarme dispara o mecanismo imediatamente sobre o sabotador com desvantagem no TR.", tags: ["sombrio", "selvagem", "maritimo"], weight: 1.1 }
+  ];
+
+  function collectTrapTags(tr) {
+    const tags = [];
+    if (tr && tr.location && TRAP_LOC_TAG_MAP[tr.location]) {
+      TRAP_LOC_TAG_MAP[tr.location].forEach((t) => { if (!tags.includes(t)) tags.push(t); });
+    }
+    if (tr && norm(tr.type).includes("mag")) tags.push("arcano");
+    if (!tags.length) tags.push("antigo", "militar");
+    return tags;
+  }
+
+  function buildTrapNarrativeContext(tr, seed) {
+    const nar = getNar();
+    if (!nar || !tr) return null;
+    const rng = nar.createRng(seed).fork("warning");
+    const tags = collectTrapTags(tr);
+    const warnTpl = nar.pickWeighted(TRAP_WARNING_TEMPLATES, rng, tags) || TRAP_WARNING_TEMPLATES[0];
+    const twistTpl = nar.pickWeighted(TRAP_TACTICAL_TWISTS, rng, tags) || TRAP_TACTICAL_TWISTS[0];
+    const grammar = {
+      indicio: ["arranhões paralelos", "fuligem recente", "gotas ressecadas de óleo", "lascas de pedra fresca", "fios quase transparentes"],
+      cheiro: ["ozônio e enxofre", "resina cáustica", "óleo de engrenagem", "erva amarga e toxina", "ferrugem úmida"],
+      alvo: ["a soleira", "a laje central", "o trinco", "o batente lateral", "a moldura do cofre"]
+    };
+    return {
+      seed,
+      trapId: tr.id,
+      warningSign: nar.expand(warnTpl.text, grammar, rng, tags),
+      tacticalTwist: twistTpl.text
+    };
+  }
+
+  function rollSeededTrap(pool, opts) {
+    const o = opts || {};
+    const nar = getNar();
+    const list = Array.isArray(pool) ? pool : [];
+    if (!list.length) return null;
+
+    if (!nar) {
+      const hit = list[Math.floor(Math.random() * list.length)] || list[0];
+      ui.selectedId = hit.id;
+      ui.complexRound = 1;
+      return { trap: hit, seed: "", narContext: null };
+    }
+
+    const locker = nar.getLocker(GEN_ID);
+    const keepLocked = Boolean(o.keepLocked);
+    if (!keepLocked) locker.clear();
+
+    const seed = o.seed ? nar.normalizeSeed(o.seed, "TRAP") : nar.makeSeed("TRAP");
+    ui.seed = seed;
+    const rng = nar.createRng(seed);
+
+    const prevTrap = list.find((t) => t.id === ui.selectedId) || null;
+    const prevState = { trap: prevTrap, warning: ui.narContext };
+    const chosen = locker.resolveBlock("trap", prevState, () => {
+      const rTr = rng.fork("trap");
+      return rTr.pick(list) || list[0];
+    });
+
+    if (chosen) {
+      ui.selectedId = chosen.id;
+      ui.complexRound = 1;
+    }
+
+    ui.narContext = locker.resolveBlock("warning", prevState, () => {
+      return buildTrapNarrativeContext(chosen, seed);
+    });
+
+    return { trap: chosen, seed, narContext: ui.narContext };
+  }
+
+  function ensureTrapNarrativeState(tr) {
+    const nar = getNar();
+    if (!nar || !tr) return null;
+    if (!ui.seed) ui.seed = nar.makeSeed("TRAP");
+    if (!ui.narContext) {
+      ui.narContext = buildTrapNarrativeContext(tr, ui.seed);
+    }
+    return ui.narContext;
+  }
 
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -275,42 +389,64 @@
   function buildTrapCardHtml(tr, scaled, db, hub, opts) {
     const o = opts || {};
     const hideExpand = Boolean(o.hideExpand);
-    const sevM = db.SEVERITIES[tr.severity] || { label: tr.severity, icon: "⚠️", badge: "badge-gold" };
-    const locM = db.LOCATIONS[tr.location] || { label: tr.location, icon: "🚪" };
-    const typM = db.TYPES[tr.type] || { label: tr.type, icon: "⚙️" };
+    const nar = getNar();
+    const locker = nar ? nar.getLocker(GEN_ID) : null;
+    const nCtx = ensureTrapNarrativeState(tr);
+    const trapLocked = locker ? locker.isLocked("trap") : false;
+    const warnLocked = locker ? locker.isLocked("warning") : false;
+    const sevM = db.SEVERITIES[tr.severity] || { label: tr.severity, icon: "", badge: "badge-gold" };
+    const locM = db.LOCATIONS[tr.location] || { label: tr.location, icon: "" };
+    const typM = db.TYPES[tr.type] || { label: tr.type, icon: "" };
     const condLbl = tr.conditionId ? (COND_LABELS[tr.conditionId] || tr.conditionId) : "";
 
     return `
       <div class="gm-stat-panel">
         <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
           <div>
-            <h3>#${String(tr.num).padStart(3, "0")} ${tr.isComplex ? "⏱️ " : ""}${typM.icon} ${hub.esc(tr.name)}</h3>
+            <h3>#${String(tr.num).padStart(3, "0")} ${hub.esc(tr.name)}</h3>
             <div class="muted-note" style="font-size:0.78rem;">
-              ${locM.icon} ${hub.esc(locM.label)} • ${hub.esc(typM.label)} • ${hub.esc(scaled.tierLabel)}${tr.source ? ` • ${hub.esc(tr.source)}` : ""}
+              ${hub.esc(locM.label)} • ${hub.esc(typM.label)} • ${hub.esc(scaled.tierLabel)}${tr.source ? ` • ${hub.esc(tr.source)}` : ""}${ui.seed ? ` • Semente ${hub.esc(ui.seed)}` : ""}
             </div>
           </div>
           <div class="inline-controls wrap">
-            ${tr.isComplex ? `<span class="badge badge-arcane">⏱️ Complexa (Inic. ${tr.initiative || 20})</span>` : `<span class="badge badge-ink">Simples</span>`}
-            <span class="badge ${sevM.badge}">${sevM.icon} ${hub.esc(sevM.label)}</span>
-            <button type="button" class="btn btn-ink btn-sm" data-tr-copy="1" title="Copiar resumo escalado da armadilha">📋</button>
-            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-tr-exp="1">⛶ Expandir</button>` : ""}
+            ${tr.isComplex ? `<span class="badge badge-arcane">Complexa (Inic. ${tr.initiative || 20})</span>` : `<span class="badge badge-ink">Simples</span>`}
+            <span class="badge ${sevM.badge}">${hub.esc(sevM.label)}</span>
+            ${nar ? `<button type="button" class="la-nar-lock-btn ${trapLocked ? "is-locked" : ""}" data-la-lock="trap" title="${trapLocked ? "Armadilha travada ao rerrolar" : "Travar armadilha e rerrolar apenas o sinal/variação"}">${nar.icon(trapLocked ? "lock" : "unlock", 13)} <span>${trapLocked ? "Travada" : "Travar"}</span></button>` : ""}
+            <button type="button" class="btn btn-ink btn-sm" data-tr-copy="1" title="Copiar resumo escalado da armadilha">Copiar</button>
+            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-tr-exp="1">Expandir</button>` : ""}
           </div>
         </div>
 
         <div class="tag-list no-glossary" style="margin-bottom:0.5rem;">
-          <span class="badge badge-steel">👁️ Detectar: CD ${scaled.detectDC} (${hub.esc(tr.detectSkill)})</span>
-          <span class="badge badge-emerald">🛠️ Desarmar: CD ${scaled.disarmDC}</span>
+          <span class="badge badge-steel">Detectar: CD ${scaled.detectDC} (${hub.esc(tr.detectSkill)})</span>
+          <span class="badge badge-emerald">Desarmar: CD ${scaled.disarmDC}</span>
           ${scaled.isAttack
-            ? `<span class="badge badge-wax">🎯 Ataque: +${scaled.atkBonus}</span>`
-            : `<span class="badge badge-wax">🎯 ${hub.esc(tr.mode)} CD ${scaled.saveDC}</span>`}
-          <span class="badge badge-gold">💥 Dano: ${hub.esc(scaled.dmgExpr)} (méd. ${scaled.avgDmg}) ${hub.esc(tr.dmgType)}</span>
+            ? `<span class="badge badge-wax">Ataque: +${scaled.atkBonus}</span>`
+            : `<span class="badge badge-wax">${hub.esc(tr.mode)} CD ${scaled.saveDC}</span>`}
+          <span class="badge badge-gold">Dano: ${hub.esc(scaled.dmgExpr)} (méd. ${scaled.avgDmg}) ${hub.esc(tr.dmgType)}</span>
           ${condLbl ? `<span class="badge badge-wax">${hub.esc(condLbl)}</span>` : ""}
-          ${tr.isCustom ? `<span class="badge badge-gold">⭐ Salva na Campanha</span>` : ""}
+          ${tr.isCustom ? `<span class="badge badge-gold">Salva na Campanha</span>` : ""}
         </div>
 
+        ${nar && nCtx ? `
+          <div style="margin-bottom:0.45rem;">
+            ${nar.renderBlockCard({
+              blockKey: "warning",
+              locked: warnLocked,
+              audience: "player",
+              iconName: "alert",
+              title: "Sinal de Alerta & Variação Tática",
+              bodyHtml: `
+                <div style="font-size:0.83rem; line-height:1.45;"><strong>Sinal Visível (Jogadores • ${hub.esc(tr.detectSkill)} CD ${scaled.detectDC}):</strong> ${hub.esc(nCtx.warningSign)}</div>
+                <div class="muted-note" style="font-size:0.79rem; margin-top:0.28rem; padding-top:0.25rem; border-top:1px dashed var(--border);">
+                  <strong>Variação Tática (Mestre):</strong> ${hub.esc(nCtx.tacticalTwist)}
+                </div>`
+            })}
+          </div>` : ""}
+
         <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.45rem; font-size:0.83rem;">
-          <div><strong>⚡ Gatilho:</strong> ${hub.esc(tr.trigger)}</div>
-          <div style="margin-top:0.25rem;"><strong>💥 Efeito:</strong> ${hub.esc(tr.effect)}</div>
+          <div><strong>Gatilho:</strong> ${hub.esc(tr.trigger)}</div>
+          <div style="margin-top:0.25rem;"><strong>Efeito:</strong> ${hub.esc(tr.effect)}</div>
         </div>
 
         ${tr.isComplex ? `
@@ -373,6 +509,15 @@
 
   function bindTrapCardActions(scope, tr, scaled, db, hub, refreshDetail, rootRender) {
     if (!scope || !tr) return;
+    const nar = getNar();
+    if (nar) {
+      const locker = nar.getLocker(GEN_ID);
+      nar.bindLockButtons(scope, locker, () => {
+        if (hub) hub.playSfx("click");
+        if (typeof rootRender === "function") rootRender();
+        else refreshDetail();
+      });
+    }
 
     const bCopy = scope.querySelector("[data-tr-copy]");
     if (bCopy) bCopy.onclick = () => copyTrapSummary(tr, scaled, db, hub);
@@ -620,31 +765,37 @@
         </div>
       </div>`;
 
-    const rebuildPreview = (randomizeSelectors) => {
+    const rebuildPreview = (randomizeSelectors, forcedSeed) => {
+      const nar = getNar();
+      const seed = nar ? (forcedSeed ? nar.normalizeSeed(forcedSeed, "TRAP") : nar.makeSeed("TRAP")) : "";
+      if (seed) ui.seed = seed;
+      const rng = nar && seed ? nar.createRng(seed).fork("combiner") : null;
+
       if (randomizeSelectors) {
-        ui.combTriggerId = "";
-        ui.combMechanismId = "";
-        ui.combElementId = "";
-        ui.combCounterId = "";
+        ui.combTriggerId = (rng && triggers.length) ? rng.pick(triggers).id : "";
+        ui.combMechanismId = (rng && mechanisms.length) ? rng.pick(mechanisms).id : "";
+        ui.combElementId = (rng && elements.length) ? rng.pick(elements).id : "";
+        ui.combCounterId = (rng && countermeasures.length) ? rng.pick(countermeasures).id : "";
       }
       ui.complexRound = 1;
       ui.combPreview = db.generateCombinedTrap({
-        triggerId: ui.combTriggerId || undefined,
-        mechanismId: ui.combMechanismId || undefined,
-        elementId: ui.combElementId || undefined,
-        counterId: ui.combCounterId || undefined,
+        triggerId: ui.combTriggerId || (rng && triggers.length ? rng.pick(triggers).id : undefined),
+        mechanismId: ui.combMechanismId || (rng && mechanisms.length ? rng.pick(mechanisms).id : undefined),
+        elementId: ui.combElementId || (rng && elements.length ? rng.pick(elements).id : undefined),
+        counterId: ui.combCounterId || (rng && countermeasures.length ? rng.pick(countermeasures).id : undefined),
         severity: ui.combSeverity,
         location: ui.combLocation,
         isComplex: ui.combIsComplex,
         tierNum: ui.tierNum
       });
       if (ui.combPreview && ui.combPreview.trap) {
+        ui.narContext = buildTrapNarrativeContext(ui.combPreview.trap, ui.seed || "TRAP-COMB");
         recordInDice({
           label: `Combinador: ${ui.combPreview.trap.name}`,
           source: "400+ Armadilhas",
           expression: ui.combPreview.scaled.dmgExpr,
           total: `CD ${ui.combPreview.scaled.saveDC}`,
-          breakdown: `${ui.combPreview.trap.dmgType} • ${db.LOCATIONS[ui.combPreview.trap.location].label}`
+          breakdown: `${ui.combPreview.trap.dmgType} • ${db.LOCATIONS[ui.combPreview.trap.location].label}${ui.seed ? ` • ${ui.seed}` : ""}`
         });
       }
       hub.playSfx("dice");
@@ -703,20 +854,23 @@
     const allTraps = typeof db.getAll === "function" ? db.getAll() : (db.LIST || []);
     const savedTraps = typeof db.getSavedCampaignTraps === "function" ? db.getSavedCampaignTraps() : [];
     const complexTotal = allTraps.filter((t) => t && t.isComplex).length;
+    const nar = getNar();
+    const locker = nar ? nar.getLocker(GEN_ID) : null;
+    const lockCount = locker ? locker.count() : 0;
 
     container.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🪤 Compêndio de Armadilhas v7.2 (${allTraps.length} cadastradas)</h3>
+            <h3>${nar ? nar.icon("trap", 18, "wax") : ""} Compêndio de Armadilhas (${allTraps.length} cadastradas)</h3>
             <div class="muted-note" style="font-size:0.77rem;">
-              ${allTraps.length - complexTotal} Simples + <strong>${complexTotal} Complexas (Iniciativa)</strong> em 13 Biomas • Escalonamento Patamar I–IV &amp; integração pós-desarme com Loot.
+              ${allTraps.length - complexTotal} Simples + <strong>${complexTotal} Complexas (Iniciativa)</strong> em 13 Biomas • Sementes, sinais de alerta e integração com Loot.
             </div>
           </div>
           <div class="inline-controls wrap">
             <div class="segmented">
-              <button type="button" class="seg-btn ${ui.subMode === "compendio" ? "active" : ""}" data-tr-sub="compendio">📚 Compêndio (${allTraps.length})</button>
-              <button type="button" class="seg-btn ${ui.subMode === "combinador" ? "active" : ""}" data-tr-sub="combinador">🧩 Combinador Modular</button>
+              <button type="button" class="seg-btn ${ui.subMode === "compendio" ? "active" : ""}" data-tr-sub="compendio">Compêndio (${allTraps.length})</button>
+              <button type="button" class="seg-btn ${ui.subMode === "combinador" ? "active" : ""}" data-tr-sub="combinador">Combinador Modular</button>
             </div>
           </div>
         </div>
@@ -750,16 +904,27 @@
 
     const byId = new Map(filtered.map((t) => [t.id, t]));
     const sr = getSearch();
+    const curSel = byId.get(ui.selectedId) || filtered[0] || null;
+    if (curSel) ensureTrapNarrativeState(curSel);
 
     hostEl.innerHTML = `
       <div class="parchment-box no-glossary" style="margin-bottom:0.6rem;">
+        ${nar ? `
+          <div class="la-nar-seed-row" style="margin-bottom:0.42rem;">
+            <span class="la-nar-seed-label">${nar.icon("key", 13, "gold")} Semente:</span>
+            <input type="text" id="tr-seed-input" class="la-nar-seed-input tabular-nums" value="${hub.esc(ui.seed || "")}" placeholder="TRAP-XXXX" maxlength="20">
+            <button type="button" id="btn-tr-seed-apply" class="btn btn-ink btn-sm">Aplicar</button>
+            <button type="button" id="btn-tr-reroll" class="btn btn-ink btn-sm" title="Rerrolar blocos destravados">${nar.icon("refresh", 14)} Rerrolar${lockCount ? ` (${lockCount} trav.)` : ""}</button>
+            ${lockCount ? `<button type="button" id="btn-tr-unlock" class="btn btn-ink btn-sm" title="Destravar todos os blocos">${nar.icon("unlock", 14)} Destravar</button>` : ""}
+          </div>` : ""}
+
         <div class="shelf-controls-row" style="margin-bottom:0.38rem;">
-          <input type="text" id="tr-search" placeholder="🔍 Buscar #número, nome, dano, gatilho ou condição..." value="${hub.esc(ui.query)}">
+          <input type="text" id="tr-search" placeholder="Buscar #número, nome, dano, gatilho ou condição..." value="${hub.esc(ui.query)}">
           <select id="tr-tier">
             ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
           </select>
-          <button type="button" id="btn-tr-random" class="btn btn-wax btn-sm">🎲 Sortear (${filtered.length})</button>
-          <button type="button" id="btn-tr-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺</button>
+          <button type="button" id="btn-tr-random" class="btn btn-wax btn-sm">${nar ? nar.icon("dice", 14) : ""} Sortear (${filtered.length})</button>
+          <button type="button" id="btn-tr-reset" class="btn btn-ink btn-sm" title="Limpar filtros">Limpar</button>
         </div>
 
         <div class="shelf-controls-row">
@@ -877,30 +1042,49 @@
       rootRender();
     };
 
-    hostEl.querySelector("#btn-tr-random").onclick = () => {
+    const doTrapRoll = (opts) => {
       const pool = filtered.length ? filtered : allTraps;
       if (!pool.length) return;
-      const rollIdx = hub.rollDie(pool.length);
-      const hit = pool[rollIdx - 1] || pool[0];
-      ui.selectedId = hit.id;
-      ui.complexRound = 1;
+      const res = rollSeededTrap(pool, opts || {});
+      const hit = res && res.trap ? res.trap : pool[0];
       recordInDice({
         label: "Sorteio de Armadilha",
         source: "400+ Armadilhas",
-        expression: `1d${pool.length}`,
+        expression: `1d${pool.length}${res && res.seed ? ` (${res.seed})` : ""}`,
         total: `#${String(hit.num).padStart(3, "0")}`,
         breakdown: `${hit.name} (${db.SEVERITIES[hit.severity].label} • ${hit.isComplex ? "Complexa" : "Simples"} • ${hit.dmgType})`
       });
       hub.playSfx("dice");
-      hub.toast(`🪤 Sorteada: <strong>#${String(hit.num).padStart(3, "0")} ${hub.esc(hit.name)}</strong>!`);
+      hub.toast(`Sorteada: <strong>#${String(hit.num).padStart(3, "0")} ${hub.esc(hit.name)}</strong>${res && res.seed ? ` (${hub.esc(res.seed)})` : ""}`);
       rootRender();
     };
+
+    hostEl.querySelector("#btn-tr-random").onclick = () => doTrapRoll({ keepLocked: false });
+
+    const bReroll = hostEl.querySelector("#btn-tr-reroll");
+    if (bReroll) bReroll.onclick = () => doTrapRoll({ keepLocked: true });
+
+    const bUnlock = hostEl.querySelector("#btn-tr-unlock");
+    if (bUnlock && locker) {
+      bUnlock.onclick = () => { locker.clear(); hub.playSfx("click"); rootRender(); };
+    }
+
+    const bSeedApply = hostEl.querySelector("#btn-tr-seed-apply");
+    const inpSeed = hostEl.querySelector("#tr-seed-input");
+    if (bSeedApply && inpSeed) {
+      bSeedApply.onclick = () => {
+        const raw = inpSeed.value.trim();
+        if (!raw) return;
+        doTrapRoll({ seed: raw, keepLocked: false });
+      };
+    }
 
     renderDetailCol();
   }
 
   const API = {
-    VERSION: "7.2.0",
+    VERSION: "8.3.0",
+    rollSeededTrap,
     render
   };
 

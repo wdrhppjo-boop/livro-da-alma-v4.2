@@ -11,8 +11,8 @@
      - js/core/store.js (LIVRO_ALMA_STORE)
    Mudanças v7.2:
      - Removida a árvore SVG individual e o vínculo com o Relógio complexo
-     - Estudo, Engenharia Reversa e Preparo convertidos para "✅ Êxito /
-       🌟 20 Nat. (×2) / ❌ Fracasso" (sem dados digitais)
+     - Estudo, Engenharia Reversa e Preparo convertidos para "Êxito /
+       20 Nat. (×2) / Fracasso" (sem dados digitais)
      - Mistura de Poções (DMG 2024) convertida em consulta rápida por d100 físico
    ============================================================================ */
 
@@ -100,13 +100,13 @@
     const res = alqApi.learnPotion(potionId, "Escolha na Bancada de Alquimia", prof);
     if (!res.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`${hub.esc(res.reason)}`);
       return;
     }
     const nm = (res.recipe && res.recipe.name) || potionId;
     hub.playSfx("unlock");
-    hub.appendLog(`📖 Aprendeu fórmula alquímica: <strong>${hub.esc(nm)}</strong>.`, "log-hit");
-    hub.toast(`📖 Fórmula <strong>${hub.esc(nm)}</strong> aprendida!`);
+    hub.appendLog(`Aprendeu fórmula alquímica: <strong>${hub.esc(nm)}</strong>.`, "log-hit");
+    hub.toast(`Fórmula <strong>${hub.esc(nm)}</strong> aprendida!`);
     hub.refreshAll(prof);
   }
 
@@ -124,7 +124,7 @@
       );
       if (!sampleItem) {
         hub.playSfx("jam");
-        hub.toast(`⚠️ Fórmula Rara: exige 1 amostra física acessível de <strong>${hub.esc(it.name)}</strong> na mochila (ou Pergaminho QR do Mestre).`);
+        hub.toast(`Fórmula Rara: exige 1 amostra física acessível de <strong>${hub.esc(it.name)}</strong> na mochila (ou Pergaminho QR do Mestre).`);
         return;
       }
       sampleItem.qty = (Number(sampleItem.qty) || 1) - 1;
@@ -133,7 +133,7 @@
 
     if (outcome === "fail") {
       if (st) st.save("alquimia:study-fail");
-      const msg = `❌ <strong>Estudo sem êxito:</strong> fórmula de <strong>${hub.esc(it.name)}</strong> (CD ${it.craftDC}) não foi decifrada${sampleItem ? " (amostra consumida)" : ""}.`;
+      const msg = `<strong>Estudo sem êxito:</strong> fórmula de <strong>${hub.esc(it.name)}</strong> (CD ${it.craftDC}) não foi decifrada${sampleItem ? " (amostra consumida)" : ""}.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -147,7 +147,7 @@
       alqApi.learnPotion(it.id, "Estudo (Êxito)", prof);
     }
 
-    const msg = `✅ <strong>Fórmula alquímica decifrada!</strong> <strong>${hub.esc(it.name)}</strong> agora está pronta para preparo.`;
+    const msg = `<strong>Fórmula alquímica decifrada!</strong> <strong>${hub.esc(it.name)}</strong> agora está pronta para preparo.`;
     hub.playSfx("unlock");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -164,7 +164,7 @@
     const chk = alqApi.canCraftPotion(it.id, prof, { useBrownWildcard: allowBrown });
     if (!chk.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc((chk.reasons || ["Insumos insuficientes."]).join(" • "))}`);
+      hub.toast(`${hub.esc((chk.reasons || ["Insumos insuficientes."]).join(" • "))}`);
       return;
     }
 
@@ -173,7 +173,7 @@
       const paid = hub.spendGold(costPo, prof, "bancada:alquimia", `Reagentes Alquimia: ${it.name}`);
       if (!paid || !paid.ok) {
         hub.playSfx("jam");
-        hub.toast(`💰 ${hub.esc((paid && paid.reason) || "Saldo insuficiente.")}`);
+        hub.toast(`${hub.esc((paid && paid.reason) || "Saldo insuficiente.")}`);
         return;
       }
     }
@@ -183,13 +183,13 @@
         st.addMoney(costPo, "po", { profile: prof, reason: "bancada:alquimia-refund" });
       }
       hub.playSfx("jam");
-      hub.toast("⚠️ Ramos insuficientes na bolsa.");
+      hub.toast("Ramos insuficientes na bolsa.");
       return;
     }
 
     if (outcome === "fail") {
       if (st) st.save("alquimia:brew-fail");
-      const msg = `❌ <strong>Fracasso na Destilação:</strong> os reagentes e ramos de <strong>${hub.esc(it.name)}</strong> se perderam.`;
+      const msg = `<strong>Fracasso na Destilação:</strong> os reagentes e ramos de <strong>${hub.esc(it.name)}</strong> se perderam.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -213,8 +213,8 @@
 
     if (st) st.save("alquimia:brew-ok");
     const msg = isCrit
-      ? `🌟 <strong>20 Natural (Rendimento ×2)!</strong> Preparou <strong>2× ${hub.esc(it.name)}</strong>!`
-      : `✅ <strong>Alquimia concluída:</strong> <strong>1× ${hub.esc(it.name)}</strong> adicionado ao Inventário!`;
+      ? `<strong>20 Natural (Rendimento ×2)!</strong> Preparou <strong>2× ${hub.esc(it.name)}</strong>!`
+      : `<strong>Alquimia concluída:</strong> <strong>1× ${hub.esc(it.name)}</strong> adicionado ao Inventário!`;
     hub.playSfx(isCrit ? "crit" : "craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -226,7 +226,7 @@
     const hubData = global.LIVRO_ALMA_BANCADAS;
     const alqApi = getAlqApi();
     const pocApi = getPocApi();
-    if (rightTitleEl) rightTitleEl.textContent = "🧪 Fórmulas Alquímicas Conhecidas (Elixires, Resistências & Óleos)";
+    if (rightTitleEl) rightTitleEl.textContent = "Fórmulas Alquímicas Conhecidas (Elixires, Resistências & Óleos)";
     if (!hubData || !alqApi || !pocApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor de Alquimia não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -259,7 +259,7 @@
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
-        <span class="mini-label">🧪 Alambique Alquímico</span>
+        <span class="mini-label">Alambique Alquímico</span>
         <div class="tag-list">
           <span class="badge badge-arcane">${knownPotions.length}/${allAlqPotions.length} Fórmulas</span>
           <span class="badge badge-steel">Teste: ${bonusInfo.attr} +${bonusInfo.bonus}</span>
@@ -267,23 +267,23 @@
       </div>
 
       <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
-        ${canBrown ? `<label class="check-pill" for="alq-brown"><input type="checkbox" id="alq-brown" ${useBrownWildcard ? "checked" : ""}><span>🌟 Ramo Marrom</span></label>` : ""}
-        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>
-        <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">🎒 Bolsa</button>
+        ${canBrown ? `<label class="check-pill" for="alq-brown"><input type="checkbox" id="alq-brown" ${useBrownWildcard ? "checked" : ""}><span>Ramo Marrom</span></label>` : ""}
+        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
+        <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa</button>
       </div>
 
       ${unknownPotions.length ? `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
           <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>📖 Aprender / Estudar Fórmula (Zero-Spoiler)</strong>
+            <strong>Aprender / Estudar Fórmula (Zero-Spoiler)</strong>
             <span class="badge ${allowance.remainingFreePicks > 0 ? "badge-emerald" : "badge-ink"}">Livres: ${allowance.remainingFreePicks}</span>
           </div>
           <select id="alq-learn-sel" name="alquimiaLearnSelect" style="width:100%; margin-top:0.2rem;">
-            ${unknownPotions.map((it) => `<option value="${hub.esc(it.id)}" ${it.id === selectedLearnId ? "selected" : ""}>${it.requiresFormulaScroll ? "📜 [Rara] " : ""}${hub.esc(it.name)} (${hub.esc(it.rarity)} • CD ${it.craftDC})</option>`).join("")}
+            ${unknownPotions.map((it) => `<option value="${hub.esc(it.id)}" ${it.id === selectedLearnId ? "selected" : ""}>${it.requiresFormulaScroll ? "[Rara] " : ""}${hub.esc(it.name)} (${hub.esc(it.rarity)} • CD ${it.craftDC})</option>`).join("")}
           </select>
           ${selUnknown ? `
             <div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">
-              👁️ <em>${hub.esc(selUnknown.surfaceDesc)}</em>${selUnknown.requiresFormulaScroll ? " <strong>(Rara: exige amostra física ou QR do Mestre)</strong>" : ""}
+              <em>${hub.esc(selUnknown.surfaceDesc)}</em>${selUnknown.requiresFormulaScroll ? " <strong>(Rara: exige amostra física ou QR do Mestre)</strong>" : ""}
             </div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${selUnknown && ((!selUnknown.requiresFormulaScroll && allowance.remainingFreePicks > 0) || hub.isGm())
@@ -295,11 +295,11 @@
               disabled: !access.ok
             }) : ""}
           </div>
-        </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">✨ Você já domina todas as fórmulas alquímicas desta bancada!</div>`}
+        </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">Você já domina todas as fórmulas alquímicas desta bancada!</div>`}
 
       <div class="feature-card" style="border-left-color:var(--gold);">
         <div class="box-header" style="margin-bottom:0.25rem;">
-          <strong>⚗️ Mistura de Poções (DMG 2024 • d100 físico)</strong>
+          <strong>Mistura de Poções (d100)</strong>
           <input type="number" id="alq-misc-d100" min="1" max="100" value="${hub.esc(miscLookupD100)}" placeholder="1–100" style="width:70px; text-align:center;">
         </div>
         ${miscHit ? `
@@ -348,12 +348,12 @@
 
     rightEl.innerHTML = `
       <div class="shelf-controls-row">
-        <input type="text" id="alq-search-inp" name="alquimiaSearch" placeholder="🔍 Filtrar elixires, resistências e óleos..." value="${hub.esc(searchQuery)}">
+        <input type="text" id="alq-search-inp" name="alquimiaSearch" placeholder="Filtrar elixires, resistências e óleos..." value="${hub.esc(searchQuery)}">
         <select id="alq-group-sel" name="alquimiaGroup">
           <option value="all">Todos Grupos</option>
           ${groupsPresent.map((gk) => {
-            const gm = (pocApi.GROUPS && pocApi.GROUPS[gk]) || { icon: "🧪", label: gk };
-            return `<option value="${hub.esc(gk)}" ${groupFilter === gk ? "selected" : ""}>${gm.icon} ${hub.esc(gm.label)}</option>`;
+            const gm = (pocApi.GROUPS && pocApi.GROUPS[gk]) || { icon: "", label: gk };
+            return `<option value="${hub.esc(gk)}" ${groupFilter === gk ? "selected" : ""}>${hub.esc(gm.label)}</option>`;
           }).join("")}
         </select>
         <select id="alq-rar-sel" name="alquimiaRarity">
@@ -367,26 +367,26 @@
           ${filteredKnown.map((it) => {
             const chk = alqApi.canCraftPotion(it.id, prof, { useBrownWildcard });
             const canBrew = access.ok && chk.ok;
-            const gm = (pocApi.GROUPS && pocApi.GROUPS[it.group]) || { icon: "🧪" };
+            const gm = (pocApi.GROUPS && pocApi.GROUPS[it.group]) || { icon: "" };
             const ingTxt = formatHerbs(it.ingredients);
             return `
               <div class="feature-card" style="border-left-color:${canBrew ? "var(--emerald)" : "var(--border-strong)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${gm.icon} ${hub.esc(it.name)} <small class="muted-note">(${hub.esc(it.craftTime)})</small></strong>
-                  <span class="badge badge-steel">🎯 CD ${it.craftDC}</span>
+                  <strong>${hub.esc(it.name)} <small class="muted-note">(${hub.esc(it.craftTime)})</small></strong>
+                  <span class="badge badge-steel">CD ${it.craftDC}</span>
                 </div>
                 <div class="tag-list">
                   <span class="badge ${getRarityBadgeClass(it.rarity)}">${hub.esc(it.rarity)}</span>
-                  <span class="tag-chip">🌿 ${hub.esc(ingTxt)}</span>
-                  ${Number(it.craftCostPo) > 0 ? `<span class="badge badge-gold">💰 Reagentes: ${hub.fmtPo(it.craftCostPo)}</span>` : ""}
+                  <span class="tag-chip">${hub.esc(ingTxt)}</span>
+                  ${Number(it.craftCostPo) > 0 ? `<span class="badge badge-gold">Reagentes: ${hub.fmtPo(it.craftCostPo)}</span>` : ""}
                   <span class="badge badge-ink">Ref. ${hub.fmtPo(it.valuePo)}</span>
                 </div>
                 <p style="font-size:0.8rem; margin:0.2rem 0;">${hub.esc(it.effect)}</p>
                 ${!chk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
                 <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-alq-ok="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>✅ Êxito</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-alq-crit="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural no dado físico: produz 2 doses">🌟 20 Nat. (×2)</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-alq-fail="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>❌ Fracasso</button>
+                  <button type="button" class="btn btn-emerald btn-sm" data-alq-ok="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Êxito</button>
+                  <button type="button" class="btn btn-gold btn-sm" data-alq-crit="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural no dado físico: produz 2 doses">20 Nat. (×2)</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-alq-fail="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
                 </div>
               </div>`;
           }).join("")}

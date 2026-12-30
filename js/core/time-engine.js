@@ -724,18 +724,18 @@
           </div>
 
           <div class="parchment-box" style="margin-bottom:0.65rem;">
-            <div class="mini-label" style="margin-bottom:0.25rem;">2. Recuperação Automática (Regras 5.5e • 2024)</div>
+            <div class="mini-label" style="margin-bottom:0.25rem;">2. Recuperação Automática</div>
             <ul style="margin:0; padding-left:1.15rem; font-size:0.79rem; line-height:1.48;">
               <li><strong>Magia de Pacto</strong> (Bruxo/Xamã) restaurada integralmente.</li>
               <li><strong>Recursos Curtos</strong> (Surto de Ação, Foco/Ki, Chakra, Vigor, Insp. Bárdica Nv. 5+) restaurados.</li>
-              <li><strong>+1 uso (5.5e):</strong> Fúria, Retomar Fôlego, Canalizar Divindade e Forma Selvagem.</li>
+              <li><strong>+1 uso:</strong> Fúria, Retomar Fôlego, Canalizar Divindade e Forma Selvagem.</li>
               <li><strong>Relíquias Grau III+:</strong> +1 carga da Trilha recuperada.</li>
             </ul>
           </div>
 
           <div class="inline-controls" style="justify-content:space-between;">
             <button type="button" id="btn-sr-cancel" class="btn btn-ink btn-sm">Cancelar</button>
-            <button type="button" id="btn-sr-confirm" class="btn btn-emerald">⛺ Concluir Descanso Curto</button>
+            <button type="button" id="btn-sr-confirm" class="btn btn-emerald">Concluir Descanso Curto</button>
           </div>
 
           ${renderRecentRestHistoryHtml(prof)}
@@ -786,12 +786,12 @@
         if (res.ok) {
           sh.closeDialog();
           sh.renderAll();
-          toast(`⛺ <strong>Descanso Curto concluído!</strong>${res.summaryText ? ` (${esc(res.summaryText)})` : ""}`, 4200);
+          toast(`<strong>Descanso Curto concluído!</strong>${res.summaryText ? ` (${esc(res.summaryText)})` : ""}`, 4200);
         }
       };
     };
 
-    const body = sh.openDialog("⛺ Descanso Curto (D&D 5.5e)", "", "modal-md");
+    const body = sh.openDialog("Descanso Curto", "", "modal-md");
     renderBody(body);
   }
 
@@ -818,27 +818,27 @@
     const isCaster = Boolean(prereq && typeof prereq.hasSpellcastingAccess === "function" && prereq.hasSpellcastingAccess(prof));
     const curDay = getCurrentDay();
 
-    const body = sh.openDialog(`🌙 Descanso Longo (D&D 5.5e • ${longHrs}h)`, `
+    const body = sh.openDialog(`Descanso Longo (${longHrs}h)`, `
       <div class="no-glossary">
         <div class="parchment-box" style="margin-bottom:0.6rem; border-color:var(--gold);">
           <div class="box-header" style="margin-bottom:0.3rem;">
-            <strong>🌙 ${esc(ch.name)} — Recuperação Completa</strong>
-            <span class="badge badge-gold">${longHrs < 8 ? `✨ Transe (${longHrs}h)` : "Regra 2024"}</span>
+            <strong>${esc(ch.name)} — Recuperação Completa</strong>
+            <span class="badge badge-gold">${longHrs < 8 ? `Transe (${longHrs}h)` : `${longHrs}h`}</span>
           </div>
           <ul style="margin:0.2rem 0 0; padding-left:1.15rem; font-size:0.81rem; line-height:1.52;">
-            <li>❤️ <strong>Pontos de Vida:</strong> ${hpCur} → <strong>${hpMax}/${hpMax}</strong> (PV Temp e Testes contra Morte zerados).</li>
-            <li>🎲 <strong>Dados de Vida (5.5e):</strong> <strong>100% recuperados</strong>${spentHdTotal > 0 ? ` (+${spentHdTotal} gasto[s])` : " (já cheios)"}.</li>
-            <li>🔮 <strong>Magias &amp; Concentração:</strong> todos os espaços, Magia de Pacto, usos inatos e concentração reiniciados.</li>
-            <li>⚡ <strong>Recursos &amp; Relíquias:</strong> 100% das habilidades de classe e cargas de Relíquias recarregadas.</li>
-            <li>😮‍💨 <strong>Exaustão:</strong> ${exh > 0 ? `reduz de Nv. ${exh} → <strong>Nv. ${exh - 1}</strong>` : "0/6 (sem exaustão)"}.</li>
-            ${(prof.companions && prof.companions.length) ? `<li>🐾 <strong>Companheiros (${prof.companions.length}):</strong> PV totalmente restaurados.</li>` : ""}
+            <li><strong>Pontos de Vida:</strong> ${hpCur} → <strong>${hpMax}/${hpMax}</strong> (PV Temp e Testes contra Morte zerados).</li>
+            <li><strong>Dados de Vida:</strong> <strong>todos recuperados</strong>${spentHdTotal > 0 ? ` (+${spentHdTotal} gasto[s])` : " (já cheios)"}.</li>
+            <li><strong>Magias &amp; Concentração:</strong> todos os espaços, Magia de Pacto, usos inatos e concentração reiniciados.</li>
+            <li><strong>Recursos &amp; Relíquias:</strong> todas as habilidades de classe e cargas de Relíquias recarregadas.</li>
+            <li><strong>Exaustão:</strong> ${exh > 0 ? `reduz de Nv. ${exh} → <strong>Nv. ${exh - 1}</strong>` : "0/6 (sem exaustão)"}.</li>
+            ${(prof.companions && prof.companions.length) ? `<li><strong>Companheiros (${prof.companions.length}):</strong> PV totalmente restaurados.</li>` : ""}
           </ul>
         </div>
 
         <div class="tactical-checks" style="flex-direction:column; align-items:stretch; gap:0.35rem; margin-bottom:0.65rem;">
           <label class="check-pill" for="chk-lr-adv-day" style="justify-content:flex-start;">
             <input type="checkbox" id="chk-lr-adv-day" ${restUiPrefs.advanceDayOnLong ? "checked" : ""}>
-            <span>📅 Avançar dia da Crônica (Dia ${curDay} → Dia ${curDay + 1})</span>
+            <span>Avançar dia da Crônica (Dia ${curDay} → Dia ${curDay + 1})</span>
           </label>
           ${showSupplies ? `
             <label class="check-pill" for="chk-lr-supplies" style="justify-content:flex-start;">

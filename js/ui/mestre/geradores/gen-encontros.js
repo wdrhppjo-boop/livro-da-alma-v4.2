@@ -179,6 +179,56 @@
     }
   ];
 
+  const TERRAIN_TAGS = {
+    floresta:    ["selvagem", "fronteira"],
+    montanha:    ["fronteira", "selvagem"],
+    pantano:     ["sombrio", "selvagem"],
+    planicie:    ["fronteira", "urbano"],
+    urbano:      ["urbano", "submundo"],
+    deserto:     ["fronteira", "sombrio"],
+    subterraneo: ["sombrio", "submundo"],
+    costa:       ["maritimo", "fronteira"],
+    artico:      ["selvagem", "sombrio"],
+    planos:      ["arcano", "sombrio"]
+  };
+
+  const INITIAL_TACTICS = [
+    { title: "Emboscada em Pinça", text: "Metade das criaturas bloqueia a frente a 9 m enquanto o restante surge dos flancos na 2ª rodada buscando Vantagem.", tags: ["selvagem", "submundo", "fronteira"] },
+    { title: "Terreno Elevado & Projéteis", text: "Atiradores ou conjuradores mantêm posição elevada a 12–18 m (meia cobertura) enquanto batedores atrasam a aproximação.", tags: ["fronteira", "urbano", "nobre"] },
+    { title: "Foco no Conjurador ou Curandeiro", text: "O líder identifica quem carrega foco arcano ou símbolo sagrado e orienta o primeiro ataque para quebrar Concentração.", tags: ["arcano", "submundo", "urbano"] },
+    { title: "Barreira Defensiva em Gargalo", text: "As criaturas mais resistentes fecham uma passagem de 3 m usando Esquiva ou Ajudar enquanto aliados atacam por trás.", tags: ["urbano", "fronteira", "sombrio"] },
+    { title: "Isca & Alarme Rápido", text: "Um batedor solitário tenta atrair o grupo para terreno difícil; se ferido, dá um sinal sonoro chamando o restante em 1 rodada.", tags: ["submundo", "selvagem", "maritimo"] },
+    { title: "Investida Predatória Coordenada", text: "Avançam em dupla sobre o alvo mais isolado para derrubá-lo ou agarrá-lo e arrastá-lo 4,5 m para fora da formação.", tags: ["selvagem", "sombrio"] },
+    { title: "Pressão Psicológica & Cerco", text: "Aproximam-se devagar exibindo superioridade numérica e testando a coragem do grupo antes de desferir o primeiro golpe.", tags: ["urbano", "nobre", "maritimo"] },
+    { title: "Ataque Relâmpago & Recuo", text: "Usam cobertura natural, golpeiam e recuam 6 m para forçar o grupo a abandonar a formação ou gastar ações correndo.", tags: ["selvagem", "fronteira", "maritimo"] },
+    { title: "Perturbação Arcana Inicial", text: "Começam apagando fontes de luz ou criando área de obscuridade em 6 m de raio para desorientar combatentes corpo a corpo.", tags: ["arcano", "sombrio"] },
+    { title: "Proteção de Objetivo", text: "Duas criaturas ficam fixas protegendo um baú, prisioneiro ou relíquia a 9 m atrás da linha de frente e só avançam se provocadas.", tags: ["urbano", "nobre", "arcano"] }
+  ];
+
+  const INTERACTIVE_TERRAIN = [
+    { title: "Barris de Óleo / Resina Empilhados", text: "A 6 m do centro; uma flecha flamejante ou empurrão derrama óleo inflamável em raio de 3 m (2d6 Fogo se aceso, terreno difícil).", tags: ["urbano", "maritimo", "submundo"] },
+    { title: "Barranco de Pedras Soltas (6 m)", text: "Um teste de Atletismo CD 13 ou ataque em área derruba pedregulhos sobre uma faixa de 4,5 m (TR DES CD 13 ou 2d6 Concussão e Caído).", tags: ["fronteira", "selvagem", "sombrio"] },
+    { title: "Ponte ou Passarela Estreita (3 m)", text: "Cordas gastas ou tábuas podres (CA 11, 15 PV) podem ser cortadas para isolar reforços inimigos sobre queda de 4,5 m.", tags: ["fronteira", "maritimo", "submundo"] },
+    { title: "Névoa Densa / Fumaça Baixa", text: "Faixa de 9 m concede leve obscuridade; quem se abaixar ou recuar para dentro ganha cobertura parcial contra ataques à distância.", tags: ["sombrio", "maritimo", "selvagem"] },
+    { title: "Braseiro ou Candelabro Suspenso", text: "Preso a 4,5 m de altura por corrente oxidada (CA 12, 10 PV); derrubá-lo espalha brasas em 3 m de raio e apaga metade da iluminação.", tags: ["urbano", "nobre", "sombrio"] },
+    { title: "Lama Funda / Gelo Quebradiço", text: "Trecho de 6×6 m de terreno difícil; criaturas que corram ou sofram empurrão ali fazem TR DES CD 12 ou ficam Caídas.", tags: ["selvagem", "maritimo", "fronteira"] },
+    { title: "Pilar Rachado / Tronco Podre", text: "Fornece meia cobertura (CA +2), mas pode ser derrubado com Atletismo CD 14 sobre uma linha de 4,5 m (TR DES CD 13 ou 2d8 Concussão).", tags: ["sombrio", "selvagem", "fronteira"] },
+    { title: "Cristais / Runas de Eco Arcano", text: "Emitem #luz# em 6 m; conjurar magia a até 3 m amplia alcance em +3 m, mas provoca estrondo audível a 60 m.", tags: ["arcano", "sombrio"] },
+    { title: "Carroça ou Caixotes de Carga", text: "Oferecem cobertura três-quartos (CA +5) e podem ser empurrados ladeira abaixo (Atletismo CD 13) para abrir brecha na linha inimiga.", tags: ["urbano", "fronteira", "maritimo"] },
+    { title: "Enxame de Esporos / Vespas Irritadiças", text: "Ninho visível a 6 m (Percepção CD 12); atingi-lo cria uma nuvem hostil de 3 m de raio que incomoda aliados e inimigos igualmente.", tags: ["selvagem", "sombrio"] }
+  ];
+
+  const ENCOUNTER_MOTIVATIONS = [
+    { title: "Território & Filhotes (Recuo Moral)", text: "Não buscam matar até o fim: estão protegendo toca ou território. Se o líder cair ou metade do grupo perder 50% dos PV, recuam levando os feridos.", tags: ["selvagem", "fronteira"] },
+    { title: "Extorsão & Pedágio Negociável", text: "Querem lucro fácil, não cadáveres. Aceitam liberar passagem mediante 15–40 po, um item curioso ou teste de Persuasão/Intimidação CD 14.", tags: ["urbano", "submundo", "maritimo"] },
+    { title: "Fome Extrema (Distração Possível)", text: "Estão famintas e desesperadas; jogar rações frescas ou carne (Adestrar Animais/Natureza CD 13) distrai o bando por 2 rodadas ou evita combate.", tags: ["selvagem", "fronteira", "sombrio"] },
+    { title: "Contrato da #faccao#", text: "Cumprem ordens pagas para vigiar a rota ou capturar alguém específico. Se os heróis provarem não ser o alvo (Persuasão CD 14), podem recuar ou trocar informações.", tags: ["urbano", "submundo", "nobre"] },
+    { title: "Fugindo de Ameaça Maior", text: "Estão agitadas e acuadas por algo muito pior logo atrás na trilha — se o grupo oferecer trégua rápida, avisam sobre o perigo adiante.", tags: ["sombrio", "selvagem", "fronteira"] },
+    { title: "Busca por Objeto Perdido", text: "Procuram um relicário ou caixa marcada com #marca#. Negociam paz imediata se os heróis ajudarem ou entregarem pista sobre o paradeiro.", tags: ["urbano", "arcano", "nobre"] },
+    { title: "Rivalidade & Teste de Força", text: "Basta derrotar ou humilhar o campeão em duelo ou derrubá-lo a metade dos PV para o resto do bando baixar armas com respeito.", tags: ["fronteira", "maritimo", "nobre"] },
+    { title: "Zelo Ritual / Proteção Sagrada", text: "Acreditam que o grupo profanou o local; embainhar armas e demonstrar respeito (Religião/Intuição CD 13) abre margem para diálogo tenso.", tags: ["arcano", "sombrio", "religioso"] }
+  ];
+
   const ui = {
     terrainId: "floresta",
     balanceMode: "party",  // "party" | "cr"
@@ -186,21 +236,39 @@
     partyLevel: 3,
     difficulty: "mod",     // "low" | "mod" | "high"
     targetCr: "3",
+    seed: "",
     showFullTable: false,
-    lastRoll: null,        // { d100, entry, budget, terrain, rolledAt }
+    lastRoll: null,        // { seed, d100, entry, budget, terrain, tactic, terrainFeature, motivation, rolledAt }
     lastInitList: null,    // [{ name, qty, d20, bonus, total }]
     cachedTableKey: "",
     cachedTable: []
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, RETRATOS HiDPI, EMBLEMAS v7.4, CR / XP & BESTIÁRIO
+     1. ACESSORES, MOTOR NARRATIVO v8.3.0, RETRATOS HiDPI, EMBLEMAS & BESTIÁRIO
      -------------------------------------------------------------------------- */
+  function getNar()         { return global.LIVRO_ALMA_NARRATIVE || null; }
+  function getLocker()      { const n = getNar(); return n ? n.getLocker("encontros") : null; }
   function getDice()        { return global.LIVRO_ALMA_DICE || null; }
   function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getGeradores()   { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
   function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
   function getEmblemArt()   { return global.LIVRO_ALMA_EMBLEM_ART || null; }
+
+  function ico(name, size, tone) {
+    const n = getNar();
+    return n ? n.icon(name, size || 14, tone) : "";
+  }
+
+  function renderLockBtn(key) {
+    const locker = getLocker();
+    const locked = locker ? locker.isLocked(key) : false;
+    return `
+      <button type="button" class="la-nar-lock-btn ${locked ? "locked" : ""}" data-nar-lock="${key}" title="${locked ? "Destravar bloco para rerrolar" : "Travar bloco durante rerrolagens"}">
+        ${ico(locked ? "lock" : "unlock", 13)}
+        <span>${locked ? "Travado" : "Travar"}</span>
+      </button>`;
+  }
 
   function getArchetypeLabel(mon) {
     const cApi = getCreatureArt();
@@ -558,20 +626,81 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. EXECUÇÃO DO ROLADOR d100 & RENDER PRINCIPAL (v7.4.0)
+     5. EXECUÇÃO DO ROLADOR d100 COM SEMENTE, LOCK & PAINEL TÁTICO (v8.3.0)
      -------------------------------------------------------------------------- */
-  function executeRoll(allMonsters, hub, forcedD100) {
-    const budget = computeTargetXpBudget();
-    const tbl = buildD100Table(ui.terrainId, budget, allMonsters);
-    const d100 = forcedD100 != null ? forcedD100 : hub.rollDie(100);
-    const hit = tbl.find((r) => d100 >= r.min && d100 <= r.max) || tbl[0];
-    const terrain = TERRAINS.find((t) => t.id === ui.terrainId) || TERRAINS[0];
+  function buildEncounterTags(terrainId, entry) {
+    const nar = getNar();
+    const base = (TERRAIN_TAGS[terrainId] || ["fronteira"]).slice();
+    if (entry && entry.kind === "combat" && Array.isArray(entry.members)) {
+      entry.members.forEach((mb) => {
+        const tp = norm((mb.monster && mb.monster.type) || "");
+        if (tp.includes("morto") || tp.includes("corruptor") || tp.includes("aberrac")) base.push("sombrio");
+        if (tp.includes("besta") || tp.includes("planta") || tp.includes("fada")) base.push("selvagem");
+        if (tp.includes("humanoide")) base.push("urbano");
+        if (tp.includes("constructo") || tp.includes("elemental") || tp.includes("celestial")) base.push("arcano");
+      });
+    }
+    return nar ? nar.collectTags(base) : base;
+  }
+
+  function pickTacticalBlock(list, rng, tags) {
+    const nar = getNar();
+    const chosen = nar && rng ? nar.pickWeighted(list, rng, tags) : list[0];
+    if (!chosen) return { title: "", text: "" };
+    return {
+      title: chosen.title,
+      text: nar && rng ? nar.expand(chosen.text, null, rng.fork("exp"), tags) : chosen.text
+    };
+  }
+
+  function executeRoll(allMonsters, hub, optsOrD100) {
+    const opts = typeof optsOrD100 === "number"
+      ? { forcedD100: optsOrD100 }
+      : (optsOrD100 || {});
+    const nar = getNar();
+    const locker = getLocker();
+    const prev = opts.keepLocked ? ui.lastRoll : null;
+    const seed = nar
+      ? nar.normalizeSeed(opts.seed || nar.makeSeed("ENC"), "ENC")
+      : `ENC-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+    const rng = nar ? nar.createRng(seed) : null;
+
+    const resolveBlock = (key, fn) => {
+      if (opts.keepLocked && locker && prev) {
+        return locker.resolveBlock(key, prev, fn);
+      }
+      return fn();
+    };
+
+    const core = resolveBlock("core", () => {
+      const budget = computeTargetXpBudget();
+      const tbl = buildD100Table(ui.terrainId, budget, allMonsters);
+      const d100 = opts.forcedD100 != null
+        ? opts.forcedD100
+        : (rng ? rng.fork("d100").int(1, 100) : hub.rollDie(100));
+      const hit = tbl.find((r) => d100 >= r.min && d100 <= r.max) || tbl[0];
+      const terrain = TERRAINS.find((t) => t.id === ui.terrainId) || TERRAINS[0];
+      return { d100, entry: hit, budget, terrain };
+    });
+
+    const tags = buildEncounterTags(core.terrain.id, core.entry);
+    const tactic = resolveBlock("tactic", () => pickTacticalBlock(INITIAL_TACTICS, rng ? rng.fork("tac") : null, tags));
+    const terrainFeature = resolveBlock("terrainFeature", () => pickTacticalBlock(INTERACTIVE_TERRAIN, rng ? rng.fork("ter") : null, tags));
+    const motivation = resolveBlock("motivation", () => pickTacticalBlock(ENCOUNTER_MOTIVATIONS, rng ? rng.fork("mot") : null, tags));
+
+    ui.seed = seed;
     ui.lastInitList = null;
     ui.lastRoll = {
-      d100,
-      entry: hit,
-      budget,
-      terrain,
+      seed,
+      tags,
+      core,
+      d100: core.d100,
+      entry: core.entry,
+      budget: core.budget,
+      terrain: core.terrain,
+      tactic,
+      terrainFeature,
+      motivation,
       rolledAt: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     };
 
@@ -585,20 +714,24 @@
     }
 
     recordInDice({
-      label: `Encontro (${terrain.name})`,
+      label: `Encontro (${core.terrain.name})`,
       source: "Gerador de Encontros",
-      expression: "1d100",
-      total: d100,
-      breakdown: hit.kind === "combat"
-        ? `⚔️ ${hit.title} (${(hit.totalXp || 0).toLocaleString("pt-BR")} XP)`
-        : `📜 ${hit.title}`
+      expression: `${seed} • 1d100`,
+      total: core.d100,
+      breakdown: core.entry.kind === "combat"
+        ? `${core.entry.title} (${(core.entry.totalXp || 0).toLocaleString("pt-BR")} XP) • ${tactic.title}`
+        : `${core.entry.title}`
     });
 
-    hub.playSfx(hit.kind === "combat" ? "dice" : "page");
+    if (hub && typeof hub.playSfx === "function") hub.playSfx(core.entry.kind === "combat" ? "dice" : "page");
+    return ui.lastRoll;
   }
 
   function render(ctx) {
     const { container, rootRender, hub } = ctx;
+    const nar = getNar();
+    const locker = getLocker();
+    const lockCount = locker ? locker.count() : 0;
     const allMonsters = getAllBestiaryMonsters(hub);
     const ger = getGeradores();
 
@@ -610,25 +743,26 @@
     }
     const tableRows = ui.cachedTable;
     const terrain = TERRAINS.find((t) => t.id === ui.terrainId) || TERRAINS[0];
+    const currentSeed = (ui.lastRoll && ui.lastRoll.seed) || ui.seed || "";
 
     container.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>⚔️ Gerador de Encontros Aleatórios v7.4 (d100 × Terreno)</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Conectado ao Bestiário (${allMonsters.length} criaturas • 180 arquétipos HiDPI), Estandartes/Selos, Extração Pós-Combate e Gerador de Loot • Orçamento: <strong>${hub.esc(budget.label)}</strong></div>
+            <h3>${ico("swords", 18, "wax")} Gerador de Encontros Aleatórios (d100 × Terreno)</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Conectado ao Bestiário (${allMonsters.length} criaturas), Tática Inicial, Terreno Interativo, Motivação e Extração/Loot • Orçamento: <strong>${hub.esc(budget.label)}</strong></div>
           </div>
         </div>
 
         <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
           <label for="enc-terrain" class="inline-field">Terreno:
             <select id="enc-terrain">
-              ${TERRAINS.map((t) => `<option value="${t.id}" ${ui.terrainId === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.name)}</option>`).join("")}
+              ${TERRAINS.map((t) => `<option value="${t.id}" ${ui.terrainId === t.id ? "selected" : ""}>${hub.esc(t.name)}</option>`).join("")}
             </select>
           </label>
           <div class="segmented">
-            <button type="button" class="seg-btn ${ui.balanceMode === "party" ? "active" : ""}" data-enc-bm="party">👥 Grupo (XP 2024)</button>
-            <button type="button" class="seg-btn ${ui.balanceMode === "cr" ? "active" : ""}" data-enc-bm="cr">🐉 ND Alvo</button>
+            <button type="button" class="seg-btn ${ui.balanceMode === "party" ? "active" : ""}" data-enc-bm="party">Grupo (XP)</button>
+            <button type="button" class="seg-btn ${ui.balanceMode === "cr" ? "active" : ""}" data-enc-bm="cr">ND Alvo</button>
           </div>
 
           ${ui.balanceMode === "party" ? `
@@ -647,8 +781,29 @@
             </label>
           `}
 
-          <button type="button" id="btn-enc-roll" class="btn btn-wax btn-sm">🎲 Rolar 1d100</button>
-          <button type="button" id="btn-enc-tbl" class="btn btn-ink btn-sm">${ui.showFullTable ? "▲ Ocultar d100" : "📋 Ver Tabela d100"}</button>
+          <button type="button" id="btn-enc-roll" class="btn btn-wax btn-sm">${ico("sparkle", 14)} Rolar 1d100</button>
+          <button type="button" id="btn-enc-tbl" class="btn btn-ink btn-sm">${ui.showFullTable ? "Ocultar d100" : "Ver Tabela d100"}</button>
+        </div>
+
+        <div class="la-nar-toolbar" style="margin:0; padding:0.45rem 0.6rem;">
+          <div class="la-nar-toolbar-row" style="align-items:center;">
+            <label class="la-nar-field la-nar-seed-field" style="flex:0 1 220px;">
+              <span class="la-nar-field-lbl">Semente Reprodutível</span>
+              <div class="la-nar-seed-wrap">
+                <input type="text" id="enc-seed-input" class="la-nar-seed-input tabular-nums" value="${hub.esc(currentSeed)}" maxlength="24" placeholder="EX: ENC-9M2K" aria-label="Código de semente do encontro">
+                <button type="button" id="btn-enc-apply-seed" class="btn btn-ink btn-sm" title="Carregar esta semente">${ico("check", 14)}</button>
+              </div>
+            </label>
+            <div class="inline-controls wrap" style="margin-top:0.85rem;">
+              <button type="button" id="btn-enc-reroll-unlocked" class="btn btn-gold btn-sm" title="Mantém os blocos travados e rerrola apenas os destravados">
+                ${ico("refresh", 14)} Rerrolar Destravados${lockCount > 0 ? ` (${lockCount} trav.)` : ""}
+              </button>
+              ${lockCount > 0 ? `
+                <button type="button" id="btn-enc-clear-locks" class="btn btn-ink btn-sm" title="Destravar todos os blocos">
+                  ${ico("unlock", 14)} Destravar
+                </button>` : ""}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -663,22 +818,23 @@
               <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
                 ${emblemHtml}
                 <div style="min-width:0; flex:1;">
-                  <h3>${isCombat ? "⚔️" : "📜"} [d100 = ${lr.d100}] ${hub.esc(ent.title)}</h3>
-                  <div class="muted-note" style="font-size:0.77rem;">${lr.terrain.icon} ${hub.esc(lr.terrain.name)} • ${hub.esc(lr.budget.label)} • Rolado às ${lr.rolledAt}</div>
+                  <h3>[d100 = ${lr.d100}] ${hub.esc(ent.title)}</h3>
+                  <div class="muted-note" style="font-size:0.77rem;">${lr.seed ? `<strong class="tabular-nums">${hub.esc(lr.seed)}</strong> • ` : ""}${hub.esc(lr.terrain.name)} • ${hub.esc(lr.budget.label)} • Rolado às ${lr.rolledAt}</div>
                 </div>
               </div>
               <div class="inline-controls wrap">
+                ${renderLockBtn("core")}
                 <span class="badge ${isCombat ? "badge-wax" : "badge-emerald"}">${isCombat ? `Combate • ${ent.totalXp.toLocaleString("pt-BR")} XP` : "Evento Narrativo / Ambiental"}</span>
-                ${isCombat ? `<button type="button" id="btn-enc-init" class="btn btn-steel btn-sm">⚡ Iniciativa</button>` : ""}
-                ${isCombat ? `<button type="button" id="btn-enc-extract-all" class="btn btn-emerald btn-sm" title="Abrir tabela de Extração Pós-Combate das criaturas">🧪 Extração</button>` : ""}
-                ${isCombat ? `<button type="button" id="btn-enc-to-loot" class="btn btn-gold btn-sm" title="Gerar espólio compatível com este encontro no Gerador de Loot">💰 Gerar Loot</button>` : ""}
-                <button type="button" id="btn-enc-reroll" class="btn btn-ink btn-sm">🎲 Outro</button>
+                ${isCombat ? `<button type="button" id="btn-enc-init" class="btn btn-steel btn-sm">Iniciativa</button>` : ""}
+                ${isCombat ? `<button type="button" id="btn-enc-extract-all" class="btn btn-emerald btn-sm" title="Abrir tabela de Extração Pós-Combate das criaturas">Extração</button>` : ""}
+                ${isCombat ? `<button type="button" id="btn-enc-to-loot" class="btn btn-gold btn-sm" title="Gerar espólio compatível com este encontro no Gerador de Loot">Gerar Loot</button>` : ""}
+                <button type="button" id="btn-enc-reroll" class="btn btn-ink btn-sm">${ico("refresh", 13)} Outro</button>
               </div>
             </div>
 
             ${isCombat && ui.lastInitList && ui.lastInitList.length ? `
               <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
-                <span class="mini-label">⚡ Ordem dos Inimigos:</span>
+                <span class="mini-label">Ordem dos Inimigos:</span>
                 ${ui.lastInitList.map((r) => `<span class="badge badge-gold">${r.total} — ${r.qty}× ${hub.esc(r.name)} (d20=${r.d20}${r.bonus >= 0 ? `+${r.bonus}` : r.bonus})</span>`).join("")}
               </div>` : ""}
 
@@ -697,15 +853,15 @@
                             <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
                           </div>
                           <div class="tag-list" style="margin-top:0.2rem;">
-                            <span class="badge badge-steel">🛡️ CA ${m.ac}</span>
-                            <span class="badge badge-emerald">❤️ PV ${m.hp}</span>
+                            <span class="badge badge-steel">CA ${m.ac}</span>
+                            <span class="badge badge-emerald">PV ${m.hp}</span>
                             <span class="tag-chip">${hub.esc(m.type || "Criatura")}</span>
                           </div>
                         </div>
                       </div>
                       <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                        <button type="button" class="btn btn-emerald btn-sm" data-enc-ext-one="${mIdx}">🧪 Extrair</button>
-                        <button type="button" class="btn btn-ink btn-sm" data-enc-inspect="${mIdx}">👁️ Statblock</button>
+                        <button type="button" class="btn btn-emerald btn-sm" data-enc-ext-one="${mIdx}">Extrair</button>
+                        <button type="button" class="btn btn-ink btn-sm" data-enc-inspect="${mIdx}">Statblock</button>
                       </div>
                     </div>`;
                 }).join("")}
@@ -713,10 +869,39 @@
             ` : `
               <p style="font-size:0.87rem; line-height:1.5; margin:0.25rem 0 0;">${hub.esc(ent.desc)}</p>
             `}
+
+            ${(lr.tactic || lr.terrainFeature || lr.motivation) ? `
+              <div class="la-nar-grid" style="margin-top:0.65rem;">
+                ${lr.tactic && nar ? nar.renderBlockCard({
+                  blockKey: "tactic",
+                  title: `Tática Inicial — ${lr.tactic.title}`,
+                  iconName: "swords",
+                  audience: "gm",
+                  locked: locker ? locker.isLocked("tactic") : false,
+                  bodyHtml: `<p style="margin:0;">${hub.esc(lr.tactic.text)}</p>`
+                }) : ""}
+                ${lr.terrainFeature && nar ? nar.renderBlockCard({
+                  blockKey: "terrainFeature",
+                  title: `Terreno Interativo — ${lr.terrainFeature.title}`,
+                  iconName: "map",
+                  audience: "player",
+                  showPlayerBadge: true,
+                  locked: locker ? locker.isLocked("terrainFeature") : false,
+                  bodyHtml: `<p style="margin:0;">${hub.esc(lr.terrainFeature.text)}</p>`
+                }) : ""}
+                ${lr.motivation && nar ? nar.renderBlockCard({
+                  blockKey: "motivation",
+                  title: `Motivação & Saída Não-Letal — ${lr.motivation.title}`,
+                  iconName: "npc",
+                  audience: "gm",
+                  locked: locker ? locker.isLocked("motivation") : false,
+                  bodyHtml: `<p style="margin:0;">${hub.esc(lr.motivation.text)}</p>`
+                }) : ""}
+              </div>` : ""}
           </div>`;
       })() : `
         <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem; margin-bottom:0.6rem;">
-          <p class="muted-note" style="margin:0;">Escolha o <strong>Terreno</strong> e o <strong>Orçamento do Grupo / ND</strong> acima e clique em <strong>🎲 Rolar 1d100</strong> para sortear um encontro pronto para a mesa.</p>
+          <p class="muted-note" style="margin:0;">Escolha o <strong>Terreno</strong> e o <strong>Orçamento do Grupo / ND</strong> acima e clique em <strong>Rolar 1d100</strong> para sortear um encontro com tática, terreno interativo e motivação.</p>
         </div>`}
 
       ${ui.showFullTable ? `
@@ -750,13 +935,50 @@
     const pDif = container.querySelector("#enc-diff");   if (pDif) pDif.onchange = (e) => { ui.difficulty = e.target.value; rootRender(); };
     const tCr = container.querySelector("#enc-cr");      if (tCr) tCr.onchange = (e) => { ui.targetCr = e.target.value; rootRender(); };
 
-    const doRoll = () => { executeRoll(allMonsters, hub); rootRender(); };
-    container.querySelector("#btn-enc-roll").onclick = doRoll;
-    const bReroll = container.querySelector("#btn-enc-reroll"); if (bReroll) bReroll.onclick = doRoll;
+    const doRoll = (opts) => { executeRoll(allMonsters, hub, opts); rootRender(); };
+    container.querySelector("#btn-enc-roll").onclick = () => {
+      if (locker) locker.clear();
+      doRoll({ keepLocked: false });
+    };
+    const bReroll = container.querySelector("#btn-enc-reroll");
+    if (bReroll) bReroll.onclick = () => doRoll({ keepLocked: true });
     container.querySelector("#btn-enc-tbl").onclick = () => { ui.showFullTable = !ui.showFullTable; hub.playSfx("click"); rootRender(); };
 
+    const seedInp = container.querySelector("#enc-seed-input");
+    const applySeedBtn = container.querySelector("#btn-enc-apply-seed");
+    const runSeed = () => {
+      if (!seedInp) return;
+      if (locker) locker.clear();
+      doRoll({ seed: seedInp.value, keepLocked: false });
+    };
+    if (applySeedBtn) applySeedBtn.onclick = runSeed;
+    if (seedInp) {
+      seedInp.onkeydown = (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); runSeed(); }
+      };
+    }
+
+    const rerollUnlockedBtn = container.querySelector("#btn-enc-reroll-unlocked");
+    if (rerollUnlockedBtn) rerollUnlockedBtn.onclick = () => doRoll({ keepLocked: true });
+
+    const clearLocksBtn = container.querySelector("#btn-enc-clear-locks");
+    if (clearLocksBtn && locker) {
+      clearLocksBtn.onclick = () => {
+        locker.clear();
+        hub.playSfx("click");
+        rootRender();
+      };
+    }
+
+    if (nar && locker) {
+      nar.bindLockButtons(container, locker, () => {
+        hub.playSfx("click");
+        rootRender();
+      });
+    }
+
     container.querySelectorAll("[data-enc-pick-roll]").forEach((b) => {
-      b.onclick = () => { executeRoll(allMonsters, hub, parseInt(b.dataset.encPickRoll, 10)); rootRender(); };
+      b.onclick = () => { executeRoll(allMonsters, hub, { forcedD100: parseInt(b.dataset.encPickRoll, 10), keepLocked: false }); rootRender(); };
     });
 
     if (ui.lastRoll && ui.lastRoll.entry && ui.lastRoll.entry.kind === "combat") {
@@ -808,12 +1030,13 @@
   }
 
   const API = {
-    VERSION: "7.4.0",
+    VERSION: "8.3.0",
     TERRAINS,
     XP_BUDGET_2024,
     CR_XP_MAP,
     buildD100Table,
     rollQuickEncounterForDungeon,
+    executeRoll,
     render
   };
 

@@ -58,7 +58,7 @@
     const res = xamaApi.prepareShamanHerbCast(castId, prof, { useBrownWildcard });
     if (!res.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`${hub.esc(res.reason)}`);
       return;
     }
     hub.playSfx("craft_success");
@@ -73,7 +73,7 @@
     const xamaApi = getXamaApi();
     const herbApi = getHerbApi();
 
-    if (rightTitleEl) rightTitleEl.textContent = "🍃 Conjurações Herbáceas do Xamã (30)";
+    if (rightTitleEl) rightTitleEl.textContent = "Conjurações Herbáceas do Xamã (30)";
     if (!hubData || !xamaApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor do Xamã não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -100,7 +100,7 @@
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
-        <span class="mini-label">🍃 Totem &amp; Ritos do Xamã</span>
+        <span class="mini-label">Totem &amp; Ritos do Xamã</span>
         <div class="tag-list">
           <span class="badge badge-emerald">Xamã Nv.${xamaLvl}</span>
           <span class="badge badge-ink">${eligibleIds.size}/${allCasts.length} Liberadas</span>
@@ -117,8 +117,8 @@
         </div>` : ""}
 
       <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
-        <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">🎒 Bolsa de Ramos</button>
-        ${canBrown ? `<label class="check-pill" for="xama-brown-chk"><input type="checkbox" id="xama-brown-chk" ${useBrownWildcard ? "checked" : ""}><span>🌟 Ramo Marrom</span></label>` : ""}
+        <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa de Ramos</button>
+        ${canBrown ? `<label class="check-pill" for="xama-brown-chk"><input type="checkbox" id="xama-brown-chk" ${useBrownWildcard ? "checked" : ""}><span>Ramo Marrom</span></label>` : ""}
       </div>
 
       <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
@@ -140,7 +140,7 @@
 
       <div class="feature-card" style="border-left-color:var(--gold);">
         <div class="box-header" style="margin-bottom:0.25rem;">
-          <strong>✨ Possessão dos Orixás (d6 físico • 1d4h)</strong>
+          <strong>Possessão dos Orixás (d6 físico • 1d4h)</strong>
           <input type="number" id="xama-orixa-d6" min="1" max="6" value="${hub.esc(orixaLookupD6)}" placeholder="1–6" style="width:62px; text-align:center;">
         </div>
         ${orixaHit ? `
@@ -191,13 +191,13 @@
 
     rightEl.innerHTML = `
       <div class="shelf-controls-row">
-        <input type="text" id="xama-search-inp" name="xamaHerbSearch" placeholder="🔍 Filtrar conjurações..." value="${hub.esc(searchQuery)}">
+        <input type="text" id="xama-search-inp" name="xamaHerbSearch" placeholder="Filtrar conjurações..." value="${hub.esc(searchQuery)}">
         <select id="xama-lvl-sel" name="xamaLevelFilter">
           <option value="all">Todos Níveis</option>
           ${["1", "3", "5", "7", "9+"].map((lv) => `<option value="${lv}" ${blockLevelFilter === lv ? "selected" : ""}>Xamã Nv. ${lv}</option>`).join("")}
         </select>
         <label class="check-pill" for="xama-only-prep"><input type="checkbox" id="xama-only-prep" ${onlyReady ? "checked" : ""}><span>Ramos OK</span></label>
-        <label class="check-pill" for="xama-show-locked"><input type="checkbox" id="xama-show-locked" ${showLockedBlock ? "checked" : ""}><span>🔒 Futuras</span></label>
+        <label class="check-pill" for="xama-show-locked"><input type="checkbox" id="xama-show-locked" ${showLockedBlock ? "checked" : ""}><span>Futuras</span></label>
       </div>
       ${filtered.length ? `
         <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:460px; overflow-y:auto;">
@@ -208,11 +208,11 @@
             return `
               <div class="feature-card" style="border-left-color:${!isElig ? "var(--border-strong)" : (stock.ok ? "var(--emerald)" : "var(--gold)")}; opacity:${isElig ? "1" : "0.75"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${isElig ? "🍃" : "🔒"} ${hub.esc(c.name)} <small class="muted-note">(Xamã Nv.${c.minLvl}+)</small></strong>
-                  <button type="button" class="btn btn-sm ${canPrep ? "btn-emerald" : "btn-ink"}" data-xama-prep="${hub.esc(c.id)}" ${!canPrep ? "disabled" : ""}>${isElig ? "🍃 Preparar" : `🔒 Nv.${c.minLvl}`}</button>
+                  <strong>${isElig ? "" : ""} ${hub.esc(c.name)} <small class="muted-note">(Xamã Nv.${c.minLvl}+)</small></strong>
+                  <button type="button" class="btn btn-sm ${canPrep ? "btn-emerald" : "btn-ink"}" data-xama-prep="${hub.esc(c.id)}" ${!canPrep ? "disabled" : ""}>${isElig ? "Preparar" : `Nv.${c.minLvl}`}</button>
                 </div>
                 <div class="tag-list">
-                  <span class="tag-chip">🌿 ${hub.esc(formatHerbs(c.ingredients))}</span>
+                  <span class="tag-chip">${hub.esc(formatHerbs(c.ingredients))}</span>
                 </div>
                 ${isElig && !stock.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-top:0.15rem;">Faltam: ${hub.esc(stock.missing.join(", "))}</div>` : ""}
               </div>`;

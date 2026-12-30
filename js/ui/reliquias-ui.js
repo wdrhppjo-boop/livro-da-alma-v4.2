@@ -325,14 +325,14 @@
 
     ctx.fillStyle = "#6e543b";
     ctx.font = "italic 12px Georgia, serif";
-    ctx.fillText("Livro da Alma v7.2 • Edição Mesa Presencial • D&D 5.5e", 34, 356);
+    ctx.fillText("Livro da Alma • Grimório Digital", 34, 356);
 
     const a = global.document.createElement("a");
     a.href = cv.toDataURL("image/png");
     a.download = `reliquia-${norm(title).replace(/[^a-z0-9]+/g, "-") || "item"}.png`;
     a.click();
     playSfx("coin");
-    toast(`🖼️ Cartão PNG de <strong>${esc(title)}</strong> exportado!`);
+    toast(`Cartão PNG de <strong>${esc(title)}</strong> exportado!`);
   }
 
   /* --------------------------------------------------------------------------

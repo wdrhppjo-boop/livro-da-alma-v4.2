@@ -10,7 +10,7 @@
    Mudanças v7.2:
      - Removida a árvore SVG individual e o vínculo com o Relógio complexo
      - Fermentação, Estudo e Degustação (TR CON) convertidos para o padrão
-       presencial "✅ Êxito / ❌ Fracasso" (+ "🌟 20 Nat." na fermentação)
+       presencial "Êxito / Fracasso" (+ "20 Nat." na fermentação)
      - Respeito estrito à trava de mochila largada para bebidas na Adega
    ============================================================================ */
 
@@ -21,17 +21,17 @@
   if (!hubUi || typeof hubUi.registerRenderer !== "function") return;
 
   const COND_LABELS = {
-    hemorragia:     "🩸 Hemorragia",
-    queimando:      "🔥 Queimando",
-    ensopado:       "💧 Ensopado",
-    inflamavel:     "🛢️ Inflamável",
-    membro_inut:    "🦴 Membro Inut.",
-    ferimento_int:  "💔 Ferim. Interno",
-    manco:          "🦿 Manco",
-    mudo:           "🤐 Mudo",
-    visao_prej:     "👁️ Visão Prej.",
-    vulneravel:     "🎯 Vulnerável",
-    atordoado_leve: "💫 Abalado"
+    hemorragia:     "Hemorragia",
+    queimando:      "Queimando",
+    ensopado:       "Ensopado",
+    inflamavel:     "Inflamável",
+    membro_inut:    "Membro Inut.",
+    ferimento_int:  "Ferim. Interno",
+    manco:          "Manco",
+    mudo:           "Mudo",
+    visao_prej:     "Visão Prej.",
+    vulneravel:     "Vulnerável",
+    atordoado_leve: "Abalado"
   };
 
   let batchMode = "lote";     // "lote" (4 doses) | "barrilete" (8 doses)
@@ -164,7 +164,7 @@
     const chk = cervApi.canBrewDrink(d.id, prof, { batchMode, useBrownWildcard: allowBrown });
     if (!chk.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc((chk.reasons || ["Insumos insuficientes."]).join(" • "))}`);
+      hub.toast(`${hub.esc((chk.reasons || ["Insumos insuficientes."]).join(" • "))}`);
       return;
     }
 
@@ -172,19 +172,19 @@
     if (!consumePantryMapSafe(prof, d.fruits, mult, cervApi) ||
         !consumePantryMapSafe(prof, d.commons, mult, cervApi)) {
       hub.playSfx("jam");
-      hub.toast("⚠️ Frutas ou insumos comuns insuficientes ou inacessíveis.");
+      hub.toast("Frutas ou insumos comuns insuficientes ou inacessíveis.");
       return;
     }
 
     if (d.herbs && !consumeHerbsSafe(prof, d.herbs, mult, allowBrown)) {
       hub.playSfx("jam");
-      hub.toast("⚠️ Ramos insuficientes na bolsa.");
+      hub.toast("Ramos insuficientes na bolsa.");
       return;
     }
 
     if (outcome === "fail") {
       if (st) st.save("cervejeiro:brew-fail");
-      const msg = `❌ <strong>Fermentação perdida:</strong> o lote de <strong>${hub.esc(d.name)}</strong> azedou e os insumos foram consumidos.`;
+      const msg = `<strong>Fermentação perdida:</strong> o lote de <strong>${hub.esc(d.name)}</strong> azedou e os insumos foram consumidos.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -217,13 +217,13 @@
       qty: dosesOut,
       weightKg: 0.35,
       valuePo: unitVal,
-      desc: `[Grau ${d.gradeRoman} • TR CON CD ${effDC} • ${d.duration}] ✨ ${d.effect} | ⚠️ ${d.consequence}`
+      desc: `[Grau ${d.gradeRoman} • TR CON CD ${effDC} • ${d.duration}] ${d.effect} | ${d.consequence}`
     }, prof);
 
     if (st) st.save("cervejeiro:brew-ok");
     const msg = isCrit
-      ? `🌟 <strong>20 Natural (Safra Prima)!</strong> Fermentou <strong>${dosesOut} doses</strong> de <strong>${hub.esc(itemName)}</strong> (TR CON CD ${effDC})!`
-      : `✅ <strong>Fermentação concluída:</strong> <strong>${dosesOut} doses</strong> de <strong>${hub.esc(itemName)}</strong> (TR CON CD ${effDC}) adicionadas ao Inventário!`;
+      ? `<strong>20 Natural (Safra Prima)!</strong> Fermentou <strong>${dosesOut} doses</strong> de <strong>${hub.esc(itemName)}</strong> (TR CON CD ${effDC})!`
+      : `<strong>Fermentação concluída:</strong> <strong>${dosesOut} doses</strong> de <strong>${hub.esc(itemName)}</strong> (TR CON CD ${effDC}) adicionadas ao Inventário!`;
     hub.playSfx(isCrit ? "crit" : "craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -234,7 +234,7 @@
     const res = cervApi.buyMissingPantryForDrink(drinkId, prof, getBatchMult());
     if (!res.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`${hub.esc(res.reason)}`);
       return;
     }
     hub.playSfx("coin");
@@ -247,7 +247,7 @@
     const res = cervApi.buyPantryItem(ingId, qty, prof);
     if (!res.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`${hub.esc(res.reason)}`);
       return;
     }
     hub.playSfx("coin");
@@ -260,13 +260,13 @@
     const res = cervApi.learnDrink(drinkId, "Escolha na Bancada de Cervejeiro", prof);
     if (!res.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`${hub.esc(res.reason)}`);
       return;
     }
     const nm = (res.recipe && res.recipe.name) || (cervApi.getById(drinkId) && cervApi.getById(drinkId).name) || drinkId;
     hub.playSfx("unlock");
-    hub.appendLog(`📖 Receita registrada: <strong>${hub.esc(nm)}</strong>.`, "log-hit");
-    hub.toast(`📖 Receita <strong>${hub.esc(nm)}</strong> aprendida!`);
+    hub.appendLog(`Receita registrada: <strong>${hub.esc(nm)}</strong>.`, "log-hit");
+    hub.toast(`Receita <strong>${hub.esc(nm)}</strong> aprendida!`);
     hub.refreshAll(prof);
   }
 
@@ -276,7 +276,7 @@
     if (!d) return;
 
     if (outcome === "fail") {
-      const msg = `❌ <strong>Estudo sem êxito:</strong> receita de <strong>${hub.esc(d.name)}</strong> (CD ${d.craftDC}) não foi dominada.`;
+      const msg = `<strong>Estudo sem êxito:</strong> receita de <strong>${hub.esc(d.name)}</strong> (CD ${d.craftDC}) não foi dominada.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -289,7 +289,7 @@
       cervApi.learnDrink(d.id, "Estudo (Êxito)", prof);
     }
 
-    const msg = `✅ <strong>Receita aprendida!</strong> <strong>${hub.esc(d.name)}</strong> liberada para fermentação.`;
+    const msg = `<strong>Receita aprendida!</strong> <strong>${hub.esc(d.name)}</strong> liberada para fermentação.`;
     hub.playSfx("unlock");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -302,12 +302,12 @@
     const it = items.find((x) => x && x.id === itemId && (Number(x.qty) || 0) > 0);
     if (!it) {
       hub.playSfx("jam");
-      hub.toast("⚠️ Dose não encontrada na mochila.");
+      hub.toast("Dose não encontrada na mochila.");
       return;
     }
     if (isDroppedItem(prof, it)) {
       hub.playSfx("jam");
-      hub.toast("🔒 Esta bebida está numa mochila largada no chão. Recolha a mochila para beber.");
+      hub.toast("Esta bebida está numa mochila largada no chão. Recolha a mochila para beber.");
       return;
     }
 
@@ -330,12 +330,12 @@
     const consTxt = drinkDef ? drinkDef.consequence : "";
 
     const msg = passedSave
-      ? `✅ <strong>Bebeu ${hub.esc(it.name)} (Passou no TR CON):</strong> embriaguez mantida em ${stageAfter.stage.icon} ${hub.esc(stageAfter.stage.name)} (${stageAfter.level}/4).`
-      : `🍺 <strong>Bebeu ${hub.esc(it.name)} (Falhou no TR CON):</strong> embriaguez subiu para ${stageAfter.stage.icon} <strong>${hub.esc(stageAfter.stage.name)} (${stageAfter.level}/4)</strong>!`;
+      ? `<strong>Bebeu ${hub.esc(it.name)} (Passou no TR CON):</strong> embriaguez mantida em ${hub.esc(stageAfter.stage.name)} (${stageAfter.level}/4).`
+      : `<strong>Bebeu ${hub.esc(it.name)} (Falhou no TR CON):</strong> embriaguez subiu para <strong>${hub.esc(stageAfter.stage.name)} (${stageAfter.level}/4)</strong>!`;
 
     hub.playSfx(passedSave ? "craft_success" : "craft_fail");
     hub.appendLog(
-      `${msg}${effectTxt ? `<div style="font-size:0.75rem; margin-top:0.12rem;">✨ <strong>Efeito:</strong> ${hub.esc(effectTxt)}${consTxt ? ` • ⚠️ <strong>Consequência:</strong> ${hub.esc(consTxt)}` : ""}</div>` : ""}`,
+      `${msg}${effectTxt ? `<div style="font-size:0.75rem; margin-top:0.12rem;"><strong>Efeito:</strong> ${hub.esc(effectTxt)}${consTxt ? ` • <strong>Consequência:</strong> ${hub.esc(consTxt)}` : ""}</div>` : ""}`,
       passedSave ? "log-hit" : "log-warn"
     );
     hub.toast(msg, 4800);
@@ -345,8 +345,8 @@
   function doResetSobriety(prof, cervApi, hub) {
     cervApi.setIntoxicationLevel(0, prof);
     hub.playSfx("heal");
-    hub.appendLog("💧 Embriaguez e ressaca encerradas — personagem <strong>Sóbrio</strong>.", "log-hit");
-    hub.toast("💧 Personagem sóbrio novamente!");
+    hub.appendLog("Embriaguez e ressaca encerradas — personagem <strong>Sóbrio</strong>.", "log-hit");
+    hub.toast("Personagem sóbrio novamente!");
     hub.refreshAll(prof);
   }
 
@@ -358,7 +358,7 @@
     const hubData = global.LIVRO_ALMA_BANCADAS;
     const cervApi = getCervApi();
 
-    if (rightTitleEl) rightTitleEl.textContent = "🍺 Receitas de Cervejeiro Conhecidas (Fermentação em Lote)";
+    if (rightTitleEl) rightTitleEl.textContent = "Receitas de Cervejeiro Conhecidas (Fermentação em Lote)";
     if (!hubData || !cervApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor de Suprimentos de Cervejeiro não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -398,7 +398,7 @@
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
-        <span class="mini-label">🍺 Cervejaria &amp; Fermentação</span>
+        <span class="mini-label">Cervejaria &amp; Fermentação</span>
         <div class="tag-list">
           <span class="badge badge-gold">${knownList.length}/${cervApi.LIST.length} Receitas</span>
           <span class="badge badge-steel">${checkBonus.attr} +${checkBonus.bonus}${checkBonus.isDwarf ? " (Anão Vant.)" : ""}</span>
@@ -408,8 +408,8 @@
       <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
         <label for="cerv-batch-sel" class="inline-field">Volume:
           <select id="cerv-batch-sel" name="cervBatchMode">
-            <option value="lote" ${batchMode === "lote" ? "selected" : ""}>🍾 Lote (4 doses)</option>
-            <option value="barrilete" ${batchMode === "barrilete" ? "selected" : ""}>🛢️ Barrilete (8 doses • 2×)</option>
+            <option value="lote" ${batchMode === "lote" ? "selected" : ""}>Lote (4 doses)</option>
+            <option value="barrilete" ${batchMode === "barrilete" ? "selected" : ""}>Barrilete (8 doses • 2×)</option>
           </select>
         </label>
         <label for="cerv-mat-sel" class="inline-field">Maturação:
@@ -419,23 +419,23 @@
             <option value="reserva" ${maturation === "reserva" ? "selected" : ""}>Reserva (+30d • −2 CD • 2× po)</option>
           </select>
         </label>
-        ${canBrown ? `<label class="check-pill" for="cerv-brown"><input type="checkbox" id="cerv-brown" ${useBrownWildcard ? "checked" : ""}><span>🌟 Marrom</span></label>` : ""}
-        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>
+        ${canBrown ? `<label class="check-pill" for="cerv-brown"><input type="checkbox" id="cerv-brown" ${useBrownWildcard ? "checked" : ""}><span>Marrom</span></label>` : ""}
+        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
       </div>
 
       <div class="feature-card" style="border-left-color:${intox.level >= 3 ? "var(--wax)" : (intox.level > 0 ? "var(--gold)" : "var(--emerald)")}; margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
-          <strong>🍻 Adega &amp; Escala de Embriaguez</strong>
+          <strong>Adega &amp; Escala de Embriaguez</strong>
           <div class="inline-controls">
             <button type="button" id="btn-cerv-intox-dec" class="btn btn-ink btn-sm" ${intox.level <= 0 ? "disabled" : ""} title="Reduzir embriaguez">−</button>
-            <span class="badge ${intox.stage.badgeClass}">${intox.stage.icon} ${hub.esc(intox.stage.name)} (${intox.level}/4)</span>
+            <span class="badge ${intox.stage.badgeClass}">${hub.esc(intox.stage.name)} (${intox.level}/4)</span>
             <button type="button" id="btn-cerv-intox-inc" class="btn btn-wax btn-sm" ${intox.level >= 4 ? "disabled" : ""} title="Aumentar embriaguez">+</button>
           </div>
         </div>
         <div class="muted-note" style="font-size:0.75rem; margin-bottom:0.35rem;">
           ${hub.esc(intox.stage.effect)}
-          ${intox.hangover ? `<div style="color:var(--wax); font-weight:700; margin-top:0.15rem;">🤕 Ressaca Ativa: +1 Exaustão temporária até beber água e descansar 1h.</div>` : ""}
-          ${cervApi.isDwarfOrAlcoholResistant(prof) ? `<div style="color:var(--emerald); margin-top:0.1rem;">🛡️ Vantagem automática em TR de CON contra Embriaguez.</div>` : ""}
+          ${intox.hangover ? `<div style="color:var(--wax); font-weight:700; margin-top:0.15rem;">Ressaca Ativa: +1 Exaustão temporária até beber água e descansar 1h.</div>` : ""}
+          ${cervApi.isDwarfOrAlcoholResistant(prof) ? `<div style="color:var(--emerald); margin-top:0.1rem;">Vantagem automática em TR de CON contra Embriaguez.</div>` : ""}
         </div>
         ${drinkItems.length ? `
           <select id="cerv-adega-sel" name="cervAdegaSelect" style="width:100%; margin-bottom:0.35rem;">
@@ -446,29 +446,29 @@
           </select>
           <div class="inline-controls wrap" style="gap:0.32rem; align-items:center;">
             <span class="badge badge-steel">TR CON CD ${selDrinkDC}</span>
-            <button type="button" id="btn-cerv-drink-ok" class="btn btn-emerald btn-sm">✅ Passou</button>
-            <button type="button" id="btn-cerv-drink-fail" class="btn btn-wax btn-sm">❌ Falhou</button>
-            ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-ink btn-sm">💧 Sóbrio</button>` : ""}
+            <button type="button" id="btn-cerv-drink-ok" class="btn btn-emerald btn-sm">Passou</button>
+            <button type="button" id="btn-cerv-drink-fail" class="btn btn-wax btn-sm">Falhou</button>
+            ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-ink btn-sm">Sóbrio</button>` : ""}
           </div>` : `
           <div class="inline-controls wrap">
             <span class="muted-note" style="font-size:0.74rem;">Nenhuma bebida fermentada acessível na mochila.</span>
-            ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-emerald btn-sm">💧 Ficar Sóbrio</button>` : ""}
+            ${(intox.level > 0 || intox.hangover) ? `<button type="button" id="btn-cerv-sober" class="btn btn-emerald btn-sm">Ficar Sóbrio</button>` : ""}
           </div>`}
       </div>
 
       ${unknownList.length ? `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
           <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>📖 Aprender / Estudar Receita (Zero-Spoiler)</strong>
+            <strong>Aprender / Estudar Receita (Zero-Spoiler)</strong>
             <span class="badge ${allowance.remainingFreePicks > 0 ? "badge-emerald" : "badge-ink"}">Livres: ${allowance.remainingFreePicks}</span>
           </div>
           <select id="cerv-learn-sel" name="cervLearnSelect" style="width:100%; margin-top:0.2rem;">
             ${unknownList.map((d) => {
-              const cm = cervApi.CATEGORIES[d.category] || { icon: "🍺" };
-              return `<option value="${hub.esc(d.id)}" ${d.id === selectedLearnId ? "selected" : ""}>${cm.icon} ${hub.esc(d.name)} (Grau ${d.gradeRoman} • CD ${d.craftDC})</option>`;
+              const cm = cervApi.CATEGORIES[d.category] || { icon: "" };
+              return `<option value="${hub.esc(d.id)}" ${d.id === selectedLearnId ? "selected" : ""}>${hub.esc(d.name)} (Grau ${d.gradeRoman} • CD ${d.craftDC})</option>`;
             }).join("")}
           </select>
-          ${selUnknown ? `<div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">👁️ <em>${hub.esc(selUnknown.surfaceDesc)}</em></div>` : ""}
+          ${selUnknown ? `<div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;"><em>${hub.esc(selUnknown.surfaceDesc)}</em></div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-cerv-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
             ${selUnknown ? hub.renderOutcomeButtons({
@@ -478,18 +478,18 @@
               disabled: !access.ok
             }) : ""}
           </div>
-        </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">✨ Você já domina todas as 50 receitas de Cervejeiro!</div>`}
+        </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">Você já domina todas as 50 receitas de Cervejeiro!</div>`}
 
       <div class="feature-card" style="border-left-color:var(--emerald);">
         <div class="box-header" style="margin-bottom:0.2rem;">
-          <strong>🍇 Despensa: Frutas &amp; Insumos (${cervApi.PANTRY_LIST.length})</strong>
+          <strong>Despensa: Frutas &amp; Insumos (${cervApi.PANTRY_LIST.length})</strong>
           <span class="badge badge-ink">×${selPantryObj ? cervApi.getPantryStockCount(selPantryObj.id, prof) : 0}</span>
         </div>
-        <input type="text" id="cerv-pantry-filter" name="cervPantryFilter" placeholder="🔍 Filtrar fruta ou insumo (uva, malte, mel, pimenta)..." value="${hub.esc(pantrySearch)}" style="width:100%; margin-bottom:0.35rem;">
+        <input type="text" id="cerv-pantry-filter" name="cervPantryFilter" placeholder="Filtrar fruta ou insumo (uva, malte, mel, pimenta)..." value="${hub.esc(pantrySearch)}" style="width:100%; margin-bottom:0.35rem;">
         <div class="field-pair">
           <label for="cerv-pantry-sel">Insumo (${visiblePantry.length})
             <select id="cerv-pantry-sel" name="cervPantrySelect">
-              ${visiblePantry.map((ing) => `<option value="${hub.esc(ing.id)}" ${ing.id === selectedPantryId ? "selected" : ""}>${ing.icon} ${hub.esc(ing.name)} (${hub.fmtPo(ing.costPo)} • ×${cervApi.getPantryStockCount(ing.id, prof)})</option>`).join("") || `<option value="">Nenhum encontrado</option>`}
+              ${visiblePantry.map((ing) => `<option value="${hub.esc(ing.id)}" ${ing.id === selectedPantryId ? "selected" : ""}>${hub.esc(ing.name)} (${hub.fmtPo(ing.costPo)} • ×${cervApi.getPantryStockCount(ing.id, prof)})</option>`).join("") || `<option value="">Nenhum encontrado</option>`}
             </select>
           </label>
           <label for="cerv-pantry-qty">Qtd.
@@ -498,8 +498,8 @@
         </div>
         ${selPantryObj ? `<div class="muted-note" style="font-size:0.73rem; margin-top:0.2rem;">${hub.esc(selPantryObj.desc)}</div>` : ""}
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          <button type="button" id="btn-cerv-buy-pantry" class="btn btn-gold btn-sm" ${!visiblePantry.length ? "disabled" : ""}>💰 Comprar ${pantryBuyQty}× (${selPantryObj ? hub.fmtPo(Math.round(selPantryObj.costPo * pantryBuyQty * 100) / 100) : "—"})</button>
-          <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">🎒 Bolsa</button>
+          <button type="button" id="btn-cerv-buy-pantry" class="btn btn-gold btn-sm" ${!visiblePantry.length ? "disabled" : ""}>Comprar ${pantryBuyQty}× (${selPantryObj ? hub.fmtPo(Math.round(selPantryObj.costPo * pantryBuyQty * 100) / 100) : "—"})</button>
+          <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa</button>
         </div>
       </div>`;
 
@@ -543,10 +543,10 @@
 
     rightEl.innerHTML = `
       <div class="shelf-controls-row">
-        <input type="text" id="cerv-search-inp" name="cervSearch" placeholder="🔍 Filtrar bebidas, efeitos ou consequências..." value="${hub.esc(searchQuery)}">
+        <input type="text" id="cerv-search-inp" name="cervSearch" placeholder="Filtrar bebidas, efeitos ou consequências..." value="${hub.esc(searchQuery)}">
         <select id="cerv-cat-sel" name="cervCategoryFilter">
           <option value="all">Todas Categorias</option>
-          ${Object.keys(cervApi.CATEGORIES).map((k) => `<option value="${k}" ${catFilter === k ? "selected" : ""}>${cervApi.CATEGORIES[k].icon} ${cervApi.CATEGORIES[k].label}</option>`).join("")}
+          ${Object.keys(cervApi.CATEGORIES).map((k) => `<option value="${k}" ${catFilter === k ? "selected" : ""}>${cervApi.CATEGORIES[k].label}</option>`).join("")}
         </select>
         <select id="cerv-grade-sel" name="cervGradeFilter">
           <option value="all">Graus I–V</option>
@@ -558,7 +558,7 @@
       ${filteredKnown.length ? `
         <div style="display:flex; flex-direction:column; gap:0.48rem; max-height:470px; overflow-y:auto;">
           ${filteredKnown.map((d) => {
-            const catMeta = cervApi.CATEGORIES[d.category] || { icon: "🍺", label: d.category };
+            const catMeta = cervApi.CATEGORIES[d.category] || { icon: "", label: d.category };
             const gradeMeta = cervApi.ALCOHOL_GRADES[d.grade] || cervApi.ALCOHOL_GRADES[1];
             const chk = cervApi.canBrewDrink(d.id, prof, { batchMode, useBrownWildcard });
             const canBrew = access.ok && chk.ok;
@@ -573,10 +573,10 @@
             return `
               <div class="feature-card" style="border-left-color:${canBrew ? "var(--emerald)" : "var(--gold)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${catMeta.icon} ${hub.esc(d.name)} <small class="muted-note">(${hub.esc(d.craftTimeLabel)})</small></strong>
+                  <strong>${hub.esc(d.name)} <small class="muted-note">(${hub.esc(d.craftTimeLabel)})</small></strong>
                   <div class="inline-controls">
-                    <span class="badge badge-steel">🎯 CD ${d.craftDC}</span>
-                    ${!chk.pantryChk.ok ? `<button type="button" class="btn btn-gold btn-sm" data-cerv-bundle="${hub.esc(d.id)}" title="Comprar frutas e insumos comuns faltantes">🛒 ${hub.fmtPo(chk.pantryChk.missingCostPo)}</button>` : ""}
+                    <span class="badge badge-steel">CD ${d.craftDC}</span>
+                    ${!chk.pantryChk.ok ? `<button type="button" class="btn btn-gold btn-sm" data-cerv-bundle="${hub.esc(d.id)}" title="Comprar frutas e insumos comuns faltantes">${hub.fmtPo(chk.pantryChk.missingCostPo)}</button>` : ""}
                   </div>
                 </div>
                 <div class="tag-list">
@@ -584,18 +584,18 @@
                   <span class="badge badge-ink">${hub.fmtPo(unitVal)}/dose</span>
                   ${fruitsTxt ? `<span class="tag-chip">${hub.esc(fruitsTxt)}</span>` : ""}
                   ${commonsTxt ? `<span class="tag-chip">${hub.esc(commonsTxt)}</span>` : ""}
-                  ${herbsTxt && herbsTxt !== "Nenhum" ? `<span class="tag-chip">🌿 ${hub.esc(herbsTxt)}</span>` : ""}
+                  ${herbsTxt && herbsTxt !== "Nenhum" ? `<span class="tag-chip">${hub.esc(herbsTxt)}</span>` : ""}
                   ${condBadges.map((c) => `<span class="badge badge-wax">${hub.esc(c)}</span>`).join("")}
                 </div>
                 <div style="font-size:0.79rem; margin-top:0.22rem;">
-                  <div><strong style="color:var(--emerald);">✨ Efeito (${hub.esc(d.duration)}):</strong> ${hub.esc(d.effect)}</div>
-                  <div style="margin-top:0.12rem;"><strong style="color:var(--wax);">⚠️ Consequência:</strong> ${hub.esc(d.consequence)}</div>
+                  <div><strong style="color:var(--emerald);">Efeito (${hub.esc(d.duration)}):</strong> ${hub.esc(d.effect)}</div>
+                  <div style="margin-top:0.12rem;"><strong style="color:var(--wax);">Consequência:</strong> ${hub.esc(d.consequence)}</div>
                 </div>
                 ${!chk.ok ? `<div class="muted-note" style="font-size:0.73rem; color:var(--wax); margin-top:0.15rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
                 <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-cerv-ok="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>✅ Êxito (+${dosesOut})</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-cerv-crit="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural (Safra Prima): +2 doses extras e promove Jovem → Maturado">🌟 20 Nat. (+${dosesOut + 2})</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-cerv-fail="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>❌ Fracasso</button>
+                  <button type="button" class="btn btn-emerald btn-sm" data-cerv-ok="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>Êxito (+${dosesOut})</button>
+                  <button type="button" class="btn btn-gold btn-sm" data-cerv-crit="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural (Safra Prima): +2 doses extras e promove Jovem → Maturado">20 Nat. (+${dosesOut + 2})</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-cerv-fail="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
                 </div>
               </div>`;
           }).join("")}

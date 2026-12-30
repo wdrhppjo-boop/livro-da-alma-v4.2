@@ -8,12 +8,14 @@
 (function (global) {
   "use strict";
 
-  const SHELL_VERSION = "8.2.0";
-  const SHELL_SHORT_VERSION = "v8.2";
+  const SHELL_VERSION = "8.4.0";
+  const SHELL_SHORT_VERSION = "v8.4";
 
   const PREFS_KEY = "livro_alma_v43_ui_prefs";
   const LEGACY_PREFS_KEY = "livro_alma_v42_ui_prefs";
-  const MOBILE_AUTO_BREAKPOINT = 768;
+  const ACC_STATE_KEY = "livro_alma_v9_acc_state";
+  const MOBILE_AUTO_BREAKPOINT = 699;
+  const TABLET_COLLAPSE_MAX = 1080;
 
   const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
   const GRAU_ROMAN = ["0", "I", "II", "III", "IV", "V"];
@@ -46,10 +48,10 @@
   };
 
   const OPTIONAL_RULES_META = [
-    { key: "allowMulticlass",        defaultVal: true,  label: "Permitir Multiclasse (5.5e)" },
+    { key: "allowMulticlass",        defaultVal: true,  label: "Permitir Multiclasse" },
     { key: "highLoot",               defaultVal: true,  label: "High Loot (Relíquias sem +1 Atrib. em II/IV)" },
     { key: "optCriticosBrutais",     defaultVal: true,  label: "Críticos Brutais (Tabelas Informativas d100)" },
-    { key: "optCondicoesHumanoides", defaultVal: true,  label: "11 Condições Humanoides Opcionais" },
+    { key: "optCondicoesHumanoides", defaultVal: true,  label: "Condições Expandidas de Combate" },
     { key: "optRegra50",             defaultVal: false, label: "Regra dos 50% (Ensanguentado → Vulnerável)" },
     { key: "optAtaqueRaspao",        defaultVal: true,  label: "Ataque de Raspão (igualar CA = ½ dano)" },
     { key: "optPesoMoedas",          defaultVal: true,  label: "Peso Físico das Moedas (100 moedas = 1 kg)" }
@@ -77,15 +79,29 @@
     lutador:     "gladiador barbaro"
   };
 
+  const THEME_MODES = ["parchment", "night-vellum", "ivory-royal", "class-light", "class-dark"];
+  const BOOK_TIER_ROMAN = ["I", "I", "II", "III", "IV"];
+  const PROGRESSIVE_CHAPTERS = [
+    { key: "grimorio",     label: "Grimório de Magias" },
+    { key: "companheiros", label: "Companheiros & Montarias" },
+    { key: "arsenal",      label: "Arsenal, Relíquias & Bancadas" },
+    { key: "jornada",      label: "Jornada & Ascensão" },
+    { key: "cronica",      label: "Crônica & Diário" }
+  ];
+
   const uiState = {
     activeView: "view-home",
     activeFichaSub: "sub-ficha-status",
     activeArsenalSub: "sub-arsenal-forja",
-    themeMode: "parchment",   // parchment | class-light | class-dark
+    themeMode: "parchment",   // parchment | night-vellum | ivory-royal | class-light | class-dark
     highContrast: false,
     layoutMode: "auto",       // "auto" | "desktop" | "mobile"
     mobileDensity: "normal",  // "compact" | "normal" | "large"
     sidebarCollapsed: false,
+    sidebarToggledManually: false,
+    chapterPrefs: { mode: "smart", hidden: {} },
+    drawerOnClose: null,
+    accStateCache: null,
     booted: false,
     unlockModalShowing: false
   };
@@ -185,8 +201,8 @@
       short: SHELL_SHORT_VERSION,
       build: SHELL_VERSION,
       schemaVersion,
-      label: `Livro da Alma ${SHELL_SHORT_VERSION}`,
-      fullLabel: `Livro da Alma ${SHELL_SHORT_VERSION} (${SHELL_VERSION})`
+      label: "Livro da Alma",
+      fullLabel: "Livro da Alma"
     };
   }
 
@@ -350,7 +366,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
-          if (["parchment", "class-light", "class-dark"].includes(parsed.themeMode)) {
+          if (THEME_MODES.includes(parsed.themeMode)) {
             uiState.themeMode = parsed.themeMode;
           }
           if (["auto", "desktop", "mobile"].includes(parsed.layoutMode)) {
@@ -361,6 +377,12 @@
           }
           uiState.highContrast = Boolean(parsed.highContrast);
           uiState.sidebarCollapsed = Boolean(parsed.sidebarCollapsed);
+          uiState.sidebarToggledManually = Boolean(parsed.sidebarToggledManually);
+          if (parsed.chapterPrefs && typeof parsed.chapterPrefs === "object") {
+            const cm = ["smart", "all", "custom"].includes(parsed.chapterPrefs.mode) ? parsed.chapterPrefs.mode : "smart";
+            const hid = (parsed.chapterPrefs.hidden && typeof parsed.chapterPrefs.hidden === "object") ? parsed.chapterPrefs.hidden : {};
+            uiState.chapterPrefs = { mode: cm, hidden: Object.assign({}, hid) };
+          }
         }
       }
     } catch (_) {}
@@ -368,14 +390,24 @@
     const st = getStore();
     if (st && typeof st.getUiPrefs === "function") {
       const sp = st.getUiPrefs() || {};
+      if (THEME_MODES.includes(sp.themeMode) && uiState.themeMode === "parchment") {
+        uiState.themeMode = sp.themeMode;
+      }
       if (["auto", "desktop", "mobile"].includes(sp.layoutMode) && uiState.layoutMode === "auto") {
         uiState.layoutMode = sp.layoutMode;
       }
       if (["compact", "normal", "large"].includes(sp.mobileDensity) && uiState.mobileDensity === "normal") {
         uiState.mobileDensity = sp.mobileDensity;
       }
-      if (typeof sp.sidebarCollapsed === "boolean") {
+      if (typeof sp.sidebarCollapsed === "boolean" && uiState.sidebarToggledManually) {
         uiState.sidebarCollapsed = sp.sidebarCollapsed;
+      }
+    }
+
+    if (!uiState.sidebarToggledManually) {
+      const vw = global.innerWidth || (global.document && global.document.documentElement && global.document.documentElement.clientWidth) || 1280;
+      if (vw > MOBILE_AUTO_BREAKPOINT && vw <= TABLET_COLLAPSE_MAX) {
+        uiState.sidebarCollapsed = true;
       }
     }
   }
@@ -387,7 +419,9 @@
         highContrast: uiState.highContrast,
         layoutMode: uiState.layoutMode,
         mobileDensity: uiState.mobileDensity,
-        sidebarCollapsed: uiState.sidebarCollapsed
+        sidebarCollapsed: uiState.sidebarCollapsed,
+        sidebarToggledManually: uiState.sidebarToggledManually,
+        chapterPrefs: uiState.chapterPrefs
       }));
     } catch (_) {}
     const st = getStore();
@@ -399,6 +433,56 @@
       if (prefs.mobileDensity !== uiState.mobileDensity) st.setUiPref("mobileDensity", uiState.mobileDensity);
       if (prefs.sidebarCollapsed !== uiState.sidebarCollapsed) st.setUiPref("sidebarCollapsed", uiState.sidebarCollapsed);
     }
+  }
+
+  function loadAccState() {
+    if (uiState.accStateCache) return uiState.accStateCache;
+    try {
+      const raw = global.localStorage.getItem(ACC_STATE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      uiState.accStateCache = (parsed && typeof parsed === "object") ? parsed : {};
+    } catch (_) {
+      uiState.accStateCache = {};
+    }
+    return uiState.accStateCache;
+  }
+
+  function getAccordionState(key, defaultOpen) {
+    if (!key) return Boolean(defaultOpen);
+    const map = loadAccState();
+    if (Object.prototype.hasOwnProperty.call(map, key)) {
+      return Boolean(map[key]);
+    }
+    return Boolean(defaultOpen);
+  }
+
+  function setAccordionState(key, isOpen) {
+    if (!key) return;
+    const map = loadAccState();
+    map[key] = Boolean(isOpen);
+    try {
+      global.localStorage.setItem(ACC_STATE_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function bindAccordions(scope) {
+    const root = scope || global.document;
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    root.querySelectorAll("details.la-accordion[data-la-acc]").forEach((det) => {
+      const key = det.dataset.laAcc;
+      if (!key) return;
+      if (det.dataset.accForceOpen === "1") {
+        det.open = true;
+      } else {
+        const defOpen = det.dataset.accDefault !== "closed";
+        det.open = getAccordionState(key, defOpen);
+      }
+      if (det.dataset.laAccBound === "1") return;
+      det.dataset.laAccBound = "1";
+      det.addEventListener("toggle", () => {
+        setAccordionState(key, det.open);
+      });
+    });
   }
 
   function getTreeLayout()   { return "lista"; }
@@ -424,7 +508,7 @@
     renderAll();
     if (!(opts && opts.silent)) playSfx("click");
     if (opts && opts.notify) {
-      const lbl = next === "mobile" ? "Celular (Forçado)" : (next === "desktop" ? "Computador (Forçado)" : `Automático (${getResolvedLayout() === "mobile" ? "Celular" : "Computador"})`);
+      const lbl = next === "mobile" ? "Celular (Forçado)" : (next === "desktop" ? "Computador / Tablet (Forçado)" : `Automático (${getResolvedLayout() === "mobile" ? "Celular" : "Computador / Tablet"})`);
       toast(`Interface alterada para <strong>${esc(lbl)}</strong>.`);
     }
     return next;
@@ -432,6 +516,9 @@
 
   function setSidebarCollapsed(collapsed, opts) {
     uiState.sidebarCollapsed = Boolean(collapsed);
+    if (!(opts && opts.auto)) {
+      uiState.sidebarToggledManually = true;
+    }
     savePrefs();
     applyLayoutPreferences();
     renderHeaderAndChrome();
@@ -467,6 +554,11 @@
     const resolved = getResolvedLayout();
     const density = getMobileDensity();
 
+    if (resolved === "desktop" && !uiState.sidebarToggledManually) {
+      const vw = global.innerWidth || root.clientWidth || 1280;
+      uiState.sidebarCollapsed = vw <= TABLET_COLLAPSE_MAX;
+    }
+
     root.dataset.layoutMode = mode;
     root.dataset.layoutResolved = resolved;
     root.dataset.mobileDensity = density;
@@ -475,7 +567,7 @@
     const btnCol = global.document.getElementById("btn-sb-collapse");
     if (btnCol) {
       btnCol.innerHTML = ico(uiState.sidebarCollapsed ? "chevronRight" : "chevronLeft", 14);
-      btnCol.title = uiState.sidebarCollapsed ? "Expandir barra lateral" : "Recolher barra lateral";
+      btnCol.title = uiState.sidebarCollapsed ? "Expandir menu lateral" : "Recolher menu lateral";
     }
     syncMobileBottomNav();
   }
@@ -652,8 +744,10 @@
   }
 
   function getThemeLabel(mode) {
-    if (mode === "class-light") return "Tema da Classe (Claro)";
-    if (mode === "class-dark")  return "Tema da Classe (Escuro)";
+    if (mode === "night-vellum") return "Tomo Noturno";
+    if (mode === "ivory-royal")  return "Velo de Marfim";
+    if (mode === "class-light")  return "Alma da Classe (Claro)";
+    if (mode === "class-dark")   return "Alma da Classe (Noturno)";
     return "Pergaminho Clássico";
   }
 
@@ -813,6 +907,54 @@
     }, ms);
   }
 
+  function isDrawerOpen() {
+    const bd = global.document && global.document.getElementById("la-detail-drawer-backdrop");
+    return Boolean(bd && bd.classList.contains("open"));
+  }
+
+  function openDrawer(opts) {
+    const o = opts || {};
+    const bd = global.document && global.document.getElementById("la-detail-drawer-backdrop");
+    const kickerEl = global.document && global.document.getElementById("la-drawer-kicker");
+    const titleEl = global.document && global.document.getElementById("la-drawer-title");
+    const bodyEl = global.document && global.document.getElementById("la-drawer-body");
+    const footerEl = global.document && global.document.getElementById("la-drawer-footer");
+    if (!bd || !titleEl || !bodyEl) return null;
+
+    if (kickerEl) {
+      kickerEl.textContent = o.kicker || "";
+      kickerEl.style.display = o.kicker ? "" : "none";
+    }
+    titleEl.textContent = o.title || "Detalhes";
+    bodyEl.innerHTML = o.bodyHtml || "";
+    if (footerEl) footerEl.innerHTML = o.footerHtml || "";
+
+    uiState.drawerOnClose = typeof o.onClose === "function" ? o.onClose : null;
+    bd.classList.add("open");
+    bd.setAttribute("aria-hidden", "false");
+
+    hydrateIcons(bodyEl);
+    if (footerEl) hydrateIcons(footerEl);
+    enhanceGlossary(bodyEl);
+
+    if (typeof o.onBind === "function") {
+      try { o.onBind(bodyEl, footerEl); } catch (_) {}
+    }
+    return bodyEl;
+  }
+
+  function closeDrawer() {
+    const bd = global.document && global.document.getElementById("la-detail-drawer-backdrop");
+    if (!bd) return;
+    bd.classList.remove("open");
+    bd.setAttribute("aria-hidden", "true");
+    const cb = uiState.drawerOnClose;
+    uiState.drawerOnClose = null;
+    if (typeof cb === "function") {
+      try { cb(); } catch (_) {}
+    }
+  }
+
   function isDialogOpen() {
     const backdrop = global.document.getElementById("app-modal-backdrop");
     return Boolean(backdrop && !backdrop.classList.contains("hidden"));
@@ -878,7 +1020,7 @@
     const vShort = getVersionShort();
     const verTag = global.document.getElementById("header-version-tag");
     if (verTag) {
-      verTag.textContent = tier ? `${vShort} • ${tier.name}` : `${vShort} • D&D 5.5e`;
+      verTag.textContent = tier ? `${tier.name}` : "Grimório Digital";
     }
 
     if (clsApi && typeof clsApi.applyThemeToDocument === "function") {
@@ -890,33 +1032,336 @@
       );
     }
 
-    const themeTitle = `Tema: ${getThemeLabel(uiState.themeMode)}`;
+    const themeTitle = `Temas do Grimório · Atual: ${getThemeLabel(uiState.themeMode)}`;
+    const isDarkTone = uiState.themeMode === "night-vellum" || uiState.themeMode === "class-dark";
     const sbTheme = global.document.getElementById("btn-sb-theme");
     if (sbTheme) {
-      sbTheme.innerHTML = ico(uiState.themeMode === "class-dark" ? "moon" : "palette", 16);
+      sbTheme.innerHTML = ico(isDarkTone ? "moon" : "palette", 15);
       sbTheme.title = themeTitle;
+      sbTheme.classList.toggle("active", isDarkTone);
     }
 
     const audio = getAudio();
     if (audio && typeof audio.syncHeaderAudioBtn === "function") {
       audio.syncHeaderAudioBtn();
+    } else {
+      const sbAudio = global.document.getElementById("btn-sb-audio");
+      if (sbAudio) {
+        const muted = isAudioMutedSafe();
+        sbAudio.innerHTML = ico(muted ? "audioOff" : "audioOn", 15);
+        sbAudio.title = muted ? "Som silenciado — clique para abrir a Mesa de Som" : "Som ativo — clique para abrir a Mesa de Som";
+        sbAudio.classList.toggle("is-muted", muted);
+      }
     }
-    const sbAudio = global.document.getElementById("btn-sb-audio");
-    if (sbAudio) {
-      const muted = isAudioMutedSafe();
-      sbAudio.innerHTML = ico(muted ? "audioOff" : "audioOn", 16);
-      sbAudio.title = muted ? "Som Silenciado (clique p/ ativar; botão direito abre Mesa de Som)" : "Som Ativo (botão direito abre Mesa de Som)";
+  }
+
+  function setThemeMode(mode, opts) {
+    const next = THEME_MODES.includes(mode) ? mode : "parchment";
+    uiState.themeMode = next;
+    savePrefs();
+    applyVisualPreferences();
+    if (!opts || !opts.silent) {
+      playSfx("page");
+      toast(`Tema alterado para <strong>${esc(getThemeLabel(next))}</strong>.`);
     }
   }
 
   function cycleThemeMode() {
-    const order = ["parchment", "class-light", "class-dark"];
-    const idx = order.indexOf(uiState.themeMode);
-    uiState.themeMode = order[(idx + 1) % order.length];
-    savePrefs();
-    applyVisualPreferences();
+    const idx = THEME_MODES.indexOf(uiState.themeMode);
+    const next = THEME_MODES[(idx + 1) % THEME_MODES.length];
+    setThemeMode(next);
+  }
+
+  function openThemePickerModal() {
+    const st = getStore();
+    const clsApi = getClasses();
+    const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+    const entries = (prof && prof.character && Array.isArray(prof.character.classes)) ? prof.character.classes.filter((e) => e && (Number(e.level) || 0) > 0) : [];
+    const prefClass = (prof && prof.character && prof.character.preferredThemeClass) || null;
+    const resolvedLight = clsApi && typeof clsApi.resolveCharacterTheme === "function"
+      ? clsApi.resolveCharacterTheme(entries, "class-light", prefClass, false).theme
+      : null;
+    const resolvedDark = clsApi && typeof clsApi.resolveCharacterTheme === "function"
+      ? clsApi.resolveCharacterTheme(entries, "class-dark", prefClass, false).theme
+      : null;
+
+    const cards = [
+      {
+        id: "parchment",
+        title: "Pergaminho Clássico",
+        desc: "Papel envelhecido, couro marrom, lacre carmesim e dourado.",
+        spine: "#2b1c12", border: "#c49b4f", page: "#f0e4cc", ink: "#2a1b10", accent: "#7d2125"
+      },
+      {
+        id: "night-vellum",
+        title: "Tomo Noturno",
+        desc: "Velino escuro confortável para sessões à noite, com ouro suave.",
+        spine: "#19110c", border: "#b58e44", page: "#1e1813", ink: "#efe2c8", accent: "#9e2e34"
+      },
+      {
+        id: "ivory-royal",
+        title: "Velo de Marfim",
+        desc: "Folha clara luminosa encadernada em couro bordô real.",
+        spine: "#2e1319", border: "#cfa85b", page: "#f7f2e7", ink: "#20150e", accent: "#7b1e28"
+      },
+      {
+        id: "class-light",
+        title: "Alma da Classe (Claro)",
+        desc: entries.length ? `Paleta inspirada em ${resolvedLight && resolvedLight.name ? resolvedLight.name : "sua classe"} sobre pergaminho.` : "Adapta-se às cores da classe do personagem ativo.",
+        spine: (resolvedLight && resolvedLight.leatherMid) || "#322419",
+        border: (resolvedLight && resolvedLight.leatherBorder) || "#c49b4f",
+        page: (resolvedLight && resolvedLight.parchBase) || "#f0e4cc",
+        ink: (resolvedLight && resolvedLight.ink) || "#24170f",
+        accent: (resolvedLight && resolvedLight.accent) || "#7d2125"
+      },
+      {
+        id: "class-dark",
+        title: "Alma da Classe (Noturno)",
+        desc: entries.length ? `Versão noturna da aura de ${resolvedDark && resolvedDark.name ? resolvedDark.name : "sua classe"}.` : "Versão noturna adaptada à classe do personagem ativo.",
+        spine: (resolvedDark && resolvedDark.leatherBot) || "#18100c",
+        border: (resolvedDark && resolvedDark.leatherBorder) || "#c49b4f",
+        page: (resolvedDark && resolvedDark.parchBase) || "#181310",
+        ink: (resolvedDark && resolvedDark.ink) || "#f2e7d3",
+        accent: (resolvedDark && resolvedDark.accent) || "#9e2e34"
+      }
+    ];
+
+    const renderPicker = () => {
+      const multiClassSelect = entries.length > 1 && (uiState.themeMode === "class-light" || uiState.themeMode === "class-dark")
+        ? `
+          <div class="parchment-box" style="margin-top:0.65rem;">
+            <label for="sel-theme-pref-class" style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; font-size:0.84rem; font-weight:700;">
+              <span>Classe principal do tema (Multiclasse)</span>
+              <select id="sel-theme-pref-class" style="min-width:170px;">
+                <option value="">Automática (maior nível)</option>
+                ${entries.map((e) => {
+                  const def = clsApi && clsApi.getClassById ? clsApi.getClassById(e.classId) : null;
+                  return `<option value="${esc(e.classId)}" ${prefClass === e.classId ? "selected" : ""}>${esc(def ? def.name : e.classId)} (Nv. ${e.level})</option>`;
+                }).join("")}
+              </select>
+            </label>
+          </div>`
+        : "";
+
+      const html = `
+        <div class="no-glossary">
+          <p class="muted-note" style="margin:0 0 0.65rem; font-size:0.84rem;">
+            Escolha a encadernação e o papel do seu Livro da Alma. A mudança é imediata em todo o grimório.
+          </p>
+          <div class="la-theme-grid">
+            ${cards.map((c) => {
+              const isAct = uiState.themeMode === c.id;
+              return `
+                <button type="button" class="la-theme-card ${isAct ? "active" : ""}" data-pick-theme="${esc(c.id)}">
+                  <div class="la-theme-book-swatch">
+                    <div class="la-theme-swatch-spine" style="background:${c.spine}; border-right-color:${c.border};">
+                      <span style="width:10px; height:10px; border-radius:50%; background:${c.accent}; border:1.5px solid ${c.border};"></span>
+                    </div>
+                    <div class="la-theme-swatch-page" style="background:${c.page};">
+                      <div class="la-theme-swatch-line" style="background:${c.ink};"></div>
+                      <div class="la-theme-swatch-line short" style="background:${c.accent};"></div>
+                    </div>
+                  </div>
+                  <div class="la-theme-card-title">
+                    <span>${esc(c.title)}</span>
+                    ${isAct ? ico("check", 15, "wax") : ""}
+                  </div>
+                  <div class="la-theme-card-desc">${esc(c.desc)}</div>
+                </button>`;
+            }).join("")}
+          </div>
+          ${multiClassSelect}
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; margin-top:0.75rem; padding-top:0.6rem; border-top:1px solid var(--la-gold-hairline);">
+            <button type="button" id="btn-theme-toggle-contrast" class="btn ${uiState.highContrast ? "btn-gold" : "btn-ink"} btn-sm">
+              ${ico("eye", 14)} Alto Contraste: ${uiState.highContrast ? "Ativo" : "Desativado"}
+            </button>
+            <button type="button" id="btn-theme-done" class="btn btn-gold btn-sm">Concluir</button>
+          </div>
+        </div>`;
+
+      const body = openDialog("Temas do Grimório", html, "modal-md");
+      if (!body) return;
+      body.querySelectorAll("[data-pick-theme]").forEach((btn) => {
+        btn.onclick = () => {
+          setThemeMode(btn.dataset.pickTheme, { silent: true });
+          playSfx("page");
+          renderPicker();
+        };
+      });
+      const selPref = body.querySelector("#sel-theme-pref-class");
+      if (selPref && prof && prof.character && st) {
+        selPref.onchange = () => {
+          prof.character.preferredThemeClass = selPref.value || null;
+          st.save("theme:preferredClass");
+          applyVisualPreferences();
+          openThemePickerModal();
+        };
+      }
+      const btnHC = body.querySelector("#btn-theme-toggle-contrast");
+      if (btnHC) btnHC.onclick = () => { toggleHighContrast(); renderPicker(); };
+      const btnDone = body.querySelector("#btn-theme-done");
+      if (btnDone) btnDone.onclick = () => closeDialog();
+    };
+
     playSfx("click");
-    toast(`Tema alterado para <strong>${esc(getThemeLabel(uiState.themeMode))}</strong>.`);
+    renderPicker();
+  }
+
+  function openPrintableSheetModal(profOverride) {
+    const st = getStore();
+    const prof = profOverride || (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
+    if (!prof || !prof.character) {
+      toast("Abra um personagem para gerar sua Folha de Pergaminho Imprimível.");
+      return;
+    }
+    const shEng = global.LIVRO_ALMA_SHEET;
+    const clsApi = getClasses();
+    const v = getQuickVitals(prof);
+    const totalLvl = getTotalLevelSafe(prof);
+    const tier = getBookTierSafe(prof);
+    const spName = getProfileSpeciesName(prof);
+    const clsSum = getProfileClassSummary(prof);
+    const snap = (shEng && typeof shEng.buildSheetSnapshot === "function") ? shEng.buildSheetSnapshot(prof) : null;
+    const scores = (snap && snap.finals) || (prof.character.attributes) || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
+    const pb = (snap && snap.bp) || (2 + Math.floor((Math.max(1, totalLvl) - 1) / 4));
+    const fmtMod = (val) => {
+      const m = Math.floor(((Number(val) || 10) - 10) / 2);
+      return m >= 0 ? `+${m}` : String(m);
+    };
+
+    const profSkills = [];
+    if (snap && Array.isArray(snap.skills) && snap.skills.length) {
+      snap.skills.forEach((sk) => {
+        if (!sk || !sk.proficient) return;
+        const tot = Number(sk.total) || 0;
+        const sign = tot >= 0 ? `+${tot}` : String(tot);
+        profSkills.push(`${sk.name} (${sign}${sk.expertise ? ", Esp." : ""})`);
+      });
+    } else {
+      const skMap = (prof.character && prof.character.skills) || {};
+      Object.keys(SKILL_LABELS).forEach((k) => {
+        const lv = Number(skMap[k]) || 0;
+        if (lv > 0) profSkills.push(`${SKILL_LABELS[k]}${lv >= 2 ? " (Especialista)" : ""}`);
+      });
+    }
+
+    const attacks = (snap && snap.attacks && Array.isArray(snap.attacks.accessible) && snap.attacks.accessible.length)
+      ? snap.attacks.accessible
+      : [];
+    const formatAtkHit = (atk) => {
+      const n = Number(atk && (atk.atkBonus != null ? atk.atkBonus : atk.toHit)) || 0;
+      return n >= 0 ? `+${n}` : String(n);
+    };
+    const formatAtkDmg = (atk) => {
+      if (!atk) return "—";
+      if (atk.damageLabel) return atk.damageLabel;
+      const die = atk.dmgDie || "1d4";
+      const bonus = Number(atk.dmgBonus) || 0;
+      const bonusTxt = bonus > 0 ? `+${bonus}` : (bonus < 0 ? String(bonus) : "");
+      return `${die}${bonusTxt}${atk.dmgType ? ` ${atk.dmgType}` : ""}`;
+    };
+
+    const bioMotto = String((prof.appearance && prof.appearance.motto) || (prof.chronicle && prof.chronicle.motto) || "").trim();
+    const bioNotes = (prof.chronicle && prof.chronicle.bio) ? String(prof.chronicle.bio).trim() : "";
+    const activeVows = (prof.chronicle && Array.isArray(prof.chronicle.vows))
+      ? prof.chronicle.vows.filter((vw) => vw && vw.status !== "broken").slice(0, 4)
+      : [];
+    const scars = (prof.chronicle && Array.isArray(prof.chronicle.scars))
+      ? prof.chronicle.scars.slice(0, 3)
+      : [];
+
+    const html = `
+      <div class="no-glossary">
+        <div class="la-sheet-no-print" style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
+          <span class="muted-note" style="font-size:0.82rem;">Pré-visualização editorial pronta para impressão ou exportação em PDF pelo navegador.</span>
+          <div class="inline-controls">
+            <button type="button" id="btn-do-print-sheet" class="btn btn-gold btn-sm">${ico("print", 14)} Imprimir / Salvar PDF</button>
+          </div>
+        </div>
+
+        <article class="la-print-sheet">
+          <header class="la-print-header">
+            <div style="min-width:0; flex:1;">
+              <h2 class="la-print-title">${esc(prof.character.name || "Herói Sem Nome")}</h2>
+              <p class="la-print-sub">${esc(spName)} · ${esc(clsSum)} · Nível ${totalLvl} · ${esc(tier.name)}</p>
+              ${bioMotto ? `<p style="margin:0.35rem 0 0; font-style:italic; color:#5a2420;">“${esc(bioMotto)}”</p>` : ""}
+            </div>
+            <div style="text-align:right; font-size:0.82rem; color:#4d3826; flex-shrink:0;">
+              <div><strong>CA:</strong> ${v.ac} · <strong>PV:</strong> ${v.hpCur}/${v.hpMax}</div>
+              <div><strong>Iniciativa:</strong> ${v.init >= 0 ? `+${v.init}` : v.init} · <strong>Desl.:</strong> ${v.speed} m</div>
+              <div><strong>Proficiência:</strong> +${pb} · <strong>Ouro:</strong> ${esc(fmtPo(getProfileTotalGoldPo(prof)))}</div>
+            </div>
+          </header>
+
+          <div class="la-print-grid-6">
+            ${ATTRS.map((a) => `
+              <div class="la-print-attr">
+                <span>${a}</span>
+                <strong>${fmtMod(scores[a])}</strong>
+                <span>${Number(scores[a]) || 10}</span>
+              </div>`).join("")}
+          </div>
+
+          <div class="la-print-2col">
+            <div class="la-print-box">
+              <h4>Ataques &amp; Ações Equipadas</h4>
+              ${attacks.length ? attacks.slice(0, 6).map((atk) => `
+                <div style="display:flex; justify-content:space-between; gap:0.4rem; padding:0.2rem 0; border-bottom:1px dotted rgba(138,100,35,0.35);">
+                  <strong>${esc(atk.name || "Ataque")}</strong>
+                  <span>${esc(formatAtkHit(atk))} · ${esc(formatAtkDmg(atk))}</span>
+                </div>`).join("") : `<div style="color:#6c543d;">Configure armas equipadas na Ficha ou Mochila.</div>`}
+            </div>
+
+            <div class="la-print-box">
+              <h4>Perícias &amp; Idiomas</h4>
+              <div>${profSkills.length ? esc(profSkills.join(", ")) : "Nenhuma perícia proficiente marcada."}</div>
+              ${Array.isArray(prof.character.languages) && prof.character.languages.length
+                ? `<div style="margin-top:0.35rem;"><strong>Idiomas:</strong> ${esc(prof.character.languages.join(", "))}</div>`
+                : ""}
+            </div>
+
+            <div class="la-print-box">
+              <h4>Juramentos, Cicatrizes &amp; Crônica</h4>
+              ${activeVows.length ? activeVows.map((vw) => `<div style="margin-bottom:0.2rem;">• <strong>${esc(vw.title || "Juramento")}</strong>${vw.status === "fulfilled" ? " (Cumprido)" : ""}</div>`).join("") : ""}
+              ${scars.length ? `<div style="margin-top:0.25rem; color:#5a2420;"><strong>Marcas:</strong> ${esc(scars.map((sc) => sc.title).join("; "))}</div>` : ""}
+              ${bioNotes ? `<p style="margin:0.25rem 0 0; white-space:pre-line;">${esc(bioNotes.slice(0, 420))}${bioNotes.length > 420 ? "…" : ""}</p>` : (!activeVows.length && !scars.length ? `<div style="color:#6c543d;">Registre sua história e juramentos na aba Crônica.</div>` : "")}
+            </div>
+
+            <div class="la-print-box">
+              <h4>Anotações de Mesa</h4>
+              <div style="min-height:76px; background:repeating-linear-gradient(to bottom, transparent 0, transparent 21px, rgba(138,100,35,0.28) 21px, rgba(138,100,35,0.28) 22px);"></div>
+            </div>
+          </div>
+        </article>
+      </div>`;
+
+    const body = openDialog(`Folha de Pergaminho — ${prof.character.name || "Personagem"}`, html, "modal-lg");
+    if (!body) return;
+    playSfx("page");
+    const printBtn = body.querySelector("#btn-do-print-sheet");
+    if (printBtn) {
+      printBtn.onclick = () => {
+        const docBody = global.document && global.document.body;
+        if (!docBody) return;
+        docBody.classList.add("la-printing-sheet");
+        const cleanup = () => {
+          docBody.classList.remove("la-printing-sheet");
+          global.removeEventListener("afterprint", cleanup);
+        };
+        global.addEventListener("afterprint", cleanup);
+        global.setTimeout(() => {
+          try { global.print(); } catch (_) { cleanup(); }
+          global.setTimeout(cleanup, 1200);
+        }, 60);
+      };
+    }
+  }
+
+  function triggerPageTurn(el) {
+    if (!el || !el.classList) return;
+    el.classList.remove("la-page-turn-in");
+    void el.offsetWidth;
+    el.classList.add("la-page-turn-in");
   }
 
   function toggleHighContrast() {
@@ -1146,17 +1591,17 @@
         <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.75rem;">
           <div class="parchment-box" style="border-color:var(--wax);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Arquitetura Dual-UX (Computador vs. Celular)</strong>
+              <strong>Layout da Interface</strong>
               <span class="badge ${resolvedLayout === "mobile" ? "badge-wax" : "badge-steel"}">
-                Ativo: ${resolvedLayout === "mobile" ? "Celular" : "Computador"}
+                Ativo: ${resolvedLayout === "mobile" ? "Celular" : "Computador / Tablet"}
               </span>
             </div>
             <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
-              Alterne livremente entre o <strong>Grimório de Computador</strong> e o <strong>Grimório de Celular</strong> sem mexer nos seus dados.
+              Automático aplica <strong>Computador / Tablet</strong> (≥ 700px) e <strong>Celular</strong> (&lt; 700px). Você pode alternar livremente sem alterar seus dados.
             </p>
             <div class="segmented wrap" style="margin-bottom:0.5rem;">
-              <button type="button" class="seg-btn ${curLayout === "auto" ? "active" : ""}" data-cfg-layout="auto">Auto (Tela)</button>
-              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">Computador</button>
+              <button type="button" class="seg-btn ${curLayout === "auto" ? "active" : ""}" data-cfg-layout="auto">Automático</button>
+              <button type="button" class="seg-btn ${curLayout === "desktop" ? "active" : ""}" data-cfg-layout="desktop">Computador / Tablet</button>
               <button type="button" class="seg-btn ${curLayout === "mobile" ? "active" : ""}" data-cfg-layout="mobile">Celular</button>
             </div>
             <div class="mini-label" style="margin-bottom:0.25rem;">Densidade &amp; Tamanho da Fonte</div>
@@ -1169,21 +1614,47 @@
 
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Aparência, Foto do Herói &amp; Áudio</strong>
-              <span class="badge badge-ink">${esc(vInfo.label)}</span>
+              <strong>Aparência, Foto do Personagem &amp; Áudio</strong>
             </div>
             <div class="inline-controls wrap" style="gap:0.45rem;">
               ${prof && photoApi ? `<button type="button" id="cfg-btn-hero-photo" class="btn btn-gold btn-sm">Foto de ${esc((prof.character && prof.character.name) || "Herói")}</button>` : ""}
-              <button type="button" id="cfg-btn-theme" class="btn btn-ink btn-sm">Tema: <strong>${esc(getThemeLabel(uiState.themeMode))}</strong></button>
-              <button type="button" id="cfg-btn-contrast" class="btn ${uiState.highContrast ? "btn-gold" : "btn-ink"} btn-sm">Alto Contraste: <strong>${uiState.highContrast ? "ON" : "OFF"}</strong></button>
+              <button type="button" id="cfg-btn-theme" class="btn btn-ink btn-sm">Temas: <strong>${esc(getThemeLabel(uiState.themeMode))}</strong></button>
+              <button type="button" id="cfg-btn-contrast" class="btn ${uiState.highContrast ? "btn-gold" : "btn-ink"} btn-sm">Alto Contraste: <strong>${uiState.highContrast ? "Ativo" : "Desativado"}</strong></button>
               <button type="button" id="cfg-btn-mute" class="btn ${muted ? "btn-wax" : "btn-emerald"} btn-sm">${muted ? "Som Silenciado" : "Som Ativo"}</button>
               ${hasMixer ? `<button type="button" id="cfg-btn-mixer" class="btn btn-ink btn-sm">Mesa de Som</button>` : ""}
+              ${prof ? `<button type="button" id="cfg-btn-print" class="btn btn-ink btn-sm">${ico("print", 13)} Imprimir Ficha</button>` : ""}
             </div>
           </div>
 
           <div class="parchment-box">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Modo Mestre &amp; Regras da Campanha</strong>
+              <strong>Capítulos Visíveis do Livro</strong>
+              <span class="badge badge-ink">${uiState.chapterPrefs.mode === "all" ? "Todos Abertos" : (uiState.chapterPrefs.mode === "custom" ? "Personalizado" : "Progressivo")}</span>
+            </div>
+            <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.45rem;">
+              Controle se os capítulos avançados se revelam conforme o nível do personagem, se ficam todos abertos ou personalizados.
+            </p>
+            <div class="segmented wrap">
+              <button type="button" class="seg-btn ${uiState.chapterPrefs.mode === "smart" ? "active" : ""}" data-cfg-chap-mode="smart">Progressivo (Nível)</button>
+              <button type="button" class="seg-btn ${uiState.chapterPrefs.mode === "all" ? "active" : ""}" data-cfg-chap-mode="all">Mostrar Todos</button>
+              <button type="button" class="seg-btn ${uiState.chapterPrefs.mode === "custom" ? "active" : ""}" data-cfg-chap-mode="custom">Personalizado</button>
+            </div>
+            ${uiState.chapterPrefs.mode === "custom" ? `
+              <div class="la-chapter-toggle-grid">
+                ${PROGRESSIVE_CHAPTERS.map((ch) => {
+                  const vis = !uiState.chapterPrefs.hidden[ch.key];
+                  return `
+                    <label class="la-chapter-toggle-row" for="cfg-ch-${esc(ch.key)}">
+                      <span>${esc(ch.label)}</span>
+                      <input type="checkbox" id="cfg-ch-${esc(ch.key)}" data-cfg-chap-key="${esc(ch.key)}" ${vis ? "checked" : ""}>
+                    </label>`;
+                }).join("")}
+              </div>` : ""}
+          </div>
+
+          <div class="parchment-box">
+            <div class="box-header" style="margin-bottom:0.35rem;">
+              <strong>Modo Mestre &amp; Regras da Mesa</strong>
               <span class="badge ${isGm ? "badge-gold" : "badge-ink"}">${isGm ? "Mestre Desbloqueado" : "Modo Jogador"}</span>
             </div>
             <div style="margin-bottom:0.45rem;">
@@ -1201,69 +1672,41 @@
                   </label>`;
               }).join("")}
             </div>
-            ${!isGm ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.3rem;">Regras da campanha ficam somente leitura para jogadores. Destrave o Modo Mestre para alterá-las.</div>` : ""}
-          </div>
-
-          <div class="parchment-box" style="border-color:var(--gold);">
-            <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Suíte de Arte HiDPI &amp; Materiais (${esc(vInfo.short)})</strong>
-              <span class="badge ${artRep.ok ? "badge-emerald" : "badge-wax"}">${artRep.ok ? "100% Ativa" : "Parcial"}</span>
-            </div>
-            <div class="diag-grid">
-              <div class="diag-stat-card">
-                <span class="diag-label">Itens (256×256)</span>
-                <span class="diag-value">${esc(itemCountTxt)}</span>
-              </div>
-              <div class="diag-stat-card">
-                <span class="diag-label">Criaturas (8 Packs)</span>
-                <span class="diag-value">${artRep.creatures.archetypeCount}/${artRep.creatures.expectedCount}</span>
-              </div>
-              <div class="diag-stat-card">
-                <span class="diag-label">Texturas Táteis</span>
-                <span class="diag-value">${matDiag ? `${matDiag.realCount}/${matDiag.total} reais` : "—"}</span>
-              </div>
-              <div class="diag-stat-card">
-                <span class="diag-label">Cache RAM Arte</span>
-                <span class="diag-value">${totalArtCache} PNG</span>
-              </div>
-            </div>
-            <div class="inline-controls wrap" style="gap:0.45rem; margin-top:0.45rem;">
-              <button type="button" id="cfg-btn-art-diag" class="btn btn-gold btn-sm">Revalidar Suíte</button>
-              <button type="button" id="cfg-btn-art-clear" class="btn btn-ink btn-sm">Limpar Cache de Arte</button>
-            </div>
+            ${!isGm ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.3rem;">Regras da mesa ficam somente leitura para jogadores. Destrave o Modo Mestre para alterá-las.</div>` : ""}
           </div>
 
           <div class="parchment-box" style="border-color:var(--steel);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>Diagnóstico PWA &amp; Armazenamento</strong>
+              <strong>Armazenamento &amp; Cache Offline</strong>
               <span id="cfg-pwa-status-badge" class="badge ${pwaState.updateAvailable ? "badge-gold" : (diag.online ? "badge-emerald" : "badge-steel")}">
-                ${pwaState.updateAvailable ? "Atualização Pronta" : (diag.online ? "Online • PWA" : "Modo Offline")}
+                ${pwaState.updateAvailable ? "Atualização Pronta" : (diag.online ? "Conectado" : "Modo Offline")}
               </span>
             </div>
             <div class="diag-grid">
               <div class="diag-stat-card">
-                <span class="diag-label">Versão / Schema</span>
-                <span class="diag-value">${esc(vInfo.short)} (S${diag.schemaVersion})</span>
+                <span class="diag-label">Perfis Salvos</span>
+                <span class="diag-value">${diag.profileCount}</span>
               </div>
               <div class="diag-stat-card">
-                <span class="diag-label">Cache Ativo (SW)</span>
-                <span class="diag-value" id="cfg-pwa-cache-val">${esc(pwaState.cacheName)}</span>
-              </div>
-              <div class="diag-stat-card">
-                <span class="diag-label">Banco / Perfis</span>
-                <span class="diag-value">${esc(diag.storageBackend)} • ${diag.profileCount}</span>
-              </div>
-              <div class="diag-stat-card">
-                <span class="diag-label">Uso localStorage</span>
+                <span class="diag-label">Espaço Utilizado</span>
                 <span class="diag-value">${fmtBytes(diag.totalLocalStorageBytes)} (${diag.usedPct}%)</span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Ilustrações em Cache</span>
+                <span class="diag-value">${totalArtCache}</span>
+              </div>
+              <div class="diag-stat-card">
+                <span class="diag-label">Auto-Backups</span>
+                <span class="diag-value">${autoBackups.length}/${diag.maxAutoBackups}</span>
               </div>
             </div>
             <div class="diag-meter">
               <div class="diag-meter-fill ${meterCls}" style="width:${Math.max(2, diag.usedPct)}%;"></div>
             </div>
             <div class="inline-controls wrap" style="gap:0.45rem; margin-top:0.45rem;">
+              <button type="button" id="cfg-btn-art-clear" class="btn btn-ink btn-sm">Limpar Cache de Arte</button>
               <button type="button" id="cfg-btn-check-update" class="btn btn-steel btn-sm">Verificar Atualização</button>
-              <button type="button" id="cfg-btn-refresh-cache" class="btn ${pwaState.updateAvailable ? "btn-gold" : "btn-emerald"} btn-sm">Recarregar Nova Versão</button>
+              <button type="button" id="cfg-btn-refresh-cache" class="btn ${pwaState.updateAvailable ? "btn-gold" : "btn-emerald"} btn-sm">Recarregar Aplicativo</button>
             </div>
           </div>
 
@@ -1316,11 +1759,12 @@
         };
       }
 
-      body.querySelector("#cfg-btn-theme").onclick = () => { cycleThemeMode(); renderSettingsBody(body); };
+      body.querySelector("#cfg-btn-theme").onclick = () => { closeDialog(); openThemePickerModal(); };
       body.querySelector("#cfg-btn-contrast").onclick = () => { toggleHighContrast(); renderSettingsBody(body); };
       body.querySelector("#cfg-btn-mute").onclick = () => {
         if (audio && typeof audio.toggleMute === "function") {
           const mutedNow = audio.toggleMute();
+          applyVisualPreferences();
           toast(mutedNow ? "Som silenciado." : "Efeitos sonoros ativados.");
         }
         renderSettingsBody(body);
@@ -1330,6 +1774,28 @@
       if (btnMixer && audio && typeof audio.openModal === "function") {
         btnMixer.onclick = () => { closeDialog(); audio.openModal(); };
       }
+
+      const btnCfgPrint = body.querySelector("#cfg-btn-print");
+      if (btnCfgPrint) {
+        btnCfgPrint.onclick = () => { closeDialog(); openPrintableSheetModal(prof); };
+      }
+
+      body.querySelectorAll("[data-cfg-chap-mode]").forEach((btn) => {
+        btn.onclick = () => {
+          uiState.chapterPrefs.mode = btn.dataset.cfgChapMode;
+          savePrefs();
+          applyProgressiveBloom();
+          playSfx("click");
+          renderSettingsBody(body);
+        };
+      });
+      body.querySelectorAll("[data-cfg-chap-key]").forEach((inp) => {
+        inp.onchange = () => {
+          uiState.chapterPrefs.hidden[inp.dataset.cfgChapKey] = !inp.checked;
+          savePrefs();
+          applyProgressiveBloom();
+        };
+      });
 
       body.querySelector("#cfg-btn-gm").onclick = () => { closeDialog(); openGmPinModal(); };
 
@@ -1343,32 +1809,38 @@
         };
       });
 
-      body.querySelector("#cfg-btn-art-diag").onclick = () => {
-        const rep = getArtSuiteReport(false);
-        playSfx(rep.ok ? "unlock" : "jam");
-        toast(rep.ok
-          ? `Suíte v${esc(rep.version)} OK — <strong>${rep.creatures.archetypeCount} criat.</strong> e <strong>${rep.emblems.frameCount} molduras</strong>.`
-          : `Suíte parcial: ${rep.creatures.archetypeCount}/${rep.creatures.expectedCount} criaturas carregadas.`);
-        renderSettingsBody(body);
-      };
+      const btnArtDiag = body.querySelector("#cfg-btn-art-diag");
+      if (btnArtDiag) {
+        btnArtDiag.onclick = () => {
+          const rep = getArtSuiteReport(false);
+          playSfx(rep.ok ? "unlock" : "jam");
+          toast(rep.ok
+            ? `Ilustrações verificadas: <strong>${rep.creatures.archetypeCount} criaturas</strong> e <strong>${rep.emblems.frameCount} molduras</strong>.`
+            : `Carregamento parcial: ${rep.creatures.archetypeCount}/${rep.creatures.expectedCount} criaturas.`);
+          renderSettingsBody(body);
+        };
+      }
 
-      body.querySelector("#cfg-btn-art-clear").onclick = () => {
-        const suite = getArtSuite();
-        if (suite && typeof suite.clearAllCaches === "function") {
-          suite.clearAllCaches();
-        } else {
-          const iApi = getArt();
-          const cApi = getCreatureArt();
-          const eApi = getEmblemArt();
-          if (iApi && typeof iApi.clearCache === "function") iApi.clearCache();
-          if (cApi && typeof cApi.clearCache === "function") cApi.clearCache();
-          if (eApi && typeof eApi.clearCache === "function") eApi.clearCache();
-        }
-        playSfx("click");
-        toast("Cache em RAM da Suíte de Arte limpo.");
-        renderActiveView();
-        renderSettingsBody(body);
-      };
+      const btnArtClear = body.querySelector("#cfg-btn-art-clear");
+      if (btnArtClear) {
+        btnArtClear.onclick = () => {
+          const suite = getArtSuite();
+          if (suite && typeof suite.clearAllCaches === "function") {
+            suite.clearAllCaches();
+          } else {
+            const iApi = getArt();
+            const cApi = getCreatureArt();
+            const eApi = getEmblemArt();
+            if (iApi && typeof iApi.clearCache === "function") iApi.clearCache();
+            if (cApi && typeof cApi.clearCache === "function") cApi.clearCache();
+            if (eApi && typeof eApi.clearCache === "function") eApi.clearCache();
+          }
+          playSfx("click");
+          toast("Cache de ilustrações limpo.");
+          renderActiveView();
+          renderSettingsBody(body);
+        };
+      }
 
       body.querySelector("#cfg-btn-check-update").onclick = async () => {
         playSfx("click");
@@ -1431,41 +1903,15 @@
       });
     };
 
-    const body = openDialog(`Configurações & Diagnóstico (${getVersionShort()})`, "", "modal-md");
+    const body = openDialog("Configurações & Backups", "", "modal-md");
     renderSettingsBody(body);
   }
 
-  /* === FIM DA PARTE 1/2 — COLE A PARTE 2/2 LOGO ABAIXO === */
   /* --------------------------------------------------------------------------
-     7. NAVEGAÇÃO INFERIOR MOBILE (5 BOTÕES) & GAVETA "MENU" COM ÍCONES SVG
+     7. NAVEGAÇÃO INFERIOR MOBILE (5 DESTINOS FIXOS) & GAVETA MENU (3 SEÇÕES)
      -------------------------------------------------------------------------- */
-  function getMobileThirdSlotTarget() {
-    const st = getStore();
-    const prereq = getPrereq();
-    const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
-    const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
-    const map = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
-      ? prereq.getProgressiveUnlockMap(prof)
-      : { grimorio: true, arsenal: true };
-
-    if (prof && (map.grimorio || isGm)) {
-      return { kind: "grimorio", iconName: "magic", label: "Magias" };
-    }
-    if (prof) {
-      return { kind: "inventario", iconName: "bag", label: "Mochila" };
-    }
-    return { kind: "home", iconName: "book", label: "Perfis" };
-  }
-
   function syncMobileBottomNav() {
     const nav = global.document && global.document.getElementById("mobile-bottom-nav");
-    const third = getMobileThirdSlotTarget();
-
-    const icoEl = global.document && global.document.getElementById("mbn-magias-ico");
-    const lblEl = global.document && global.document.getElementById("mbn-magias-lbl");
-    if (icoEl) icoEl.innerHTML = ico(third.iconName, 20);
-    if (lblEl) lblEl.textContent = third.label;
-
     const isCompact = Boolean(
       global.LIVRO_ALMA_STATUS &&
       typeof global.LIVRO_ALMA_STATUS.isCombatCompactMode === "function" &&
@@ -1482,12 +1928,10 @@
     const activeSlot = (() => {
       if (uiState.activeView === "view-ficha") {
         if (uiState.activeFichaSub === "sub-ficha-status") return isCompact ? "combate" : "ficha";
-        if (third.kind === "grimorio" && uiState.activeFichaSub === "sub-ficha-grimorio") return "magias";
-        if (third.kind === "inventario" && uiState.activeFichaSub === "sub-ficha-inventario") return "magias";
+        if (uiState.activeFichaSub === "sub-ficha-grimorio") return "magias";
+        if (uiState.activeFichaSub === "sub-ficha-inventario") return "mochila";
         return "ficha";
       }
-      if (uiState.activeView === "view-arsenal") return "arsenal";
-      if (third.kind === "home" && uiState.activeView === "view-home") return "magias";
       return "mais";
     })();
 
@@ -1508,81 +1952,104 @@
 
     playSfx("click");
 
-    const tiles = [
-      { id: "home",       iconName: "book",     label: "Capítulo 0 (Perfis)" },
-      ...(prof ? [{ id: "hero_photo", iconName: "eye",      label: "Foto do Herói" }] : []),
-      ...(prof ? [{ id: "gold",       iconName: "coins",    label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
-      ...(map.arsenal || isGm ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal & Forja" }] : []),
-      { id: "codex",      iconName: "codex",    label: "Códex Vivo" },
-      ...(prof ? [{ id: "short_rest", iconName: "camp",     label: "Descanso Curto" }] : []),
-      ...(prof ? [{ id: "long_rest",  iconName: "moon",     label: "Descanso Longo" }] : []),
-      ...(isGm ? [{ id: "dice",       iconName: "dice",     label: "Dados (Mestre)" }] : []),
-      { id: "actions24",  iconName: "swords",   label: "Ações 2024" },
-      { id: "qr",         iconName: "qr",       label: "Central QR (LA4)" },
-      { id: "settings",   iconName: "settings", label: "Configurações" },
-      { id: "theme",      iconName: "palette",  label: `Tema: ${uiState.themeMode === "parchment" ? "Perg." : (uiState.themeMode === "class-dark" ? "Escuro" : "Claro")}` },
-      { id: "contrast",   iconName: "eye",      label: uiState.highContrast ? "Contraste: ON" : "Alto Contraste" },
-      { id: "audio",      iconName: muted ? "audioOff" : "audioOn", label: muted ? "Som: Mudo" : "Som: Ativo" },
-      isGm
-        ? { id: "mestre",    iconName: "crown", label: "Hub do Mestre" }
-        : { id: "gm_unlock", iconName: "lock",  label: "Modo Mestre (PIN)" }
+    const mesaTiles = [
+      ...(prof ? [{ id: "gold",       iconName: "coins",  label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
+      ...(prof ? [{ id: "short_rest", iconName: "camp",   label: "Descanso Curto" }] : []),
+      ...(prof ? [{ id: "long_rest",  iconName: "moon",   label: "Descanso Longo" }] : []),
+      { id: "actions24", iconName: "swords", label: "Ações de Combate" },
+      ...(isGm ? [{ id: "dice", iconName: "dice", label: "Dados do Mestre" }] : []),
+      ...(prof ? [{ id: "hero_photo", iconName: "shield", label: "Retrato e Brasão" }] : [])
     ];
 
-    const body = openDialog("Menu & Ferramentas", `
-      <div class="no-glossary">
-        <div class="mobile-more-grid">
-          ${tiles.map((t) => `
-            <button type="button" class="mobile-more-tile" data-mm-act="${esc(t.id)}">
-              <span class="mm-ico">${ico(t.iconName, 20, "gold")}</span>
-              <span>${esc(t.label)}</span>
-            </button>`).join("")}
-        </div>
-        ${isGm ? `
-          <div style="margin-top:0.65rem;">
-            <button type="button" id="btn-mm-gm-lock" class="btn btn-wax full-width">
-              <span style="display:inline-flex; align-items:center; gap:0.35rem;">${ico("lock", 14)} Trancar Hub do Mestre</span>
-            </button>
-          </div>` : ""}
-      </div>
-    `, "modal-md");
+    const grimorioTiles = [
+      { id: "home", iconName: "book", label: "Início (Perfis)" },
+      ...(map.arsenal || isGm ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal e Ofícios" }] : []),
+      { id: "codex", iconName: "codex", label: "Códex de Regras" },
+      { id: "qr", iconName: "qr", label: "Central QR" },
+      isGm
+        ? { id: "mestre", iconName: "crown", label: "Hub do Mestre" }
+        : { id: "gm_unlock", iconName: "lock", label: "Modo Mestre (PIN)" }
+    ];
 
-    if (!body) return;
+    const prefTiles = [
+      { id: "theme", iconName: "palette", label: `Temas (${getThemeLabel(uiState.themeMode).split(" ")[0]})` },
+      ...(prof ? [{ id: "print_sheet", iconName: "print", label: "Imprimir Ficha" }] : []),
+      { id: "contrast", iconName: "eye", label: uiState.highContrast ? "Contraste: Ativo" : "Alto Contraste" },
+      { id: "audio", iconName: muted ? "audioOff" : "audioOn", label: muted ? "Som: Mudo" : "Mesa de Som" },
+      { id: "settings", iconName: "settings", label: "Configurações" }
+    ];
 
-    body.querySelectorAll("[data-mm-act]").forEach((btn) => {
-      btn.onclick = () => {
-        const act = btn.dataset.mmAct;
-        closeDialog();
-        if (act === "home") switchView("view-home");
-        else if (act === "hero_photo") openHeroPhotoModal(prof);
-        else if (act === "gold") openGoldModal();
-        else if (act === "arsenal") switchView("view-arsenal");
-        else if (act === "codex") switchView("view-codex");
-        else if (act === "mestre") switchView("view-mestre");
-        else if (act === "gm_unlock") openGmPinModal();
-        else if (act === "short_rest") openShortRestModal();
-        else if (act === "long_rest") openLongRestModal();
-        else if (act === "dice") openDiceDrawer();
-        else if (act === "actions24") openActions2024Modal();
-        else if (act === "qr") {
-          const qr = getQr();
-          if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-          else toast("Motor QR não carregado.");
-        } else if (act === "settings") openSettingsModal();
-        else if (act === "theme") cycleThemeMode();
-        else if (act === "contrast") toggleHighContrast();
-        else if (act === "audio") {
-          const audio = getAudio();
-          if (audio && typeof audio.toggleMute === "function") {
-            const mNow = audio.toggleMute();
-            applyVisualPreferences();
-            toast(mNow ? "Som silenciado." : "Efeitos sonoros ativados.");
-          }
-        }
-      };
+    const renderGroup = (title, items) => {
+      if (!items.length) return "";
+      return `
+        <div class="la-menu-group">
+          <div class="la-menu-group-title">${esc(title)}</div>
+          <div class="la-menu-grid">
+            ${items.map((t) => `
+              <button type="button" class="la-menu-tile" data-mm-act="${esc(t.id)}">
+                <span style="display:inline-flex; flex-shrink:0;">${ico(t.iconName, 18, "gold")}</span>
+                <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(t.label)}</span>
+              </button>`).join("")}
+          </div>
+        </div>`;
+    };
+
+    const footerHtml = isGm
+      ? `<button type="button" id="btn-mm-gm-lock" class="btn btn-wax full-width"><span style="display:inline-flex; align-items:center; gap:0.35rem;">${ico("lock", 14)} Trancar Hub do Mestre</span></button>`
+      : "";
+
+    openDrawer({
+      kicker: prof && prof.character ? `${prof.character.name || "Herói"} • Nv. ${getTotalLevelSafe(prof)}` : "Livro da Alma",
+      title: "Menu Rápido",
+      bodyHtml: `
+        ${renderGroup("Ações de Mesa", mesaTiles)}
+        ${renderGroup("Grimório", grimorioTiles)}
+        ${renderGroup("Preferências", prefTiles)}
+      `,
+      footerHtml,
+      onBind: (body, footer) => {
+        body.querySelectorAll("[data-mm-act]").forEach((btn) => {
+          btn.onclick = () => {
+            const act = btn.dataset.mmAct;
+            closeDrawer();
+            if (act === "home") switchView("view-home");
+            else if (act === "hero_photo") {
+              const heraldry = getHeraldryArt();
+              if (heraldry && typeof heraldry.openCrestInspectorModal === "function") heraldry.openCrestInspectorModal(prof);
+              else openHeroPhotoModal(prof);
+            }
+            else if (act === "gold") openGoldModal();
+            else if (act === "arsenal") switchView("view-arsenal");
+            else if (act === "codex") switchView("view-codex");
+            else if (act === "mestre") switchView("view-mestre");
+            else if (act === "gm_unlock") openGmPinModal();
+            else if (act === "short_rest") openShortRestModal();
+            else if (act === "long_rest") openLongRestModal();
+            else if (act === "dice") openDiceDrawer();
+            else if (act === "actions24") openActions2024Modal();
+            else if (act === "qr") {
+              const qr = getQr();
+              if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
+              else toast("Motor QR não carregado.");
+            } else if (act === "settings") openSettingsModal();
+            else if (act === "theme") openThemePickerModal();
+            else if (act === "print_sheet") openPrintableSheetModal(prof);
+            else if (act === "contrast") toggleHighContrast();
+            else if (act === "audio") {
+              const audio = getAudio();
+              if (audio && typeof audio.openModal === "function") audio.openModal();
+              else if (audio && typeof audio.toggleMute === "function") {
+                const mNow = audio.toggleMute();
+                applyVisualPreferences();
+                toast(mNow ? "Som silenciado." : "Efeitos sonoros ativados.");
+              }
+            }
+          };
+        });
+        const lockBtn = footer && footer.querySelector("#btn-mm-gm-lock");
+        if (lockBtn) lockBtn.onclick = () => { closeDrawer(); quickLockGm(); };
+      }
     });
-
-    const lockBtn = body.querySelector("#btn-mm-gm-lock");
-    if (lockBtn) lockBtn.onclick = () => quickLockGm();
   }
 
   /* --------------------------------------------------------------------------
@@ -1620,10 +2087,23 @@
       isGm || map.reliquias || relBud.purchasedCredits > 0 || relBud.usedGraus > 0 || relBud.ascensionRemaining > 0
     );
 
+    const chapMode = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
+    const chapHidden = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
+    const allowChapter = (key, smartDefault) => {
+      if (isGm) return true;
+      if (chapMode === "all") return true;
+      if (chapMode === "custom") return !chapHidden[key];
+      return Boolean(smartDefault);
+    };
+
+    const showArsenal = allowChapter("arsenal", Boolean(map.arsenal || showRelicsSub));
+    const showRelicsFinal = chapMode === "all" || (chapMode === "custom" ? !chapHidden.arsenal : showRelicsSub);
+    const showBancadasFinal = chapMode === "all" || (chapMode === "custom" ? !chapHidden.arsenal : Boolean(map.bancadas));
+
     const navRules = {
       "view-home":    true,
       "view-ficha":   Boolean(prof || isGm),
-      "view-arsenal": Boolean(map.arsenal || showRelicsSub),
+      "view-arsenal": Boolean(prof && showArsenal) || isGm,
       "view-codex":   Boolean(map.codex !== false),
       "view-mestre":  Boolean(isGm)
     };
@@ -1645,18 +2125,13 @@
       }
     });
 
-    const mbnArsenal = global.document.querySelector('#mobile-bottom-nav .mbn-btn[data-mbn="arsenal"]');
-    if (mbnArsenal) {
-      mbnArsenal.style.opacity = navRules["view-arsenal"] ? "1" : "0.5";
-    }
-
     const fichaSubRules = {
       "sub-ficha-status":       true,
-      "sub-ficha-grimorio":     Boolean(map.grimorio),
-      "sub-ficha-companheiros": Boolean(map.companheiros),
+      "sub-ficha-grimorio":     allowChapter("grimorio", Boolean(map.grimorio || getResolvedLayout() === "mobile")),
+      "sub-ficha-companheiros": allowChapter("companheiros", Boolean(map.companheiros)),
       "sub-ficha-inventario":   true,
-      "sub-ficha-jornada":      true,
-      "sub-ficha-cronica":      true
+      "sub-ficha-jornada":      allowChapter("jornada", true),
+      "sub-ficha-cronica":      allowChapter("cronica", true)
     };
 
     global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((btn) => {
@@ -1667,8 +2142,8 @@
     });
 
     const arsenalSubRules = {
-      "sub-arsenal-forja":   showRelicsSub,
-      "sub-arsenal-bancada": Boolean(map.bancadas)
+      "sub-arsenal-forja":   showRelicsFinal,
+      "sub-arsenal-bancada": showBancadasFinal
     };
 
     global.document.querySelectorAll("#arsenal-subtabs .char-subtab").forEach((btn) => {
@@ -1695,25 +2170,37 @@
   }
 
   function syncDesktopSidebarActive() {
-    const nav = global.document && global.document.getElementById("la-sb-nav");
-    if (!nav) return;
     const isCompact = Boolean(
       global.LIVRO_ALMA_STATUS &&
       typeof global.LIVRO_ALMA_STATUS.isCombatCompactMode === "function" &&
       global.LIVRO_ALMA_STATUS.isCombatCompactMode()
     );
-    nav.querySelectorAll(".la-sb-item[data-sb-view]").forEach((btn) => {
-      const vid = btn.dataset.sbView;
-      const combatFlag = btn.dataset.sbCombat;
-      let isAct = false;
-      if (vid === "view-ficha" && uiState.activeView === "view-ficha") {
-        if (combatFlag === "1") isAct = uiState.activeFichaSub === "sub-ficha-status" && isCompact;
-        else isAct = !(uiState.activeFichaSub === "sub-ficha-status" && isCompact);
-      } else {
-        isAct = uiState.activeView === vid;
-      }
-      btn.classList.toggle("active", isAct);
-    });
+    const inCombatView = uiState.activeView === "view-ficha" && uiState.activeFichaSub === "sub-ficha-status" && isCompact;
+
+    const nav = global.document && global.document.getElementById("la-sb-nav");
+    if (nav) {
+      nav.querySelectorAll(".la-sb-item[data-sb-view]").forEach((btn) => {
+        const vid = btn.dataset.sbView;
+        if (vid === "view-ficha") {
+          btn.classList.toggle("active", uiState.activeView === "view-ficha" && !inCombatView);
+        } else {
+          btn.classList.toggle("active", uiState.activeView === vid);
+        }
+      });
+      const sbCombat = global.document.getElementById("sb-item-combate");
+      if (sbCombat) sbCombat.classList.toggle("active", inCombatView);
+    }
+
+    const modeSwitch = global.document && global.document.getElementById("la-ficha-mode-switch");
+    const btnFull = global.document && global.document.getElementById("btn-ficha-mode-full");
+    const btnCombat = global.document && global.document.getElementById("btn-ficha-mode-combat");
+    if (modeSwitch) {
+      const showMode = uiState.activeView === "view-ficha" && uiState.activeFichaSub === "sub-ficha-status";
+      modeSwitch.style.visibility = showMode ? "visible" : "hidden";
+      modeSwitch.style.pointerEvents = showMode ? "auto" : "none";
+    }
+    if (btnFull) btnFull.classList.toggle("active", !isCompact);
+    if (btnCombat) btnCombat.classList.toggle("active", isCompact);
   }
 
   function flushPendingUnlockModals() {
@@ -1964,7 +2451,7 @@
                 }).join("")}
               </optgroup>
               ${multiclassCandidates.length ? `
-                <optgroup label="Abrir Novo Ramo (Multiclasse 5.5e)">
+                <optgroup label="Abrir Nova Classe (Multiclasse)">
                   ${multiclassCandidates.map((mc) => {
                     const chk = prereq && typeof prereq.checkMulticlassPrereq === "function"
                       ? prereq.checkMulticlassPrereq(prof, mc.id)
@@ -2092,7 +2579,7 @@
                   <input type="text" id="asc-feat-search" name="ascFeatSearch" value="${esc(modalState.featSearch)}" placeholder="Filtrar talentos elegíveis (${eligibleFeats.length})..." style="width:100%; margin-bottom:0.35rem;">
                   <select id="asc-feat-sel" name="ascFeatSelect" style="width:100%;">
                     ${filteredFeats.length
-                      ? filteredFeats.map((ft) => `<option value="${esc(ft.id)}" ${modalState.pickedFeatId === ft.id ? "selected" : ""}>${esc(ft.name)} (${esc(ft.source || "PHB 2024")})</option>`).join("")
+                      ? filteredFeats.map((ft) => `<option value="${esc(ft.id)}" ${modalState.pickedFeatId === ft.id ? "selected" : ""}>${esc(ft.name)}</option>`).join("")
                       : `<option value="">Nenhum talento elegível encontrado</option>`}
                   </select>
                   ${pickedFeatObj ? `
@@ -2445,85 +2932,620 @@
     return { hpCur, hpMax, hpTemp, ac, speedM, isBloodied };
   }
 
+  function openHpAdjustDrawer(prof) {
+    const st = getStore();
+    if (!prof || !prof.character || !st) return;
+    const ch = prof.character;
+    const sheet = global.LIVRO_ALMA_SHEET || null;
+
+    const renderBody = (body) => {
+      if (!body) return;
+      const snap = sheet && typeof sheet.buildSheetSnapshot === "function" ? sheet.buildSheetSnapshot(prof) : null;
+      const hpMax = snap ? snap.hp.max : Math.max(1, Number(ch.hpMax) || 10);
+      const hpCur = snap ? snap.hp.current : Math.max(0, Math.min(hpMax, Number(ch.hpCurrent) || 0));
+      const hpTemp = snap ? snap.hp.temp : Math.max(0, Number(ch.hpTemp) || 0);
+      const pct = Math.max(0, Math.min(100, Math.round((hpCur / Math.max(1, hpMax)) * 100)));
+      const isBloodied = hpCur <= Math.floor(hpMax / 2);
+      const ds = (snap && snap.hp && snap.hp.deathSaves) || { ok: 0, fail: 0 };
+
+      body.innerHTML = `
+        <div class="parchment-box" style="text-align:center;">
+          <div class="mini-label">Pontos de Vida Atuais</div>
+          <div class="la-hp-huge" style="margin:0.2rem 0 0.4rem;">${hpCur} <small>/ ${hpMax}</small>${hpTemp > 0 ? ` <small style="color:var(--la-gold-dark);">+${hpTemp} Temp</small>` : ""}</div>
+          <div class="la-hp-track" style="height:8px; margin-bottom:0.65rem;">
+            <div class="la-hp-fill${isBloodied || hpCur === 0 ? " bloodied" : ""}" style="width:${pct}%;"></div>
+          </div>
+          <div class="inline-controls wrap" style="justify-content:center; gap:0.35rem;">
+            <button type="button" class="btn btn-ink btn-sm" data-dr-hp="-10">−10</button>
+            <button type="button" class="btn btn-ink btn-sm" data-dr-hp="-5">−5</button>
+            <button type="button" class="btn btn-ink btn-sm" data-dr-hp="-1">−1</button>
+            <button type="button" class="btn btn-emerald btn-sm" data-dr-hp="1">+1</button>
+            <button type="button" class="btn btn-emerald btn-sm" data-dr-hp="5">+5</button>
+            <button type="button" class="btn btn-emerald btn-sm" data-dr-hp="10">+10</button>
+          </div>
+        </div>
+
+        <div class="parchment-box">
+          <div class="mini-label" style="margin-bottom:0.4rem;">Aplicar Valor Específico</div>
+          <div class="inline-controls wrap" style="gap:0.4rem;">
+            <label for="dr-hp-delta" class="inline-field">Valor:
+              <input type="number" id="dr-hp-delta" min="1" value="5" style="width:76px;">
+            </label>
+            <button type="button" id="dr-btn-dmg" class="btn btn-wax btn-sm">− Dano</button>
+            <button type="button" id="dr-btn-heal" class="btn btn-emerald btn-sm">+ Cura</button>
+            <button type="button" id="dr-btn-temp" class="btn btn-gold btn-sm">+ Temp</button>
+          </div>
+        </div>
+
+        <div class="parchment-box">
+          <div class="mini-label" style="margin-bottom:0.35rem;">Ajuste de PV Máximo</div>
+          <div class="inline-controls wrap" style="justify-content:space-between;">
+            <label for="dr-hp-max" class="inline-field">PV Máx:
+              <input type="number" id="dr-hp-max" min="1" value="${hpMax}" style="width:86px;">
+            </label>
+            <button type="button" id="dr-btn-full-hp" class="btn btn-ink btn-sm">Restaurar Máximo</button>
+          </div>
+        </div>
+
+        ${hpCur === 0 ? `
+          <div class="parchment-box" style="border-color:var(--la-wax);">
+            <div class="mini-label" style="color:var(--la-wax); margin-bottom:0.4rem;">Testes contra a Morte</div>
+            <div class="inline-controls wrap" style="justify-content:space-between;">
+              <div class="inline-controls" style="gap:0.45rem;">
+                <span style="font-size:0.8rem;">Sucessos: <strong>${ds.ok}/3</strong></span>
+                <button type="button" id="dr-ds-ok" class="btn btn-emerald btn-sm">+1 ✓</button>
+                <span style="font-size:0.8rem;">Falhas: <strong>${ds.fail}/3</strong></span>
+                <button type="button" id="dr-ds-fail" class="btn btn-wax btn-sm">+1 ✕</button>
+              </div>
+              <button type="button" id="dr-ds-reset" class="btn btn-ink btn-sm">Zerar</button>
+            </div>
+          </div>` : ""}
+      `;
+
+      const commit = () => {
+        st.syncCharacterCompatibility(prof);
+        st.save("vitals:drawer-hp");
+        st.notifyVitalsRecalc(prof, "vitals:drawer-hp");
+        renderBody(body);
+        renderAll();
+      };
+
+      const applyDelta = (delta) => {
+        const vit = ch.vitals || (ch.vitals = {});
+        const curMax = Math.max(1, Number(ch.hpMax) || 10);
+        const curHp = Math.max(0, Math.min(curMax, Number(ch.hpCurrent) || 0));
+        const curTemp = Math.max(0, Number(ch.hpTemp) || 0);
+        if (delta < 0) {
+          let rem = Math.abs(delta);
+          const absorb = Math.min(curTemp, rem);
+          ch.hpTemp = Math.max(0, curTemp - absorb);
+          rem -= absorb;
+          ch.hpCurrent = Math.max(0, curHp - rem);
+          vit.hpTemp = ch.hpTemp;
+          vit.hpCurrent = ch.hpCurrent;
+          playSfx(ch.hpCurrent === 0 ? "jam" : "hit");
+        } else if (delta > 0) {
+          ch.hpCurrent = Math.min(curMax, curHp + delta);
+          vit.hpCurrent = ch.hpCurrent;
+          if (ch.hpCurrent > 0) {
+            ch.deathSaves = { succ: 0, fail: 0 };
+            vit.deathSaves = { ok: 0, fail: 0 };
+          }
+          playSfx("heal");
+        }
+        commit();
+      };
+
+      body.querySelectorAll("[data-dr-hp]").forEach((b) => {
+        b.onclick = () => applyDelta(parseInt(b.dataset.drHp, 10) || 0);
+      });
+      const readVal = () => Math.max(1, parseInt((body.querySelector("#dr-hp-delta") || {}).value, 10) || 1);
+      body.querySelector("#dr-btn-dmg").onclick = () => applyDelta(-readVal());
+      body.querySelector("#dr-btn-heal").onclick = () => applyDelta(readVal());
+      body.querySelector("#dr-btn-temp").onclick = () => {
+        ch.hpTemp = Math.max(Number(ch.hpTemp) || 0, readVal());
+        if (ch.vitals) ch.vitals.hpTemp = ch.hpTemp;
+        playSfx("click");
+        commit();
+      };
+      body.querySelector("#dr-hp-max").onchange = (e) => {
+        ch.hpMax = Math.max(1, parseInt(e.target.value, 10) || 1);
+        if (ch.vitals) ch.vitals.hpMax = ch.hpMax;
+        if (ch.hpCurrent > ch.hpMax) {
+          ch.hpCurrent = ch.hpMax;
+          if (ch.vitals) ch.vitals.hpCurrent = ch.hpMax;
+        }
+        commit();
+      };
+      body.querySelector("#dr-btn-full-hp").onclick = () => {
+        ch.hpCurrent = Math.max(1, Number(ch.hpMax) || 10);
+        if (ch.vitals) ch.vitals.hpCurrent = ch.hpCurrent;
+        ch.deathSaves = { succ: 0, fail: 0 };
+        if (ch.vitals) ch.vitals.deathSaves = { ok: 0, fail: 0 };
+        playSfx("heal");
+        commit();
+      };
+      const bOk = body.querySelector("#dr-ds-ok");
+      const bFail = body.querySelector("#dr-ds-fail");
+      const bReset = body.querySelector("#dr-ds-reset");
+      if (bOk) bOk.onclick = () => {
+        const vit = ch.vitals || (ch.vitals = {});
+        const cur = vit.deathSaves || { ok: 0, fail: 0 };
+        cur.ok = Math.min(3, (Number(cur.ok) || 0) + 1);
+        vit.deathSaves = cur;
+        ch.deathSaves = { succ: cur.ok, fail: cur.fail };
+        playSfx("click");
+        commit();
+      };
+      if (bFail) bFail.onclick = () => {
+        const vit = ch.vitals || (ch.vitals = {});
+        const cur = vit.deathSaves || { ok: 0, fail: 0 };
+        cur.fail = Math.min(3, (Number(cur.fail) || 0) + 1);
+        vit.deathSaves = cur;
+        ch.deathSaves = { succ: cur.ok, fail: cur.fail };
+        playSfx("jam");
+        commit();
+      };
+      if (bReset) bReset.onclick = () => {
+        const vit = ch.vitals || (ch.vitals = {});
+        vit.deathSaves = { ok: 0, fail: 0 };
+        ch.deathSaves = { succ: 0, fail: 0 };
+        playSfx("click");
+        commit();
+      };
+    };
+
+    openDrawer({
+      kicker: ch.name || "Personagem",
+      title: "Pontos de Vida & Sobrevivência",
+      onBind: (body) => renderBody(body)
+    });
+  }
+
+  function openConditionsDrawer(prof) {
+    const st = getStore();
+    const sheet = global.LIVRO_ALMA_SHEET || null;
+    const extraRules = global.LIVRO_ALMA_REGRAS_ADICIONAIS || global.LIVRO_ALMA_REGRAS_CAMPANHA || null;
+    if (!prof || !prof.character || !st || !sheet) return;
+    const ch = prof.character;
+    const humCondsDb = (extraRules && Array.isArray(extraRules.HUMANOID_CONDITIONS)) ? extraRules.HUMANOID_CONDITIONS : [];
+
+    const renderBody = (body) => {
+      if (!body) return;
+      const snap = sheet.buildSheetSnapshot(prof);
+      if (!snap) return;
+      const exh = snap.conditions.exhaustion || 0;
+
+      const unifiedConds = sheet.CONDITIONS_55E.map((c) => ({
+        kind: "std",
+        id: c.id,
+        name: c.name,
+        title: c.hint || "",
+        on: (ch.conditions || []).includes(c.id)
+      }));
+      if (snap.rules.optCondicoesHumanoides && humCondsDb.length) {
+        humCondsDb.forEach((hc) => {
+          unifiedConds.push({
+            kind: "hum",
+            id: hc.id,
+            name: hc.name,
+            title: `${hc.summary || ""}${hc.cure ? ` • Cura: ${hc.cure}` : ""}`,
+            on: (ch.humanoidConditions || []).some((x) => norm(x) === norm(hc.name) || norm(x) === norm(hc.id))
+          });
+        });
+      }
+      unifiedConds.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+
+      body.innerHTML = `
+        <div class="parchment-box">
+          <div class="inline-controls wrap" style="justify-content:space-between;">
+            <div>
+              <strong>Exaustão: ${exh}/6</strong>
+              ${exh > 0 ? `<div class="muted-note" style="font-size:0.76rem;">Penalidade atual: ${snap.conditions.d20Penalty} em testes d20</div>` : ""}
+            </div>
+            <div class="inline-controls" style="gap:0.3rem;">
+              <button type="button" id="dr-exh-dec" class="btn btn-ink btn-sm" ${exh <= 0 ? "disabled" : ""}>−</button>
+              <button type="button" id="dr-exh-inc" class="btn btn-wax btn-sm" ${exh >= 6 ? "disabled" : ""}>+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="parchment-box">
+          <div class="mini-label" style="margin-bottom:0.45rem;">Condições Ativas (${snap.conditions.totalActiveCount})</div>
+          <div class="tactical-checks">
+            ${unifiedConds.map((c) => `
+              <label class="check-pill" for="dr-${c.kind}-${esc(c.id)}" title="${esc(c.title)}" style="${c.on ? "border-color:var(--wax); background:rgba(141,29,34,0.14);" : ""}">
+                <input type="checkbox" id="dr-${c.kind}-${esc(c.id)}" ${c.kind === "std" ? `data-dr-cond="${esc(c.id)}"` : `data-dr-hcond="${esc(c.name)}"`} ${c.on ? "checked" : ""}>
+                <span>${esc(c.name)}</span>
+              </label>`).join("")}
+          </div>
+        </div>
+      `;
+
+      const commit = () => {
+        st.syncCharacterCompatibility(prof);
+        st.save("vitals:drawer-conds");
+        st.notifyVitalsRecalc(prof, "vitals:drawer-conds");
+        renderBody(body);
+        renderAll();
+      };
+
+      const bDec = body.querySelector("#dr-exh-dec");
+      const bInc = body.querySelector("#dr-exh-inc");
+      if (bDec) bDec.onclick = () => { ch.exhaustion = Math.max(0, exh - 1); if (ch.vitals) ch.vitals.exhaustion = ch.exhaustion; playSfx("click"); commit(); };
+      if (bInc) bInc.onclick = () => { ch.exhaustion = Math.min(6, exh + 1); if (ch.vitals) ch.vitals.exhaustion = ch.exhaustion; playSfx("jam"); commit(); };
+
+      body.querySelectorAll("[data-dr-cond]").forEach((chk) => {
+        chk.onchange = () => {
+          const cid = chk.dataset.drCond;
+          if (!Array.isArray(ch.conditions)) ch.conditions = [];
+          if (chk.checked) {
+            if (!ch.conditions.includes(cid)) ch.conditions.push(cid);
+          } else {
+            ch.conditions = ch.conditions.filter((x) => x !== cid);
+          }
+          if (ch.vitals) ch.vitals.conditions = ch.conditions.slice();
+          playSfx("click");
+          commit();
+        };
+      });
+      body.querySelectorAll("[data-dr-hcond]").forEach((chk) => {
+        chk.onchange = () => {
+          const cname = chk.dataset.drHcond;
+          if (!Array.isArray(ch.humanoidConditions)) ch.humanoidConditions = [];
+          if (chk.checked) {
+            if (!ch.humanoidConditions.some((x) => norm(x) === norm(cname))) ch.humanoidConditions.push(cname);
+          } else {
+            ch.humanoidConditions = ch.humanoidConditions.filter((x) => norm(x) !== norm(cname));
+          }
+          playSfx("click");
+          commit();
+        };
+      });
+    };
+
+    openDrawer({
+      kicker: ch.name || "Personagem",
+      title: "Condições & Exaustão",
+      footerHtml: `<button type="button" id="dr-open-defenses" class="btn btn-ink btn-sm">Gerenciar Defesas</button>`,
+      onBind: (body, footer) => {
+        renderBody(body);
+        const bDef = footer && footer.querySelector("#dr-open-defenses");
+        if (bDef) {
+          bDef.onclick = () => {
+            closeDrawer();
+            if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openDefensesModal === "function") {
+              global.LIVRO_ALMA_STATUS.openDefensesModal(prof, () => renderAll());
+            }
+          };
+        }
+      }
+    });
+  }
+
+  function renderFichaVitalsBar(prof) {
+    const bar = global.document && global.document.getElementById("la-ficha-vitals-bar");
+    if (!bar) return;
+    /* Na aba Status, a ficha em 3 colunas já exibe o cartão iluminado VITAIS no centro;
+       mantemos a faixa fixa nas abas secundárias (Grimório, Companheiros, Mochila, Jornada, Crônica) */
+    if (!prof || !prof.character || uiState.activeView !== "view-ficha" || uiState.activeFichaSub === "sub-ficha-status") {
+      bar.classList.remove("has-hero");
+      bar.innerHTML = "";
+      return;
+    }
+
+    const st = getStore();
+    const sheet = global.LIVRO_ALMA_SHEET || null;
+    const snap = sheet && typeof sheet.buildSheetSnapshot === "function" ? sheet.buildSheetSnapshot(prof) : null;
+    const ch = prof.character;
+
+    const vFallback = computeQuickVitals(prof);
+    const hpCur = snap ? snap.hp.current : vFallback.hpCur;
+    const hpMax = snap ? snap.hp.max : vFallback.hpMax;
+    const hpTemp = snap ? snap.hp.temp : vFallback.hpTemp;
+    const hpPct = snap ? snap.hp.pct : Math.max(0, Math.min(100, Math.round((Number(hpCur) / Math.max(1, Number(hpMax) || 1)) * 100)));
+    const isBloodied = snap ? (snap.hp.isBloodied || snap.hp.current === 0) : vFallback.isBloodied;
+
+    const acTotal = snap ? snap.ac.total : vFallback.ac;
+    const acTip = snap ? snap.ac.breakdown : "Classe de Armadura";
+    const initTotal = snap ? snap.initiative.total : 0;
+    const initFmt = `${initTotal >= 0 ? "+" : ""}${initTotal}${snap && snap.initiative.advantage ? " ▲" : (snap && snap.initiative.disadvantage ? " ▼" : "")}`;
+    const spdTotal = snap ? snap.speed.total : vFallback.speedM;
+    const bpTotal = snap ? snap.bp : getBpSafe(getTotalLevelSafe(prof));
+    const percPass = snap ? snap.passives.perception : 10;
+    const hdAvail = snap ? snap.hitDice.available : getTotalLevelSafe(prof);
+    const hdMax = snap ? snap.hitDice.max : getTotalLevelSafe(prof);
+    const condCount = snap ? snap.conditions.totalActiveCount : 0;
+    const exh = snap ? snap.conditions.exhaustion : 0;
+    const hasAlert = condCount > 0 || exh > 0;
+
+    bar.classList.add("has-hero");
+    bar.innerHTML = `
+      <div class="la-fvb-hp-cluster">
+        <div class="la-fvb-hp-readout">
+          <div class="la-fvb-hp-num${isBloodied ? " bloodied" : ""}">
+            <span style="display:inline-flex; align-items:center; gap:0.25rem;">${ico("heart", 15, "wax")} ${hpCur}</span>
+            <small>/ ${hpMax}${hpTemp > 0 ? ` (+${hpTemp}T)` : ""}</small>
+          </div>
+          <div class="la-fvb-hp-bar">
+            <div class="la-fvb-hp-fill${isBloodied ? " bloodied" : ""}" style="width:${hpPct}%;"></div>
+          </div>
+        </div>
+        <div class="la-fvb-hp-btns">
+          <button type="button" class="la-fvb-step neg" data-fvb-hp="-5" title="Aplicar 5 de dano">−5</button>
+          <button type="button" class="la-fvb-step neg" data-fvb-hp="-1" title="Aplicar 1 de dano">−1</button>
+          <button type="button" class="la-fvb-step pos" data-fvb-hp="1" title="Curar 1 PV">+1</button>
+          <button type="button" class="la-fvb-step pos" data-fvb-hp="5" title="Curar 5 PV">+5</button>
+          <button type="button" id="btn-fvb-hp-adjust" class="la-fvb-step" title="Ajustar PV, Temp, Máximo e Morte">Ajustar</button>
+        </div>
+      </div>
+
+      <div class="la-fvb-divider" aria-hidden="true"></div>
+
+      <div class="la-fvb-stats">
+        <button type="button" id="btn-fvb-ac" class="la-fvb-stat" title="${esc(acTip)} — clique para Defesas">
+          <span class="la-fvb-lbl">CA</span>
+          <span class="la-fvb-val">${acTotal}</span>
+        </button>
+        <div class="la-fvb-stat" title="${esc((snap && snap.initiative.breakdown) || "Iniciativa")}">
+          <span class="la-fvb-lbl">Iniciativa</span>
+          <span class="la-fvb-val">${initFmt}</span>
+        </div>
+        <div class="la-fvb-stat" title="${esc((snap && snap.speed.breakdown) || "Deslocamento")}">
+          <span class="la-fvb-lbl">Desl.</span>
+          <span class="la-fvb-val">${spdTotal} m</span>
+        </div>
+        <div class="la-fvb-stat" title="Bônus de Proficiência">
+          <span class="la-fvb-lbl">BP</span>
+          <span class="la-fvb-val">+${bpTotal}</span>
+        </div>
+        <div class="la-fvb-stat" title="Percepção Passiva">
+          <span class="la-fvb-lbl">Perc. Pass.</span>
+          <span class="la-fvb-val">${percPass}</span>
+        </div>
+        <div class="la-fvb-stat" title="Dados de Vida Disponíveis">
+          <span class="la-fvb-lbl">DV</span>
+          <span class="la-fvb-val">${hdAvail}/${hdMax}</span>
+        </div>
+      </div>
+
+      <div class="la-fvb-right">
+        <button type="button" id="btn-fvb-insp" class="btn btn-sm ${ch.inspiration ? "btn-gold" : "btn-ink"}" title="Alternar Inspiração Heroica" style="min-height:30px; padding:0.15rem 0.55rem;">
+          <span style="display:inline-flex; align-items:center; gap:0.25rem;">${ico("star", 13, ch.inspiration ? "ink" : "gold")} ${ch.inspiration ? "Inspirado" : "Inspiração"}</span>
+        </button>
+        <button type="button" id="btn-fvb-conds" class="${hasAlert ? "la-fvb-cond-note" : "btn btn-ink btn-sm"}" title="Gerenciar Condições e Exaustão" style="${hasAlert ? "" : "min-height:30px; padding:0.15rem 0.55rem;"}">
+          ${hasAlert ? `Condições (${condCount}${exh > 0 ? ` · Ex.${exh}` : ""})` : "Condições"}
+        </button>
+      </div>
+    `;
+
+    bar.querySelectorAll("[data-fvb-hp]").forEach((btn) => {
+      btn.onclick = () => {
+        const delta = parseInt(btn.dataset.fvbHp, 10) || 0;
+        const vit = ch.vitals || (ch.vitals = {});
+        const curMax = Math.max(1, Number(ch.hpMax) || 10);
+        const curHp = Math.max(0, Math.min(curMax, Number(ch.hpCurrent) || 0));
+        const curTemp = Math.max(0, Number(ch.hpTemp) || 0);
+        if (delta < 0) {
+          let rem = Math.abs(delta);
+          const absorb = Math.min(curTemp, rem);
+          ch.hpTemp = Math.max(0, curTemp - absorb);
+          rem -= absorb;
+          ch.hpCurrent = Math.max(0, curHp - rem);
+          vit.hpTemp = ch.hpTemp;
+          vit.hpCurrent = ch.hpCurrent;
+          const concSpell = prof.spells && prof.spells.concentration;
+          if (ch.hpCurrent === 0 && concSpell) {
+            prof.spells.concentration = null;
+            toast(`0 PV — Concentração em <strong>${esc(concSpell)}</strong> encerrada.`, 4200);
+          } else if (concSpell && Math.abs(delta) > 0) {
+            const concDc = Math.min(30, Math.max(10, Math.floor(Math.abs(delta) / 2)));
+            toast(`<strong>Concentração (${esc(concSpell)}):</strong> role TR de CON <strong>CD ${concDc}</strong>!`, 4600);
+          }
+          playSfx(ch.hpCurrent === 0 ? "jam" : "hit");
+        } else if (delta > 0) {
+          ch.hpCurrent = Math.min(curMax, curHp + delta);
+          vit.hpCurrent = ch.hpCurrent;
+          if (ch.hpCurrent > 0) {
+            ch.deathSaves = { succ: 0, fail: 0 };
+            vit.deathSaves = { ok: 0, fail: 0 };
+          }
+          playSfx("heal");
+        }
+        if (st) {
+          st.syncCharacterCompatibility(prof);
+          st.save("vitals:strip-hp");
+          st.notifyVitalsRecalc(prof, "vitals:strip-hp");
+        }
+        renderAll();
+      };
+    });
+
+    const bAdj = bar.querySelector("#btn-fvb-hp-adjust");
+    if (bAdj) bAdj.onclick = () => { playSfx("click"); openHpAdjustDrawer(prof); };
+
+    const bAc = bar.querySelector("#btn-fvb-ac");
+    if (bAc) {
+      bAc.onclick = () => {
+        playSfx("click");
+        if (global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.openDefensesModal === "function") {
+          global.LIVRO_ALMA_STATUS.openDefensesModal(prof, () => renderAll());
+        }
+      };
+    }
+
+    const bInsp = bar.querySelector("#btn-fvb-insp");
+    if (bInsp) {
+      bInsp.onclick = () => {
+        ch.inspiration = !ch.inspiration;
+        if (ch.vitals) ch.vitals.heroicInspiration = ch.inspiration;
+        playSfx("click");
+        if (st) {
+          st.syncCharacterCompatibility(prof);
+          st.save("vitals:strip-insp");
+          st.notifyVitalsRecalc(prof, "vitals:strip-insp");
+        }
+        renderAll();
+      };
+    }
+
+    const bConds = bar.querySelector("#btn-fvb-conds");
+    if (bConds) bConds.onclick = () => { playSfx("click"); openConditionsDrawer(prof); };
+  }
+
   function renderDesktopSidebarAndScroll(prof, isGm, v, xpProg) {
     const byId = (id) => global.document.getElementById(id);
 
     const sbAvatar = byId("la-sb-avatar-slot");
     const sbName = byId("la-sb-hero-name");
     const sbSub = byId("la-sb-hero-sub");
-    const sbGoldLbl = byId("sb-gold-label");
-    const sbShortBtn = byId("btn-sb-short-rest");
-    const sbLongBtn = byId("btn-sb-long-rest");
-    const sbAscBtn = byId("btn-sb-ascend");
-    const sbAscLbl = byId("sb-ascend-label");
-    const sbDiceBtn = byId("btn-sb-dice");
-    const sbGmLockBtn = byId("btn-sb-gm-lock");
+    const sbTierLbl = byId("la-sb-tier-label");
+    const sbCrestBtn = byId("btn-sb-crest");
+    const sbBolsaBtn = byId("sb-item-bolsa");
+    const sbDescansoBtn = byId("sb-item-descanso");
+    const sbCombateBtn = byId("sb-item-combate");
+    const sbDiceNav = byId("sb-item-dice");
+
+    const scrollTitle = byId("la-scroll-title");
+    const scrollSub = byId("la-scroll-sub");
+    const scrollCrest = byId("la-scroll-crest-slot");
+
+    const tbSection = byId("la-tb-section");
+    const tbSep = byId("la-tb-sep");
+    const tbContext = byId("la-tb-context");
+    const tbAscBtn = byId("btn-tb-ascend");
+    const tbAscLbl = byId("tb-ascend-label");
+    const tbGoldBtn = byId("btn-tb-gold");
+    const tbGoldLbl = byId("tb-gold-label");
+    const tbRestBtn = byId("btn-tb-rest");
+    const tbRestPop = byId("la-tb-rest-popover");
+    const tbDiceBtn = byId("btn-tb-dice");
+    const tbGmLockBtn = byId("btn-tb-gm-lock");
+
+    if (global.document && global.document.documentElement) {
+      global.document.documentElement.dataset.heroBloodied = (prof && v && v.isBloodied) ? "true" : "false";
+    }
 
     if (sbAvatar) {
-      const avSize = uiState.sidebarCollapsed ? 44 : 88;
-      sbAvatar.innerHTML = renderHeroAvatarUnified(prof, {
+      const avSize = uiState.sidebarCollapsed ? 40 : 112;
+      sbAvatar.innerHTML = `<div class="la-sb-avatar-showcase" title="${prof ? "Clique para editar foto ou ver brasão" : "Selecione um personagem"}">${renderHeroAvatarUnified(prof, {
         size: avSize,
         showEditBadge: Boolean(prof && !uiState.sidebarCollapsed),
         clickableFrame: Boolean(prof),
         respectWildShape: false
-      });
+      })}</div>`;
     }
+
+    const viewTitles = {
+      "view-home":    "Início",
+      "view-wizard":  "Criação de Personagem",
+      "view-ficha":   "Ficha",
+      "view-arsenal": "Arsenal & Ofícios",
+      "view-codex":   "Códex",
+      "view-mestre":  "Hub do Mestre"
+    };
+    const fichaSubTitles = {
+      "sub-ficha-status":       "Status",
+      "sub-ficha-grimorio":     "Grimório",
+      "sub-ficha-companheiros": "Companheiros",
+      "sub-ficha-inventario":   "Mochila",
+      "sub-ficha-jornada":      "Jornada",
+      "sub-ficha-cronica":      "Crônica"
+    };
+    const arsenalSubTitles = {
+      "sub-arsenal-forja":   "Relíquias",
+      "sub-arsenal-bancada": "Bancadas"
+    };
+
+    if (tbSection) tbSection.textContent = viewTitles[uiState.activeView] || "Livro da Alma";
+    if (scrollTitle) scrollTitle.textContent = "LIVRO DA ALMA";
 
     if (prof && prof.character) {
       const totalLvl = getTotalLevelSafe(prof);
+      const tier = getBookTierSafe(prof);
       const spName = getProfileSpeciesName(prof);
       const clsSum = getProfileClassSummary(prof);
       const goldStr = fmtPo(getProfileTotalGoldPo(prof));
+      const ready = Boolean(xpProg && xpProg.canLevelUp);
 
       if (sbName) sbName.textContent = prof.character.name || "Sem Nome";
       if (sbSub) sbSub.textContent = `${spName} • Nv. ${totalLvl}`;
-      if (sbGoldLbl) sbGoldLbl.textContent = `Bolsa (${goldStr})`;
-      if (sbShortBtn) sbShortBtn.disabled = false;
-      if (sbLongBtn) sbLongBtn.disabled = false;
-      if (sbAscBtn) {
-        const ready = Boolean(xpProg && xpProg.canLevelUp);
-        sbAscBtn.classList.toggle("hidden", !ready);
-        if (ready && sbAscLbl) sbAscLbl.textContent = `Ascender Nv.${xpProg.nextLevel}`;
+      if (sbTierLbl) sbTierLbl.textContent = `Patamar ${BOOK_TIER_ROMAN[tier.tier] || "I"} · ${tier.name}`;
+      if (sbCrestBtn) sbCrestBtn.classList.add("hidden");
+      if (sbBolsaBtn) sbBolsaBtn.disabled = false;
+      if (sbDescansoBtn) sbDescansoBtn.disabled = false;
+      if (sbCombateBtn) sbCombateBtn.disabled = false;
+
+      if (scrollSub) {
+        const clsClean = String(clsSum || "").replace(/\s*\d+\s*$/, "").trim() || clsSum;
+        const ascPart = ready
+          ? ` <span class="la-scroll-sep">·</span> <button type="button" class="la-scroll-ascend-link" data-scroll-ascend="1" title="Ritual de Ascensão pronto">${ico("sparkle", 13, "gold")} Ascensão</button>`
+          : "";
+        scrollSub.innerHTML = `<span>${esc(prof.character.name || "Herói")}</span> <span class="la-scroll-sep">·</span> <span>${esc(spName)} ${esc(clsClean)}</span> <span class="la-scroll-sep">·</span> <span>Nível ${totalLvl}</span>${ascPart}`;
+      }
+      if (scrollCrest) {
+        scrollCrest.innerHTML = renderHeroCrestHtml(prof, 78);
+        scrollCrest.title = `Brasão de ${prof.character.name || "Herói"} — clique para inspecionar`;
       }
 
-      const scTitle = byId("la-scroll-title");
-      const scSub = byId("la-scroll-sub");
-      const scCrest = byId("la-scroll-crest-slot");
-      if (scTitle) scTitle.textContent = "LIVRO DA ALMA — D&D 5.5e";
-      if (scSub) {
-        const ascendInline = xpProg && xpProg.canLevelUp
-          ? ` <button type="button" id="btn-scroll-ascend-inline" class="la-scroll-ascend-link">${ico("sparkle", 12, "ink")} Ascensão Nv.${xpProg.nextLevel}</button>`
-          : "";
-        scSub.innerHTML = `${esc(prof.character.name || "Herói")} • ${esc(spName)} ${esc(clsSum)} • Nível ${totalLvl}${ascendInline}`;
-        const bAscInline = scSub.querySelector("#btn-scroll-ascend-inline");
-        if (bAscInline) bAscInline.onclick = () => openAscensionModal(prof);
+      if (tbContext) {
+        let subPart = "";
+        if (uiState.activeView === "view-ficha") {
+          subPart = ` — ${fichaSubTitles[uiState.activeFichaSub] || "Status"}`;
+        } else if (uiState.activeView === "view-arsenal") {
+          subPart = ` — ${arsenalSubTitles[uiState.activeArsenalSub] || ""}`;
+        }
+        tbContext.textContent = `${prof.character.name || "Herói"} · ${clsSum}${subPart}`;
       }
-      if (scCrest) {
-        scCrest.innerHTML = renderHeroCrestHtml(prof, 150);
+      if (tbSep) tbSep.style.display = "";
+
+      if (tbGoldLbl) tbGoldLbl.textContent = goldStr;
+      if (tbGoldBtn) tbGoldBtn.disabled = false;
+      if (tbRestBtn) tbRestBtn.disabled = false;
+      if (tbAscBtn) {
+        tbAscBtn.classList.toggle("hidden", !ready);
+        if (ready && tbAscLbl) tbAscLbl.textContent = `Ascender Nv.${xpProg.nextLevel}`;
       }
     } else {
-      if (sbName) sbName.textContent = "Livro da Alma";
-      if (sbSub) sbSub.textContent = `${getVersionShort()} • D&D 5.5e`;
-      if (sbGoldLbl) sbGoldLbl.textContent = "Bolsa (0 po)";
-      if (sbShortBtn) sbShortBtn.disabled = true;
-      if (sbLongBtn) sbLongBtn.disabled = true;
-      if (sbAscBtn) sbAscBtn.classList.add("hidden");
+      if (sbName) sbName.textContent = "Nenhum Personagem";
+      if (sbSub) sbSub.textContent = "Abra ou crie em Início";
+      if (sbTierLbl) sbTierLbl.textContent = "";
+      if (sbCrestBtn) sbCrestBtn.classList.add("hidden");
+      if (sbBolsaBtn) sbBolsaBtn.disabled = true;
+      if (sbDescansoBtn) sbDescansoBtn.disabled = true;
+      if (sbCombateBtn) sbCombateBtn.disabled = true;
 
-      const scTitle = byId("la-scroll-title");
-      const scSub = byId("la-scroll-sub");
-      const scCrest = byId("la-scroll-crest-slot");
-      if (scTitle) scTitle.textContent = "LIVRO DA ALMA — D&D 5.5e";
-      if (scSub) scSub.textContent = "Selecione ou crie um personagem no Capítulo 0";
-      if (scCrest) scCrest.innerHTML = renderHeroCrestHtml(null, 58);
+      if (scrollSub) scrollSub.textContent = "Grimório Pessoal · Abra ou crie um personagem em Início";
+      if (scrollCrest) {
+        scrollCrest.innerHTML = renderHeroCrestHtml(null, 74);
+        scrollCrest.title = "Ir para Início e selecionar um personagem";
+      }
+
+      if (tbContext) tbContext.textContent = "Selecione ou crie um personagem";
+      if (tbSep) tbSep.style.display = "";
+      if (tbGoldLbl) tbGoldLbl.textContent = "0 po";
+      if (tbGoldBtn) tbGoldBtn.disabled = true;
+      if (tbRestBtn) tbRestBtn.disabled = true;
+      if (tbRestPop) tbRestPop.classList.add("hidden");
+      if (tbAscBtn) tbAscBtn.classList.add("hidden");
     }
 
-    if (sbDiceBtn) sbDiceBtn.classList.toggle("hidden", !isGm);
+    if (tbDiceBtn) tbDiceBtn.classList.toggle("hidden", !isGm);
+    if (sbDiceNav) sbDiceNav.classList.toggle("hidden", !isGm);
+    if (tbGmLockBtn) {
+      tbGmLockBtn.innerHTML = ico(isGm ? "unlock" : "lock", 15);
+      tbGmLockBtn.classList.toggle("active", isGm);
+      tbGmLockBtn.title = isGm ? "Modo Mestre ativo — clique para trancar (PIN)" : "Desbloquear Modo Mestre (PIN)";
+    }
+
+    const sbGmLockBtn = byId("btn-sb-gm-lock");
     if (sbGmLockBtn) {
-      sbGmLockBtn.innerHTML = ico(isGm ? "unlock" : "lock", 16);
+      sbGmLockBtn.innerHTML = ico(isGm ? "unlock" : "lock", 15);
       sbGmLockBtn.classList.toggle("active", isGm);
-      sbGmLockBtn.title = isGm ? "Modo Mestre ATIVO — Clique para Trancar (PIN)" : "Desbloquear Modo Mestre (PIN)";
+      sbGmLockBtn.title = isGm ? "Modo Mestre ativo — clique para trancar (PIN)" : "Desbloquear Modo Mestre (PIN)";
     }
 
+    renderFichaVitalsBar(prof);
     syncDesktopSidebarActive();
   }
 
@@ -2537,7 +3559,7 @@
 
     if (mhAvatar) {
       mhAvatar.innerHTML = renderHeroAvatarUnified(prof, {
-        size: 42,
+        size: 44,
         showEditBadge: false,
         clickableFrame: Boolean(prof),
         respectWildShape: true
@@ -2546,21 +3568,21 @@
 
     if (prof && prof.character) {
       const totalLvl = getTotalLevelSafe(prof);
-      if (mhName) mhName.textContent = `${prof.character.name || "Herói"} • Nv. ${totalLvl}`;
+      if (mhName) mhName.textContent = `${prof.character.name || "Herói"} · Nv. ${totalLvl}`;
       if (mhHp) {
-        mhHp.innerHTML = `${ico("heart", 13, "wax")} <span>${v.hpCur}/${v.hpMax} PV</span>`;
+        mhHp.innerHTML = `${ico("heart", 12, "wax")} <span>${v.hpCur}/${v.hpMax} PV</span>`;
         mhHp.classList.toggle("bloodied", v.isBloodied);
       }
-      if (mhAc) mhAc.innerHTML = `${ico("shield", 13, "gold")} <span>CA ${v.ac}</span>`;
+      if (mhAc) mhAc.innerHTML = `${ico("shield", 12, "gold")} <span>CA ${v.ac}</span>`;
       if (mhAsc) {
         const ready = Boolean(xpProg && xpProg.canLevelUp);
         mhAsc.classList.toggle("hidden", !ready);
-        if (ready) mhAsc.innerHTML = `${ico("sparkle", 12, "ink")} <span>Nv.${xpProg.nextLevel}</span>`;
+        if (ready) mhAsc.innerHTML = `${ico("sparkle", 11, "gold")} <span>Nv.${xpProg.nextLevel}</span>`;
       }
     } else {
       if (mhName) mhName.textContent = getVersionInfo().label;
-      if (mhHp) mhHp.innerHTML = `${ico("heart", 13, "wax")} <span>—/— PV</span>`;
-      if (mhAc) mhAc.innerHTML = `${ico("shield", 13, "gold")} <span>CA —</span>`;
+      if (mhHp) mhHp.innerHTML = `<span>Sem herói ativo</span>`;
+      if (mhAc) mhAc.innerHTML = `<span>CA —</span>`;
       if (mhAsc) mhAsc.classList.add("hidden");
     }
   }
@@ -2702,7 +3724,7 @@
     const availHd = Math.max(0, totalLvl - spentVal);
     const v = computeQuickVitals(prof);
 
-    const body = openDialog("Descanso Curto (5.5e)", `
+    const body = openDialog("Descanso Curto", `
       <div class="no-glossary">
         <p class="muted-note" style="margin-top:0;">
           Recupere PV gastando <strong>Dados de Vida</strong> (rolados fisicamente na mesa) e recarregue recursos de Descanso Curto.
@@ -2770,12 +3792,12 @@
     const v = computeQuickVitals(prof);
     const curExh = Math.max(0, Number(prof.character.exhaustion) || 0);
 
-    const body = openDialog("Descanso Longo (D&D 5.5e • 2024)", `
+    const body = openDialog("Descanso Longo", `
       <div class="no-glossary">
-        <p class="muted-note" style="margin-top:0;">Ao concluir um <strong>Descanso Longo</strong> pelas regras de 2024:</p>
+        <p class="muted-note" style="margin-top:0;">Ao concluir um <strong>Descanso Longo</strong>:</p>
         <ul style="margin:0.35rem 0 0.7rem 1.15rem; font-size:0.84rem; line-height:1.5;">
           <li>Restaura <strong>PV ao máximo</strong> (${v.hpCur} → <strong>${v.hpMax}</strong>) e zera testes contra morte.</li>
-          <li>Recupera <strong>todos os Dados de Vida</strong> gastos (regra 5.5e).</li>
+          <li>Recupera <strong>todos os Dados de Vida</strong> gastos.</li>
           <li>Recarrega <strong>espaços de magia</strong>, magia de pacto, usos inatos e recursos de classe.</li>
           ${curExh > 0 ? `<li>Reduz <strong>1 nível de Exaustão</strong> (${curExh} → ${curExh - 1}).</li>` : `<li>Exaustão atual: <strong>0</strong>.</li>`}
         </ul>
@@ -2918,7 +3940,7 @@
 
     const body = openDialog("Acesso ao Modo Mestre", `
       <div class="no-glossary">
-        <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário completo, Calculadora de Encomendas, Dados do Mestre, 7 Geradores, 150 Títulos e controles da campanha (padrão inicial: <strong>1234</strong>).</p>
+        <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário, Oficina de Encomendas, Dados do Mestre, Geradores, Títulos e controles da mesa (padrão inicial: <strong>1234</strong>).</p>
         <div class="inline-controls" style="margin-top:0.55rem;">
           <label for="gm-pin-input" class="inline-field" style="flex:1;">
             PIN:
@@ -2987,30 +4009,36 @@
         editTitle: `Alterar foto de ${(p.character && p.character.name) || "personagem"}`
       });
       return `
-        <article class="profile-card ${isAct ? "active-profile" : ""}">
-          <div class="box-header" style="margin-bottom:0.25rem; align-items:center;">
-            <div style="display:flex; align-items:center; gap:0.6rem; min-width:0; flex:1;">
+        <article class="profile-card la-profile-card-v9 ${isAct ? "active-profile" : ""}">
+          <div class="box-header" style="margin-bottom:0; align-items:center;">
+            <div style="display:flex; align-items:center; gap:0.65rem; min-width:0; flex:1;">
               ${avatarHtml}
               <div style="min-width:0; flex:1;">
-                <strong>${esc((p.character && p.character.name) || "Sem Nome")}</strong>
-                <div class="muted-note" style="font-size:0.78rem;">${esc(getProfileSpeciesName(p))} • ${esc(getProfileClassSummary(p))}</div>
+                <strong style="font-size:1rem;">${esc((p.character && p.character.name) || "Sem Nome")}</strong>
+                <div class="muted-note" style="font-size:0.8rem;">${esc(getProfileSpeciesName(p))} · ${esc(getProfileClassSummary(p))}</div>
                 <div class="muted-note" style="font-size:0.73rem;">${esc(tier.name)}</div>
               </div>
             </div>
             <div class="inline-controls">
               ${xpProg && xpProg.canLevelUp ? `<span class="badge badge-gold">Nv.${xpProg.nextLevel}!</span>` : ""}
-              ${isAct ? `<span class="badge badge-wax">Ativo</span>` : `<span class="badge badge-ink">Salvo</span>`}
+              ${isAct ? `<span class="badge badge-wax">Ativo</span>` : ""}
             </div>
           </div>
-          <div class="tag-list" style="margin-top:0.35rem;">
-            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("heart", 12, "wax")} ${v.hpCur}/${v.hpMax}</span>
-            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("shield", 12, "gold")} CA ${v.ac}</span>
-            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("compass", 12, "ink")} ${v.speedM} m</span>
-            <span class="tag-chip" style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("coins", 12, "gold")} ${fmtPo(getProfileTotalGoldPo(p))}</span>
+          <div class="la-meta-line">
+            <span style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("heart", 13, "wax")} <strong>${v.hpCur}/${v.hpMax}</strong> PV</span>
+            <span class="la-meta-dot">·</span>
+            <span style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("shield", 13, "gold")} CA <strong>${v.ac}</strong></span>
+            <span class="la-meta-dot">·</span>
+            <span>${v.speedM} m</span>
+            <span class="la-meta-dot">·</span>
+            <span style="display:inline-flex;align-items:center;gap:0.22rem;">${ico("coins", 13, "gold")} ${fmtPo(getProfileTotalGoldPo(p))}</span>
           </div>
-          <div class="inline-controls wrap" style="margin-top:0.45rem; justify-content:space-between;">
-            <button type="button" class="btn btn-wax btn-sm" data-open-profile="${esc(p.id)}">Abrir Livro</button>
-            <div class="inline-controls">
+          <div class="inline-controls wrap" style="justify-content:space-between; gap:0.4rem;">
+            <div class="inline-controls" style="gap:0.35rem;">
+              <button type="button" class="btn btn-wax btn-sm" data-open-profile="${esc(p.id)}">Abrir Ficha</button>
+              <button type="button" class="btn btn-gold btn-sm" data-combat-profile="${esc(p.id)}" title="Abrir diretamente em Modo Combate">Combate</button>
+            </div>
+            <div class="inline-controls" style="gap:0.28rem;">
               <button type="button" class="btn btn-ink btn-sm" data-share-profile="${esc(p.id)}" title="Compartilhar ficha (.json)">Exportar</button>
               <button type="button" class="btn btn-ink btn-sm" data-dup-profile="${esc(p.id)}" title="Duplicar perfil">Duplicar</button>
               <button type="button" class="btn btn-ink btn-sm" data-del-profile="${esc(p.id)}" title="Excluir perfil">✕</button>
@@ -3020,7 +4048,10 @@
     }).join("");
 
     grid.querySelectorAll("[data-open-profile]").forEach((btn) => {
-      btn.onclick = () => { st.switchProfile(btn.dataset.openProfile); playSfx("page"); switchView("view-ficha"); };
+      btn.onclick = () => { st.switchProfile(btn.dataset.openProfile); playSfx("page"); openFichaInMode(false); };
+    });
+    grid.querySelectorAll("[data-combat-profile]").forEach((btn) => {
+      btn.onclick = () => { st.switchProfile(btn.dataset.combatProfile); playSfx("page"); openFichaInMode(true); };
     });
     grid.querySelectorAll("[data-share-profile]").forEach((btn) => {
       btn.onclick = () => shareOrExportBackup(btn.dataset.shareProfile);
@@ -3089,8 +4120,8 @@
         const file = new global.File([jsonStr], filename, { type: "application/json" });
         if (!global.navigator.canShare || global.navigator.canShare({ files: [file] })) {
           await global.navigator.share({
-            title: isSingle ? `Ficha — ${payload.profile.character.name}` : `Backup Livro da Alma ${vShort}`,
-            text: "Backup da ficha do Livro da Alma (D&D 5.5e).",
+            title: isSingle ? `Ficha — ${payload.profile.character.name}` : "Backup Livro da Alma",
+            text: "Backup da ficha do Livro da Alma.",
             files: [file]
           });
           playSfx("coin");
@@ -3160,6 +4191,7 @@
     syncDesktopSidebarActive();
     syncMobileBottomNav();
     hydrateIcons(viewEl || global.document);
+    bindAccordions(viewEl || global.document);
 
     if (viewEl) {
       const suite = getArtSuite();
@@ -3231,9 +4263,16 @@
     if (prof && st && typeof st.markBadgeSeen === "function") st.markBadgeSeen(prof, `tab:${viewId}`);
 
     uiState.activeView = viewId;
-    global.document.querySelectorAll(".app-view").forEach((sec) => sec.classList.toggle("active", sec.id === viewId));
+    let activeSec = null;
+    global.document.querySelectorAll(".app-view").forEach((sec) => {
+      const isTarget = sec.id === viewId;
+      sec.classList.toggle("active", isTarget);
+      if (isTarget) activeSec = sec;
+    });
     global.document.querySelectorAll("#main-nav .nav-tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.view === viewId));
 
+    playSfx("page");
+    triggerPageTurn(activeSec);
     renderHeaderAndChrome();
     renderActiveView();
     global.scrollTo({ top: 0, behavior: "smooth" });
@@ -3250,8 +4289,14 @@
 
     uiState.activeFichaSub = subId;
     global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((btn) => btn.classList.toggle("active", btn.dataset.fichaSub === subId));
-    global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((pan) => pan.classList.toggle("active", pan.id === subId));
+    let activePan = null;
+    global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((pan) => {
+      const isTarget = pan.id === subId;
+      pan.classList.toggle("active", isTarget);
+      if (isTarget) activePan = pan;
+    });
     playSfx("page");
+    triggerPageTurn(activePan);
     renderHeaderAndChrome();
     renderActiveView();
   }
@@ -3263,8 +4308,14 @@
 
     uiState.activeArsenalSub = subId;
     global.document.querySelectorAll("#arsenal-subtabs .char-subtab").forEach((btn) => btn.classList.toggle("active", btn.dataset.arsenalSub === subId));
-    global.document.querySelectorAll("#view-arsenal .char-subpanel").forEach((pan) => pan.classList.toggle("active", pan.id === subId));
+    let activePan = null;
+    global.document.querySelectorAll("#view-arsenal .char-subpanel").forEach((pan) => {
+      const isTarget = pan.id === subId;
+      pan.classList.toggle("active", isTarget);
+      if (isTarget) activePan = pan;
+    });
     playSfx("page");
+    triggerPageTurn(activePan);
     renderHeaderAndChrome();
     renderActiveView();
   }
@@ -3282,26 +4333,140 @@
     const byId = (id) => global.document.getElementById(id);
 
     if (byId("btn-sb-collapse")) byId("btn-sb-collapse").onclick = () => toggleSidebarCollapsed();
+    if (byId("btn-tb-sidebar-toggle")) byId("btn-tb-sidebar-toggle").onclick = () => toggleSidebarCollapsed();
+
+    if (byId("btn-sb-crest")) {
+      byId("btn-sb-crest").onclick = () => {
+        const st = getStore();
+        const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+        if (!prof) { switchView("view-home"); return; }
+        playSfx("page");
+        const heraldry = getHeraldryArt();
+        if (heraldry && typeof heraldry.openCrestInspectorModal === "function") {
+          heraldry.openCrestInspectorModal(prof);
+        } else {
+          openHeroPhotoModal(prof);
+        }
+      };
+    }
 
     global.document.querySelectorAll("#la-sb-nav .la-sb-item[data-sb-view]").forEach((btn) => {
       btn.onclick = () => {
         const vid = btn.dataset.sbView;
-        const combatFlag = btn.dataset.sbCombat;
         playSfx("click");
-        if (vid === "view-ficha" && combatFlag != null) {
-          openFichaInMode(combatFlag === "1");
-          return;
+        if (vid === "view-ficha") {
+          openFichaInMode(false);
+        } else {
+          switchView(vid);
         }
-        switchView(vid);
       };
     });
 
-    if (byId("btn-sb-gold")) byId("btn-sb-gold").onclick = openGoldModal;
-    if (byId("btn-sb-short-rest")) byId("btn-sb-short-rest").onclick = () => openShortRestModal();
-    if (byId("btn-sb-long-rest")) byId("btn-sb-long-rest").onclick = () => openLongRestModal();
-    if (byId("btn-sb-ascend")) byId("btn-sb-ascend").onclick = () => openAscensionModal();
+    if (byId("sb-item-combate")) {
+      byId("sb-item-combate").onclick = () => {
+        playSfx("click");
+        openFichaInMode(true);
+      };
+    }
+    if (byId("sb-item-bolsa")) {
+      byId("sb-item-bolsa").onclick = () => {
+        playSfx("click");
+        openGoldModal();
+      };
+    }
+    if (byId("sb-item-descanso")) {
+      byId("sb-item-descanso").onclick = () => {
+        playSfx("click");
+        openDrawer({
+          kicker: "Acampamento",
+          title: "Escolher Descanso",
+          bodyHtml: `
+            <div style="display:flex; flex-direction:column; gap:0.55rem;">
+              <button type="button" id="dr-rest-short" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:rgba(255,251,242,0.72);">
+                <span data-la-icon="camp" data-la-size="20"></span>
+                <span>Descanso Curto<small>Recuperar PV gastando Dados de Vida e recursos de descanso curto</small></span>
+              </button>
+              <button type="button" id="dr-rest-long" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:rgba(255,251,242,0.72);">
+                <span data-la-icon="moon" data-la-size="20"></span>
+                <span>Descanso Longo<small>Restaurar todos os PV, espaços de magia e metade dos Dados de Vida</small></span>
+              </button>
+            </div>`,
+          onBind: (body) => {
+            if (!body) return;
+            const bs = body.querySelector("#dr-rest-short");
+            const bl = body.querySelector("#dr-rest-long");
+            if (bs) bs.onclick = () => { closeDrawer(); openShortRestModal(); };
+            if (bl) bl.onclick = () => { closeDrawer(); openLongRestModal(); };
+          }
+        });
+      };
+    }
 
+    const scrollSubEl = byId("la-scroll-sub");
+    if (scrollSubEl) {
+      scrollSubEl.addEventListener("click", (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-scroll-ascend]") : null;
+        if (btn) {
+          ev.preventDefault();
+          openAscensionModal();
+        }
+      });
+    }
+
+    /* Barra Superior Fixa Desktop & Tablet */
+    if (byId("btn-tb-ascend")) byId("btn-tb-ascend").onclick = () => openAscensionModal();
+    if (byId("btn-tb-gold")) byId("btn-tb-gold").onclick = openGoldModal;
+    if (byId("btn-tb-actions")) byId("btn-tb-actions").onclick = () => openActions2024Modal();
+    if (byId("btn-tb-search")) byId("btn-tb-search").onclick = () => openOmnibox();
+    if (byId("btn-tb-dice")) byId("btn-tb-dice").onclick = () => openDiceDrawer();
+    if (byId("btn-tb-gm-lock")) byId("btn-tb-gm-lock").onclick = () => openGmPinModal();
+    if (byId("btn-tb-qr")) {
+      byId("btn-tb-qr").onclick = () => {
+        const qr = getQr();
+        if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
+        else toast("Motor QR não carregado.");
+      };
+    }
+
+    const tbRestBtn = byId("btn-tb-rest");
+    const tbRestPop = byId("la-tb-rest-popover");
+    const closeRestPop = () => {
+      if (tbRestPop) tbRestPop.classList.add("hidden");
+      if (tbRestBtn) tbRestBtn.setAttribute("aria-expanded", "false");
+    };
+    if (tbRestBtn && tbRestPop) {
+      tbRestBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        if (tbRestBtn.disabled) return;
+        const willOpen = tbRestPop.classList.contains("hidden");
+        tbRestPop.classList.toggle("hidden", !willOpen);
+        tbRestBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        playSfx("click");
+      };
+      if (byId("btn-tb-short-rest")) {
+        byId("btn-tb-short-rest").onclick = () => { closeRestPop(); openShortRestModal(); };
+      }
+      if (byId("btn-tb-long-rest")) {
+        byId("btn-tb-long-rest").onclick = () => { closeRestPop(); openLongRestModal(); };
+      }
+      global.document.addEventListener("click", (ev) => {
+        if (!tbRestPop.classList.contains("hidden") && !tbRestPop.contains(ev.target) && ev.target !== tbRestBtn && !tbRestBtn.contains(ev.target)) {
+          closeRestPop();
+        }
+      });
+    }
+
+    /* Alternador Completa | Combate na Ficha (Desktop & Tablet) */
+    if (byId("btn-ficha-mode-full")) byId("btn-ficha-mode-full").onclick = () => { playSfx("click"); openFichaInMode(false); };
+    if (byId("btn-ficha-mode-combat")) byId("btn-ficha-mode-combat").onclick = () => { playSfx("click"); openFichaInMode(true); };
+
+    if (byId("sb-item-dice")) byId("sb-item-dice").onclick = () => { playSfx("click"); openDiceDrawer(); };
+    if (byId("btn-sb-theme")) byId("btn-sb-theme").onclick = openThemePickerModal;
+    if (byId("btn-sb-settings")) byId("btn-sb-settings").onclick = openSettingsModal;
     if (byId("btn-sb-search")) byId("btn-sb-search").onclick = () => openOmnibox();
+    if (byId("btn-sb-actions")) byId("btn-sb-actions").onclick = () => openActions2024Modal();
+    if (byId("btn-sb-print")) byId("btn-sb-print").onclick = () => openPrintableSheetModal();
+    if (byId("btn-sb-gm-lock")) byId("btn-sb-gm-lock").onclick = () => openGmPinModal();
     if (byId("btn-sb-qr")) {
       byId("btn-sb-qr").onclick = () => {
         const qr = getQr();
@@ -3309,17 +4474,15 @@
         else toast("Motor QR não carregado.");
       };
     }
-    if (byId("btn-sb-theme")) byId("btn-sb-theme").onclick = cycleThemeMode;
-    if (byId("btn-sb-settings")) byId("btn-sb-settings").onclick = openSettingsModal;
-    if (byId("btn-sb-actions24")) byId("btn-sb-actions24").onclick = () => openActions2024Modal();
-    if (byId("btn-sb-dice")) byId("btn-sb-dice").onclick = () => openDiceDrawer();
-    if (byId("btn-sb-gm-lock")) byId("btn-sb-gm-lock").onclick = () => openGmPinModal();
 
     const sbAudioBtn = byId("btn-sb-audio");
     if (sbAudioBtn) {
       sbAudioBtn.onclick = () => {
         const audio = getAudio();
-        if (audio && typeof audio.toggleMute === "function") {
+        if (audio && typeof audio.openModal === "function") {
+          playSfx("click");
+          audio.openModal();
+        } else if (audio && typeof audio.toggleMute === "function") {
           const mutedNow = audio.toggleMute();
           applyVisualPreferences();
           toast(mutedNow ? "Som silenciado." : "Efeitos sonoros ativados.");
@@ -3328,11 +4491,15 @@
       sbAudioBtn.oncontextmenu = (e) => {
         e.preventDefault();
         const audio = getAudio();
-        if (audio && typeof audio.openModal === "function") audio.openModal();
+        if (audio && typeof audio.toggleMute === "function") {
+          const mutedNow = audio.toggleMute();
+          applyVisualPreferences();
+          toast(mutedNow ? "Som silenciado." : "Efeitos sonoros ativados.");
+        }
       };
     }
 
-        const scrollCrestBtn = byId("la-scroll-crest-slot");
+    const scrollCrestBtn = byId("la-scroll-crest-slot");
     if (scrollCrestBtn) {
       scrollCrestBtn.onclick = () => {
         const st = getStore();
@@ -3347,7 +4514,6 @@
         }
       };
     }
-
 
     if (byId("btn-mh-hp")) byId("btn-mh-hp").onclick = () => { playSfx("click"); openFichaInMode(true); };
     if (byId("btn-mh-ac")) {
@@ -3392,38 +4558,44 @@
     if (byId("btn-pwa-reload")) byId("btn-pwa-reload").onclick = () => applyPwaUpdate(false);
     if (byId("btn-pwa-dismiss")) byId("btn-pwa-dismiss").onclick = () => hidePwaUpdateBanner(true);
 
+    /* Barra Inferior Celular: Combate, Ficha, Magias, Mochila, Menu */
     global.document.querySelectorAll("#mobile-bottom-nav .mbn-btn[data-mbn]").forEach((btn) => {
       btn.onclick = () => {
         const slot = btn.dataset.mbn;
+        const st = getStore();
+        const prof = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
         playSfx("click");
 
-        if (slot === "ficha") {
-          openFichaInMode(false);
-          return;
-        }
         if (slot === "combate") {
           openFichaInMode(true);
           return;
         }
-        if (slot === "magias") {
-          const third = getMobileThirdSlotTarget();
-          if (third.kind === "grimorio") {
-            uiState.activeFichaSub = "sub-ficha-grimorio";
-            global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-grimorio"));
-            global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-grimorio"));
-            switchView("view-ficha");
-          } else if (third.kind === "inventario") {
-            uiState.activeFichaSub = "sub-ficha-inventario";
-            global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-inventario"));
-            global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-inventario"));
-            switchView("view-ficha");
-          } else {
-            switchView("view-home");
-          }
+        if (slot === "ficha") {
+          openFichaInMode(false);
           return;
         }
-        if (slot === "arsenal") {
-          switchView("view-arsenal");
+        if (slot === "magias") {
+          if (!prof) {
+            switchView("view-home");
+            toast("Abra ou crie um personagem primeiro.");
+            return;
+          }
+          uiState.activeFichaSub = "sub-ficha-grimorio";
+          global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-grimorio"));
+          global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-grimorio"));
+          switchView("view-ficha");
+          return;
+        }
+        if (slot === "mochila") {
+          if (!prof) {
+            switchView("view-home");
+            toast("Abra ou crie um personagem primeiro.");
+            return;
+          }
+          uiState.activeFichaSub = "sub-ficha-inventario";
+          global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) => b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-inventario"));
+          global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((p) => p.classList.toggle("active", p.id === "sub-ficha-inventario"));
+          switchView("view-ficha");
           return;
         }
         if (slot === "mais") {
@@ -3496,15 +4668,29 @@
     });
 
     global.document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && isDialogOpen()) {
-        closeDialog();
-        return;
+      if (ev.key === "Escape") {
+        closeRestPop();
+        if (isDrawerOpen()) {
+          closeDrawer();
+          return;
+        }
+        if (isDialogOpen()) {
+          closeDialog();
+          return;
+        }
       }
       if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-la-open-photo")) {
         ev.preventDefault();
         triggerPhotoFromTarget(ev.target);
       }
     });
+
+    if (byId("btn-la-drawer-close")) byId("btn-la-drawer-close").onclick = closeDrawer;
+    if (byId("la-detail-drawer-backdrop")) {
+      byId("la-detail-drawer-backdrop").onclick = (e) => {
+        if (e.target === byId("la-detail-drawer-backdrop")) closeDrawer();
+      };
+    }
 
     if (byId("btn-app-modal-close")) byId("btn-app-modal-close").onclick = closeDialog;
     if (byId("app-modal-backdrop")) {
@@ -3516,9 +4702,12 @@
       if (resizeTimer) global.clearTimeout(resizeTimer);
       resizeTimer = global.setTimeout(() => {
         const prev = global.document.documentElement.dataset.layoutResolved;
+        const prevCol = global.document.documentElement.dataset.sidebarCollapsed;
         applyLayoutPreferences();
         const next = global.document.documentElement.dataset.layoutResolved;
+        const nextCol = global.document.documentElement.dataset.sidebarCollapsed;
         if (prev !== next) renderAll();
+        else if (prevCol !== nextCol) renderHeaderAndChrome();
       }, 110);
     });
   }
@@ -3642,6 +4831,10 @@
     applyProgressiveBloom,
     openAscensionModal,
     openSettingsModal,
+    openThemePickerModal,
+    openPrintableSheetModal,
+    setThemeMode,
+    cycleThemeMode,
     openOmnibox,
     openDiceDrawer,
     openActions2024Modal,
@@ -3656,6 +4849,14 @@
     exportBackupJson: () => shareOrExportBackup(null),
     openDialog,
     closeDialog,
+    openDrawer,
+    closeDrawer,
+    isDrawerOpen,
+    getAccordionState,
+    setAccordionState,
+    bindAccordions,
+    openHpAdjustDrawer,
+    openConditionsDrawer,
     openGoldModal,
     openGmPinModal,
     toast,

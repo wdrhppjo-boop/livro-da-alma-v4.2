@@ -63,6 +63,9 @@
     { id: "preto",    name: "Ramo Preto" }
   ];
 
+  const GEN_ID = "loot";
+  let activeRng = null;
+
   const ui = {
     scale: "hoard",       // "individual" | "hoard"
     tierId: "0_4",
@@ -79,11 +82,14 @@
     incPoisons: false,
     incDrinks: false,
     incRecipes: false,
+    incTrinkets: true,
+    incBooks: true,
+    seed: "",
     currentLoot: null
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES, SUÍTE DE ARTE PROCEDURAL v7.4, MOEDAS & UTILITÁRIOS CSPRNG
+     1. ACESSORES, SUÍTE DE ARTE PROCEDURAL v7.4, MOTOR NARRATIVO v8.3 & PRNG
      -------------------------------------------------------------------------- */
   function getDice()      { return global.LIVRO_ALMA_DICE || null; }
   function getArt()       { return global.LIVRO_ALMA_ART || null; }
@@ -91,7 +97,18 @@
   function getGlossary()  { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getQr()        { return global.LIVRO_ALMA_QR || null; }
   function getGeradores() { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getNar()       { return global.LIVRO_ALMA_NARRATIVE || null; }
+  function getTrinketGen(){ return global.LIVRO_ALMA_GEN_TRINKETS || null; }
+  function getBookGen()   { return global.LIVRO_ALMA_GEN_LIVROS || null; }
   function getMagicReg()  { return global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || global.LIVRO_ALMA_ITENS_MAGICOS || global.GRIMORIO_DMG_ITENS || null; }
+
+  function mapLootThemeToNar(themeId) {
+    if (themeId === "arcana") return "arcano";
+    if (themeId === "armaments") return "militar";
+    if (themeId === "relics") return "sagrado";
+    if (themeId === "implements") return "urbano";
+    return "aleatorio";
+  }
 
   function norm(str) {
     return String(str || "")
@@ -128,9 +145,11 @@
   }
 
   function d(sides, hub) {
-    if (hub && typeof hub.rollDie === "function") return hub.rollDie(sides);
-    if (global.LIVRO_ALMA_STORE && typeof global.LIVRO_ALMA_STORE.rollDie === "function") return global.LIVRO_ALMA_STORE.rollDie(sides);
-    return Math.floor(Math.random() * sides) + 1;
+    const s = Math.max(1, parseInt(sides, 10) || 1);
+    if (activeRng && typeof activeRng.int === "function") return activeRng.int(1, s);
+    if (hub && typeof hub.rollDie === "function") return hub.rollDie(s);
+    if (global.LIVRO_ALMA_STORE && typeof global.LIVRO_ALMA_STORE.rollDie === "function") return global.LIVRO_ALMA_STORE.rollDie(s);
+    return Math.floor(Math.random() * s) + 1;
   }
 
   function rollDiceSum(count, sides, hub) {
@@ -179,6 +198,8 @@
       else if (entry.kind === "poison_ing") inferredSub = "poison_ingredient";
       else if (entry.kind === "drink") inferredSub = "alcoholic_drink";
       else if (entry.kind === "recipe") inferredSub = "scroll";
+      else if (entry.kind === "book") inferredSub = "scroll";
+      else if (entry.kind === "trinket") inferredSub = "amulet";
       else if (entry.kind === "potion") inferredSub = "potion";
       else if (entry.kind === "gem_art") inferredSub = norm(entry.badge) === "gema" ? "gem" : "art_object";
     }
@@ -271,7 +292,9 @@
      3. GERADORES INDIVIDUAIS POR CATEGORIA (SORTEIO, ADIÇÃO E RERROLAGEM)
      -------------------------------------------------------------------------- */
   function genSingleEntry(kind, tierMeta, hub) {
-    const uid = `lt_${Date.now().toString(36)}_${d(99999, hub).toString(36)}`;
+    const uid = activeRng
+      ? `lt_${tierMeta.id}_${kind}_${d(999999, hub).toString(36)}`
+      : `lt_${Date.now().toString(36)}_${d(99999, hub).toString(36)}`;
     const mundApi = global.LIVRO_ALMA_ITENS_MUNDANOS || null;
     const econ = global.LIVRO_ALMA_ECONOMY || null;
     const matApi = global.GRIMORIO_MATERIAIS || null;
@@ -280,24 +303,36 @@
 
     if (kind === "gem_art") {
       const isArt = d(2, hub) === 2;
-      if (isArt && mundApi && typeof mundApi.rollArtObject === "function") {
-        const art = mundApi.rollArtObject(tierMeta.artTier);
+      if (isArt && mundApi) {
+        let art = null;
+        if (activeRng && Array.isArray(mundApi.ART_LIST) && mundApi.ART_LIST.length) {
+          const pool = mundApi.ART_LIST.filter((a) => a.artTierPo === Number(tierMeta.artTier));
+          art = pick(pool.length ? pool : mundApi.ART_LIST, hub);
+        } else if (typeof mundApi.rollArtObject === "function") {
+          art = mundApi.rollArtObject(tierMeta.artTier);
+        }
         if (art) {
           return {
             uid, included: true, kind: "gem_art", name: art.name,
-            subtitle: `Obra de Arte DMG • ${fmtPoVal(art.valuePo, hub)}`,
+            subtitle: `Obra de Arte • ${fmtPoVal(art.valuePo, hub)}`,
             qty: 1, badge: "Obra de Arte", badgeCls: "badge-gold",
             payload: { name: art.name, category: "quest", subType: "art_object", qty: 1, weightKg: art.weightKg || 0.5, valuePo: art.valuePo, desc: art.desc }
           };
         }
       }
-      if (mundApi && typeof mundApi.rollGem === "function") {
-        const gem = mundApi.rollGem(tierMeta.gemTier);
+      if (mundApi) {
+        let gem = null;
+        if (activeRng && Array.isArray(mundApi.GEMS_LIST) && mundApi.GEMS_LIST.length) {
+          const pool = mundApi.GEMS_LIST.filter((g) => g.gemTierPo === Number(tierMeta.gemTier));
+          gem = pick(pool.length ? pool : mundApi.GEMS_LIST, hub);
+        } else if (typeof mundApi.rollGem === "function") {
+          gem = mundApi.rollGem(tierMeta.gemTier);
+        }
         if (gem) {
           const qty = d(4, hub);
           return {
             uid, included: true, kind: "gem_art", name: gem.name,
-            subtitle: `Gema DMG • ${fmtPoVal(gem.valuePo, hub)} cada`,
+            subtitle: `Gema • ${fmtPoVal(gem.valuePo, hub)} cada`,
             qty, badge: "Gema", badgeCls: "badge-gold",
             payload: { name: gem.name, category: "quest", subType: "gem", qty, weightKg: 0.02, valuePo: gem.valuePo, desc: gem.desc }
           };
@@ -320,11 +355,11 @@
       return {
         uid, included: true, kind, isMagic: true, name: item.name,
         unidentifiedName: item.unidentifiedName || `${item.itemType || "Item"} Misterioso`,
-        subtitle: `${item.itemType || "Item Mágico"} • ${item.source || "DMG 2024"} • ${rangeLbl}${item.attunement ? " • Sintonização" : ""}`,
+        subtitle: `${item.itemType || "Item Mágico"} • ${rangeLbl}${item.attunement ? " • Sintonização" : ""}`,
         desc: item.effect || item.desc || "",
         surfaceDesc: item.surfaceDesc || "",
         qty: 1,
-        badge: item.isHomebrew ? "✨ Homebrew" : item.rarity,
+        badge: item.isHomebrew ? "Personalizado" : item.rarity,
         badgeCls: hub ? hub.getRarityBadgeClass(item.rarity) : "badge-arcane",
         rawItem: item
       };
@@ -475,53 +510,177 @@
       };
     }
 
+    if (kind === "trinket") {
+      const trnkApi = getTrinketGen();
+      if (!trnkApi || typeof trnkApi.rollQuickTrinket !== "function") return null;
+      const subSeed = `TRNK-${d(9999, hub).toString(36).toUpperCase().padStart(4, "0")}`;
+      const res = trnkApi.rollQuickTrinket({
+        seed: subSeed,
+        tier: tierMeta.num,
+        theme: mapLootThemeToNar(ui.theme)
+      });
+      if (!res || !res.objectBlock) return null;
+      const valPo = Number(res.valueBlock && res.valueBlock.valuePo) || 10;
+      const wKg = Number(res.objectBlock.weightKg) || 0.15;
+      const pubDesc = `${res.objectBlock.desc}. Material: ${res.objectBlock.material}. ${res.originBlock ? res.originBlock.text : ""} [Ref: ${res.seed}]`;
+      const gmNote = res.hookBlock
+        ? `Gancho de Missão (${res.originBlock ? res.originBlock.formerOwnerHint : "Antigo dono"}): ${res.hookBlock.text}`
+        : "";
+      return {
+        uid, included: true, kind: "trinket", isNarrativeExtra: true,
+        name: res.objectBlock.name,
+        subtitle: `Bugiganga com História • ${fmtPoVal(valPo, hub)} • ${wKg} kg`,
+        desc: pubDesc,
+        gmNote,
+        qty: 1, badge: "Bugiganga", badgeCls: "badge-gold",
+        payload: {
+          name: res.objectBlock.name,
+          category: "quest",
+          subType: "trinket",
+          qty: 1,
+          weightKg: wKg,
+          valuePo: valPo,
+          desc: pubDesc
+        }
+      };
+    }
+
+    if (kind === "book") {
+      const bookApi = getBookGen();
+      if (!bookApi || typeof bookApi.rollQuickBook !== "function") return null;
+      const subSeed = `LIVR-${d(9999, hub).toString(36).toUpperCase().padStart(4, "0")}`;
+      const res = bookApi.rollQuickBook({
+        seed: subSeed,
+        tier: tierMeta.num,
+        theme: mapLootThemeToNar(ui.theme)
+      });
+      if (!res || !res.titleBlock) return null;
+      const valPo = Number(res.bindingBlock && res.bindingBlock.valuePo) || 25;
+      const wKg = Number(res.bindingBlock && res.bindingBlock.weightKg) || 0.8;
+      const fullName = `${res.titleBlock.title} (${res.titleBlock.typeLabel})`;
+      const lang = res.languageBlock ? res.languageBlock.language : "Comum";
+      const pubDesc = `Idioma: ${lang}. Encadernação em ${res.bindingBlock.material}, ${res.bindingBlock.condition}. ${res.summaryBlock ? res.summaryBlock.text : ""} [Ref: ${res.seed}]`;
+      const gmNote = res.specialBlock
+        ? `Achado Especial (${res.specialBlock.kindLabel} • CD ${res.specialBlock.dcFind}): ${res.specialBlock.text}`
+        : "";
+      return {
+        uid, included: true, kind: "book", isNarrativeExtra: true,
+        name: fullName,
+        subtitle: `${res.titleBlock.typeLabel} • ${lang} • ${fmtPoVal(valPo, hub)} • ${wKg} kg`,
+        desc: pubDesc,
+        gmNote,
+        qty: 1, badge: res.titleBlock.typeLabel, badgeCls: "badge-arcane",
+        payload: {
+          name: fullName,
+          category: "quest",
+          subType: "book_document",
+          qty: 1,
+          weightKg: wKg,
+          valuePo: valPo,
+          desc: pubDesc
+        }
+      };
+    }
+
     return null;
   }
 
   function generateLootPackage(hub, customOpts) {
     const o = customOpts || {};
+    const nar = getNar();
+    const locker = nar ? nar.getLocker(GEN_ID) : null;
+    const keepLocked = Boolean(o.keepLocked);
+    if (locker && !keepLocked) locker.clear();
+
     const scale = o.scale || ui.scale;
     const tierMeta = getTierMeta(o.tierId || ui.tierId);
-    const coins = (o.incCoins != null ? o.incCoins : ui.incCoins) ? rollCoinsForTier(scale, tierMeta.id, hub) : { pl: 0, po: 0, pe: 0, pp: 0, pc: 0 };
-    const entries = [];
-    const pushIf = (e) => { if (e) entries.push(e); };
+    const seed = nar
+      ? (o.seed ? nar.normalizeSeed(o.seed, "LOOT") : nar.makeSeed("LOOT"))
+      : "";
+    if (seed) ui.seed = seed;
+
+    const rootRng = (nar && seed) ? nar.createRng(seed) : null;
+    const prevPkg = keepLocked ? ui.currentLoot : null;
+
+    const withRng = (subKey, fn) => {
+      const prevRng = activeRng;
+      activeRng = rootRng ? rootRng.fork(subKey) : null;
+      try {
+        return fn();
+      } finally {
+        activeRng = prevRng;
+      }
+    };
 
     const isHoard = scale === "hoard";
-    if (o.incGemsArt != null ? o.incGemsArt : ui.incGemsArt) {
-      const cnt = isHoard ? (1 + d(2, hub)) : (d(100, hub) <= 45 ? 1 : 0);
-      for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("gem_art", tierMeta, hub));
-    }
-    if (o.incMagic != null ? o.incMagic : ui.incMagic) {
-      const cnt = isHoard ? d(2, hub) : (d(100, hub) <= 28 ? 1 : 0);
-      for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("magic", tierMeta, hub));
-    }
-    if (o.incOrbs != null ? o.incOrbs : ui.incOrbs) {
-      const cnt = isHoard ? (d(100, hub) <= 75 ? d(2, hub) : 0) : (d(100, hub) <= 20 ? 1 : 0);
-      for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("orb", tierMeta, hub));
-    }
-    if (o.incHerbs != null ? o.incHerbs : ui.incHerbs) {
-      const cnt = isHoard ? d(2, hub) : (d(100, hub) <= 40 ? 1 : 0);
-      for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("herb", tierMeta, hub));
-    }
-    if (o.incMaterials != null ? o.incMaterials : ui.incMaterials) {
-      if (isHoard || d(100, hub) <= 30) pushIf(genSingleEntry("material", tierMeta, hub));
-    }
-    if (o.incPoisons != null ? o.incPoisons : ui.incPoisons) {
-      if (isHoard || d(100, hub) <= 35) pushIf(genSingleEntry(d(2, hub) === 1 ? "poison_ing" : "poison_dose", tierMeta, hub));
-    }
-    if (o.incDrinks != null ? o.incDrinks : ui.incDrinks) {
-      if (isHoard || d(100, hub) <= 40) pushIf(genSingleEntry("drink", tierMeta, hub));
-    }
-    if (o.incRecipes != null ? o.incRecipes : ui.incRecipes) {
-      if (isHoard || d(100, hub) <= 25) pushIf(genSingleEntry("recipe", tierMeta, hub));
-    }
+
+    const coins = (locker && prevPkg && locker.isLocked("coins"))
+      ? Object.assign({ pl: 0, po: 0, pe: 0, pp: 0, pc: 0 }, prevPkg.coins)
+      : withRng("coins", () => {
+          return (o.incCoins != null ? o.incCoins : ui.incCoins)
+            ? rollCoinsForTier(scale, tierMeta.id, hub)
+            : { pl: 0, po: 0, pe: 0, pp: 0, pc: 0 };
+        });
+
+    const coreEntries = (locker && prevPkg && locker.isLocked("items"))
+      ? (prevPkg.entries || []).filter((e) => !e.isNarrativeExtra && e.kind !== "trinket" && e.kind !== "book").map((e) => Object.assign({}, e))
+      : withRng("items", () => {
+          const list = [];
+          const pushIf = (e) => { if (e) list.push(e); };
+          if (o.incGemsArt != null ? o.incGemsArt : ui.incGemsArt) {
+            const cnt = isHoard ? (1 + d(2, hub)) : (d(100, hub) <= 45 ? 1 : 0);
+            for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("gem_art", tierMeta, hub));
+          }
+          if (o.incMagic != null ? o.incMagic : ui.incMagic) {
+            const cnt = isHoard ? d(2, hub) : (d(100, hub) <= 28 ? 1 : 0);
+            for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("magic", tierMeta, hub));
+          }
+          if (o.incOrbs != null ? o.incOrbs : ui.incOrbs) {
+            const cnt = isHoard ? (d(100, hub) <= 75 ? d(2, hub) : 0) : (d(100, hub) <= 20 ? 1 : 0);
+            for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("orb", tierMeta, hub));
+          }
+          if (o.incHerbs != null ? o.incHerbs : ui.incHerbs) {
+            const cnt = isHoard ? d(2, hub) : (d(100, hub) <= 40 ? 1 : 0);
+            for (let i = 0; i < cnt; i++) pushIf(genSingleEntry("herb", tierMeta, hub));
+          }
+          if (o.incMaterials != null ? o.incMaterials : ui.incMaterials) {
+            if (isHoard || d(100, hub) <= 30) pushIf(genSingleEntry("material", tierMeta, hub));
+          }
+          if (o.incPoisons != null ? o.incPoisons : ui.incPoisons) {
+            if (isHoard || d(100, hub) <= 35) pushIf(genSingleEntry(d(2, hub) === 1 ? "poison_ing" : "poison_dose", tierMeta, hub));
+          }
+          if (o.incDrinks != null ? o.incDrinks : ui.incDrinks) {
+            if (isHoard || d(100, hub) <= 40) pushIf(genSingleEntry("drink", tierMeta, hub));
+          }
+          if (o.incRecipes != null ? o.incRecipes : ui.incRecipes) {
+            if (isHoard || d(100, hub) <= 25) pushIf(genSingleEntry("recipe", tierMeta, hub));
+          }
+          return list;
+        });
+
+    const extraEntries = (locker && prevPkg && locker.isLocked("extras"))
+      ? (prevPkg.entries || []).filter((e) => e.isNarrativeExtra || e.kind === "trinket" || e.kind === "book").map((e) => Object.assign({}, e))
+      : withRng("extras", () => {
+          const list = [];
+          const pushIf = (e) => { if (e) list.push(e); };
+          const wantTrinket = o.incTrinkets != null ? o.incTrinkets : ui.incTrinkets;
+          const wantBook = o.incBooks != null ? o.incBooks : ui.incBooks;
+          if (wantTrinket && (isHoard || d(100, hub) <= 45)) {
+            pushIf(genSingleEntry("trinket", tierMeta, hub));
+          }
+          if (wantBook && (isHoard || d(100, hub) <= 35)) {
+            pushIf(genSingleEntry("book", tierMeta, hub));
+          }
+          return list;
+        });
 
     return {
       title: o.title || `${isHoard ? "Tesouro de Covil" : "Saque Individual"} — ${tierMeta.label}`,
+      seed,
       scale,
       tierId: tierMeta.id,
       coins,
-      entries,
+      entries: coreEntries.concat(extraEntries),
       createdAt: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     };
   }
@@ -648,7 +807,8 @@
     const pkg = generateLootPackage(hub, {
       scale: "hoard", tierId: tObj.id,
       incCoins: true, incGemsArt: true, incMagic: true, incOrbs: true,
-      incHerbs: false, incMaterials: true, incPoisons: false, incDrinks: false, incRecipes: false
+      incHerbs: false, incMaterials: true, incPoisons: false, incDrinks: false, incRecipes: false,
+      incTrinkets: true, incBooks: false
     });
     const coinTxt = formatCoinsSummary(pkg.coins);
     const itemNames = pkg.entries.map((e) => `${e.qty > 1 ? `${e.qty}× ` : ""}${e.name}`);
@@ -784,6 +944,12 @@
     const pkg = ui.currentLoot;
     const totalMagicCount = getAllMagicItems().length;
     const econ = global.LIVRO_ALMA_ECONOMY || null;
+    const nar = getNar();
+    const locker = nar ? nar.getLocker(GEN_ID) : null;
+    const lockCount = locker ? locker.count() : 0;
+    const coinsLocked = locker ? locker.isLocked("coins") : false;
+    const itemsLocked = locker ? locker.isLocked("items") : false;
+    const extrasLocked = locker ? locker.isLocked("extras") : false;
     const orbCats = (econ && Array.isArray(econ.ORB_CATEGORY_ORDER)) ? econ.ORB_CATEGORY_ORDER : FALLBACK_ORB_CATS;
     const orbCatMeta = (econ && econ.ORB_CATEGORIES) || {};
 
@@ -791,16 +957,27 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>💰 Gerador de Loot &amp; Tesouros v7.4 (${totalMagicCount} Mágicos &amp; Poções)</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Integrado aos Encontros, Extração de Criaturas, Compêndio e Lojas • <strong>65 Orbes (12 Essências + 🌟 Universal)</strong>, 90 Poções, Trevas/Arkanum, Homebrew, Venenos, 50 Bebidas, Materiais, Fórmulas e Arte HiDPI 256×256.</div>
+            <h3>${nar ? nar.icon("treasure", 18, "gold") : ""} Gerador de Loot &amp; Tesouros (${totalMagicCount} Mágicos &amp; Poções)</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Integrado a Encontros, Extração, Lojas, <strong>Bugigangas com História</strong> e <strong>Livros/Grimórios</strong> • Sementes reproduzíveis e travamento por bloco.</div>
           </div>
-          <button type="button" id="btn-lt-generate" class="btn btn-gold">🎲 Gerar Novo Loot</button>
+          <div class="inline-controls wrap">
+            <button type="button" id="btn-lt-generate" class="btn btn-gold">${nar ? nar.icon("dice", 14) : ""} Gerar Novo Loot</button>
+            ${nar && pkg ? `<button type="button" id="btn-lt-reroll-unlocked" class="btn btn-ink btn-sm" title="Rerrolar blocos destravados mantendo os travados">${nar.icon("refresh", 14)} Rerrolar${lockCount ? ` (${lockCount} trav.)` : ""}</button>` : ""}
+            ${lockCount ? `<button type="button" id="btn-lt-unlock-all" class="btn btn-ink btn-sm">${nar.icon("unlock", 14)} Destravar</button>` : ""}
+          </div>
         </div>
+
+        ${nar ? `
+          <div class="la-nar-seed-row" style="margin-bottom:0.45rem;">
+            <span class="la-nar-seed-label">${nar.icon("key", 13, "gold")} Semente:</span>
+            <input type="text" id="lt-seed-input" class="la-nar-seed-input tabular-nums" value="${hub.esc((pkg && pkg.seed) || ui.seed || "")}" placeholder="LOOT-XXXX" maxlength="20">
+            <button type="button" id="btn-lt-seed-apply" class="btn btn-ink btn-sm">Aplicar</button>
+          </div>` : ""}
 
         <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
           <div class="segmented">
-            <button type="button" class="seg-btn ${ui.scale === "hoard" ? "active" : ""}" data-lt-scale="hoard">🏆 Covil / Baú</button>
-            <button type="button" class="seg-btn ${ui.scale === "individual" ? "active" : ""}" data-lt-scale="individual">👛 Individual</button>
+            <button type="button" class="seg-btn ${ui.scale === "hoard" ? "active" : ""}" data-lt-scale="hoard">Covil / Baú</button>
+            <button type="button" class="seg-btn ${ui.scale === "individual" ? "active" : ""}" data-lt-scale="individual">Individual</button>
           </div>
           <select id="lt-tier">
             ${ND_TIERS.map((t) => `<option value="${t.id}" ${ui.tierId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
@@ -813,25 +990,27 @@
             ${["Comum", "Incomum", "Raro", "Muito Raro", "Lendário"].map((r) => `<option value="${r}" ${ui.rarityFilter === r ? "selected" : ""}>Forçar: ${r}</option>`).join("")}
           </select>
           <select id="lt-orb-cat" title="Define o sorteio de Orbes (1d12 + 12% Universal ou categoria fixa)">
-            <option value="auto" ${ui.orbCatFilter === "auto" ? "selected" : ""}>🔮 Orbe: 1d12 Automático</option>
+            <option value="auto" ${ui.orbCatFilter === "auto" ? "selected" : ""}>Orbe: 1d12 Automático</option>
             ${orbCats.map((cid) => {
-              const cm = orbCatMeta[cid] || { icon: "🔮", label: cid, d12: 0 };
+              const cm = orbCatMeta[cid] || { icon: "", label: cid, d12: 0 };
               const tag = cm.d12 ? `${cm.d12}. ` : "";
-              return `<option value="${cid}" ${ui.orbCatFilter === cid ? "selected" : ""}>${cm.icon} ${tag}${hub.esc(cm.short || cm.label)}</option>`;
+              return `<option value="${cid}" ${ui.orbCatFilter === cid ? "selected" : ""}>${tag}${hub.esc(cm.short || cm.label)}</option>`;
             }).join("")}
           </select>
         </div>
 
         <div class="tactical-checks">
-          <label class="check-pill" for="lt-c-coins"><input type="checkbox" id="lt-c-coins" ${ui.incCoins ? "checked" : ""}><span>🪙 Moedas</span></label>
-          <label class="check-pill" for="lt-c-gems"><input type="checkbox" id="lt-c-gems" ${ui.incGemsArt ? "checked" : ""}><span>💎 Gemas &amp; Arte</span></label>
-          <label class="check-pill" for="lt-c-mag"><input type="checkbox" id="lt-c-mag" ${ui.incMagic ? "checked" : ""}><span>✨ Mágicos &amp; Poções</span></label>
-          <label class="check-pill" for="lt-c-orb"><input type="checkbox" id="lt-c-orb" ${ui.incOrbs ? "checked" : ""}><span>🔮 65 Orbes (12+1)</span></label>
-          <label class="check-pill" for="lt-c-herb"><input type="checkbox" id="lt-c-herb" ${ui.incHerbs ? "checked" : ""}><span>🌿 Ramos</span></label>
-          <label class="check-pill" for="lt-c-mat"><input type="checkbox" id="lt-c-mat" ${ui.incMaterials ? "checked" : ""}><span>⚒️ Materiais B–S</span></label>
-          <label class="check-pill" for="lt-c-ven"><input type="checkbox" id="lt-c-ven" ${ui.incPoisons ? "checked" : ""}><span>☠️ Venenos/Ing.</span></label>
-          <label class="check-pill" for="lt-c-drk"><input type="checkbox" id="lt-c-drk" ${ui.incDrinks ? "checked" : ""}><span>🍺 Bebidas (50)</span></label>
-          <label class="check-pill" for="lt-c-rec"><input type="checkbox" id="lt-c-rec" ${ui.incRecipes ? "checked" : ""}><span>📜 Fórmulas</span></label>
+          <label class="check-pill" for="lt-c-coins"><input type="checkbox" id="lt-c-coins" ${ui.incCoins ? "checked" : ""}><span>Moedas</span></label>
+          <label class="check-pill" for="lt-c-gems"><input type="checkbox" id="lt-c-gems" ${ui.incGemsArt ? "checked" : ""}><span>Gemas &amp; Arte</span></label>
+          <label class="check-pill" for="lt-c-mag"><input type="checkbox" id="lt-c-mag" ${ui.incMagic ? "checked" : ""}><span>Mágicos &amp; Poções</span></label>
+          <label class="check-pill" for="lt-c-orb"><input type="checkbox" id="lt-c-orb" ${ui.incOrbs ? "checked" : ""}><span>65 Orbes (12+1)</span></label>
+          <label class="check-pill" for="lt-c-herb"><input type="checkbox" id="lt-c-herb" ${ui.incHerbs ? "checked" : ""}><span>Ramos</span></label>
+          <label class="check-pill" for="lt-c-mat"><input type="checkbox" id="lt-c-mat" ${ui.incMaterials ? "checked" : ""}><span>Materiais B–S</span></label>
+          <label class="check-pill" for="lt-c-ven"><input type="checkbox" id="lt-c-ven" ${ui.incPoisons ? "checked" : ""}><span>Venenos/Ing.</span></label>
+          <label class="check-pill" for="lt-c-drk"><input type="checkbox" id="lt-c-drk" ${ui.incDrinks ? "checked" : ""}><span>Bebidas (50)</span></label>
+          <label class="check-pill" for="lt-c-rec"><input type="checkbox" id="lt-c-rec" ${ui.incRecipes ? "checked" : ""}><span>Fórmulas</span></label>
+          <label class="check-pill" for="lt-c-trinket"><input type="checkbox" id="lt-c-trinket" ${ui.incTrinkets ? "checked" : ""}><span>Bugiganga com História</span></label>
+          <label class="check-pill" for="lt-c-book"><input type="checkbox" id="lt-c-book" ${ui.incBooks ? "checked" : ""}><span>Livro / Grimório</span></label>
         </div>
       </div>
 
@@ -841,21 +1020,24 @@
             <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
               ${renderLootEmblem(pkg)}
               <div style="min-width:0; flex:1;">
-                <h3>📦 ${hub.esc(pkg.title)}</h3>
-                <div class="muted-note" style="font-size:0.76rem;">Edite moedas, desmarque, adicione, envie à Loja ou rerrole qualquer item antes de entregar • Atualizado às ${pkg.createdAt}</div>
+                <h3>${hub.esc(pkg.title)}</h3>
+                <div class="muted-note" style="font-size:0.76rem;">Edite moedas, desmarque, adicione, envie à Loja ou rerrole qualquer item antes de entregar • ${pkg.seed ? `Semente ${hub.esc(pkg.seed)} • ` : ""}Atualizado às ${pkg.createdAt}</div>
               </div>
             </div>
             <div class="inline-controls wrap">
-              <button type="button" id="btn-lt-copy" class="btn btn-ink btn-sm" title="Copiar texto pronto para o chat do grupo">📋 Copiar</button>
+              <button type="button" id="btn-lt-copy" class="btn btn-ink btn-sm" title="Copiar texto pronto para o chat do grupo">Copiar</button>
               <label class="check-pill" for="lt-zero-sp">
                 <input type="checkbox" id="lt-zero-sp" ${ui.zeroSpoilerMagic ? "checked" : ""}>
-                <span>👁️ Mágicos Zero-Spoiler</span>
+                <span>Mágicos Zero-Spoiler</span>
               </label>
             </div>
           </div>
 
           <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
-            <div class="mini-label" style="margin-bottom:0.3rem;">🪙 Moedas no Espólio (editáveis)</div>
+            <div class="box-header" style="margin-bottom:0.3rem;">
+              <span class="mini-label">Moedas no Espólio (editáveis)</span>
+              ${nar ? `<button type="button" class="la-nar-lock-btn ${coinsLocked ? "is-locked" : ""}" data-la-lock="coins">${nar.icon(coinsLocked ? "lock" : "unlock", 12)} <span>${coinsLocked ? "Moedas Travadas" : "Travar Moedas"}</span></button>` : ""}
+            </div>
             <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));">
               ${["pl", "po", "pe", "pp", "pc"].map((u) => `
                 <label for="lt-coin-${u}">${u.toUpperCase()}
@@ -865,16 +1047,23 @@
           </div>
 
           <div class="box-header no-glossary" style="margin-bottom:0.3rem;">
-            <span class="mini-label">🎁 Itens no Espólio (${pkg.entries.filter((e) => e.included).length}/${pkg.entries.length} marcados)</span>
             <div class="inline-controls wrap">
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="magic">+ ✨ Mágico</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="potion">+ 🧪 Poção</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="orb">+ 🔮 Orbe</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="gem_art">+ 💎 Gema/Arte</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="material">+ ⚒️ Material</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="poison_dose">+ ☠️ Veneno</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="drink">+ 🍺 Bebida</button>
-              <button type="button" class="btn btn-ink btn-sm" data-lt-add="recipe">+ 📜 Fórmula</button>
+              <span class="mini-label">Itens no Espólio (${pkg.entries.filter((e) => e.included).length}/${pkg.entries.length} marcados)</span>
+              ${nar ? `
+                <button type="button" class="la-nar-lock-btn ${itemsLocked ? "is-locked" : ""}" data-la-lock="items">${nar.icon(itemsLocked ? "lock" : "unlock", 12)} <span>${itemsLocked ? "Tesouros Travados" : "Travar Tesouros"}</span></button>
+                <button type="button" class="la-nar-lock-btn ${extrasLocked ? "is-locked" : ""}" data-la-lock="extras">${nar.icon(extrasLocked ? "lock" : "unlock", 12)} <span>${extrasLocked ? "Extras Travados" : "Travar Bugigangas/Livros"}</span></button>` : ""}
+            </div>
+            <div class="inline-controls wrap">
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="magic">+ Mágico</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="potion">+ Poção</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="orb">+ Orbe</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="gem_art">+ Gema/Arte</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="material">+ Material</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="poison_dose">+ Veneno</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="drink">+ Bebida</button>
+              <button type="button" class="btn btn-ink btn-sm" data-lt-add="recipe">+ Fórmula</button>
+              <button type="button" class="btn btn-gold btn-sm" data-lt-add="trinket">+ Bugiganga</button>
+              <button type="button" class="btn btn-steel btn-sm" data-lt-add="book">+ Livro/Grimório</button>
             </div>
           </div>
 
@@ -890,27 +1079,28 @@
                       <span class="badge ${e.badgeCls} no-glossary" style="margin-left:0.25rem;">${hub.esc(e.badge)}</span>
                       <div class="muted-note" style="font-size:0.75rem;">${hub.esc(e.subtitle)}</div>
                       ${e.desc ? `<div style="font-size:0.75rem; margin-top:0.12rem; opacity:0.88;">${hub.esc(e.desc.slice(0, 175))}${e.desc.length > 175 ? "…" : ""}</div>` : ""}
-                      ${e.isMagic && ui.zeroSpoilerMagic ? `<div class="muted-note no-glossary" style="font-size:0.73rem; color:var(--arcane);">👁️ Jogador verá: <em>${hub.esc(e.unidentifiedName)}</em></div>` : ""}
+                      ${e.gmNote ? `<div class="muted-note no-glossary" style="font-size:0.73rem; color:var(--wax-dark); margin-top:0.14rem;"><strong>Nota do Mestre:</strong> ${hub.esc(e.gmNote)}</div>` : ""}
+                      ${e.isMagic && ui.zeroSpoilerMagic ? `<div class="muted-note no-glossary" style="font-size:0.73rem; color:var(--arcane);">Jogador verá: <em>${hub.esc(e.unidentifiedName)}</em></div>` : ""}
                     </div>
                   </label>
                   <div class="inline-controls no-glossary">
-                    ${e.formulaDomain && e.formulaId ? `<button type="button" class="btn btn-arcane btn-sm" data-lt-qr-formula="${idx}" title="Emitir QR de Desbloqueio desta Fórmula (LA4:UNLK)">📜</button>` : ""}
-                    <button type="button" class="btn btn-steel btn-sm" data-lt-to-shop="${idx}" title="Enviar este item ao estoque da Loja ativa">🏪</button>
+                    ${e.formulaDomain && e.formulaId ? `<button type="button" class="btn btn-arcane btn-sm" data-lt-qr-formula="${idx}" title="Emitir QR de Desbloqueio desta Fórmula">QR</button>` : ""}
+                    <button type="button" class="btn btn-steel btn-sm" data-lt-to-shop="${idx}" title="Enviar este item ao estoque da Loja ativa">Loja</button>
                     <input type="number" data-lt-qty="${idx}" min="1" max="99" value="${e.qty}" style="width:56px;" title="Quantidade">
-                    <button type="button" class="btn btn-ink btn-sm" data-lt-reroll="${idx}" title="Rerrolar este item">🎲</button>
+                    <button type="button" class="btn btn-ink btn-sm" data-lt-reroll="${idx}" title="Rerrolar este item">Rerrolar</button>
                     <button type="button" class="btn btn-wax btn-sm" data-lt-del="${idx}" title="Remover item">✕</button>
                   </div>
                 </div>`).join("")}
             </div>` : `<div class="muted-note no-glossary" style="margin-bottom:0.55rem;">Nenhum item sorteado além das moedas. Use os botões <strong>+</strong> acima para acrescentar itens.</div>`}
 
           <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; padding-top:0.45rem; border-top:1px dashed var(--border);">
-            <button type="button" id="btn-lt-qr" class="btn btn-arcane btn-sm">📷 Emitir QR de Loot (LA4:LOOT)</button>
-            ${prof ? `<button type="button" id="btn-lt-deliver" class="btn btn-gold btn-sm">🎁 Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
+            <button type="button" id="btn-lt-qr" class="btn btn-arcane btn-sm">Emitir QR de Loot</button>
+            ${prof ? `<button type="button" id="btn-lt-deliver" class="btn btn-gold btn-sm">Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>
       ` : `
         <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1rem;">
-          <p class="muted-note" style="margin:0;">Configure o patamar de ND e os tipos de recompensa acima e clique em <strong>🎲 Gerar Novo Loot</strong> — ou envie itens direto dos <strong>Encontros</strong>, <strong>Extração</strong> ou <strong>Compêndio</strong>.</p>
+          <p class="muted-note" style="margin:0;">Configure o patamar de ND e os tipos de recompensa acima e clique em <strong>Gerar Novo Loot</strong> — ou envie itens direto de <strong>Encontros</strong>, <strong>Bugigangas</strong>, <strong>Livros</strong>, <strong>Extração</strong> ou <strong>Compêndio</strong>.</p>
         </div>`}
     `;
 
@@ -921,29 +1111,58 @@
     container.querySelector("#lt-orb-cat").onchange = (e) => { ui.orbCatFilter = e.target.value; rootRender(); };
 
     const bindChk = (id, key) => { const el = container.querySelector(id); if (el) el.onchange = (e) => { ui[key] = e.target.checked; }; };
-    bindChk("#lt-c-coins", "incCoins");
-    bindChk("#lt-c-gems",  "incGemsArt");
-    bindChk("#lt-c-mag",   "incMagic");
-    bindChk("#lt-c-orb",   "incOrbs");
-    bindChk("#lt-c-herb",  "incHerbs");
-    bindChk("#lt-c-mat",   "incMaterials");
-    bindChk("#lt-c-ven",   "incPoisons");
-    bindChk("#lt-c-drk",   "incDrinks");
-    bindChk("#lt-c-rec",   "incRecipes");
+    bindChk("#lt-c-coins",   "incCoins");
+    bindChk("#lt-c-gems",    "incGemsArt");
+    bindChk("#lt-c-mag",     "incMagic");
+    bindChk("#lt-c-orb",     "incOrbs");
+    bindChk("#lt-c-herb",    "incHerbs");
+    bindChk("#lt-c-mat",     "incMaterials");
+    bindChk("#lt-c-ven",     "incPoisons");
+    bindChk("#lt-c-drk",     "incDrinks");
+    bindChk("#lt-c-rec",     "incRecipes");
+    bindChk("#lt-c-trinket", "incTrinkets");
+    bindChk("#lt-c-book",    "incBooks");
 
-    container.querySelector("#btn-lt-generate").onclick = () => {
-      ui.currentLoot = generateLootPackage(hub);
+    const runLootGeneration = (opts) => {
+      ui.currentLoot = generateLootPackage(hub, opts || {});
       const coinTxt = formatCoinsSummary(ui.currentLoot.coins);
       recordInDice({
         label: ui.currentLoot.title,
         source: "Gerador de Loot",
-        expression: ui.scale === "hoard" ? "Covil" : "Individual",
+        expression: `${ui.scale === "hoard" ? "Covil" : "Individual"}${ui.currentLoot.seed ? ` (${ui.currentLoot.seed})` : ""}`,
         total: `${ui.currentLoot.entries.length} item(ns)`,
         breakdown: [coinTxt, ui.currentLoot.entries.map((e) => `${e.qty > 1 ? `${e.qty}× ` : ""}${e.name}`).join(", ")].filter(Boolean).join(" • ") || "Sem itens"
       });
       hub.playSfx("coin");
       rootRender();
     };
+
+    container.querySelector("#btn-lt-generate").onclick = () => runLootGeneration({ keepLocked: false });
+
+    const bRerollUnl = container.querySelector("#btn-lt-reroll-unlocked");
+    if (bRerollUnl) bRerollUnl.onclick = () => runLootGeneration({ keepLocked: true });
+
+    const bUnlockAll = container.querySelector("#btn-lt-unlock-all");
+    if (bUnlockAll && locker) {
+      bUnlockAll.onclick = () => { locker.clear(); hub.playSfx("click"); rootRender(); };
+    }
+
+    const bSeedApply = container.querySelector("#btn-lt-seed-apply");
+    const inpSeed = container.querySelector("#lt-seed-input");
+    if (bSeedApply && inpSeed) {
+      bSeedApply.onclick = () => {
+        const raw = inpSeed.value.trim();
+        if (!raw) return;
+        runLootGeneration({ seed: raw, keepLocked: false });
+      };
+    }
+
+    if (nar && locker) {
+      nar.bindLockButtons(container, locker, () => {
+        hub.playSfx("click");
+        rootRender();
+      });
+    }
 
     if (pkg) {
       const bCopy = container.querySelector("#btn-lt-copy");
@@ -1031,7 +1250,7 @@
   }
 
   const API = {
-    VERSION: "7.4.0",
+    VERSION: "8.3.0",
     ND_TIERS,
     generateLootPackage,
     generateForContext,

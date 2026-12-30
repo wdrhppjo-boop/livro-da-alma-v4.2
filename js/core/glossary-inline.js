@@ -34,7 +34,7 @@
       group: "Ofensiva",
       skills: "Ataque com Arma / Golpe Desarmado",
       summary: "Realiza 1 ataque com arma ou Golpe Desarmado (pode sacar ou guardar 1 arma como parte do ataque; aplica Maestria de Arma se dominar).",
-      rule: "Na 5.5e, você pode intercalar seu movimento entre ataques (com Ataque Extra) e substituir um ataque por Agarrar ou Empurrar usando Golpe Desarmado."
+      rule: "Você pode intercalar seu movimento entre ataques (com Ataque Extra) e substituir um ataque por Agarrar ou Empurrar usando Golpe Desarmado."
     },
     {
       id: "act_agarrar",
@@ -44,7 +44,7 @@
       group: "Ofensiva",
       skills: "TR FOR ou DES do alvo (CD 8 + FOR + BP)",
       summary: "Tenta segurar uma criatura até 1 tamanho maior que você a 1,5 m com 1 mão livre.",
-      rule: "Na 5.5e, Agarrar NÃO é mais disputa de Atletismo: o alvo faz um Teste de Resistência de Força ou Destreza contra CD = 8 + seu mod. de Força + BP. Se falhar, fica Agarrado (deslocamento 0; você pode arrastá-lo pagando 3 m por 1,5 m). Para escapar, o alvo usa sua Ação (Atletismo ou Acrobacia vs mesma CD)."
+      rule: "O alvo faz um Teste de Resistência de Força ou Destreza contra CD = 8 + seu mod. de Força + BP. Se falhar, fica Agarrado (deslocamento 0; você pode arrastá-lo pagando 3 m por 1,5 m). Para escapar, o alvo usa sua Ação (Atletismo ou Acrobacia vs mesma CD)."
     },
     {
       id: "act_empurrar",
@@ -54,7 +54,7 @@
       group: "Ofensiva",
       skills: "TR FOR ou DES do alvo (CD 8 + FOR + BP)",
       summary: "Empurra uma criatura até 1 tamanho maior 1,5 m para longe OU derruba-a Caída.",
-      rule: "Parte do Golpe Desarmado na 5.5e: o alvo faz TR de Força ou Destreza (CD = 8 + mod. de Força + BP). Em falha, escolha: afastar o alvo 1,5 m de você OU deixá-lo Caído."
+      rule: "Parte do Golpe Desarmado: o alvo faz TR de Força ou Destreza (CD = 8 + mod. de Força + BP). Em falha, escolha: afastar o alvo 1,5 m de você OU deixá-lo Caído."
     },
     {
       id: "act_magia",
@@ -64,7 +64,7 @@
       group: "Arcana & Itens",
       skills: "Conjuração / Item Mágico",
       summary: "Conjura uma magia com tempo de 1 Ação, ativa um traço mágico ou usa um item mágico que exija a ação Magia.",
-      rule: "Na 5.5e, você só pode gastar 1 Espaço de Magia por turno (truques e magias sem gasto de espaço continuam liberados no mesmo turno)."
+      rule: "Você só pode gastar 1 Espaço de Magia por turno (truques e magias sem gasto de espaço continuam liberados no mesmo turno)."
     },
     {
       id: "act_utilizar",
@@ -74,7 +74,7 @@
       group: "Arcana & Itens",
       skills: "Ferramentas / Objeto Mundano",
       summary: "Usa um objeto não mágico ou uma ferramenta (ex.: acionar alavanca, espalhar estrepes/esferas, aplicar óleo, usar Kit de Primeiros Socorros ou Ferramentas de Ladrão).",
-      rule: "Substitui o antigo 'Usar um Objeto'. Beber ou administrar uma Poção de Cura passou a ser Ação Bônus na 5.5e; itens mágicos usam a ação Magia."
+      rule: "Beber ou administrar uma Poção de Cura usa Ação Bônus; itens mágicos usam a ação Magia."
     },
     {
       id: "act_estudar",
@@ -84,7 +84,7 @@
       group: "Mental & Social",
       skills: "Arcanismo, História, Investigação, Natureza ou Religião",
       summary: "Analisa uma criatura, fenômeno, pista ou objeto para recordar informações cruciais (fraquezas, resistências, natureza mágica ou segredos).",
-      rule: "Ação oficial nova de 2024: o Mestre escolhe a perícia de Inteligência adequada (Arcanismo para construtos/magia/planos; História para eventos/civilizações; Investigação para armadilhas/cifras; Natureza para bestas/plantas/clima; Religião para celestiais/ínferos/mortos-vivos)."
+      rule: "O Mestre escolhe a perícia de Inteligência adequada (Arcanismo para construtos/magia/planos; História para eventos/civilizações; Investigação para armadilhas/cifras; Natureza para bestas/plantas/clima; Religião para celestiais/ínferos/mortos-vivos)."
     },
     {
       id: "act_influenciar",
@@ -94,7 +94,7 @@
       group: "Mental & Social",
       skills: "Enganação, Intimidação, Atuação, Persuasão ou Adestrar Animais",
       summary: "Tenta convencer, intimidar, acalmar ou enganar um monstro ou NPC a agir conforme seu pedido.",
-      rule: "Ação oficial nova de 2024: a CD base costuma ser 15 ou o valor de Inteligência do alvo (o que for maior), com Vantagem para criaturas Amigáveis e Desvantagem para Hostis (criaturas Hostis em combate raramente cedem sem barganha real)."
+      rule: "A CD base costuma ser 15 ou o valor de Inteligência do alvo (o que for maior), com Vantagem para criaturas Amigáveis e Desvantagem para Hostis (criaturas Hostis em combate raramente cedem sem barganha real)."
     },
     {
       id: "act_procurar",
@@ -104,7 +104,7 @@
       group: "Mental & Social",
       skills: "Intuição, Medicina, Percepção ou Sobrevivência",
       summary: "Dedica atenção ativa para localizar algo escondido, ler intenções, diagnosticar um ferimento ou seguir rastros.",
-      rule: "Na 5.5e: Percepção encontra criaturas/objetos ocultos; Intuição lê emoções/mentiras; Medicina avalia doenças ou causas de morte; Sobrevivência rastreia pegadas e ameaças naturais."
+      rule: "Percepção encontra criaturas/objetos ocultos; Intuição lê emoções/mentiras; Medicina avalia doenças ou causas de morte; Sobrevivência rastreia pegadas e ameaças naturais."
     },
     {
       id: "act_esconder",
@@ -114,7 +114,7 @@
       group: "Defensiva & Mobilidade",
       skills: "Destreza (Furtividade) CD 15",
       summary: "Tenta ocultar-se fora da linha de visão (Três-Quartos/Cobertura Total ou Área de Escuridão Densa) para adquirir a condição Invisível.",
-      rule: "Na 5.5e, o teste mínimo é Furtividade CD 15. Em sucesso, você fica oculto (ganha os benefícios da condição Invisível) e o resultado do seu teste torna-se a CD para inimigos encontrarem você com a ação Procurar (Percepção). Falar alto, atacar ou perder cobertura encerra o efeito."
+      rule: "O teste mínimo é Furtividade CD 15. Em sucesso, você fica oculto (ganha os benefícios da condição Invisível) e o resultado do seu teste torna-se a CD para inimigos encontrarem você com a ação Procurar (Percepção). Falar alto, atacar ou perder cobertura encerra o efeito."
     },
     {
       id: "act_esquivar",
@@ -153,8 +153,8 @@
       cost: "Ação",
       group: "Apoio & Reação",
       skills: "Perícia Proficiente / Distração (1,5 m)",
-      summary: "Concede Vantagem ao próximo teste de habilidade de um aliado (exige proficiência na 5.5e) OU ao próximo ataque contra 1 inimigo a 1,5 m de você.",
-      rule: "Na 5.5e, para Ajudar em um teste de habilidade, você precisa ter proficiência na perícia ou ferramenta utilizada. Para Ajudar no ataque, basta distrair um inimigo a até 1,5 m de você."
+      summary: "Concede Vantagem ao próximo teste de habilidade de um aliado (exige proficiência) OU ao próximo ataque contra 1 inimigo a 1,5 m de você.",
+      rule: "Para Ajudar em um teste de habilidade, você precisa ter proficiência na perícia ou ferramenta utilizada. Para Ajudar no ataque, basta distrair um inimigo a até 1,5 m de você."
     },
     {
       id: "act_preparar",
@@ -169,7 +169,7 @@
   ];
 
   /* --------------------------------------------------------------------------
-     2. DICIONÁRIO NUCLEAR 5.5e + BESTIÁRIO + AÇÕES 2024 + SISTEMA v7.2
+     2. DICIONÁRIO NUCLEAR
      -------------------------------------------------------------------------- */
   const CORE_TERMS = [
     // Combate & Testes d20
@@ -179,15 +179,15 @@
     { term: "Desvantagem", category: "Combate", badge: "Teste d20", autoLink: true,
       desc: "Role 2d20 e use o menor resultado. Qualquer Desvantagem e qualquer Vantagem simultâneas se cancelam.",
       example: "Atacar estando Envenenado ou Cego impõe Desvantagem." },
-    { term: "Inspiração Heroica", category: "Combate", badge: "5.5e", autoLink: true,
+    { term: "Inspiração Heroica", category: "Combate", badge: "Recurso", autoLink: true,
       desc: "Recurso especial (máximo 1 guardado): permite rerrolar qualquer dado recém-jogado (ataque, teste de habilidade, TR ou dano) e ficar com o novo resultado.",
       example: "Tirou 3 em um Teste de Resistência decisivo? Gaste Inspiração Heroica para rerrolar o d20." },
     { term: "Ataque de Oportunidade", aliases: ["Ataques de Oportunidade"], category: "Combate", badge: "Reação", autoLink: true,
       desc: "Quando um inimigo visível sai voluntariamente do seu alcance corpo a corpo sem usar Desengajar, você pode gastar sua Reação para fazer 1 ataque corpo a corpo contra ele.",
-      example: "Nas Regras Adicionais, tirar 1 natural ou tentar pegar um item no chão também pode liberar Ataque de Oportunidade." },
+      example: "Tirar 1 natural ou tentar pegar um item no chão também pode liberar Ataque de Oportunidade." },
     { term: "Ação Bônus", category: "Combate", badge: "Turno", autoLink: true,
       desc: "Uma ação rápida adicional no seu turno, disponível apenas quando uma habilidade, magia, talento ou propriedade (como Leve) especificar seu uso. Limite: 1 por turno.",
-      example: "Na 5.5e, beber uma Poção de Cura usa sua Ação Bônus." },
+      example: "Beber uma Poção de Cura usa sua Ação Bônus." },
     { term: "Reação", aliases: ["Reações"], category: "Combate", badge: "Turno", autoLink: true,
       desc: "Resposta instantânea a um gatilho específico (no seu turno ou no de outra criatura). Você tem 1 Reação por rodada e a recupera no início do seu próximo turno.",
       example: "Escudo Arcano, Contramagia e Ataque de Oportunidade consomem sua Reação." },
@@ -208,25 +208,25 @@
     { term: "Acerto Crítico", aliases: ["Acertos Críticos"], category: "Combate", badge: "20 Natural", autoLink: true,
       desc: "Tirar 20 natural no ataque acerta automaticamente e dobra todos os dados de dano rolados no golpe (somando modificadores fixos apenas uma vez)." },
 
-    // Ações de Combate 2024
-    { term: "Desengajar", category: "Ações 2024", badge: "Ação", autoLink: true,
+    // Ações de Combate
+    { term: "Desengajar", category: "Ações de Combate", badge: "Ação", autoLink: true,
       desc: "Ação que impede seu movimento de provocar Ataques de Oportunidade pelo restante do turno." },
-    { term: "Disparada", category: "Ações 2024", badge: "Ação", autoLink: true,
+    { term: "Disparada", category: "Ações de Combate", badge: "Ação", autoLink: true,
       desc: "Ação que concede deslocamento adicional igual ao seu Deslocamento atual neste turno." },
-    { term: "Esquivar", category: "Ações 2024", badge: "Ação", autoLink: true,
+    { term: "Esquivar", category: "Ações de Combate", badge: "Ação", autoLink: true,
       desc: "Até o início do seu próximo turno, ataques de atacantes visíveis contra você têm Desvantagem e você tem Vantagem em TR de Destreza." },
-    { term: "Estudar", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
-      desc: "Ação oficial 2024: faz um teste de Inteligência (Arcanismo, História, Investigação, Natureza ou Religião) para descobrir fraquezas, resistências ou segredos de criaturas e fenômenos." },
-    { term: "Influenciar", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
-      desc: "Ação oficial 2024: usa Carisma (Enganação, Intimidação, Atuação, Persuasão) ou Adestrar Animais para persuadir ou intimidar um NPC/criatura." },
-    { term: "Utilizar", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
-      desc: "Ação oficial 2024: interage com um objeto não mágico ou ferramenta (alavancas, óleo, estrepes, Ferramentas de Ladrão). Itens mágicos usam a ação Magia." },
-    { term: "Esconder", category: "Ações 2024", badge: "Ação 2024", autoLink: true,
-      desc: "Ação oficial 2024: fora da visão inimiga, faça Furtividade CD 15 para ganhar a condição Invisível (oculto) até ser encontrado por Procurar (Percepção), atacar ou falar alto." },
-    { term: "Agarrar", category: "Ações 2024", badge: "Golpe Desarmado", autoLink: true,
-      desc: "Parte do Golpe Desarmado na 5.5e: alvo até 1 tamanho maior faz TR de FOR ou DES (CD 8 + FOR + BP); em falha, fica Agarrado." },
-    { term: "Empurrar", category: "Ações 2024", badge: "Golpe Desarmado", autoLink: true,
-      desc: "Parte do Golpe Desarmado na 5.5e: alvo até 1 tamanho maior faz TR de FOR ou DES (CD 8 + FOR + BP); em falha, é afastado 1,5 m ou cai Caído." },
+    { term: "Estudar", category: "Ações de Combate", badge: "Ação", autoLink: true,
+      desc: "Faz um teste de Inteligência (Arcanismo, História, Investigação, Natureza ou Religião) para descobrir fraquezas, resistências ou segredos de criaturas e fenômenos." },
+    { term: "Influenciar", category: "Ações de Combate", badge: "Ação", autoLink: true,
+      desc: "Usa Carisma (Enganação, Intimidação, Atuação, Persuasão) ou Adestrar Animais para persuadir ou intimidar um NPC ou criatura." },
+    { term: "Utilizar", category: "Ações de Combate", badge: "Ação", autoLink: true,
+      desc: "Interage com um objeto não mágico ou ferramenta (alavancas, óleo, estrepes, Ferramentas de Ladrão). Itens mágicos usam a ação Magia." },
+    { term: "Esconder", category: "Ações de Combate", badge: "Ação", autoLink: true,
+      desc: "Fora da visão inimiga, faça Furtividade CD 15 para ganhar a condição Invisível (oculto) até ser encontrado por Procurar (Percepção), atacar ou falar alto." },
+    { term: "Agarrar", category: "Ações de Combate", badge: "Golpe Desarmado", autoLink: true,
+      desc: "Parte do Golpe Desarmado: alvo até 1 tamanho maior faz TR de FOR ou DES (CD 8 + FOR + BP); em falha, fica Agarrado." },
+    { term: "Empurrar", category: "Ações de Combate", badge: "Golpe Desarmado", autoLink: true,
+      desc: "Parte do Golpe Desarmado: alvo até 1 tamanho maior faz TR de FOR ou DES (CD 8 + FOR + BP); em falha, é afastado 1,5 m ou cai Caído." },
 
     // Sentidos & Mecânicas do Bestiário 5.5e
     { term: "Visão no Escuro", category: "Sentidos & Bestiário", badge: "Sentido", autoLink: true,
@@ -271,60 +271,58 @@
     { term: "PDE", category: "Ofícios & Economia", badge: "Sigla", autoLink: true, caseSensitive: true,
       desc: "Preço do Equipamento base usado na Calculadora de Encomendas da Oficina do Mestre: Valor Final = (PDE Base + Modificações) × Multiplicador do Material." },
 
-    // Condições Oficiais 5.5e
-    { term: "Agarrado", aliases: ["Agarrada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    // Condições (Unificadas)
+    { term: "Agarrado", aliases: ["Agarrada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Deslocamento reduzido a 0, Desvantagem em ataques contra qualquer alvo que não seja quem o agarra, e pode ser arrastado pelo agarrador." },
-    { term: "Amedrontado", aliases: ["Amedrontada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Amedrontado", aliases: ["Amedrontada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Desvantagem em testes de habilidade e jogadas de ataque enquanto a fonte do medo estiver visível; não pode aproximar-se voluntariamente dela." },
-    { term: "Atordoado", aliases: ["Atordoada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Atordoado", aliases: ["Atordoada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Fica Incapacitado (sem ações/reações), falha automaticamente em TR de FOR e DES, e ataques contra você têm Vantagem." },
-    { term: "Caído", aliases: ["Caída"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Caído", aliases: ["Caída"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Só pode rastejar (custo dobrado) até gastar metade do deslocamento para levantar. Desvantagem nos seus ataques; inimigos a 1,5 m têm Vantagem contra você (à distância têm Desvantagem)." },
-    { term: "Cego", aliases: ["Cega"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Cego", aliases: ["Cega"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Não enxerga e falha automaticamente em testes que exijam visão. Seus ataques têm Desvantagem e ataques contra você têm Vantagem." },
-    { term: "Enfeitiçado", aliases: ["Enfeitiçada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Enfeitiçado", aliases: ["Enfeitiçada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Não pode atacar nem alvejar o encantador com habilidades/magias nocivas; o encantador tem Vantagem em testes sociais contra você." },
-    { term: "Envenenado", aliases: ["Envenenada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Envenenado", aliases: ["Envenenada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Sofre Desvantagem em todas as jogadas de ataque e testes de habilidade enquanto a condição durar." },
-    { term: "Exaustão", category: "Condições", badge: "Condição 5.5e", autoLink: true,
-      desc: "Na 5.5e (níveis 1 a 6): cada nível impõe −2 em TODOS os testes de d20 (ataques, testes e TRs) e −1,5 m de deslocamento. No nível 6 o personagem morre. Descanso Longo reduz 1 nível." },
-    { term: "Impedido", aliases: ["Impedida"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Exaustão", category: "Condições", badge: "Condição", autoLink: true,
+      desc: "Níveis 1 a 6: cada nível impõe −2 em todos os testes de d20 (ataques, testes e TRs) e −1,5 m de deslocamento. No nível 6 o personagem morre. Descanso Longo reduz 1 nível." },
+    { term: "Impedido", aliases: ["Impedida"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Deslocamento cai a 0, seus ataques e TR de DES têm Desvantagem, e jogadas de ataque contra você têm Vantagem." },
-    { term: "Incapacitado", aliases: ["Incapacitada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Incapacitado", aliases: ["Incapacitada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Não pode realizar Ações, Ações Bônus ou Reações, perde Concentração imediatamente e tem Desvantagem na Iniciativa." },
-    { term: "Inconsciente", category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Inconsciente", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Incapacitado, Caído, larga o que segurava, falha em TR FOR/DES, ataques contra você têm Vantagem e qualquer acerto a 1,5 m é Acerto Crítico!" },
-    { term: "Invisível", category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Invisível", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Oculto à visão comum; Vantagem na Iniciativa, seus ataques têm Vantagem e ataques contra você têm Desvantagem (contra quem não puder vê-lo)." },
-    { term: "Paralisado", aliases: ["Paralisada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Paralisado", aliases: ["Paralisada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Incapacitado, deslocamento 0, falha em TR FOR/DES, ataques contra você têm Vantagem e qualquer acerto a 1,5 m é Acerto Crítico!" },
-    { term: "Petrificado", aliases: ["Petrificada"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Petrificado", aliases: ["Petrificada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Transformado em pedra (peso ×10), Incapacitado, falha em TR FOR/DES, Resistência a todos os danos e imune a venenos/doenças." },
-    { term: "Surdo", aliases: ["Surda"], category: "Condições", badge: "Condição 5.5e", autoLink: true,
+    { term: "Surdo", aliases: ["Surda"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Não ouve e falha automaticamente em testes de habilidade que dependam de audição." },
-
-    // Regras Adicionais da Campanha
-    { term: "Vulnerável", category: "Regras Adicionais", badge: "Regra dos 50%", autoLink: true,
+    { term: "Vulnerável", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Qualquer criatura com esta condição sofre dano dobrado de todas as fontes (Resistência impede a dobra; Imunidade continua zerando). Ativa-se na rodada seguinte ao ficar com 50% ou menos dos PV máximos." },
-    { term: "Hemorragia", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Hemorragia", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Perde 3 PV no início de cada turno. Estanca com Ação + Medicina CD 12 (automático com Kit de Primeiros Socorros), cura ou cauterização (< 8 dano de Fogo, Frio ou Radiante)." },
-    { term: "Queimando", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Queimando", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Sofre 3 de dano de Fogo no início de cada rodada até gastar 1 Ação apagando, sofrer dano de Frio, vento moderado ou ficar Ensopado." },
-    { term: "Ensopado", aliases: ["Ensopada"], category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Ensopado", aliases: ["Ensopada"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Sofre dano dobrado do próximo dano de Frio ou Elétrico, ou metade do próximo dano de Fogo (encerra após o dano ou em 1 minuto)." },
-    { term: "Inflamável", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Inflamável", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Coberto por óleo ou álcool: entra imediatamente em Queimando se sofrer dano de Fogo, Elétrico ou Radiante (seca em 30 segundos / 5 rodadas)." },
-    { term: "Ferimento Interno", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Ferimento Interno", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Ao tentar agir, exige TR de Constituição contra a CD indicada; em falha, perde ações e reações até o início do próximo turno. Cura com magia ou 10 dias de repouso." },
-    { term: "Braço Inutilizado", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Braço Inutilizado", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Não pode usar o braço afetado nem empunhar itens de duas mãos; só segura 1 objeto por vez." },
-    { term: "Perna Inutilizada", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Perna Inutilizada", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Deslocamento reduzido à metade, Desvantagem em TR de Destreza, cai após Disparada e não levanta sem apoio ou muleta." },
-    { term: "Manco", aliases: ["Manca"], category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Manco", aliases: ["Manca"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Deslocamento reduzido em 1,5 m; após usar Disparada, deve passar em TR de Destreza CD 15 ou fica Caído." },
-    { term: "Mudo", aliases: ["Muda"], category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Mudo", aliases: ["Muda"], category: "Condições", badge: "Condição", autoLink: true,
       desc: "Incapaz de falar ou conjurar magias que exijam componente Verbal (V)." },
-    { term: "Visão Prejudicada", category: "Regras Adicionais", badge: "Condição Humanoide", autoLink: true,
+    { term: "Visão Prejudicada", category: "Condições", badge: "Condição", autoLink: true,
       desc: "Desvantagem em Percepção e Investigação baseadas em visão e metade do alcance em ataques à distância." },
     { term: "Empréstimo de Poder", category: "Regras Adicionais", badge: "Combate Tático", autoLink: true,
       desc: "Permite conjurar magia sem espaço ou reutilizar habilidade de classe gasta pagando 1 Inspiração + níveis de Exaustão (ou +1 Exaustão extra sem Inspiração)." },
@@ -356,7 +354,7 @@
       desc: "Ocorre quando o peso pessoal excede 10 × (FOR + CON) kg (× porte). Reduz deslocamento em −3 m / −6 m, aplica Desvantagem física em carga pesada e exige TR de CON ao viajar." },
     { term: "Mochila Largada", aliases: ["Largar Mochila"], category: "Descanso & Carga", badge: "Combate Leve", autoLink: true,
       desc: "No início do combate, você pode largar mochilas e pacotes no chão para aliviar a carga imediatamente. Todos os itens guardados dentro deles ficam inacessíveis até a mochila ser recolhida." },
-    { term: "High Loot", category: "Ofícios & Economia", badge: "Regra v7.2", autoLink: true,
+    { term: "High Loot", category: "Ofícios & Economia", badge: "Relíquias", autoLink: true,
       desc: "Modo padrão da campanha: Relíquias concedem +1 de Atributo nos Graus I, III e V (omitindo os bônus de atributo nos Graus II e IV para equilíbrio)." },
     { term: "Anti-Combo", category: "Ofícios & Economia", badge: "Relíquias", autoLink: true,
       desc: "Cada personagem pode manter apenas 1 Relíquia desperta em Grau II ou superior simultaneamente (múltiplos itens em Grau I continuam liberados)." },
@@ -713,7 +711,7 @@
       id: raw.id || `gl_${key.replace(/[^a-z0-9]+/g, "_")}`,
       term: termStr,
       aliases: Array.isArray(raw.aliases) ? raw.aliases.filter(Boolean) : [],
-      category: raw.category || "Regras 5.5e",
+      category: raw.category || "Regras",
       badge: raw.badge || raw.category || "Glossário",
       source: raw.source || "",
       codexTab: raw.codexTab || "glossario",
@@ -806,7 +804,7 @@
             term: m.name,
             aliases: m.aliases || [],
             category: "Maestrias",
-            badge: `⚡ Maestria • ${m.trigger || "5.5e"}`,
+            badge: `Maestria • ${m.trigger || "Combate"}`,
             codexTab: "consultas",
             desc: m.fullText || m.summary || "",
             autoLink: mNorm.length >= 4 && !AUTO_LINK_STOPWORDS.has(mNorm)
@@ -1771,7 +1769,7 @@
       if (glBtn) glBtn.onclick = () => openGlossaryModal("");
     };
 
-    const body = sh.openDialog("⚔️ Guia Rápido — Ações de Combate (D&D 5.5e / 2024)", "", "modal-lg");
+    const body = sh.openDialog("Guia Rápido — Ações de Combate", "", "modal-lg");
     renderBody(body);
   }
 
@@ -1789,16 +1787,16 @@
       Array.from(new Set(visibleTerms.map((t) => t.category))).sort((a, b) => a.localeCompare(b, "pt-BR"))
     );
 
-    const body = sh.openDialog("📘 Glossário Vivo Universal (D&D 5.5e • v7.2)", `
+    const body = sh.openDialog("Glossário Vivo", `
       <div class="no-glossary">
         <div class="shelf-controls" style="margin-bottom:0.5rem;">
           <div class="inline-controls wrap" style="margin-bottom:0.35rem;">
-            <input type="text" id="glossary-modal-search" name="glossaryModalSearch" value="${esc(query)}" placeholder="🔍 Pesquisar condição, sentido, maestria, magia, talento, material..." autocomplete="off" style="flex:1;">
-            <button type="button" id="btn-gl-actions24" class="btn btn-gold btn-sm">⚔️ Ações 2024</button>
+            <input type="text" id="glossary-modal-search" name="glossaryModalSearch" value="${esc(query)}" placeholder="Pesquisar condição, sentido, maestria, magia, talento, material..." autocomplete="off" style="flex:1;">
+            <button type="button" id="btn-gl-actions24" class="btn btn-gold btn-sm">Ações de Combate</button>
           </div>
           <div class="inline-controls wrap" style="justify-content:space-between; font-size:0.74rem; margin-bottom:0.25rem;">
-            <span class="muted-note">Índice Multi-Banco: <strong>${visibleTerms.length}</strong> verbetes acessíveis (${compiledSurfaceCount} formas auto-linkadas).</span>
-            <span class="badge ${isGm() ? "badge-arcane" : "badge-emerald"}">${isGm() ? "👑 Modo Mestre (Total)" : "🔒 Zero-Spoiler Ativo"}</span>
+            <span class="muted-note"><strong>${visibleTerms.length}</strong> verbetes disponíveis.</span>
+            <span class="badge ${isGm() ? "badge-arcane" : "badge-emerald"}">${isGm() ? "Modo Mestre" : "Modo Jogador"}</span>
           </div>
           <div id="glossary-cat-bar" class="inline-controls wrap" style="margin-top:0.25rem;"></div>
         </div>

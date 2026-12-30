@@ -77,6 +77,13 @@
   function getSpecies()     { return global.LIVRO_ALMA_ESPECIES || null; }
   function getOrigins()     { return global.LIVRO_ALMA_ORIGENS || null; }
 
+  function ico(name, size) {
+    if (global.LIVRO_ALMA_ICONS && typeof global.LIVRO_ALMA_ICONS.get === "function") {
+      return global.LIVRO_ALMA_ICONS.get(name, { size: size || 14 });
+    }
+    return "";
+  }
+
   function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -199,16 +206,16 @@
       }
     }
 
-    const body = sh.openDialog(`${sp.icon || "🧬"} ${sp.name}`, `
+    const body = sh.openDialog(`${sp.name}`, `
       <div class="no-glossary" style="display:flex; flex-direction:column; align-items:center; gap:0.55rem; text-align:center; padding:0.25rem 0;">
         <canvas id="cdx-sp-zoom-cv" width="256" height="256" style="width:220px; height:220px; border-radius:14px; box-shadow:0 8px 22px rgba(0,0,0,0.42); background:#18100c;"></canvas>
         <div>
           <h3 style="margin:0;">${esc(sp.name)}</h3>
           <div class="muted-note" style="font-size:0.8rem;">
-            ${sp.enName ? `<em>${esc(sp.enName)}</em> • ` : ""}${esc(sp.creatureType || "Humanoide")} • ${esc(sp.source || "D&D 5.5e")}
+            ${sp.enName ? `<em>${esc(sp.enName)}</em> • ` : ""}${esc(sp.creatureType || "Humanoide")}
           </div>
         </div>
-        ${archLbl ? `<span class="badge badge-ink">🎨 ${esc(archLbl)}</span>` : ""}
+        ${archLbl ? `<span class="badge badge-ink">${esc(archLbl)}</span>` : ""}
         ${(sp.summary || sp.flavor) ? `<p style="font-size:0.81rem; margin:0; text-align:left;">${esc(sp.summary || sp.flavor)}</p>` : ""}
       </div>
     `, "modal-sm");
@@ -334,7 +341,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. SISTEMA DE ⭐ MARCADORES DO CÓDEX (PERSISTIDO EM localStorage)
+     2. SISTEMA DE MARCADORES DO CÓDEX (PERSISTIDO EM localStorage)
      -------------------------------------------------------------------------- */
   function loadBookmarks() {
     if (Array.isArray(bookmarksCache)) return bookmarksCache;
@@ -375,7 +382,7 @@
       id: payload.id,
       tab: payload.tab || ui.activeTab,
       badge: payload.badge || "Códex",
-      icon: payload.icon || "⭐",
+      icon: payload.icon || "",
       title: String(payload.title || "Regra Salva"),
       subtitle: String(payload.subtitle || ""),
       body: String(payload.body || ""),
@@ -396,7 +403,7 @@
     if (!payload || !payload.id) return "";
     currentRenderBmMap[payload.id] = payload;
     const saved = isBookmarked(payload.id);
-    return `<button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-cdx-bm-id="${esc(payload.id)}" title="${saved ? "Remover dos Marcadores do Códex" : "Salvar nos Marcadores do Códex"}">${saved ? "⭐" : "☆"}</button>`;
+    return `<button type="button" class="btn btn-ink btn-sm" style="padding:0.08rem 0.34rem; min-height:28px;" data-cdx-bm-id="${esc(payload.id)}" title="${saved ? "Remover dos Marcadores do Códex" : "Salvar nos Marcadores do Códex"}">${saved ? "★" : "☆"}</button>`;
   }
 
   /* --------------------------------------------------------------------------
@@ -411,7 +418,7 @@
 
     return `
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar seus marcadores salvos..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar seus marcadores salvos..." value="${esc(ui.query)}">
         ${list.length ? `<button type="button" id="btn-cdx-clear-bm" class="btn btn-ink btn-sm">Limpar Todos (${list.length})</button>` : ""}
       </div>
 
@@ -420,7 +427,7 @@
           ${filtered.map((b) => `
             <article class="feature-card" style="border-left-color:var(--gold);">
               <div class="spell-card-head">
-                <strong>${esc(b.icon || "⭐")} ${esc(b.title)}</strong>
+                <strong>${esc(b.title)}</strong>
                 <div class="inline-controls">
                   <span class="badge badge-gold">${esc(b.badge || "Salvo")}</span>
                   <button type="button" class="btn btn-ink btn-sm" data-cdx-del-bm="${esc(b.id)}" title="Remover marcador">✕</button>
@@ -431,7 +438,7 @@
             </article>`).join("")}
         </div>` : `
         <div class="parchment-box" style="text-align:center; padding:1.25rem;">
-          <h3>⭐ Seu Escudo Pessoal de Consulta</h3>
+          <h3>Seu Escudo Pessoal de Consulta</h3>
           <p class="muted-note" style="margin:0.3rem 0 0;">
             ${list.length ? "Nenhum marcador corresponde a esta busca." : "Toque na estrela <strong>☆</strong> em qualquer regra, condição, material, equipamento, magia ou talento nas outras abas do Códex para fixá-lo aqui!"}
           </p>
@@ -456,7 +463,7 @@
           id: bmId,
           tab: "glossario",
           badge: g.category || "Glossário",
-          icon: "📘",
+          icon: "",
           title: g.term,
           subtitle: g.aliases && g.aliases.length ? `Também: ${g.aliases.join(", ")}` : "",
           body: `${g.summary || ""}${g.example ? `\nExemplo: ${g.example}` : ""}`
@@ -466,7 +473,7 @@
             <div class="spell-card-head">
               <div class="inline-controls" style="gap:0.25rem;">
                 ${bmBtn}
-                <strong>📘 ${esc(g.term)}</strong>
+                <strong>${esc(g.term)}</strong>
               </div>
               <span class="badge badge-ink">${esc(g.category || "Geral")}</span>
             </div>
@@ -479,7 +486,7 @@
 
     return `
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Buscar termo (ex.: CA, BP, Concentração, PDE, High Loot)..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Buscar termo (ex.: CA, BP, Concentração, PDE, High Loot)..." value="${esc(ui.query)}">
         <select id="cdx-gl-cat" name="codexGlossaryCategory" aria-label="Filtrar categoria do glossário">
           <option value="all">Todas Categorias (${(gl.LIST || []).length})</option>
           ${cats.map((c) => `<option value="${esc(c)}" ${ui.glossaryCat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
@@ -491,7 +498,7 @@
 
   function renderPhbHtml() {
     const phb = getPhb();
-    if (!phb) return `<div class="muted-note">Regras PHB 2024 não carregadas.</div>`;
+    if (!phb) return `<div class="muted-note">Regras de referência não carregadas.</div>`;
     const q = norm(ui.query);
 
     const actions = (phb.COMBAT_ACTIONS_55E || []).filter((a) => !q || norm(`${a.name} ${a.summary}`).includes(q));
@@ -501,17 +508,17 @@
 
     return `
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar ações, regras 5.5e, moedas, serviços ou itens..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar ações, regras, moedas, serviços ou itens..." value="${esc(ui.query)}">
       </div>
 
-      <h3 style="margin:0.5rem 0 0.35rem;">⚔️ Ações de Combate (D&amp;D 5.5e)</h3>
+      <h3 style="margin:0.5rem 0 0.35rem;">Ações de Combate</h3>
       <div class="card-grid" style="margin-bottom:0.8rem;">
         ${actions.map((a) => {
           const bmBtn = makeBookmarkBtnHtml({
             id: `phb_act_${norm(a.name)}`,
             tab: "phb",
             badge: `Ação • ${a.cost}`,
-            icon: "⚔️",
+            icon: "",
             title: a.name,
             body: a.summary
           });
@@ -526,20 +533,20 @@
         }).join("")}
       </div>
 
-      <h3 style="margin:0.5rem 0 0.35rem;">📜 Regras Essenciais de Mesa</h3>
+      <h3 style="margin:0.5rem 0 0.35rem;">Regras Essenciais de Mesa</h3>
       <div class="card-grid" style="margin-bottom:0.8rem;">
         ${coreRules.map((r) => {
           const bmBtn = makeBookmarkBtnHtml({
             id: `phb_rule_${norm(r.title)}`,
             tab: "phb",
-            badge: "PHB 2024",
-            icon: r.icon || "📜",
+            badge: "Regra",
+            icon: r.icon || "",
             title: r.title,
             body: (r.bullets || []).map((b) => `• ${b}`).join("\n")
           });
           return `
             <article class="feature-card" style="border-left-color:var(--steel);">
-              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(r.icon || "📜")} ${esc(r.title)}</strong></div>
+              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(r.title)}</strong></div>
               <ul style="margin:0.3rem 0 0; padding-left:1.1rem; font-size:0.79rem;">
                 ${(r.bullets || []).map((b) => `<li style="margin-bottom:0.18rem;">${esc(b)}</li>`).join("")}
               </ul>
@@ -549,7 +556,7 @@
 
       <div class="two-col-layout">
         <div class="parchment-box">
-          <h4 style="margin-bottom:0.35rem;">💰 5 Moedas &amp; Estilo de Vida</h4>
+          <h4 style="margin-bottom:0.35rem;">5 Moedas &amp; Estilo de Vida</h4>
           <div class="tag-list" style="margin-bottom:0.5rem;">
             ${(phb.CURRENCY_CONVERSION || []).map((c) => `<span class="tag-chip"><strong>${esc(c.name)}</strong>: ${esc(c.summary)}</span>`).join("")}
           </div>
@@ -561,7 +568,7 @@
         </div>
 
         <div class="parchment-box">
-          <h4 style="margin-bottom:0.35rem;">🐎 Montarias, Serviços &amp; Equipamentos</h4>
+          <h4 style="margin-bottom:0.35rem;">Montarias, Serviços &amp; Equipamentos</h4>
           <div style="max-height:310px; overflow-y:auto;">
             ${services.map((s) => `
               <div class="vault-item" style="margin-bottom:0.25rem;">
@@ -607,11 +614,11 @@
     return `
       ${!isGm() && lockedCount > 0 ? `
         <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem;">
-          <strong>🌸 Desabrochar Progressivo:</strong> ${lockedCount} capítulo(s) de regra ainda serão revelados conforme você evoluir ou desbloquear os respectivos sistemas na campanha.
+          <strong>Desabrochar Progressivo:</strong> ${lockedCount} capítulo(s) de regra ainda serão revelados conforme você evoluir ou desbloquear os respectivos sistemas na campanha.
         </div>` : ""}
 
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar regras da campanha (Relíquias, Suplementos de Detonação, Armas de Fogo, Mercado, Títulos)..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar regras da campanha (Relíquias, Suplementos de Detonação, Armas de Fogo, Mercado, Títulos)..." value="${esc(ui.query)}">
       </div>
       <div style="display:flex; flex-direction:column; gap:0.6rem;">
         ${visible.length ? visible.map((ch) => {
@@ -619,7 +626,7 @@
             id: `camp_${norm(ch.title)}`,
             tab: "campanha",
             badge: ch.tag || "Campanha",
-            icon: ch.icon || "✨",
+            icon: ch.icon || "",
             title: ch.title,
             subtitle: ch.summary || "",
             body: (ch.rules || []).map((r) => `• ${r}`).join("\n")
@@ -627,7 +634,7 @@
           return `
             <article class="feature-card" style="border-left-color:var(--arcane);">
               <div class="box-header" style="margin-bottom:0.2rem;">
-                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(ch.icon || "✨")} ${esc(ch.title)}</strong></div>
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(ch.title)}</strong></div>
                 <span class="badge badge-arcane">${esc(ch.tag || "Campanha")}</span>
               </div>
               <p class="muted-note" style="margin-bottom:0.3rem;">${esc(ch.summary)}</p>
@@ -649,8 +656,30 @@
     const tactical = (extra.TACTICAL_COMBAT_RULES || []).filter((r) =>
       !q || norm(`${r.name} ${r.cost} ${r.category} ${r.summary} ${r.detail}`).includes(q)
     );
-    const conditions = (extra.HUMANOID_CONDITIONS || []).filter((c) =>
-      !q || norm(`${c.name} ${c.severity} ${c.summary} ${c.effect} ${c.cure}`).includes(q)
+    const stdRef = global.LIVRO_ALMA_MESTRE_REGRAS_DATA;
+    const stdRaw = (stdRef && Array.isArray(stdRef.STANDARD_CONDITIONS))
+      ? stdRef.STANDARD_CONDITIONS
+      : ((global.LIVRO_ALMA_SHEET && Array.isArray(global.LIVRO_ALMA_SHEET.CONDITIONS_55E))
+          ? global.LIVRO_ALMA_SHEET.CONDITIONS_55E.map((c) => ({ id: c.id, name: c.name, effect: c.hint || "", icon: "warning" }))
+          : []);
+    const allUnifiedConds = [];
+    const seenCondNames = new Set();
+    stdRaw.concat(extra.HUMANOID_CONDITIONS || []).forEach((c) => {
+      const k = norm(c.name || c.id);
+      if (!k || seenCondNames.has(k)) return;
+      seenCondNames.add(k);
+      allUnifiedConds.push({
+        id: c.id || k,
+        name: c.name || c.label || "Condição",
+        effect: c.effect || c.desc || c.summary || "",
+        cure: c.cure || c.tratamento || "",
+        severity: c.severity || "",
+        icon: c.icon || "warning"
+      });
+    });
+    allUnifiedConds.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+    const conditions = allUnifiedConds.filter((c) =>
+      !q || norm(`${c.name} ${c.severity} ${c.effect} ${c.cure}`).includes(q)
     );
     const neutrals = (extra.NEUTRAL_CRIT_EFFECTS || []).filter((n) =>
       !q || norm(`${n.name} ${n.summary}`).includes(q)
@@ -659,14 +688,14 @@
     const dmgTypes = extra.BRUTAL_CRIT_DAMAGE_TYPES || [];
     const activeTable = typeof extra.getBrutalCritTable === "function"
       ? extra.getBrutalCritTable(ui.bcDamageType)
-      : { id: "cortante", meta: { name: "Cortante", icon: "🗡️", group: "Físico" }, rows: [] };
+      : { id: "cortante", meta: { name: "Cortante", icon: "", group: "Físico" }, rows: [] };
 
     const d100Val = ui.bcLookupD100 !== "" ? Math.max(1, Math.min(100, parseInt(ui.bcLookupD100, 10) || 0)) : 0;
     const hitRow = d100Val > 0
       ? (activeTable.rows || []).find((row) => d100Val >= row.min && d100Val <= row.max) || null
       : null;
     const hitCondObj = hitRow && hitRow.condition
-      ? (extra.HUMANOID_CONDITIONS || []).find((c) => norm(c.id) === norm(hitRow.condition) || norm(c.name) === norm(hitRow.condition)) || null
+      ? allUnifiedConds.find((c) => norm(c.id) === norm(hitRow.condition) || norm(c.name) === norm(hitRow.condition)) || null
       : null;
 
     const optHum = isRuleOn("optCondicoesHumanoides");
@@ -677,52 +706,52 @@
     return `
       <div class="parchment-box no-glossary" style="margin-bottom:0.65rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
-          <strong>⚙️ Status das Regras Opcionais nesta Campanha</strong>
+          <strong>Regras Ativas na Mesa</strong>
           <div class="tag-list">
-            <span class="badge ${optR50 ? "badge-emerald" : "badge-ink"}">Regra 50%: ${optR50 ? "ATIVA" : "Inativa"}</span>
-            <span class="badge ${optRasp ? "badge-emerald" : "badge-ink"}">Raspão (½): ${optRasp ? "ATIVO" : "Inativo"}</span>
-            <span class="badge ${optHum ? "badge-emerald" : "badge-ink"}">11 Condições: ${optHum ? "ATIVAS" : "Inativas"}</span>
-            <span class="badge ${optCrit ? "badge-emerald" : "badge-ink"}">Críticos Brutais: ${optCrit ? "ATIVOS" : "Inativos"}</span>
+            <span class="badge ${optR50 ? "badge-emerald" : "badge-ink"}">Regra 50%: ${optR50 ? "Ativa" : "Inativa"}</span>
+            <span class="badge ${optRasp ? "badge-emerald" : "badge-ink"}">Raspão: ${optRasp ? "Ativo" : "Inativo"}</span>
+            <span class="badge ${optHum ? "badge-emerald" : "badge-ink"}">Condições Expandidas: ${optHum ? "Ativas" : "Inativas"}</span>
+            <span class="badge ${optCrit ? "badge-emerald" : "badge-ink"}">Críticos Brutais: ${optCrit ? "Ativos" : "Inativos"}</span>
           </div>
         </div>
         <div class="shelf-controls-row" style="margin-bottom:0;">
-          <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar ações táticas, condições humanoides ou efeitos neutros..." value="${esc(ui.query)}">
+          <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar ações táticas, condições ou efeitos..." value="${esc(ui.query)}">
         </div>
       </div>
 
-      <!-- CONSULTA PRESENCIAL DAS 13 TABELAS d100 DE CRÍTICOS BRUTAIS -->
+      <!-- TABELAS d100 DE CRÍTICOS BRUTAIS -->
       <div class="parchment-box" style="border-color:var(--wax); margin-bottom:0.75rem;">
         <div class="box-header no-glossary" style="margin-bottom:0.4rem;">
           <div>
-            <h3>💥 Consulta das ${dmgTypes.length || 13} Tabelas de Críticos Brutais (d100 físico)</h3>
-            <p class="muted-note" style="font-size:0.77rem;">Em um 20 natural, escolha 1 Efeito Neutro ou role 1d100 fisicamente na mesa e informe o valor abaixo para localizar o efeito.</p>
+            <h3>Tabelas de Críticos Brutais</h3>
+            <p class="muted-note" style="font-size:0.77rem;">Em um 20 natural, escolha um Efeito Neutro ou role 1d100 na mesa e informe o valor abaixo para localizar o efeito.</p>
           </div>
           <div class="inline-controls wrap">
             <select id="cdx-bc-type" name="codexBrutalCritType" aria-label="Escolher tipo de dano">
-              ${dmgTypes.map((t) => `<option value="${esc(t.id)}" ${t.id === activeTable.id ? "selected" : ""}>${t.icon} ${esc(t.name)} (${esc(t.group)})</option>`).join("")}
+              ${dmgTypes.map((t) => `<option value="${esc(t.id)}" ${t.id === activeTable.id ? "selected" : ""}>${esc(t.name)} (${esc(t.group)})</option>`).join("")}
             </select>
-            <label for="cdx-bc-d100-inp" class="inline-field" style="font-size:0.78rem;">🎲 d100:
+            <label for="cdx-bc-d100-inp" class="inline-field" style="font-size:0.78rem;">d100:
               <input type="number" id="cdx-bc-d100-inp" name="codexBrutalCritD100" min="1" max="100" value="${esc(ui.bcLookupD100)}" placeholder="1–100" style="width:74px; text-align:center;">
             </label>
-            ${ui.bcLookupD100 !== "" ? `<button type="button" id="btn-cdx-clear-bc" class="btn btn-ink btn-sm" title="Limpar número">✕</button>` : ""}
+            ${ui.bcLookupD100 !== "" ? `<button type="button" id="btn-cdx-clear-bc" class="btn btn-ink btn-sm" title="Limpar número">${ico("close", 13)}</button>` : ""}
           </div>
         </div>
 
         <div class="tag-list no-glossary" style="margin-bottom:0.5rem;">
           ${dmgTypes.map((t) => `
             <button type="button" class="btn btn-sm ${t.id === activeTable.id ? "btn-gold" : "btn-ink"}" data-cdx-pick-bc="${esc(t.id)}">
-              ${t.icon} ${esc(t.name)}
+              ${esc(t.name)}
             </button>`).join("")}
         </div>
 
         ${hitRow ? `
           <div class="feature-card" style="border-left-color:var(--wax); background:rgba(143,29,36,0.1); margin-bottom:0.55rem;">
             <div class="box-header" style="margin-bottom:0.15rem;">
-              <strong>${(activeTable.meta && activeTable.meta.icon) || "💥"} ${esc(hitRow.title)}</strong>
+              <strong>${esc(hitRow.title)}</strong>
               <span class="badge badge-gold">d100 = ${d100Val} (${String(hitRow.min).padStart(2, "0")}–${String(hitRow.max).padStart(2, "0")})</span>
             </div>
             <p style="font-size:0.84rem; margin:0;">${esc(hitRow.effect)}</p>
-            ${hitCondObj ? `<div class="muted-note" style="font-size:0.76rem; margin-top:0.2rem;">Condição associada: <strong>${hitCondObj.icon} ${esc(hitCondObj.name)}</strong> — ${esc(hitCondObj.summary || "")}</div>` : ""}
+            ${hitCondObj ? `<div class="muted-note" style="font-size:0.76rem; margin-top:0.2rem;">Condição associada: <strong>${esc(hitCondObj.name)}</strong> — ${esc(hitCondObj.effect || "")}</div>` : ""}
           </div>` : ""}
 
         <div style="display:flex; flex-direction:column; gap:0.28rem;">
@@ -741,8 +770,8 @@
         </div>
       </div>
 
-      <!-- 5 EFEITOS CRÍTICOS NEUTROS -->
-      <h3 style="margin:0.5rem 0 0.35rem;">🛡️ Efeitos Críticos Neutros (Escolha Garantida)</h3>
+      <!-- EFEITOS CRÍTICOS NEUTROS -->
+      <h3 style="margin:0.5rem 0 0.35rem;">Efeitos Críticos Neutros</h3>
       <div class="card-grid" style="margin-bottom:0.8rem;">
         ${neutrals.map((n) => `
           <article class="feature-card" style="border-left-color:var(--emerald);">
@@ -751,39 +780,39 @@
           </article>`).join("")}
       </div>
 
-      <!-- 11 CONDIÇÕES HUMANOIDES -->
-      <h3 style="margin:0.5rem 0 0.35rem;">🩸 11 Condições Humanoides Opcionais</h3>
+      <!-- CONDIÇÕES UNIFICADAS -->
+      <h3 style="margin:0.5rem 0 0.35rem;">Condições (${conditions.length})</h3>
       <div class="card-grid" style="margin-bottom:0.8rem;">
         ${conditions.length ? conditions.map((c) => {
           const bmBtn = makeBookmarkBtnHtml({
-            id: `hcond_${c.id || norm(c.name)}`,
+            id: `cond_${c.id || norm(c.name)}`,
             tab: "combate",
-            badge: `Condição • ${c.severity}`,
-            icon: c.icon || "🩸",
+            badge: "Condição",
+            icon: "",
             title: c.name,
-            body: `${c.effect || ""}\nCura/Remoção: ${c.cure || ""}`
+            body: `${c.effect || ""}${c.cure ? `\nCura/Remoção: ${c.cure}` : ""}`
           });
           return `
             <article class="feature-card" style="border-left-color:${c.severity === "crítica" ? "var(--wax)" : (c.severity === "alta" ? "#d97706" : "var(--steel)")};">
               <div class="spell-card-head">
-                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${c.icon} ${esc(c.name)}</strong></div>
-                <span class="badge ${c.severity === "crítica" ? "badge-wax" : (c.severity === "alta" ? "badge-gold" : "badge-steel")}">${esc(c.severity)}</span>
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(c.name)}</strong></div>
+                ${c.severity ? `<span class="badge ${c.severity === "crítica" ? "badge-wax" : (c.severity === "alta" ? "badge-gold" : "badge-steel")}">${esc(c.severity)}</span>` : ""}
               </div>
               <p style="font-size:0.8rem; margin:0.2rem 0;">${esc(c.effect)}</p>
-              <div class="muted-note" style="font-size:0.75rem;"><strong>Cura / Remoção:</strong> ${esc(c.cure)}</div>
+              ${c.cure ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Cura / Remoção:</strong> ${esc(c.cure)}</div>` : ""}
             </article>`;
         }).join("") : `<div class="muted-note">Nenhuma condição encontrada para esta busca.</div>`}
       </div>
 
       <!-- AÇÕES & REGRAS TÁTICAS -->
-      <h3 style="margin:0.5rem 0 0.35rem;">⚔️ Combate Tático &amp; Ações Opcionais</h3>
+      <h3 style="margin:0.5rem 0 0.35rem;">Combate Tático &amp; Ações Opcionais</h3>
       <div class="card-grid">
         ${tactical.length ? tactical.map((r) => {
           const bmBtn = makeBookmarkBtnHtml({
             id: `tact_${norm(r.name)}`,
             tab: "combate",
             badge: r.cost || "Tática",
-            icon: "⚔️",
+            icon: "",
             title: r.name,
             subtitle: r.category || "",
             body: r.detail || r.summary || ""
@@ -832,7 +861,7 @@
           id: `mat_${m.id || norm(m.name)}`,
           tab: "materiais",
           badge: `Tier ${m.tier} ${fmtMod(m.bonus)}`,
-          icon: "💎",
+          icon: "",
           title: m.name,
           subtitle: `${m.family} • Dureza ${m.hardness} • ${m.costMult}× PDE`,
           body: `${m.description || m.shortDesc || ""}${effTxt ? `\n${effTxt}` : ""}`
@@ -865,17 +894,17 @@
     return `
       ${!isGm() && access.hiddenCount > 0 ? `
         <div class="feature-card no-glossary" style="border-left-color:var(--steel); margin-bottom:0.55rem;">
-          <strong>🔒 Modo Zero-Spoiler Ativo:</strong> exibindo <strong>${access.visible.length}</strong> material(is) conhecido(s) ou já forjado(s) pelo personagem (${access.hiddenCount} materiais exóticos ainda por descobrir na campanha).
+          <strong>Modo Zero-Spoiler Ativo:</strong> exibindo <strong>${access.visible.length}</strong> material(is) conhecido(s) ou já forjado(s) pelo personagem (${access.hiddenCount} materiais exóticos ainda por descobrir na campanha).
         </div>` : ""}
 
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar materiais por nome ou efeito..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar materiais por nome ou efeito..." value="${esc(ui.query)}">
         <select id="cdx-mat-fam" name="codexMatFamily" aria-label="Filtrar família">
           <option value="all">Todas Famílias</option>
-          <option value="Metal" ${ui.matFamily === "Metal" ? "selected" : ""}>⛏️ Metal</option>
-          <option value="Vegetal" ${ui.matFamily === "Vegetal" ? "selected" : ""}>🌿 Vegetal</option>
-          <option value="Geológico" ${ui.matFamily === "Geológico" ? "selected" : ""}>🪨 Geológico</option>
-          <option value="Orgânico" ${ui.matFamily === "Orgânico" ? "selected" : ""}>🦴 Orgânico</option>
+          <option value="Metal" ${ui.matFamily === "Metal" ? "selected" : ""}>Metal</option>
+          <option value="Vegetal" ${ui.matFamily === "Vegetal" ? "selected" : ""}>Vegetal</option>
+          <option value="Geológico" ${ui.matFamily === "Geológico" ? "selected" : ""}>Geológico</option>
+          <option value="Orgânico" ${ui.matFamily === "Orgânico" ? "selected" : ""}>Orgânico</option>
         </select>
         <select id="cdx-mat-tier" name="codexMatTier" aria-label="Filtrar tier">
           <option value="all">Todos Tiers</option>
@@ -911,7 +940,7 @@
           id: `eq_${w.id || norm(w.name)}`,
           tab: "equipamentos",
           badge: `${w.group || "Equip."} • ${price} po`,
-          icon: "⚔️",
+          icon: "",
           title: w.name,
           subtitle: [
             w.damageDie ? `${w.damageDie} ${w.damageType || ""}`.trim() : "",
@@ -938,7 +967,7 @@
                   ${w.damageDie ? `<span class="badge badge-wax">${esc(w.damageDie)} ${esc(w.damageType || "")}</span>` : ""}
                   ${w.baseAC ? `<span class="badge badge-steel">CA ${esc(w.baseAC)}</span>` : ""}
                   ${w.acBonus ? `<span class="badge badge-steel">+${esc(w.acBonus)} CA</span>` : ""}
-                  <span class="tag-chip">⚖️ ${esc(w.weightKg || 1)} kg</span>
+                  <span class="tag-chip">${esc(w.weightKg || 1)} kg</span>
                 </div>
                 ${w.baseMastery ? `<div class="muted-note" style="font-size:0.76rem;"><strong>Maestria:</strong> ${esc(w.baseMastery)}</div>` : ""}
                 ${(w.properties && w.properties.length) ? `<div class="muted-note" style="font-size:0.75rem;">Propriedades: ${esc(w.properties.join(", "))}</div>` : ""}
@@ -950,7 +979,7 @@
 
     return `
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Filtrar armas, armas de fogo, armaduras, escudos e focos..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar armas, armas de fogo, armaduras, escudos e focos..." value="${esc(ui.query)}">
         <select id="cdx-eq-grp" name="codexEquipGroup" aria-label="Filtrar grupo de equipamento">
           <option value="all">Todos Grupos (${all.length})</option>
           ${groups.map((g) => `<option value="${esc(g)}" ${ui.equipGroup === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
@@ -996,7 +1025,7 @@
             id: `sp_${s.id || norm(nm)}`,
             tab: "consultas",
             badge: lvl === 0 ? "Truque" : `${lvl}º Círc.`,
-            icon: lvl === 0 ? "✨" : "🔮",
+            icon: lvl === 0 ? "" : "",
             title: nm,
             subtitle: [s.s || "", s.t || "", s.r || "", s.conc ? "Concentração" : "", s.rit ? "Ritual" : ""].filter(Boolean).join(" • "),
             body: `${s.desc || ""}${s.up ? `\nEm círculos superiores: ${s.up}` : ""}`
@@ -1004,13 +1033,13 @@
           return `
             <article class="spell-card" style="border-left-color:var(--arcane);">
               <div class="spell-card-head">
-                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${lvl === 0 ? "✨" : "🔮"} ${esc(nm)}</strong></div>
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${lvl === 0 ? "" : ""} ${esc(nm)}</strong></div>
                 <span class="badge badge-arcane">${lvl === 0 ? "Truque" : `${lvl}º Círc.`}</span>
               </div>
               <div class="tag-list">
                 <span class="tag-chip">${esc(s.s || "")}</span>
-                <span class="tag-chip">⏱️ ${esc(s.t || "")}</span>
-                <span class="tag-chip">📏 ${esc(s.r || "")}</span>
+                <span class="tag-chip">${esc(s.t || "")}</span>
+                <span class="tag-chip">${esc(s.r || "")}</span>
                 ${s.conc ? `<span class="badge badge-gold">Conc.</span>` : ""}
                 ${s.rit ? `<span class="badge badge-steel">Ritual</span>` : ""}
               </div>
@@ -1033,26 +1062,24 @@
         batchSize: CODEX_BATCH_SIZE,
         emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum talento encontrado para este filtro.</div>`,
         renderItemHtml: (f) => {
-          const catMeta = (featsApi && featsApi.CATEGORIES && featsApi.CATEGORIES[f.category]) || { icon: "🏆", label: f.category || "geral", badgeClass: "badge-ink" };
+          const catMeta = (featsApi && featsApi.CATEGORIES && featsApi.CATEGORIES[f.category]) || { icon: "", label: f.category || "geral", badgeClass: "badge-ink" };
           const prereqTxt = getFeatPrereqLabel(f);
           const bmBtn = makeBookmarkBtnHtml({
             id: `ft_${f.id || norm(f.name)}`,
             tab: "consultas",
             badge: catMeta.label,
-            icon: catMeta.icon || "🏆",
+            icon: catMeta.icon || "",
             title: f.name,
-            subtitle: `${f.source || "PHB 2024"}${prereqTxt ? ` • Prérreq.: ${prereqTxt}` : ""}`,
+            subtitle: prereqTxt ? `Prérreq.: ${prereqTxt}` : "",
             body: `${f.summary || f.desc || ""}${Array.isArray(f.benefits) && f.benefits.length ? `\n• ${f.benefits.join("\n• ")}` : ""}`
           });
           return `
             <article class="feat-card" style="border-left-color:var(--gold);">
               <div class="spell-card-head">
-                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${catMeta.icon} ${esc(f.name)}</strong></div>
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(f.name)}</strong></div>
                 <span class="badge ${catMeta.badgeClass}">${esc(catMeta.label)}</span>
               </div>
-              <div class="muted-note" style="font-size:0.73rem;">
-                ${esc(f.source || "PHB 2024")}${prereqTxt ? ` • Prérreq.: <strong>${esc(prereqTxt)}</strong>` : ""}
-              </div>
+              ${prereqTxt ? `<div class="muted-note" style="font-size:0.73rem;">Prérreq.: <strong>${esc(prereqTxt)}</strong></div>` : ""}
               <p style="font-size:0.8rem; margin:0.2rem 0;">${esc(f.summary || f.desc || "")}</p>
               ${(Array.isArray(f.benefits) && f.benefits.length) ? `
                 <ul style="margin:0.2rem 0 0; padding-left:1.05rem; font-size:0.76rem;">
@@ -1076,14 +1103,14 @@
           const bmBtn = makeBookmarkBtnHtml({
             id: `mst_${norm(k)}`,
             tab: "consultas",
-            badge: "Maestria 5.5e",
-            icon: "⚔️",
+            badge: "Maestria",
+            icon: "",
             title: `Maestria: ${k}`,
             body: text
           });
           return `
             <article class="feature-card" style="border-left-color:var(--wax);">
-              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>⚔️ Maestria: ${esc(k)}</strong></div>
+              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>Maestria: ${esc(k)}</strong></div>
               <p style="font-size:0.8rem; margin-top:0.2rem;">${esc(text)}</p>
             </article>`;
         }
@@ -1115,7 +1142,7 @@
             id: `sp_race_${spKey}`,
             tab: "consultas",
             badge: sp.creatureType || "Espécie",
-            icon: sp.icon || "🧬",
+            icon: sp.icon || "",
             title: sp.name,
             subtitle: `Desl. ${modes.walk} m${modes.fly ? ` • Voo ${modes.fly} m` : ""}${dv ? ` • Visão ${dv} m` : ""}`,
             body: `${sp.summary || sp.flavor || ""}${sp.traits && sp.traits.length ? `\nTraços: ${sp.traits.map((t) => t.name).join(" • ")}` : ""}`
@@ -1124,21 +1151,21 @@
             <article class="feature-card" style="border-left-color:var(--emerald);">
               <div style="display:flex; gap:0.55rem; align-items:flex-start;">
                 ${spPortrait ? `
-                  <button type="button" class="no-glossary" data-cdx-sp-zoom="${esc(spKey)}" title="Ampliar retrato HiDPI 256×256 de ${esc(sp.name)}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
+                  <button type="button" class="no-glossary" data-cdx-sp-zoom="${esc(spKey)}" title="Ampliar retrato de ${esc(sp.name)}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
                     ${spPortrait}
                   </button>` : ""}
                 <div style="flex:1; min-width:0;">
                   <div class="spell-card-head">
-                    <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(sp.icon || "🧬")} ${esc(sp.name)}</strong></div>
+                    <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(sp.name)}</strong></div>
                     <span class="badge badge-emerald">${esc(sp.creatureType || "Humanoide")}</span>
                   </div>
                   <div class="tag-list" style="margin-bottom:0.25rem;">
                     <span class="tag-chip">${esc((sp.sizeOptions || [sp.size || "Médio"]).join(" / "))}</span>
-                    <span class="tag-chip">🧭 ${esc(modes.walk)} m</span>
-                    ${modes.fly > 0 ? `<span class="badge badge-arcane">🦅 Voo ${esc(modes.fly)} m</span>` : ""}
-                    ${modes.swim > 0 ? `<span class="badge badge-steel">🌊 Natação ${esc(modes.swim)} m</span>` : ""}
-                    ${modes.climb > 0 ? `<span class="badge badge-ink">🧗 Escalada ${esc(modes.climb)} m</span>` : ""}
-                    ${dv > 0 ? `<span class="tag-chip">👁️ ${dv} m</span>` : ""}
+                    <span class="tag-chip">${esc(modes.walk)} m</span>
+                    ${modes.fly > 0 ? `<span class="badge badge-arcane">Voo ${esc(modes.fly)} m</span>` : ""}
+                    ${modes.swim > 0 ? `<span class="badge badge-steel">Natação ${esc(modes.swim)} m</span>` : ""}
+                    ${modes.climb > 0 ? `<span class="badge badge-ink">Escalada ${esc(modes.climb)} m</span>` : ""}
+                    ${dv > 0 ? `<span class="tag-chip">${dv} m</span>` : ""}
                     ${(sp.resistances && sp.resistances.length) ? `<span class="badge badge-gold">Resist.: ${esc(sp.resistances.join(", "))}</span>` : ""}
                   </div>
                   <p style="font-size:0.79rem; margin:0 0 0.25rem;">${esc(sp.summary || sp.flavor || "")}</p>
@@ -1172,8 +1199,8 @@
           const bmBtn = makeBookmarkBtnHtml({
             id: `orig_${o.id || norm(o.name)}`,
             tab: "consultas",
-            badge: o.source || "Origem",
-            icon: o.icon || "🌱",
+            badge: "Origem",
+            icon: o.icon || "",
             title: o.name,
             subtitle: `${(o.attrs || []).join(" / ")}${o.originFeat ? ` • Talento: ${o.originFeat}` : ""}`,
             body: `${o.flavor || ""}${o.skills && o.skills.length ? `\nPerícias: ${o.skills.join(", ")}` : ""}`
@@ -1184,13 +1211,12 @@
                 ${origEmblem ? `<div class="no-glossary" style="flex-shrink:0;">${origEmblem}</div>` : ""}
                 <div style="flex:1; min-width:0;">
                   <div class="spell-card-head">
-                    <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(o.icon || "📜")} ${esc(o.name)}</strong></div>
-                    <span class="badge badge-ink">${esc(o.source || "PHB 2024")}</span>
+                    <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(o.name)}</strong></div>
                   </div>
                   <div class="tag-list" style="margin-bottom:0.25rem;">
                     ${(o.attrs && o.attrs.length) ? `<span class="tag-chip">${esc(o.attrs.join(" / "))}</span>` : ""}
-                    ${o.originFeat ? `<span class="badge badge-gold">🌱 ${esc(o.originFeat)}</span>` : ""}
-                    ${o.gold ? `<span class="tag-chip">💰 ${esc(o.gold)} po</span>` : ""}
+                    ${o.originFeat ? `<span class="badge badge-gold">${esc(o.originFeat)}</span>` : ""}
+                    ${o.gold ? `<span class="tag-chip">${esc(o.gold)} po</span>` : ""}
                   </div>
                   <p style="font-size:0.79rem; margin:0 0 0.2rem;">${esc(o.flavor || "")}</p>
                   ${(o.skills && o.skills.length) ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Perícias:</strong> ${esc(o.skills.join(", "))}</div>` : ""}
@@ -1205,11 +1231,11 @@
     return `
       <div class="inline-controls wrap no-glossary" style="margin-bottom:0.45rem; justify-content:space-between;">
         <div class="segmented wrap">
-          <button type="button" class="seg-btn ${ui.consultaMode === "magias" ? "active" : ""}" data-cdx-cm="magias">🔮 Magias (${allSp.length})</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "talentos" ? "active" : ""}" data-cdx-cm="talentos">🏆 Talentos (${allF.length})</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "maestrias" ? "active" : ""}" data-cdx-cm="maestrias">⚔️ Maestrias</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "especies" ? "active" : ""}" data-cdx-cm="especies">🧬 Espécies (${allSpecies.length})</button>
-          <button type="button" class="seg-btn ${ui.consultaMode === "origens" ? "active" : ""}" data-cdx-cm="origens">🌱 Origens (${allOrigins.length})</button>
+          <button type="button" class="seg-btn ${ui.consultaMode === "magias" ? "active" : ""}" data-cdx-cm="magias">Magias (${allSp.length})</button>
+          <button type="button" class="seg-btn ${ui.consultaMode === "talentos" ? "active" : ""}" data-cdx-cm="talentos">Talentos (${allF.length})</button>
+          <button type="button" class="seg-btn ${ui.consultaMode === "maestrias" ? "active" : ""}" data-cdx-cm="maestrias">Maestrias</button>
+          <button type="button" class="seg-btn ${ui.consultaMode === "especies" ? "active" : ""}" data-cdx-cm="especies">Espécies (${allSpecies.length})</button>
+          <button type="button" class="seg-btn ${ui.consultaMode === "origens" ? "active" : ""}" data-cdx-cm="origens">Origens (${allOrigins.length})</button>
         </div>
         ${ui.consultaMode === "magias" ? `
           <select id="cdx-sp-circ" name="codexSpellCircle" aria-label="Filtrar círculo de magia">
@@ -1220,14 +1246,14 @@
         ${ui.consultaMode === "talentos" ? `
           <select id="cdx-ft-cat" name="codexFeatCategory" aria-label="Filtrar categoria de talento">
             <option value="all" ${ui.featCategory === "all" ? "selected" : ""}>Todas Categorias</option>
-            <option value="origem" ${ui.featCategory === "origem" ? "selected" : ""}>🌱 Origem</option>
-            <option value="estilo" ${ui.featCategory === "estilo" ? "selected" : ""}>⚔️ Estilos de Luta</option>
-            <option value="geral" ${ui.featCategory === "geral" ? "selected" : ""}>🏅 Gerais (Nv. 4+)</option>
-            <option value="epica" ${ui.featCategory === "epica" ? "selected" : ""}>👑 Dádivas Épicas</option>
+            <option value="origem" ${ui.featCategory === "origem" ? "selected" : ""}>Origem</option>
+            <option value="estilo" ${ui.featCategory === "estilo" ? "selected" : ""}>Estilos de Luta</option>
+            <option value="geral" ${ui.featCategory === "geral" ? "selected" : ""}>Gerais (Nv. 4+)</option>
+            <option value="epica" ${ui.featCategory === "epica" ? "selected" : ""}>Dádivas Épicas</option>
           </select>` : ""}
       </div>
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="🔍 Pesquisar no acervo..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Pesquisar no acervo..." value="${esc(ui.query)}">
         <span class="badge badge-ink">${esc(countLabel)}</span>
       </div>
       <div id="cdx-consultas-grid" class="card-grid"></div>`;
@@ -1238,7 +1264,7 @@
      -------------------------------------------------------------------------- */
   function syncBookmarksTabBadge(root) {
     const btn = root && root.querySelector('[data-cdx-tab="marcadores"]');
-    if (btn) btn.textContent = `⭐ Marcadores (${loadBookmarks().length})`;
+    if (btn) btn.innerHTML = `${ico("bookmark", 14)} <span>Marcadores (${loadBookmarks().length})</span>`;
   }
 
   function render(profOverride) {
@@ -1254,20 +1280,20 @@
     pendingProgressiveMounts = [];
     currentRenderBmMap = {};
 
-    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v7.4";
+    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v8.3";
     const glossCount = (gl && Array.isArray(gl.LIST)) ? gl.LIST.length : 0;
     const matCount = (mats && Array.isArray(mats.LIST)) ? mats.LIST.length : 0;
     const bmCount = loadBookmarks().length;
 
     const tabs = [
-      { id: "glossario",    label: glossCount ? `📘 Glossário (${glossCount})` : "📘 Glossário" },
-      { id: "phb",          label: "📜 PHB 2024 & Economia" },
-      { id: "campanha",     label: "✨ Regras da Campanha" },
-      { id: "combate",      label: "💥 Combate & Críticos" },
-      { id: "materiais",    label: matCount ? `💎 Materiais (${matCount})` : "💎 Materiais" },
-      { id: "equipamentos", label: "⚔️ Armas & Defesas" },
-      { id: "consultas",    label: "🔮 Acervo (Magias/Raças)" },
-      { id: "marcadores",   label: `⭐ Marcadores (${bmCount})` }
+      { id: "glossario",    icon: "codex",    label: glossCount ? `Glossário (${glossCount})` : "Glossário" },
+      { id: "phb",          icon: "scroll",   label: "Regras & Economia" },
+      { id: "campanha",     icon: "sparkle",  label: "Guias & Sistemas" },
+      { id: "combate",      icon: "swords",   label: "Combate & Condições" },
+      { id: "materiais",    icon: "anvil",    label: matCount ? `Materiais (${matCount})` : "Materiais" },
+      { id: "equipamentos", icon: "shield",   label: "Armas & Defesas" },
+      { id: "consultas",    icon: "magic",    label: "Acervo" },
+      { id: "marcadores",   icon: "bookmark", label: `Marcadores (${bmCount})` }
     ];
 
     let bodyHtml = "";
@@ -1283,17 +1309,17 @@
     root.innerHTML = `
       <div class="box-header no-glossary" style="margin-bottom:0.55rem;">
         <div>
-          <h2>📚 Grande Códex Vivo (D&amp;D 5.5e + Guia da Campanha ${esc(verShort)})</h2>
-          <p class="muted-note">Consulta rápida de regras, 11 condições, 13 tabelas de críticos brutais, 40 espécies ilustradas, 50 origens com medalhões, materiais, equipamentos HiDPI e seus marcadores pessoais.</p>
+          <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("codex", 20)} Códex Vivo</h2>
+          <p class="muted-note">Consulta rápida de regras, condições, críticos, espécies, origens, materiais, equipamentos e marcadores.</p>
         </div>
         <div class="inline-controls wrap">
-          <button type="button" id="btn-cdx-open-omni" class="btn btn-gold btn-sm" title="Busca Global em todo o aplicativo (Ctrl+K)">🔍 Omnibox</button>
-          <button type="button" id="btn-cdx-open-act24" class="btn btn-ink btn-sm" title="Abrir Guia Rápido de Ações de Combate 2024">⚔️ Ações 2024</button>
+          <button type="button" id="btn-cdx-open-omni" class="btn btn-gold btn-sm" title="Busca Global (Ctrl+K)">${ico("search", 13)} Busca Global</button>
+          <button type="button" id="btn-cdx-open-act24" class="btn btn-ink btn-sm" title="Abrir Guia Rápido de Ações de Combate">${ico("swords", 13)} Ações de Combate</button>
         </div>
       </div>
 
       <div class="segmented wrap no-glossary" style="margin-bottom:0.65rem;">
-        ${tabs.map((tb) => `<button type="button" class="seg-btn ${ui.activeTab === tb.id ? "active" : ""}" data-cdx-tab="${tb.id}">${tb.label}</button>`).join("")}
+        ${tabs.map((tb) => `<button type="button" class="seg-btn ${ui.activeTab === tb.id ? "active" : ""}" data-cdx-tab="${tb.id}" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico(tb.icon, 14)} <span>${tb.label}</span></button>`).join("")}
       </div>
 
       <div id="codex-body">${bodyHtml}</div>
@@ -1382,11 +1408,11 @@
           const payload = currentRenderBmMap[bmId];
           if (!payload) return;
           const added = toggleBookmark(payload);
-          bmBtn.textContent = added ? "⭐" : "☆";
+          bmBtn.textContent = added ? "★" : "☆";
           bmBtn.title = added ? "Remover dos Marcadores do Códex" : "Salvar nos Marcadores do Códex";
           syncBookmarksTabBadge(root);
           playSfx("click");
-          toast(added ? `⭐ <strong>${esc(payload.title)}</strong> salvo nos Marcadores!` : `Marcador removido.`);
+          toast(added ? `<strong>${esc(payload.title)}</strong> salvo nos Marcadores!` : `Marcador removido.`);
           return;
         }
 
@@ -1405,7 +1431,7 @@
         bookmarksCache = [];
         saveBookmarks();
         playSfx("click");
-        toast("⭐ Todos os marcadores do Códex foram limpos.");
+        toast("Todos os marcadores do Códex foram limpos.");
         render(prof);
       };
     }
@@ -1467,7 +1493,7 @@
   }
 
   global.LIVRO_ALMA_CODEX_UI = {
-    VERSION: "7.4.0",
+    VERSION: "8.3.0",
     init,
     render,
     openTab,

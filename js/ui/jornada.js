@@ -66,9 +66,9 @@
 
   const FEAT_SOURCES = [
     { id: "all",              label: "Todas as Fontes" },
-    { id: "PHB 2024",         label: "PHB 2024" },
-    { id: "Guia da Campanha", label: "Guia da Campanha" },
-    { id: "Livro da Alma",    label: "Livro da Alma (Incl. v7.2)" }
+    { id: "PHB 2024",         label: "Talentos Base" },
+    { id: "Guia da Campanha", label: "Talentos Especiais" },
+    { id: "Livro da Alma",    label: "Grimório" }
   ];
 
   const ui = {
@@ -711,7 +711,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       shortLabel: trunc(ch.name || "Herói", 16),
       title: `Raiz da Alma — ${ch.name || "Aventureiro"}`,
       subtitle: `${(sp && sp.name) || ch.speciesId || "Espécie"} • ${orig ? orig.name : "Origem"} • ${clsName} Nv.${clsLvl} (Total ${totalLvl}/20)`,
-      desc: "Núcleo unificado da sua ficha em <canvas> 2D HiDPI: Linhagem/Talentos, Grimório, Companheiros, Classe (1–20), Relíquias/Títulos e 9 Bancadas. Use pinça/zoom (18%–550%), Tela Cheia (⛶) ou isole qualquer ramo acima.",
+      desc: "Núcleo unificado da sua ficha: Linhagem/Talentos, Grimório, Companheiros, Classe (1–20), Relíquias/Títulos e 9 Bancadas. Use pinça/zoom, Tela Cheia ou isole qualquer ramo acima.",
       details: [
         `Atributos: ${ATTR_KEYS.map((k) => `${k} ${finals[k]}`).join(" • ")}`,
         `Bônus de Proficiência: +${getBpSafe(totalLvl)}`,
@@ -1944,7 +1944,6 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     const body = sh.openDialog(`Selar Talento — ${feat.name}`, `
       <div class="no-glossary">
         <div class="tag-list" style="margin-bottom:0.45rem;">
-          <span class="badge badge-gold">${esc(feat.source || "PHB 2024")}</span>
           <span class="badge badge-ink">Prérreq.: ${esc(feat.prereqText || "Nenhum")}</span>
           ${badgeText ? `<span class="badge ${gmMode && !gate.costsBudget ? "badge-arcane" : "badge-emerald"}">${esc(badgeText)}</span>` : ""}
         </div>
@@ -2841,7 +2840,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
                     <span class="badge ${catMeta.badgeClass}">${esc(catMeta.label)}</span>
                   </div>
                   <div class="muted-note" style="font-size:0.73rem;">
-                    ${esc(ft.source || "PHB 2024")} • Prérreq.: <strong>${esc(ft.prereqText || "Nenhum")}</strong>
+                    Prérreq.: <strong>${esc(ft.prereqText || "Nenhum")}</strong>
                   </div>
                   <p style="font-size:0.79rem; margin:0.2rem 0;">${esc(ft.summary || "")}</p>
                   ${!isOwnedLocked && gate.reason ? `<div style="font-size:0.73rem; color:var(--wax-dark); margin-bottom:0.25rem;">${esc(gate.reason)}</div>` : ""}

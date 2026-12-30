@@ -272,7 +272,7 @@
 
     if (!(opts && opts.silent)) {
       playSfx("click");
-      toast("🎨 Foto removida — usando retrato procedural HiDPI.");
+      toast("Foto removida — exibindo retrato ilustrado.");
     }
     return true;
   }

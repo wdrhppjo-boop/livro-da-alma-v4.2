@@ -3,17 +3,17 @@
    Arquivo: js/ui/mestre-hub.js
    Exportação Global: window.LIVRO_ALMA_MESTRE_HUB
    Arquitetura Modular (8 Sub-abas • Exclusivo PIN do Mestre):
-     1. 🐉 Bestiário      -> delega p/ LIVRO_ALMA_MESTRE_BESTIARIO
-     2. 📦 Itens          -> delega p/ LIVRO_ALMA_MESTRE_ITENS
-     3. 🔨 Oficina        -> delega p/ LIVRO_ALMA_MESTRE_OFICINA (novo v7.2)
-     4. 📘 Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS
-     5. 🎲 Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES
-     6. 👑 150 Títulos    -> nativo (Lista Progressiva & Glossário Vivo)
-     7. 📲 Emissor QR     -> nativo + integrado em 1 clique a todas as abas
-     8. ⚙️ Mesa & Regras  -> nativo (regras, PIN, descansos, dia e acervos)
+     1. Bestiário      -> delega p/ LIVRO_ALMA_MESTRE_BESTIARIO
+     2. Itens          -> delega p/ LIVRO_ALMA_MESTRE_ITENS
+     3. Oficina        -> delega p/ LIVRO_ALMA_MESTRE_OFICINA (novo v7.2)
+     4. Regras         -> delega p/ LIVRO_ALMA_MESTRE_REGRAS
+     5. Geradores      -> delega p/ LIVRO_ALMA_MESTRE_GERADORES
+     6. 150 Títulos    -> nativo (Lista Progressiva & Glossário Vivo)
+     7. Emissor QR     -> nativo + integrado em 1 clique a todas as abas
+     8. Mesa & Regras  -> nativo (regras, PIN, descansos, dia e acervos)
    Mudanças v7.2:
-     - Nova aba 🔨 Oficina integrada (Calculadora de Encomendas do Mestre)
-     - Botão rápido 💥 Críticos Brutais (tabelas informativas d100 + 5 Neutros)
+     - Nova aba Oficina integrada (Calculadora de Encomendas do Mestre)
+     - Botão rápido Críticos Brutais (tabelas informativas d100 + 5 Neutros)
      - Removidos vínculos com Arena 2D, Oficina do jogador e Relógio complexo
      - Helpers CSPRNG sem viés (LIVRO_ALMA_DICE) expostos para todos os módulos
    ============================================================================ */
@@ -34,44 +34,44 @@
       key: "optCriticosBrutais",
       defaultVal: true,
       invertToggle: true,
-      label: "🚫 Desativar Críticos Brutais (5 Neutros + 13 Tabelas d100)",
+      label: "Desativar Críticos Brutais (5 Neutros + 13 Tabelas d100)",
       desc: "Vem ATIVO por padrão como tabelas informativas de consulta rápida na mesa. Marque apenas se quiser desativar."
     },
     {
       key: "optCondicoesHumanoides",
       defaultVal: true,
       invertToggle: true,
-      label: "🚫 Desativar as 11 Condições Humanoides",
+      label: "Desativar Condições Avançadas de Combate",
       desc: "Vem ATIVO por padrão na Ficha (Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno, Manco, Mudo, Visão Prejudicada e Vulnerável). Marque apenas para ocultar."
     },
     {
       key: "allowMulticlass",
       defaultVal: true,
-      label: "🔀 Permitir Multiclasse (5.5e)",
+      label: "Permitir Multiclasse",
       desc: "Habilita a abertura de novas classes durante o Ritual de Ascensão respeitando pré-requisitos de atributo."
     },
     {
       key: "highLoot",
       defaultVal: true,
-      label: "⚡ Modo High Loot (Relíquias)",
+      label: "Modo High Loot (Relíquias)",
       desc: "Desativa o +1 de Atributo nos Graus II e IV das Relíquias para equilibrar mesas ricas em itens mágicos."
     },
     {
       key: "optRegra50",
       defaultVal: false,
-      label: "🎯 Regra dos 50% (Ensanguentado → Vulnerável)",
+      label: "Regra dos 50% (Ensanguentado → Vulnerável)",
       desc: "Criaturas com 50% ou menos dos PV Máximos ficam Vulneráveis (dano dobrado) a partir da rodada seguinte."
     },
     {
       key: "optAtaqueRaspao",
       defaultVal: true,
-      label: "🗡️ Ataque de Raspão (Igualar CA = ½ Dano)",
+      label: "Ataque de Raspão (Igualar CA = ½ Dano)",
       desc: "Quando a jogada de ataque iguala exatamente a CA do alvo, o golpe acerta de raspão causando metade do dano."
     },
     {
       key: "optPesoMoedas",
       defaultVal: true,
-      label: "⚖️ Peso Físico das Moedas (100 moedas = 1 kg)",
+      label: "Peso Físico das Moedas (100 moedas = 1 kg)",
       desc: "Soma o peso das peças carregadas na bolsa ao cálculo de sobrecarga do Inventário."
     }
   ];
@@ -234,6 +234,13 @@
       .replace(/"/g, "&quot;");
   }
 
+  function ico(name, size) {
+    if (global.LIVRO_ALMA_ICONS && typeof global.LIVRO_ALMA_ICONS.get === "function") {
+      return global.LIVRO_ALMA_ICONS.get(name, { size: size || 14 });
+    }
+    return "";
+  }
+
   function norm(str) {
     return String(str || "")
       .normalize("NFD")
@@ -370,7 +377,7 @@
       dice.openBrutalCritModal(initialType || "cortante", contextLabel || "Escudo do Mestre");
       return true;
     }
-    toast("⚠️ Tabelas de Críticos Brutais indisponíveis.");
+    toast("Tabelas de Críticos Brutais indisponíveis.");
     return false;
   }
 
@@ -453,7 +460,7 @@
 
   // Stub de compatibilidade caso algum módulo secundário ainda chame antes do Lote 8
   function sendMonsterToArena() {
-    toast("ℹ️ A Arena 2D foi descontinuada na v7.2 — use o Rastreador de Combate em 🎲 Geradores → Encontros.");
+    toast("Use o Rastreador de Combate em Geradores → Encontros.");
     return false;
   }
 
@@ -545,7 +552,7 @@
     const sh = getShell();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
     if (!prof || !itemObj) {
-      toast("⚠️ Selecione um personagem ativo no Capítulo 0 para entregar itens.");
+      toast("Selecione um personagem ativo no Capítulo 0 para entregar itens.");
       return { ok: false };
     }
     const payload = Object.assign({
@@ -568,11 +575,11 @@
     if (res && res.ok !== false) {
       playSfx("unlock");
       if (sh) sh.renderHeaderAndChrome();
-      toast(`🎁 <strong>${esc(payload.name)}</strong> (×${payload.qty}) entregue a <strong>${esc(prof.character.name)}</strong>!`);
+      toast(`<strong>${esc(payload.name)}</strong> (×${payload.qty}) entregue a <strong>${esc(prof.character.name)}</strong>!`);
       return { ok: true };
     }
     playSfx("jam");
-    toast(`⚠️ ${esc((res && res.reason) || "Não foi possível entregar o item.")}`);
+    toast(`${esc((res && res.reason) || "Não foi possível entregar o item.")}`);
     return res;
   }
 
@@ -583,7 +590,7 @@
     const sh = getShell();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
     if (!prof || !bundle) {
-      toast("⚠️ Nenhum personagem ativo selecionado.");
+      toast("Nenhum personagem ativo selecionado.");
       return { ok: false };
     }
     if (bundle.coins && inv && typeof inv.addCurrency === "function") {
@@ -636,7 +643,7 @@
     }
     playSfx("coin");
     if (sh) sh.renderHeaderAndChrome();
-    toast(`🎁 Pacote de Loot entregue a <strong>${esc(prof.character.name)}</strong>!`);
+    toast(`Pacote de Loot entregue a <strong>${esc(prof.character.name)}</strong>!`);
     return { ok: true };
   }
 
@@ -653,7 +660,7 @@
   function showEncodedQr(typeCode, rawCode, titleText, subtitleText) {
     const qr = getQrApi();
     const sh = getShell();
-    if (!rawCode) { toast("⚠️ Não foi possível gerar o código QR."); return; }
+    if (!rawCode) { toast("Não foi possível gerar o código QR."); return; }
 
     if (qr && typeof qr.showQrModal === "function") {
       playSfx("page");
@@ -661,13 +668,13 @@
         type: typeCode || "INFO",
         rawCode,
         title: titleText || "Pacote QR do Mestre",
-        subtitle: subtitleText || "Peça ao jogador para escanear pelo botão 📷 no topo da tela ou colar na aba Crônica."
+        subtitle: subtitleText || "Peça ao jogador para escanear pelo botão QR no topo da tela ou colar na aba Crônica."
       });
       return;
     }
 
     if (!sh) return;
-    const body = sh.openDialog(`📲 ${titleText || "Código QR"}`, `
+    const body = sh.openDialog(`${titleText || "Código QR"}`, `
       <div class="no-glossary">
         <p class="muted-note">${esc(subtitleText || "Mostre este QR ou copie o código para o jogador ler na Central QR.")}</p>
         <div id="gm-qr-canvas-wrap" style="text-align:center; margin:0.55rem 0;"></div>
@@ -675,7 +682,7 @@
           <textarea id="gm-qr-text" name="gmQrEncodedPayload" rows="3" readonly style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.78rem;">${esc(rawCode)}</textarea>
         </label>
         <div style="text-align:right; margin-top:0.55rem;">
-          <button type="button" id="btn-gm-qr-copy" class="btn btn-gold btn-sm">📋 Copiar Código</button>
+          <button type="button" id="btn-gm-qr-copy" class="btn btn-gold btn-sm">Copiar Código</button>
         </div>
       </div>
     `, "modal-sm");
@@ -699,7 +706,7 @@
         try { global.document.execCommand("copy"); } catch (_) {}
       }
       playSfx("coin");
-      toast("📋 Código copiado para a área de transferência!");
+      toast("Código copiado para a área de transferência!");
     };
   }
 
@@ -712,7 +719,7 @@
       const prefix = payloadObj && payloadObj.proto ? `${payloadObj.proto}:` : `LA4:${typeCode}:`;
       encoded = prefix + JSON.stringify(payloadObj);
     }
-    showEncodedQr(typeCode, encoded, titleText, "Peça ao jogador para escanear este QR pelo botão 📷 no topo da ficha.");
+    showEncodedQr(typeCode, encoded, titleText, "Peça ao jogador para escanear este QR pelo botão QR no topo da ficha.");
   }
 
   function emitItemQr(itemObj, noteText) {
@@ -729,7 +736,7 @@
     const raw = (qr && typeof qr.buildLootPacket === "function")
       ? qr.buildLootPacket({ items: [clean], note })
       : encodeGenericLa4("LOOT", { items: [clean], note });
-    showEncodedQr("LOOT", raw, `📦 ${clean.name}`, "Ao escanear, o item entra automaticamente no inventário do jogador.");
+    showEncodedQr("LOOT", raw, `${clean.name}`, "Ao escanear, o item entra automaticamente no inventário do jogador.");
   }
 
   function emitLootQr(bundle) {
@@ -742,7 +749,7 @@
     const raw = (qr && typeof qr.buildLootPacket === "function")
       ? qr.buildLootPacket(payload)
       : encodeGenericLa4("LOOT", payload);
-    showEncodedQr("LOOT", raw, `💰 ${payload.note}`, "Mostre este QR na mesa para os jogadores receberem o espólio.");
+    showEncodedQr("LOOT", raw, `${payload.note}`, "Mostre este QR na mesa para os jogadores receberem o espólio.");
   }
 
   function emitUnlockQr(kind, targetId, label) {
@@ -750,7 +757,7 @@
     const raw = (qr && typeof qr.buildUnlockPacket === "function")
       ? qr.buildUnlockPacket({ kind, targetId, label })
       : encodeGenericLa4("UNLK", { kind, targetId, label });
-    showEncodedQr("UNLK", raw, `🔓 ${label || targetId}`, "Ao escanear, o conteúdo é desbloqueado imediatamente na ficha.");
+    showEncodedQr("UNLK", raw, `${label || targetId}`, "Ao escanear, o conteúdo é desbloqueado imediatamente na ficha.");
   }
 
   function emitTitleQr(titleId) {
@@ -759,7 +766,7 @@
     const qr = getQrApi();
     if (qr && typeof qr.buildTitlePacket === "function") {
       const raw = qr.buildTitlePacket({ titleId, reason: "Concedido pelo Mestre" });
-      showEncodedQr("TITL", raw, `👑 Título: ${(def && def.name) || titleId}`, "Escaneie no app do jogador para conceder o Título imediatamente.");
+      showEncodedQr("TITL", raw, `Título: ${(def && def.name) || titleId}`, "Escaneie no app do jogador para conceder o Título imediatamente.");
       return;
     }
     if (titApi && typeof titApi.buildTitleQrPayload === "function") {
@@ -797,28 +804,28 @@
     }, prof);
 
     const renderTitleCardHtml = (tObj) => {
-      const tierM = titApi.TIERS[tObj.tier] || { name: tObj.tier, icon: "👑", badgeClass: "badge-gold", color: "#b58328" };
-      const natM = titApi.NATURES[tObj.nature] || { label: tObj.nature, icon: "🟢", badgeClass: "badge-emerald" };
-      const styM = titApi.STYLES[tObj.style] || { label: tObj.style, icon: "⚔️" };
+      const tierM = titApi.TIERS[tObj.tier] || { name: tObj.tier, icon: "", badgeClass: "badge-gold", color: "#b58328" };
+      const natM = titApi.NATURES[tObj.nature] || { label: tObj.nature, icon: "", badgeClass: "badge-emerald" };
+      const styM = titApi.STYLES[tObj.style] || { label: tObj.style, icon: "" };
       const owned = prof && titApi.hasActiveTitle(prof, tObj.id);
       return `
         <article class="feature-card" style="border-left-color:${tierM.color};">
           <div class="spell-card-head">
-            <strong>#${tObj.num} ${tierM.icon} ${esc(tObj.name)}</strong>
+            <strong>#${tObj.num} ${esc(tObj.name)}</strong>
             <div class="inline-controls">
               <span class="badge ${tierM.badgeClass}">${esc(tierM.name)}</span>
-              <span class="badge ${natM.badgeClass}">${natM.icon}</span>
+              <span class="badge ${natM.badgeClass}">${esc(natM.label)}</span>
             </div>
           </div>
-          <div class="muted-note" style="font-size:0.74rem;">${styM.icon} ${esc(styM.label)} • ${esc(tObj.summary)}</div>
+          <div class="muted-note" style="font-size:0.74rem;">${esc(styM.label)} • ${esc(tObj.summary)}</div>
           <p style="font-size:0.78rem;">${esc(tObj.effect)}</p>
           <div class="inline-controls wrap no-glossary" style="margin-top:0.3rem; justify-content:space-between;">
             ${prof
               ? (owned
                 ? `<button type="button" class="btn btn-wax btn-sm" data-gm-rev-tit="${esc(tObj.id)}">✕ Revogar</button>`
-                : `<button type="button" class="btn btn-emerald btn-sm" data-gm-grant-tit="${esc(tObj.id)}">👑 Conceder a ${esc(prof.character.name)}</button>`)
+                : `<button type="button" class="btn btn-emerald btn-sm" data-gm-grant-tit="${esc(tObj.id)}">Conceder a ${esc(prof.character.name)}</button>`)
               : `<span class="muted-note">Sem herói ativo</span>`}
-            <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">📲 QR</button>
+            <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">QR</button>
           </div>
         </article>`;
     };
@@ -826,20 +833,20 @@
     bodyEl.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.15rem;">
-          <strong>👑 Biblioteca Exclusiva dos ${titApi.COUNTS.total} Títulos (Zero-Spoiler p/ Jogadores)</strong>
+          <strong>Biblioteca Exclusiva dos ${titApi.COUNTS.total} Títulos (Zero-Spoiler p/ Jogadores)</strong>
           <span class="badge badge-gold">${filtered.length} exibido(s)</span>
         </div>
         <div class="tag-list">
-          ${titApi.TIER_ORDER.map((tk) => `<span class="badge ${titApi.TIERS[tk].badgeClass}">${titApi.TIERS[tk].icon} ${titApi.TIERS[tk].name}: ${titApi.COUNTS.byTier[tk] || 0}</span>`).join("")}
+          ${titApi.TIER_ORDER.map((tk) => `<span class="badge ${titApi.TIERS[tk].badgeClass}">${titApi.TIERS[tk].name}: ${titApi.COUNTS.byTier[tk] || 0}</span>`).join("")}
         </div>
       </div>
 
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="🔍 Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
-        <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].icon} ${titApi.TIERS[k].name}</option>`).join("")}</select>
-        <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].icon} ${titApi.NATURES[k].label}</option>`).join("")}</select>
-        <select id="gm-tit-sty" name="gmTitleStyle"><option value="all">Todos Estilos (9)</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].icon} ${titApi.STYLES[k].label}</option>`).join("")}</select>
-        <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].icon} ${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
+        <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
+        <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].name}</option>`).join("")}</select>
+        <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].label}</option>`).join("")}</select>
+        <select id="gm-tit-sty" name="gmTitleStyle"><option value="all">Todos Estilos (9)</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].label}</option>`).join("")}</select>
+        <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
       </div>
 
       <div id="gm-titulos-grid" class="card-grid" style="max-height:540px; overflow-y:auto;"></div>
@@ -882,7 +889,7 @@
             if (st && typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
             playSfx("unlock");
             if (sh) sh.renderHeaderAndChrome();
-            toast(`👑 Título <strong>${esc(def.name)}</strong> concedido a ${esc(prof.character.name)}!`);
+            toast(`Título <strong>${esc(def.name)}</strong> concedido a ${esc(prof.character.name)}!`);
             rootRender();
           }
           return;
@@ -893,7 +900,7 @@
           if (res.ok) {
             playSfx("click");
             if (sh) sh.renderHeaderAndChrome();
-            toast(`🗑️ Título <strong>${esc(res.title.name)}</strong> revogado.`);
+            toast(`Título <strong>${esc(res.title.name)}</strong> revogado.`);
             rootRender();
           }
           return;
@@ -941,7 +948,7 @@
     bodyEl.innerHTML = `
       <div class="two-col-layout no-glossary">
         <div class="feature-card" style="border-left-color:var(--gold);">
-          <h3 style="margin-bottom:0.45rem;">⚙️ Regras da Campanha</h3>
+          <h3 style="margin-bottom:0.45rem;">Regras da Campanha</h3>
           <div style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.6rem;">
             ${CAMPAIGN_OPTIONAL_RULES.map((r) => {
               const isEnabled = getRuleVal(r.key, r.defaultVal);
@@ -964,52 +971,52 @@
             <label for="gm-new-pin" class="inline-field">Novo PIN do Mestre:
               <input type="password" id="gm-new-pin" name="gmNewPinCode" placeholder="Ex.: 4321" style="width:110px;">
             </label>
-            <button type="button" id="btn-gm-save-pin" class="btn btn-gold btn-sm">🔐 Atualizar PIN</button>
+            <button type="button" id="btn-gm-save-pin" class="btn btn-gold btn-sm">Atualizar PIN</button>
           </div>
 
           <div class="inline-controls wrap" style="margin-top:0.6rem;">
-            <button type="button" id="btn-gm-goto-oficina" class="btn btn-gold btn-sm">🔨 Calculadora de Oficina</button>
-            <button type="button" id="btn-gm-open-crits" class="btn btn-wax btn-sm">💥 Tabelas Críticos Brutais</button>
-            <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">📲 Emissor QR</button>
+            <button type="button" id="btn-gm-goto-oficina" class="btn btn-gold btn-sm">Calculadora de Oficina</button>
+            <button type="button" id="btn-gm-open-crits" class="btn btn-wax btn-sm">Tabelas Críticos Brutais</button>
+            <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">Emissor QR</button>
           </div>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:0.65rem;">
           <div class="feature-card" style="border-left-color:var(--emerald);">
-            <h3 style="margin-bottom:0.4rem;">🧙 Ações Rápidas no Herói Ativo</h3>
+            <h3 style="margin-bottom:0.4rem;">Ações Rápidas no Herói Ativo</h3>
             ${prof ? `
               <div class="tag-list" style="margin-bottom:0.5rem;">
-                <span class="badge badge-gold">🧙 ${esc(prof.character.name)}</span>
+                <span class="badge badge-gold">${esc(prof.character.name)}</span>
                 <span class="badge badge-steel">Nv. ${heroLvl} • ${heroXp.toLocaleString("pt-BR")} XP</span>
-                ${heroCanAsc ? `<span class="badge badge-emerald">✨ Ascensão Pendente!</span>` : ""}
+                ${heroCanAsc ? `<span class="badge badge-emerald">Ascensão Pendente!</span>` : ""}
               </div>
 
               <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
                 <label for="gm-xp-amt" class="inline-field">XP:<input type="number" id="gm-xp-amt" name="gmGrantXp" value="300" min="1" style="width:86px;"></label>
                 <button type="button" id="btn-gm-give-xp" class="btn btn-emerald btn-sm">+ Somar XP</button>
-                <button type="button" id="btn-gm-give-milestone" class="btn btn-arcane btn-sm">🌟 +1 Marco</button>
+                <button type="button" id="btn-gm-give-milestone" class="btn btn-arcane btn-sm">+1 Marco</button>
               </div>
 
               <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
                 <label for="gm-po-amt" class="inline-field">PO:<input type="number" id="gm-po-amt" name="gmGrantPo" value="100" min="1" style="width:86px;"></label>
                 <button type="button" id="btn-gm-give-po" class="btn btn-gold btn-sm">+ Conceder PO</button>
-                <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">⭐ Dar Inspiração</button>
+                <button type="button" id="btn-gm-insp-give" class="btn btn-gold btn-sm">Dar Inspiração</button>
               </div>
 
               <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
-                <button type="button" id="btn-gm-short-rest" class="btn btn-emerald btn-sm">⛺ Descanso Curto</button>
-                <button type="button" id="btn-gm-long-rest" class="btn btn-gold btn-sm">🌙 Descanso Longo</button>
+                <button type="button" id="btn-gm-short-rest" class="btn btn-emerald btn-sm">Descanso Curto</button>
+                <button type="button" id="btn-gm-long-rest" class="btn btn-gold btn-sm">Descanso Longo</button>
               </div>
 
               <div class="inline-controls wrap">
-                <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">💚 Curar 100% PV &amp; Limpar Condições</button>
-                <button type="button" id="btn-gm-recalc-bloom" class="btn btn-ink btn-sm">🌸 Reavaliar Desabrochar</button>
+                <button type="button" id="btn-gm-heal-full" class="btn btn-emerald btn-sm">Curar 100% PV &amp; Limpar Condições</button>
+                <button type="button" id="btn-gm-recalc-bloom" class="btn btn-ink btn-sm">Reavaliar Desabrochar</button>
               </div>` : `<p class="muted-note">Nenhum personagem selecionado no Capítulo 0.</p>`}
           </div>
 
           <div class="feature-card" style="border-left-color:var(--steel);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>📅 Contador da Crônica: Dia ${curDay}</strong>
+              <strong>Contador da Crônica: Dia ${curDay}</strong>
               <div class="inline-controls">
                 <button type="button" id="btn-gm-day-sub" class="btn btn-ink btn-sm" ${curDay <= 1 ? "disabled" : ""}>−1 Dia</button>
                 <button type="button" id="btn-gm-day-add" class="btn btn-gold btn-sm">+1 Dia</button>
@@ -1019,13 +1026,13 @@
           </div>
 
           <div class="feature-card" style="border-left-color:var(--arcane);">
-            <h4 style="margin-bottom:0.35rem;">💾 Acervo Salvo da Campanha (${esc(verShort)} • Incluído no Backup .json)</h4>
+            <h4 style="margin-bottom:0.35rem;">Acervo Salvo da Campanha (${esc(verShort)} • Incluído no Backup .json)</h4>
             <div class="tag-list">
-              <span class="badge badge-wax">🐉 Criaturas Homebrew: ${getCustomCreatures().length}</span>
-              <span class="badge badge-emerald">✨ Itens Homebrew: ${hbItemsCount}</span>
-              <span class="badge badge-steel">⚔️ Encontros Salvos: ${encCount}</span>
-              <span class="badge badge-gold">🏪 Lojas Salvas: ${getSavedStores().length}</span>
-              <span class="badge badge-arcane">🗺️ Dungeons Salvas: ${getSavedDungeons().length}</span>
+              <span class="badge badge-wax">Criaturas Homebrew: ${getCustomCreatures().length}</span>
+              <span class="badge badge-emerald">Itens Homebrew: ${hbItemsCount}</span>
+              <span class="badge badge-steel">Encontros Salvos: ${encCount}</span>
+              <span class="badge badge-gold">Lojas Salvas: ${getSavedStores().length}</span>
+              <span class="badge badge-arcane">Dungeons Salvas: ${getSavedDungeons().length}</span>
             </div>
           </div>
         </div>
@@ -1039,18 +1046,18 @@
         setRuleVal(chk.dataset.gmRuleKey, nextEnabled);
         playSfx("click");
         if (sh) sh.renderHeaderAndChrome();
-        toast(`⚙️ Regra <strong>${esc(chk.dataset.gmRuleKey)}</strong> ${nextEnabled ? (isInv ? "ATIVA (padrão)" : "ATIVADA") : "DESATIVADA na mesa"}.`);
+        toast(`Regra <strong>${esc(chk.dataset.gmRuleKey)}</strong> ${nextEnabled ? (isInv ? "ATIVA (padrão)" : "ATIVADA") : "DESATIVADA na mesa"}.`);
         rootRender();
       };
     });
 
     bodyEl.querySelector("#btn-gm-save-pin").onclick = () => {
       const val = bodyEl.querySelector("#gm-new-pin").value.trim();
-      if (val.length < 3) { toast("⚠️ Use um PIN com pelo menos 3 caracteres."); return; }
+      if (val.length < 3) { toast("Use um PIN com pelo menos 3 caracteres."); return; }
       if (typeof st.setGmPin === "function") st.setGmPin(val);
       bodyEl.querySelector("#gm-new-pin").value = "";
       playSfx("unlock");
-      toast("🔐 PIN do Mestre atualizado com sucesso!");
+      toast("PIN do Mestre atualizado com sucesso!");
     };
 
     bodyEl.querySelector("#btn-gm-goto-oficina").onclick = () => { ui.activeTab = "oficina"; playSfx("click"); rootRender(); };
@@ -1077,14 +1084,14 @@
           playSfx(r && r.progress && (r.progress.canLevelUp || r.progress.readyToLevelUp) ? "ascension" : "xp_gain");
         }
         if (sh) sh.renderHeaderAndChrome();
-        toast(`⭐ <strong>+${amt} XP</strong> concedidos a ${esc(prof.character.name)}!`);
+        toast(`<strong>+${amt} XP</strong> concedidos a ${esc(prof.character.name)}!`);
         rootRender();
       };
       bodyEl.querySelector("#btn-gm-give-milestone").onclick = () => {
         if (typeof st.grantMilestoneLevel === "function") st.grantMilestoneLevel(1, "Marco de Nível (Hub do Mestre)", prof);
         playSfx("ascension");
         if (sh) sh.renderHeaderAndChrome();
-        toast(`🌟 <strong>+1 Marco de Nível</strong> concedido a ${esc(prof.character.name)}!`);
+        toast(`<strong>+1 Marco de Nível</strong> concedido a ${esc(prof.character.name)}!`);
         rootRender();
       };
       bodyEl.querySelector("#btn-gm-give-po").onclick = () => {
@@ -1093,7 +1100,7 @@
         else if (st && typeof st.addMoney === "function") st.addMoney(amt, "po", { profile: prof, reason: "mestre:grant-po" });
         playSfx("coin");
         if (sh) sh.renderHeaderAndChrome();
-        toast(`💰 <strong>+${amt} PO</strong> entregues a ${esc(prof.character.name)}!`);
+        toast(`<strong>+${amt} PO</strong> entregues a ${esc(prof.character.name)}!`);
       };
       bodyEl.querySelector("#btn-gm-short-rest").onclick = () => {
         if (sh && typeof sh.openShortRestModal === "function") sh.openShortRestModal(prof);
@@ -1112,7 +1119,7 @@
         if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "mestre:heal-full");
         playSfx("heal");
         if (sh) sh.renderHeaderAndChrome();
-        toast(`💚 <strong>${esc(ch.name)}</strong> restaurado (100% PV e condições limpas)!`);
+        toast(`<strong>${esc(ch.name)}</strong> restaurado (100% PV e condições limpas)!`);
       };
       bodyEl.querySelector("#btn-gm-insp-give").onclick = () => {
         prof.character.inspiration = true;
@@ -1121,13 +1128,13 @@
         st.save("mestre:give-insp");
         playSfx("unlock");
         if (sh) sh.renderHeaderAndChrome();
-        toast(`⭐ Inspiração Heroica concedida a ${esc(prof.character.name)}!`);
+        toast(`Inspiração Heroica concedida a ${esc(prof.character.name)}!`);
       };
       bodyEl.querySelector("#btn-gm-recalc-bloom").onclick = () => {
         if (typeof st.evaluateBloomUnlocks === "function") st.evaluateBloomUnlocks(prof, { silent: false });
         playSfx("unlock");
         if (sh) sh.renderHeaderAndChrome();
-        toast("🌸 Desabrochar Progressivo reavaliado.");
+        toast("Desabrochar Progressivo reavaliado.");
       };
     }
   }
@@ -1142,19 +1149,19 @@
       : [];
 
     const qrModes = [
-      { id: "xpml",   label: "⭐ XP / Marco (XPML)" },
-      { id: "loot",   label: "💰 Tesouro (LOOT)" },
-      { id: "note",   label: "📜 Carta / Pista (NOTE)" },
-      { id: "cont",   label: "📌 Contrato (CONT)" },
-      { id: "unlk",   label: "🔓 Desbloqueio (UNLK)" },
-      { id: "poison", label: "🧪 Fórmula Veneno" }
+      { id: "xpml",   label: "XP / Marco" },
+      { id: "loot",   label: "Tesouro" },
+      { id: "note",   label: "Carta / Pista" },
+      { id: "cont",   label: "Contrato" },
+      { id: "unlk",   label: "Desbloqueio" },
+      { id: "poison", label: "Fórmula de Veneno" }
     ];
 
     let formHtml = "";
     if (ui.qrSubMode === "xpml") {
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--gold);">
-          <h4>⭐ Emitir XP e/ou Marco de Nível (<code>LA4:XPML</code>)</h4>
+          <h4>Emitir XP e/ou Marco de Nível</h4>
           <div class="field-pair" style="margin-top:0.35rem;">
             <label for="qr-xp-val">Experiência (+XP)<input type="number" id="qr-xp-val" min="0" value="450"></label>
             <label for="qr-ml-val">Marcos de Nível (+Marco)<input type="number" id="qr-ml-val" min="0" max="5" value="0"></label>
@@ -1163,13 +1170,13 @@
             <input type="text" id="qr-xp-reason" placeholder="Ex.: Vitória na Cripta do Alvorecer" style="width:100%; margin-top:0.2rem;">
           </label>
           <div style="text-align:right; margin-top:0.65rem;">
-            <button type="button" id="btn-qr-emit-xpml" class="btn btn-gold">📷 Gerar QR de XP / Marco</button>
+            <button type="button" id="btn-qr-emit-xpml" class="btn btn-gold">Gerar QR de XP / Marco</button>
           </div>
         </div>`;
     } else if (ui.qrSubMode === "loot") {
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--emerald);">
-          <h4>💰 Emitir Tesouro, Moedas ou Item (<code>LA4:LOOT</code>)</h4>
+          <h4>Emitir Tesouro, Moedas ou Item</h4>
           <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); margin-top:0.4rem;">
             <label for="qr-lt-pl">PL<input type="number" id="qr-lt-pl" min="0" value="0"></label>
             <label for="qr-lt-po">PO<input type="number" id="qr-lt-po" min="0" value="50"></label>
@@ -1188,13 +1195,13 @@
             <input type="text" id="qr-lt-desc" placeholder="Efeito, notas ou local do achado..." style="width:100%; margin-top:0.2rem;">
           </label>
           <div style="text-align:right; margin-top:0.65rem;">
-            <button type="button" id="btn-qr-emit-loot" class="btn btn-emerald">📷 Gerar QR de Tesouro</button>
+            <button type="button" id="btn-qr-emit-loot" class="btn btn-emerald">Gerar QR de Tesouro</button>
           </div>
         </div>`;
     } else if (ui.qrSubMode === "note") {
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--steel);">
-          <h4>📜 Emitir Carta, Pergaminho ou Pista (<code>LA4:NOTE</code>)</h4>
+          <h4>Emitir Carta, Pergaminho ou Pista</h4>
           <div class="field-pair" style="margin-top:0.35rem;">
             <label for="qr-nt-title">Título *<input type="text" id="qr-nt-title" placeholder="Ex.: Carta Selada da Guilda"></label>
             <label for="qr-nt-author">Remetente<input type="text" id="qr-nt-author" placeholder="Ex.: Informante Desconhecido"></label>
@@ -1203,13 +1210,13 @@
             <textarea id="qr-nt-body" rows="4" style="width:100%; margin-top:0.2rem;"></textarea>
           </label>
           <div style="text-align:right; margin-top:0.65rem;">
-            <button type="button" id="btn-qr-emit-note" class="btn btn-gold">📷 Gerar QR de Carta</button>
+            <button type="button" id="btn-qr-emit-note" class="btn btn-gold">Gerar QR de Carta</button>
           </div>
         </div>`;
     } else if (ui.qrSubMode === "cont") {
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--wax);">
-          <h4>📌 Emitir Contrato / Missão (<code>LA4:CONT</code>)</h4>
+          <h4>Emitir Contrato / Missão</h4>
           <div class="field-pair" style="margin-top:0.35rem;">
             <label for="qr-ct-title">Título do Contrato *<input type="text" id="qr-ct-title" placeholder="Ex.: Caça ao Grifo da Serra"></label>
             <label for="qr-ct-reward">Recompensa<input type="text" id="qr-ct-reward" placeholder="Ex.: 250 PO + 1 Orbe Incomum"></label>
@@ -1218,44 +1225,44 @@
             <textarea id="qr-ct-body" rows="3" style="width:100%; margin-top:0.2rem;"></textarea>
           </label>
           <div style="text-align:right; margin-top:0.65rem;">
-            <button type="button" id="btn-qr-emit-cont" class="btn btn-wax">📷 Gerar QR de Contrato</button>
+            <button type="button" id="btn-qr-emit-cont" class="btn btn-wax">Gerar QR de Contrato</button>
           </div>
         </div>`;
     } else if (ui.qrSubMode === "unlk") {
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--arcane);">
-          <h4>🔓 Emitir Desbloqueio Narrativo (<code>LA4:UNLK</code>)</h4>
+          <h4>Emitir Desbloqueio Narrativo</h4>
           <div class="field-pair">
             <label for="qr-ul-mat">Material Exótico (${exoticMats.length})
               <select id="qr-ul-mat">${exoticMats.map((m) => `<option value="${esc(m.id)}">[T${esc(m.tier)}] ${esc(m.name)} (${esc(m.family)})</option>`).join("")}</select>
             </label>
             <div style="display:flex; align-items:flex-end;">
-              <button type="button" id="btn-qr-emit-unlk-mat" class="btn btn-arcane full-width">📷 QR Desbloquear Material</button>
+              <button type="button" id="btn-qr-emit-unlk-mat" class="btn btn-arcane full-width">QR Desbloquear Material</button>
             </div>
           </div>
           <div class="field-pair" style="margin-top:0.65rem; padding-top:0.5rem; border-top:1px dashed var(--border);">
             <label for="qr-ul-codex">Capítulo do Códex
               <select id="qr-ul-codex">
-                <option value="reliquias">✨ Capítulo: Relíquias Evoluíveis</option>
-                <option value="bancadas">🌿 Capítulo: As 9 Bancadas &amp; Venenos</option>
-                <option value="titulos">👑 Capítulo: Sistema de Títulos</option>
-                <option value="combate">⚔️ Capítulo: Combate Tático &amp; Críticos</option>
+                <option value="reliquias">Capítulo: Relíquias Evoluíveis</option>
+                <option value="bancadas">Capítulo: As 9 Bancadas &amp; Venenos</option>
+                <option value="titulos">Capítulo: Sistema de Títulos</option>
+                <option value="combate">Capítulo: Combate Tático &amp; Críticos</option>
               </select>
             </label>
             <div style="display:flex; align-items:flex-end;">
-              <button type="button" id="btn-qr-emit-unlk-cdx" class="btn btn-gold full-width">📷 QR Desbloquear Capítulo</button>
+              <button type="button" id="btn-qr-emit-unlk-cdx" class="btn btn-gold full-width">QR Desbloquear Capítulo</button>
             </div>
           </div>
         </div>`;
     } else {
       formHtml = `
         <div class="feature-card" style="border-left-color:var(--arcane);">
-          <h4>🧪 Gerar Pergaminho QR de Fórmula de Veneno (${poisonsList.length})</h4>
+          <h4>Gerar Pergaminho QR de Fórmula de Veneno (${poisonsList.length})</h4>
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             <select id="gm-ven-qr-sel" style="flex:1;">
-              ${poisonsList.map((v) => `<option value="${esc(v.id)}" ${ui.selectedPoisonQrId === v.id ? "selected" : ""}>${v.isIllegal ? "⚠️ [ILEGAL] " : ""}${esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
+              ${poisonsList.map((v) => `<option value="${esc(v.id)}" ${ui.selectedPoisonQrId === v.id ? "selected" : ""}>${v.isIllegal ? "[ILEGAL] " : ""}${esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
             </select>
-            <button type="button" id="btn-gm-ven-qr" class="btn btn-arcane btn-sm">📲 Gerar Pergaminho QR</button>
+            <button type="button" id="btn-gm-ven-qr" class="btn btn-arcane btn-sm">Gerar Pergaminho QR</button>
           </div>
         </div>`;
     }
@@ -1278,11 +1285,11 @@
       const xp = Math.max(0, parseInt(bodyEl.querySelector("#qr-xp-val").value, 10) || 0);
       const ml = Math.max(0, parseInt(bodyEl.querySelector("#qr-ml-val").value, 10) || 0);
       const reason = bodyEl.querySelector("#qr-xp-reason").value.trim() || "Recompensa da Sessão";
-      if (xp <= 0 && ml <= 0) { toast("⚠️ Informe XP ou Marco."); return; }
+      if (xp <= 0 && ml <= 0) { toast("Informe XP ou Marco."); return; }
       const raw = (qr && typeof qr.buildXpMilestonePacket === "function")
         ? qr.buildXpMilestonePacket({ xp, milestones: ml, reason })
         : encodeGenericLa4("XPML", { xp, milestones: ml, reason });
-      showEncodedQr("XPML", raw, `⭐ ${xp ? `+${xp} XP` : ""}${xp && ml ? " & " : ""}${ml ? `+${ml} Marco(s)` : ""}`, reason);
+      showEncodedQr("XPML", raw, `${xp ? `+${xp} XP` : ""}${xp && ml ? " & " : ""}${ml ? `+${ml} Marco(s)` : ""}`, reason);
     };
 
     const btnLoot = bodyEl.querySelector("#btn-qr-emit-loot");
@@ -1302,7 +1309,7 @@
         valuePo: Math.max(0, Number(bodyEl.querySelector("#qr-lt-val").value) || 0),
         weightKg: 0.5, desc: bodyEl.querySelector("#qr-lt-desc").value.trim()
       }] : [];
-      if (!hasCoins && !items.length) { toast("⚠️ Informe moedas e/ou um item."); return; }
+      if (!hasCoins && !items.length) { toast("Informe moedas e/ou um item."); return; }
       emitLootQr({ coins: hasCoins ? coins : null, items, note: bodyEl.querySelector("#qr-lt-desc").value.trim() || "Tesouro da Aventura" });
     };
 
@@ -1311,11 +1318,11 @@
       const title = bodyEl.querySelector("#qr-nt-title").value.trim();
       const author = bodyEl.querySelector("#qr-nt-author").value.trim() || "Mestre";
       const text = bodyEl.querySelector("#qr-nt-body").value.trim();
-      if (!title && !text) { toast("⚠️ Escreva um título ou texto."); return; }
+      if (!title && !text) { toast("Escreva um título ou texto."); return; }
       const raw = (qr && typeof qr.buildNotePacket === "function")
         ? qr.buildNotePacket({ title: title || "Pergaminho", author, body: text })
         : encodeGenericLa4("NOTE", { title: title || "Pergaminho", author, body: text });
-      showEncodedQr("NOTE", raw, `📜 ${title || "Carta"}`, `Remetente: ${author}`);
+      showEncodedQr("NOTE", raw, `${title || "Carta"}`, `Remetente: ${author}`);
     };
 
     const btnCont = bodyEl.querySelector("#btn-qr-emit-cont");
@@ -1323,11 +1330,11 @@
       const title = bodyEl.querySelector("#qr-ct-title").value.trim();
       const reward = bodyEl.querySelector("#qr-ct-reward").value.trim();
       const text = bodyEl.querySelector("#qr-ct-body").value.trim();
-      if (!title) { toast("⚠️ Informe o título do contrato."); return; }
+      if (!title) { toast("Informe o título do contrato."); return; }
       const raw = (qr && typeof qr.buildContractPacket === "function")
         ? qr.buildContractPacket({ title, reward, body: text })
         : encodeGenericLa4("CONT", { title, reward, body: text });
-      showEncodedQr("CONT", raw, `📌 Contrato: ${title}`, reward ? `Recompensa: ${reward}` : "Contrato oficial");
+      showEncodedQr("CONT", raw, `Contrato: ${title}`, reward ? `Recompensa: ${reward}` : "Contrato oficial");
     };
 
     const btnUnlkMat = bodyEl.querySelector("#btn-qr-emit-unlk-mat");
@@ -1381,7 +1388,7 @@
         <div class="gm-stat-panel">
           <div class="box-header" style="margin-bottom:0.35rem;">
             <div>
-              <h3>✨ ${esc(name)}</h3>
+              <h3>${esc(name)}</h3>
               ${it.enName ? `<div class="muted-note" style="font-size:0.77rem;"><em>${esc(it.enName)}</em></div>` : ""}
             </div>
             <div class="inline-controls">
@@ -1391,20 +1398,20 @@
           </div>
           <div class="tag-list" style="margin-bottom:0.5rem;">
             <span class="tag-chip">${esc(it.itemType || "Item Mágico")}</span>
-            <span class="badge badge-gold">💰 Faixa: ${esc(rangeLbl)}</span>
-            <span class="tag-chip">⚖️ ${Number(it.weightKg) || 0.5} kg</span>
-            ${it.attunement ? `<span class="badge badge-arcane">🔮 ${esc(it.attunementNote || "Requer Sintonização")}</span>` : ""}
-            ${it.cursed ? `<span class="badge badge-wax">☠️ Amaldiçoado</span>` : ""}
+            <span class="badge badge-gold">Faixa: ${esc(rangeLbl)}</span>
+            <span class="tag-chip">${Number(it.weightKg) || 0.5} kg</span>
+            ${it.attunement ? `<span class="badge badge-arcane">${esc(it.attunementNote || "Requer Sintonização")}</span>` : ""}
+            ${it.cursed ? `<span class="badge badge-wax">Amaldiçoado</span>` : ""}
           </div>
           <p style="font-size:0.86rem; line-height:1.5; margin:0 0 0.5rem;">${esc(it.effect || it.desc || "")}</p>
           ${it.surfaceDesc ? `
             <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.5rem;">
-              <strong>👁️ Descrição Zero-Spoiler (antes de Identificar):</strong>
+              <strong>Descrição Zero-Spoiler (antes de Identificar):</strong>
               <div style="font-size:0.8rem; margin-top:0.15rem;"><em>${esc(it.unidentifiedName || "")}</em> — ${esc(it.surfaceDesc)}</div>
             </div>` : ""}
           <div class="inline-controls wrap" style="justify-content:flex-end;">
-            <button type="button" class="btn btn-ink btn-sm" data-gm-qr-dmg-sel="1">📷 Emitir QR</button>
-            ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-gm-give-dmg-sel="1">🎁 Entregar a ${esc(prof.character.name)}</button>` : ""}
+            <button type="button" class="btn btn-ink btn-sm" data-gm-qr-dmg-sel="1">Emitir QR</button>
+            ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-gm-give-dmg-sel="1">Entregar a ${esc(prof.character.name)}</button>` : ""}
           </div>
         </div>`;
     };
@@ -1413,7 +1420,7 @@
       <div class="gm-split-layout">
         <div class="gm-list-col">
           <div class="shelf-controls-row">
-            <input type="text" id="gm-dmg-q" placeholder="🔍 Filtrar itens (${list.length})..." value="${esc(ui.dmgQuery)}">
+            <input type="text" id="gm-dmg-q" placeholder="Filtrar itens (${list.length})..." value="${esc(ui.dmgQuery)}">
             <select id="gm-dmg-rar">
               <option value="all">Raridades</option>
               ${["Comum", "Incomum", "Raro", "Muito Raro", "Lendário", "Artefato"].map((r) => `<option value="${r}" ${ui.dmgRarity === r ? "selected" : ""}>${r}</option>`).join("")}
@@ -1452,7 +1459,7 @@
           desc: `[${sel.rarity}] ${sel.effect || sel.desc || ""}`, sourceLabel: `Item Mágico (${sel.rarity})`
         });
         const bExp = scope.querySelector("[data-gm-exp-dmg]");
-        if (bExp) bExp.onclick = () => openExpandedModal(`✨ ${sel.name}`, buildDetailHtml(sel), (mBody) => {
+        if (bExp) bExp.onclick = () => openExpandedModal(`${sel.name}`, buildDetailHtml(sel), (mBody) => {
           const innerExp = mBody.querySelector("[data-gm-exp-dmg]");
           if (innerExp) innerExp.remove();
           bindDetailActions(mBody);
@@ -1489,7 +1496,7 @@
       <div class="gm-split-layout">
         <div class="gm-list-col">
           <div class="shelf-controls-row">
-            <input type="text" id="gm-mon-q" placeholder="🔍 Filtrar Bestiário (${allMons.length})..." value="${esc(ui.monQuery)}">
+            <input type="text" id="gm-mon-q" placeholder="Filtrar Bestiário (${allMons.length})..." value="${esc(ui.monQuery)}">
             <select id="gm-mon-cr">
               <option value="all">NDs</option>
               <option value="0_4" ${ui.monCrFilter === "0_4" ? "selected" : ""}>ND 0–4</option>
@@ -1510,19 +1517,19 @@
           ${sel ? `
             <div class="gm-stat-panel">
               <div class="box-header" style="margin-bottom:0.25rem;">
-                <h3>🐉 ${esc(sel.name)}</h3>
+                <h3>${esc(sel.name)}</h3>
                 <span class="badge badge-wax">ND ${esc(sel.cr)}</span>
               </div>
               <div class="tag-list" style="margin-bottom:0.4rem;">
-                <span class="badge badge-steel">🛡️ CA ${sel.ac}</span>
-                <span class="badge badge-emerald">❤️ PV ${sel.hp}</span>
-                <span class="badge badge-ink">🧭 ${esc(sel.speed)}</span>
+                <span class="badge badge-steel">CA ${sel.ac}</span>
+                <span class="badge badge-emerald">PV ${sel.hp}</span>
+                <span class="badge badge-ink">${esc(sel.speed)}</span>
                 <span class="tag-chip">${esc(sel.size)} • ${esc(sel.type)}</span>
               </div>
               ${(sel.traits || []).map((tr) => `<div style="font-size:0.8rem; margin-top:0.15rem;"><strong>${esc(tr.name)}:</strong> ${esc(tr.desc)}</div>`).join("")}
-              ${(sel.actions || []).map((a) => `<div style="font-size:0.8rem; margin-top:0.2rem;"><strong>⚔️ ${esc(a.name)}:</strong> ${esc(a.desc)}</div>`).join("")}
+              ${(sel.actions || []).map((a) => `<div style="font-size:0.8rem; margin-top:0.2rem;"><strong>${esc(a.name)}:</strong> ${esc(a.desc)}</div>`).join("")}
               <div class="inline-controls wrap" style="margin-top:0.5rem; justify-content:flex-end;">
-                <button type="button" id="btn-gm-mon-qr-comp" class="btn btn-gold btn-sm">📲 Conceder Companheiro (QR)</button>
+                <button type="button" id="btn-gm-mon-qr-comp" class="btn btn-gold btn-sm">Conceder Companheiro (QR)</button>
               </div>
             </div>` : ""}
         </div>
@@ -1587,42 +1594,41 @@
     if (!isGm()) {
       root.innerHTML = `
         <div class="no-glossary" style="text-align:center; padding:1.5rem;">
-          <h2>🔒 Escudo Exclusivo do Mestre</h2>
-          <p class="muted-note">Protege o Bestiário Completo, Compêndio Universal de Itens, Calculadora de Oficina, Enciclopédia de Regras, 7 Geradores, 150 Títulos e Emissor QR contra spoilers.</p>
-          <button type="button" id="btn-gm-hub-unlock" class="btn btn-gold" style="margin-top:0.6rem;">👑 Desbloquear com PIN do Mestre</button>
+          <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("lock", 20)} Escudo do Mestre</h2>
+          <p class="muted-note">Protege o Bestiário, Compêndio de Itens, Oficina, Enciclopédia de Regras, Geradores, Títulos e Emissor QR contra spoilers.</p>
+          <button type="button" id="btn-gm-hub-unlock" class="btn btn-gold" style="margin-top:0.6rem;">${ico("crown", 15)} Desbloquear com PIN do Mestre</button>
         </div>`;
       root.querySelector("#btn-gm-hub-unlock").onclick = () => { if (sh) sh.openGmPinModal(); };
       return;
     }
 
-    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v7.2";
     const tabs = [
-      { id: "bestiario",  label: "🐉 Bestiário" },
-      { id: "itens",      label: "📦 Itens" },
-      { id: "oficina",    label: "🔨 Oficina" },
-      { id: "regras",     label: "📘 Regras" },
-      { id: "geradores",  label: "🎲 Geradores" },
-      { id: "titulos",    label: "👑 150 Títulos" },
-      { id: "emissor_qr", label: "📲 Emissor QR" },
-      { id: "campanha",   label: "⚙️ Mesa" }
+      { id: "bestiario",  icon: "paw",      label: "Bestiário" },
+      { id: "itens",      icon: "bag",      label: "Itens" },
+      { id: "oficina",    icon: "anvil",    label: "Oficina" },
+      { id: "regras",     icon: "codex",    label: "Regras" },
+      { id: "geradores",  icon: "dice",     label: "Geradores" },
+      { id: "titulos",    icon: "crown",    label: "Títulos" },
+      { id: "emissor_qr", icon: "qr",       label: "Emissor QR" },
+      { id: "campanha",   icon: "settings", label: "Mesa" }
     ];
 
     root.innerHTML = `
       <div class="box-header no-glossary" style="margin-bottom:0.5rem;">
         <div>
-          <h2>👑 Escudo do Mestre — Livro da Alma ${esc(verShort)}</h2>
-          <p class="muted-note">Herói Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
+          <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("crown", 20)} Escudo do Mestre</h2>
+          <p class="muted-note">Personagem Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
         </div>
         <div class="inline-controls wrap">
-          <button type="button" id="btn-gm-hub-omni" class="btn btn-gold btn-sm" title="Busca Global Omnibox (Ctrl+K)">🔍 Omnibox</button>
-          <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Dados do Mestre (CSPRNG • Alt+D)">🎲 Dados</button>
-          <button type="button" id="btn-gm-hub-crits" class="btn btn-ink btn-sm" title="Consultar 5 Neutros + 13 Tabelas d100 de Críticos Brutais">💥 Críticos</button>
-          <button type="button" id="btn-gm-hub-lock" class="btn btn-wax btn-sm" title="Travar Hub do Mestre em 1 clique">🔒 Travar</button>
+          <button type="button" id="btn-gm-hub-omni" class="btn btn-gold btn-sm" title="Busca Global (Ctrl+K)">${ico("search", 13)} Busca Global</button>
+          <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Dados do Mestre (Alt+D)">${ico("dice", 13)} Dados</button>
+          <button type="button" id="btn-gm-hub-crits" class="btn btn-ink btn-sm" title="Consultar Tabelas de Críticos Brutais">${ico("swords", 13)} Críticos</button>
+          <button type="button" id="btn-gm-hub-lock" class="btn btn-wax btn-sm" title="Travar Hub do Mestre">${ico("lock", 13)} Travar</button>
         </div>
       </div>
 
       <div class="segmented wrap no-glossary" style="margin-bottom:0.65rem;">
-        ${tabs.map((tb) => `<button type="button" class="seg-btn ${ui.activeTab === tb.id ? "active" : ""}" data-gm-tab="${tb.id}">${tb.label}</button>`).join("")}
+        ${tabs.map((tb) => `<button type="button" class="seg-btn ${ui.activeTab === tb.id ? "active" : ""}" data-gm-tab="${tb.id}" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico(tb.icon, 14)} <span>${tb.label}</span></button>`).join("")}
       </div>
 
       <div id="mestre-tab-body"></div>
@@ -1660,9 +1666,9 @@
     else if (ui.activeTab === "campanha")   renderCampanhaTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "itens")      renderFallbackItensDmgTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "bestiario")  renderFallbackBestiarioTab(prof, bodyEl, redraw);
-    else if (ui.activeTab === "oficina")    renderPendingLoteBox("🔨 Calculadora de Encomendas da Oficina", "Módulo js/ui/mestre/mestre-oficina.js não carregado.", bodyEl);
-    else if (ui.activeTab === "regras")     renderPendingLoteBox("📘 Enciclopédia Única (PHB 5.5e + Regras Adicionais)", "Módulo js/ui/mestre/mestre-regras.js não carregado.", bodyEl);
-    else if (ui.activeTab === "geradores")  renderPendingLoteBox("🎲 Central dos 7 Geradores", "Módulo js/ui/mestre/mestre-geradores.js não carregado.", bodyEl);
+    else if (ui.activeTab === "oficina")    renderPendingLoteBox("Calculadora de Encomendas da Oficina", "Módulo da Oficina não carregado.", bodyEl);
+    else if (ui.activeTab === "regras")     renderPendingLoteBox("Enciclopédia de Regras", "Módulo de Regras não carregado.", bodyEl);
+    else if (ui.activeTab === "geradores")  renderPendingLoteBox("Geradores do Mestre", "Módulo de Geradores não carregado.", bodyEl);
   }
 
   function init(shell) {
@@ -1720,6 +1726,7 @@
     rollFormula,
     bindSearchKeepFocus,
     enhanceScope,
+    ico,
     esc,
     norm,
     fmtPo,

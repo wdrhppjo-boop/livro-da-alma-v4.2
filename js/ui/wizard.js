@@ -32,17 +32,69 @@
 
   const STEPS = [
     { id: 1, title: "1. Identidade & Espécie" },
-    { id: 2, title: "2. Classe (19)" },
-    { id: 3, title: "3. Origem & ASI" },
+    { id: 2, title: "2. Classe" },
+    { id: 3, title: "3. Origem & Bônus" },
     { id: 4, title: "4. Atributos" },
     { id: 5, title: "5. Perícias & Kits" },
     { id: 6, title: "6. Kit Inicial" },
-    { id: 7, title: "7. Loja Inicial (100%)" }
+    { id: 7, title: "7. Loja Inicial" }
   ];
 
   const ATTR_KEYS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
   const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   const POINT_BUY_COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+
+  /* Ordem de prioridade recomendada de atributos para cada uma das 19 classes */
+  const CLASS_ATTR_PRIORITY = {
+    barbaro:     ["FOR", "CON", "DES", "SAB", "CAR", "INT"],
+    bardo:       ["CAR", "DES", "CON", "SAB", "INT", "FOR"],
+    bruxo:       ["CAR", "CON", "DES", "SAB", "INT", "FOR"],
+    clerigo:     ["SAB", "CON", "FOR", "DES", "CAR", "INT"],
+    druida:      ["SAB", "CON", "DES", "INT", "CAR", "FOR"],
+    feiticeiro:  ["CAR", "CON", "DES", "SAB", "INT", "FOR"],
+    guerreiro:   ["FOR", "CON", "DES", "SAB", "CAR", "INT"],
+    ladino:      ["DES", "CON", "INT", "SAB", "CAR", "FOR"],
+    mago:        ["INT", "CON", "DES", "SAB", "CAR", "FOR"],
+    monge:       ["DES", "SAB", "CON", "FOR", "INT", "CAR"],
+    paladino:    ["FOR", "CAR", "CON", "SAB", "DES", "INT"],
+    patrulheiro: ["DES", "SAB", "CON", "FOR", "INT", "CAR"],
+    artifice:    ["INT", "CON", "DES", "SAB", "CAR", "FOR"],
+    martir:      ["CON", "CAR", "FOR", "SAB", "DES", "INT"],
+    xama:        ["SAB", "CON", "DES", "CAR", "INT", "FOR"],
+    shinobi:     ["DES", "SAB", "CON", "INT", "CAR", "FOR"],
+    curandeiro:  ["SAB", "CON", "DES", "INT", "CAR", "FOR"],
+    cozinheiro:  ["CON", "FOR", "DES", "SAB", "CAR", "INT"],
+    lutador:     ["FOR", "CON", "DES", "SAB", "CAR", "INT"]
+  };
+
+  function getPriorityForClass(classId) {
+    if (classId && CLASS_ATTR_PRIORITY[classId]) return CLASS_ATTR_PRIORITY[classId];
+    const clsApi = global.LIVRO_ALMA_CLASSES || null;
+    const cls = clsApi && typeof clsApi.getClassById === "function" ? clsApi.getClassById(classId) : null;
+    const order = [];
+    if (cls && Array.isArray(cls.primaryAttrs)) {
+      cls.primaryAttrs.forEach((a) => { if (ATTR_KEYS.includes(a) && !order.includes(a)) order.push(a); });
+    }
+    if (cls && cls.spellAttr && ATTR_KEYS.includes(cls.spellAttr) && !order.includes(cls.spellAttr)) order.push(cls.spellAttr);
+    ["CON", "DES", "SAB", "FOR", "CAR", "INT"].forEach((a) => { if (!order.includes(a)) order.push(a); });
+    return order;
+  }
+
+  function buildSuggestedBaseAttrs(classId) {
+    const order = getPriorityForClass(classId);
+    const out = {};
+    order.forEach((k, idx) => {
+      out[k] = STANDARD_ARRAY[idx] != null ? STANDARD_ARRAY[idx] : 10;
+    });
+    return out;
+  }
+
+  function renderIcon(nameOrEmoji, size) {
+    const ic = global.LIVRO_ALMA_ICONS;
+    if (ic && typeof ic.fromEmoji === "function") return ic.fromEmoji(nameOrEmoji, { size: size || 15 });
+    return "";
+  }
+
   const ALIGNMENTS = [
     "Leal e Bom", "Neutro e Bom", "Caótico e Bom",
     "Leal e Neutro", "Neutro", "Caótico e Neutro",
@@ -58,6 +110,7 @@
   let draft = null;
 
   function createFreshDraft() {
+    const initialClassId = "guerreiro";
     return {
       step: 1,
       name: "",
@@ -69,7 +122,7 @@
       speciesSize: "Médio",
       speciesCastAttr: "CAR",
       humanBonusFeatId: "alerta",
-      classId: "guerreiro",
+      classId: initialClassId,
       classLevel1Choices: {},
       backgroundId: "soldado",
       bgSearch: "",
@@ -78,15 +131,17 @@
       asiPlus2: "FOR",
       asiPlus1: "CON",
       asiTriple: ["FOR", "DES", "CON"],
+      asiManuallyEdited: false,
       attrMethod: "standard", // "standard" | "pointbuy" | "manual"
-      baseAttrs: { FOR: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 },
+      baseAttrs: buildSuggestedBaseAttrs(initialClassId),
+      attrsManuallyEdited: false,
       skillPicksByPool: {},
       toolPicksByPool: {},
       classEquipMode: "kit",  // "kit" | "wealth"
       classEquipChoices: {},
       bgEquipMode: "kit",     // "kit" | "wealth"
 
-      // Passo 7: Loja Mundana Inicial (100% compra / 100% venda)
+      // Passo 7: Loja Inicial
       shopSeedSignature: "",
       shopCopper: 0,
       shopBag: [],            // [{ uid, name, qty, unitCopper, weightKg, source, itemData }]
@@ -197,9 +252,17 @@
   function syncBackgroundAsiDefaults(bg) {
     if (!bg) return;
     const allowed = getBgAllowedAttrs(bg);
-    if (!allowed.includes(draft.asiPlus2)) draft.asiPlus2 = allowed[0];
-    if (!allowed.includes(draft.asiPlus1) || draft.asiPlus1 === draft.asiPlus2) {
-      draft.asiPlus1 = allowed.find((a) => a !== draft.asiPlus2) || allowed[1] || allowed[0];
+    const prio = getPriorityForClass(draft.classId);
+    const sortedAllowed = allowed.slice().sort((a, b) => prio.indexOf(a) - prio.indexOf(b));
+
+    if (!draft.asiManuallyEdited) {
+      draft.asiPlus2 = sortedAllowed[0];
+      draft.asiPlus1 = sortedAllowed[1] || sortedAllowed[0];
+    } else {
+      if (!allowed.includes(draft.asiPlus2)) draft.asiPlus2 = sortedAllowed[0];
+      if (!allowed.includes(draft.asiPlus1) || draft.asiPlus1 === draft.asiPlus2) {
+        draft.asiPlus1 = sortedAllowed.find((a) => a !== draft.asiPlus2) || sortedAllowed[1] || sortedAllowed[0];
+      }
     }
 
     if (allowed.length === 3) {
@@ -207,7 +270,7 @@
     } else {
       const validTriple = (draft.asiTriple || []).filter((a, idx, arr) => allowed.includes(a) && arr.indexOf(a) === idx);
       while (validTriple.length < 3) {
-        const next = allowed.find((a) => !validTriple.includes(a));
+        const next = sortedAllowed.find((a) => !validTriple.includes(a));
         if (!next) break;
         validTriple.push(next);
       }
@@ -436,7 +499,7 @@
 
     if (draft.step === 2) {
       const cls = clsApi && clsApi.getClassById ? clsApi.getClassById(draft.classId) : null;
-      if (!cls) return { ok: false, reason: "Selecione uma das 19 Classes." };
+      if (!cls) return { ok: false, reason: "Selecione uma Classe." };
       const lv1Steps = getClassLevel1ChoiceSteps(cls);
       for (let i = 0; i < lv1Steps.length; i++) {
         if (!draft.classLevel1Choices[lv1Steps[i].choiceKey]) {
@@ -492,6 +555,9 @@
      5. RENDERIZAÇÃO DOS 7 PASSOS
      -------------------------------------------------------------------------- */
   function renderStep1(bodyEl) {
+    const prevGrid = bodyEl.querySelector("#wiz-species-grid");
+    const savedScrollTop = prevGrid ? prevGrid.scrollTop : 0;
+
     const spApi = getSpecies();
     const list = (spApi && Array.isArray(spApi.LIST)) ? spApi.LIST : [];
     const sp = (spApi && spApi.getById ? spApi.getById(draft.speciesId) : null) || list[0];
@@ -534,29 +600,45 @@
       </div>
 
       <div class="box-header" style="margin:0.8rem 0 0.4rem;">
-        <h3>🧬 Escolha sua Espécie (${filteredSp.length}/${list.length} • Regra 5.5e)</h3>
-        <span class="badge badge-ink">Atributos vêm da Origem</span>
+        <h3>Escolha sua Espécie (${filteredSp.length}/${list.length})</h3>
+        <div class="inline-controls wrap">
+          ${sp ? `<span class="badge badge-wax">Selecionada: ${esc(sp.name)}</span>` : ""}
+          <span class="badge badge-ink">Atributos vêm da Origem</span>
+        </div>
       </div>
-      <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-        <input type="text" id="wiz-species-search" name="wizardSpeciesSearch" placeholder="🔍 Filtrar espécies por nome ou traço..." value="${esc(draft.speciesSearch)}">
+      <div class="field-pair" style="margin-bottom:0.45rem;">
+        <label for="wiz-species-select">Seleção rápida de Espécie
+          <select id="wiz-species-select" name="wizardSpeciesSelect">
+            ${list.map((s) => `<option value="${esc(s.id)}" ${s.id === draft.speciesId ? "selected" : ""}>${esc(s.name)} (${s.speedMeters || s.speed || 9} m)</option>`).join("")}
+          </select>
+        </label>
+        <label for="wiz-species-search">Filtrar cartões abaixo
+          <input type="text" id="wiz-species-search" name="wizardSpeciesSearch" placeholder="Filtrar espécies por nome ou traço..." value="${esc(draft.speciesSearch)}">
+        </label>
       </div>
-      <div class="card-grid" style="max-height:290px; overflow-y:auto; padding-right:2px;">
-        ${filteredSp.map((s) => `
-          <button type="button" class="service-card ${s.id === draft.speciesId ? "selected" : ""}" data-wiz-species="${esc(s.id)}">
+      <div id="wiz-species-grid" class="card-grid no-glossary" style="max-height:290px; overflow-y:auto; padding-right:2px;">
+        ${filteredSp.map((s) => {
+          const isSel = s.id === draft.speciesId;
+          return `
+          <button type="button" class="service-card ${isSel ? "selected" : ""}" data-wiz-species="${esc(s.id)}" aria-pressed="${isSel ? "true" : "false"}">
             <div class="service-card-head">
-              <strong>${esc(s.icon || "🧬")} ${esc(s.name)}</strong>
-              <span class="badge badge-ink">🧭 ${s.speedMeters || s.speed || 9} m</span>
+              <strong>${esc(s.name)}</strong>
+              <div class="inline-controls" style="gap:0.22rem;">
+                ${isSel ? `<span class="badge badge-wax">${renderIcon("check", 12)} Selecionada</span>` : ""}
+                <span class="badge badge-ink">${s.speedMeters || s.speed || 9} m</span>
+              </div>
             </div>
             <p style="font-size:0.78rem;">${esc(s.summary || (s.traits && s.traits[0] ? s.traits[0].name : ""))}</p>
-          </button>`).join("") || `<div class="muted-note">Nenhuma espécie encontrada para esta busca.</div>`}
+          </button>`;
+        }).join("") || `<div class="muted-note">Nenhuma espécie encontrada para esta busca.</div>`}
       </div>
 
       ${sp ? `
         <div class="parchment-box" style="margin-top:0.7rem;">
           <div class="box-header">
-            <h4>✨ Traços de ${esc(sp.name)}</h4>
+            <h4>Traços de ${esc(sp.name)}</h4>
             <div class="inline-controls wrap">
-              <span class="badge badge-emerald">🧭 ${sp.speedMeters || sp.speed || 9} m</span>
+              <span class="badge badge-emerald">${sp.speedMeters || sp.speed || 9} m</span>
               ${sp.creatureType && sp.creatureType !== "Humanoide" ? `<span class="badge badge-arcane">${esc(sp.creatureType)}</span>` : ""}
             </div>
           </div>
@@ -584,10 +666,36 @@
         </div>` : ""}
     `;
 
-    bodyEl.querySelector("#wiz-char-name").oninput = (e) => { draft.name = e.target.value; };
-    bodyEl.querySelector("#wiz-player-name").oninput = (e) => { draft.playerName = e.target.value; };
-    bodyEl.querySelector("#wiz-alignment").onchange = (e) => { draft.alignment = e.target.value; };
-    bodyEl.querySelector("#wiz-size").onchange = (e) => { draft.speciesSize = e.target.value; };
+    const gridEl = bodyEl.querySelector("#wiz-species-grid");
+    if (gridEl && savedScrollTop > 0) {
+      gridEl.scrollTop = savedScrollTop;
+    }
+
+    const selectSpeciesById = (nextSpeciesId) => {
+      if (!nextSpeciesId) return;
+      draft.speciesId = nextSpeciesId;
+      draft.subraceId = "";
+      draft.skillPicksByPool = {};
+      playSfx("click");
+      renderStep1(bodyEl);
+    };
+
+    const nameInp = bodyEl.querySelector("#wiz-char-name");
+    if (nameInp) nameInp.oninput = (e) => { draft.name = e.target.value; };
+    const playerInp = bodyEl.querySelector("#wiz-player-name");
+    if (playerInp) playerInp.oninput = (e) => { draft.playerName = e.target.value; };
+    const alignSel = bodyEl.querySelector("#wiz-alignment");
+    if (alignSel) alignSel.onchange = (e) => { draft.alignment = e.target.value; };
+    const sizeSel = bodyEl.querySelector("#wiz-size");
+    if (sizeSel) sizeSel.onchange = (e) => { draft.speciesSize = e.target.value; };
+
+    const spSelectEl = bodyEl.querySelector("#wiz-species-select");
+    if (spSelectEl) {
+      spSelectEl.onchange = (e) => {
+        selectSpeciesById(e.target.value);
+      };
+    }
+
     const spSearchEl = bodyEl.querySelector("#wiz-species-search");
     if (spSearchEl) {
       spSearchEl.oninput = (e) => {
@@ -605,35 +713,37 @@
     const hfSel = bodyEl.querySelector("#wiz-human-feat");
     if (hfSel) hfSel.onchange = (e) => { draft.humanBonusFeatId = e.target.value; };
 
-    bodyEl.querySelectorAll("[data-wiz-species]").forEach((btn) => {
-      btn.onclick = () => {
-        draft.speciesId = btn.dataset.wizSpecies;
-        draft.subraceId = "";
-        draft.skillPicksByPool = {};
-        playSfx("click");
-        render();
+    if (gridEl) {
+      gridEl.onclick = (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-wiz-species]") : null;
+        if (!btn) return;
+        selectSpeciesById(btn.dataset.wizSpecies);
       };
-    });
+    }
   }
 
   function renderStep2(bodyEl) {
     const clsApi = getClasses();
-    const allClasses = clsApi && typeof clsApi.getAllClasses === "function" ? clsApi.getAllClasses() : [];
-    const phbClasses = allClasses.filter((c) => c.source === "PHB 2024");
-    const extraClasses = allClasses.filter((c) => c.source !== "PHB 2024");
+    const allClasses = (clsApi && typeof clsApi.getAllClasses === "function" ? clsApi.getAllClasses() : [])
+      .slice()
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
     const cur = (clsApi && clsApi.getClassById ? clsApi.getClassById(draft.classId) : null) || allClasses[0];
     if (cur) draft.classId = cur.id;
 
     const lv1Choices = getClassLevel1ChoiceSteps(cur);
     const renderClassTile = (c) => {
       const theme = clsApi && clsApi.CLASS_THEMES && clsApi.CLASS_THEMES[c.id];
-      const icon = (theme && theme.emblem) || (c.panelConfig && c.panelConfig.icon) || "⚔️";
+      const rawEmblem = (theme && theme.emblem) || (c.panelConfig && c.panelConfig.icon) || "shield";
+      const iconHtml = renderIcon(rawEmblem, 15);
       const isSel = c.id === draft.classId;
       return `
-        <button type="button" class="service-card ${isSel ? "selected" : ""}" data-wiz-class="${esc(c.id)}">
+        <button type="button" class="service-card ${isSel ? "selected" : ""}" data-wiz-class="${esc(c.id)}" aria-pressed="${isSel ? "true" : "false"}">
           <div class="service-card-head">
-            <strong>${icon} ${esc(c.name)}</strong>
-            <span class="badge ${c.source === "PHB 2024" ? "badge-steel" : "badge-arcane"}">d${c.hitDie}</span>
+            <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${iconHtml} ${esc(c.name)}</strong>
+            <div class="inline-controls" style="gap:0.22rem;">
+              ${isSel ? `<span class="badge badge-wax">${renderIcon("check", 12)}</span>` : ""}
+              <span class="badge badge-steel">d${c.hitDie}</span>
+            </div>
           </div>
           <p style="font-size:0.76rem;">Atrib.: ${(c.primaryAttrs || []).join("/")} • TR: ${(c.saves || []).join("/")}</p>
         </button>`;
@@ -641,32 +751,27 @@
 
     bodyEl.innerHTML = `
       <div class="box-header">
-        <h3>⚔️ 12 Classes Oficiais (PHB 2024)</h3>
-        <span class="badge badge-ink">${phbClasses.length} classes</span>
+        <h3>Escolha sua Classe</h3>
+        <div class="inline-controls wrap">
+          ${cur ? `<span class="badge badge-wax">Selecionada: ${esc(cur.name)}</span>` : ""}
+          <span class="badge badge-ink">${allClasses.length} classes</span>
+        </div>
       </div>
-      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));">
-        ${phbClasses.map(renderClassTile).join("")}
-      </div>
-
-      <div class="box-header" style="margin-top:0.85rem;">
-        <h3>✨ 7 Classes Extras da Campanha</h3>
-        <span class="badge badge-arcane">${extraClasses.length} classes</span>
-      </div>
-      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));">
-        ${extraClasses.map(renderClassTile).join("")}
+      <div class="card-grid no-glossary" style="grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));">
+        ${allClasses.map(renderClassTile).join("")}
       </div>
 
       ${cur ? `
         <div class="parchment-box" style="margin-top:0.8rem;">
           <div class="box-header">
-            <h4>📜 Detalhes — ${esc(cur.name)} (${esc(cur.source)})</h4>
+            <h4>Detalhes — ${esc(cur.name)}</h4>
             <span class="badge badge-gold">Dado de Vida: d${cur.hitDie}</span>
           </div>
           <div class="tag-list" style="margin-bottom:0.45rem;">
-            <span class="tag-chip">🛡️ Armaduras: ${esc(cur.armorProf)}</span>
-            <span class="tag-chip">⚔️ Armas: ${esc(cur.weaponProf)}</span>
-            <span class="tag-chip">🎯 Salvaguardas: ${(cur.saves || []).join(", ")}</span>
-            ${cur.casterType && cur.casterType !== "none" ? `<span class="tag-chip">🔮 Conjuração (${esc(cur.spellAttr || "INT")})</span>` : ""}
+            <span class="tag-chip">Armaduras: ${esc(cur.armorProf)}</span>
+            <span class="tag-chip">Armas: ${esc(cur.weaponProf)}</span>
+            <span class="tag-chip">Salvaguardas: ${(cur.saves || []).join(", ")}</span>
+            ${cur.casterType && cur.casterType !== "none" ? `<span class="tag-chip">Conjuração (${esc(cur.spellAttr || "INT")})</span>` : ""}
           </div>
           ${lv1Choices.map((st) => `
             <div style="margin-top:0.45rem;">
@@ -689,6 +794,10 @@
           draft.skillPicksByPool = {};
           draft.toolPicksByPool = {};
           draft.classEquipChoices = {};
+          draft.asiManuallyEdited = false;
+          if (!draft.attrsManuallyEdited) {
+            draft.baseAttrs = buildSuggestedBaseAttrs(nextId);
+          }
         }
         playSfx("click");
         render();
@@ -701,6 +810,9 @@
   }
 
   function renderStep3(bodyEl) {
+    const prevBgGrid = bodyEl.querySelector("#wiz-bg-grid");
+    const savedBgScroll = prevBgGrid ? prevBgGrid.scrollTop : 0;
+
     const origApi = getOrigins();
     const list = (origApi && Array.isArray(origApi.BACKGROUNDS_55E)) ? origApi.BACKGROUNDS_55E : [];
     const bg = (origApi && origApi.getBackgroundById ? origApi.getBackgroundById(draft.backgroundId) : null) || list[0];
@@ -721,21 +833,28 @@
 
     bodyEl.innerHTML = `
       <div class="box-header">
-        <h3>📜 Escolha sua Origem / Antecedente (${filteredBgs.length}/${list.length} opções)</h3>
-        <span class="badge badge-gold">Talento de Origem + ASI (+2/+1 ou +1/+1/+1)</span>
+        <h3>Escolha sua Origem / Antecedente (${filteredBgs.length}/${list.length} opções)</h3>
+        <div class="inline-controls wrap">
+          ${bg ? `<span class="badge badge-wax">Selecionada: ${esc(bg.name)}</span>` : ""}
+          <span class="badge badge-gold">Talento de Origem + Bônus (+2/+1 ou +1/+1/+1)</span>
+        </div>
       </div>
       <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-        <input type="text" id="wiz-bg-search" name="wizardBgSearch" placeholder="🔍 Filtrar origens por nome, talento, perícia ou ferramenta (ex.: detonacao, fogo)..." value="${esc(draft.bgSearch)}">
+        <input type="text" id="wiz-bg-search" name="wizardBgSearch" placeholder="Filtrar origens por nome, talento, perícia ou ferramenta (ex.: detonacao, fogo)..." value="${esc(draft.bgSearch)}">
       </div>
-      <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height:290px; overflow-y:auto; padding-right:2px;">
+      <div id="wiz-bg-grid" class="card-grid no-glossary" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height:290px; overflow-y:auto; padding-right:2px;">
         ${filteredBgs.map((b) => {
           const bAttrs = getBgAllowedAttrs(b);
           const attrTxt = bAttrs.length >= 6 ? "Livre (6)" : bAttrs.join("/");
+          const isSel = b.id === draft.backgroundId;
           return `
-            <button type="button" class="service-card ${b.id === draft.backgroundId ? "selected" : ""}" data-wiz-bg="${esc(b.id)}">
+            <button type="button" class="service-card ${isSel ? "selected" : ""}" data-wiz-bg="${esc(b.id)}" aria-pressed="${isSel ? "true" : "false"}">
               <div class="service-card-head">
-                <strong>${esc(b.icon || "📜")} ${esc(b.name)}</strong>
-                <span class="badge badge-ink">${esc(attrTxt)}</span>
+                <strong>${esc(b.name)}</strong>
+                <div class="inline-controls" style="gap:0.22rem;">
+                  ${isSel ? `<span class="badge badge-wax">${renderIcon("check", 12)}</span>` : ""}
+                  <span class="badge badge-ink">${esc(attrTxt)}</span>
+                </div>
               </div>
               <p style="font-size:0.76rem;">Talento: <strong>${esc(b.originFeatName || b.originFeat || "À escolha")}</strong>${(b.skills && b.skills.length) ? ` • ${b.skills.join(", ")}` : ""}</p>
             </button>`;
@@ -745,7 +864,7 @@
       ${bg ? `
         <div class="parchment-box" style="margin-top:0.75rem;">
           <div class="box-header">
-            <h4>⚖️ Atributos da Origem: ${esc(bg.name)} (${allowed.length >= 6 ? "Qualquer Atributo" : allowed.join(" / ")})</h4>
+            <h4>Atributos da Origem: ${esc(bg.name)} (${allowed.length >= 6 ? "Qualquer Atributo" : allowed.join(" / ")})</h4>
             <div class="segmented">
               <button type="button" class="seg-btn ${draft.asiMode === "2_1" ? "active" : ""}" id="btn-asi-21">+2 / +1</button>
               <button type="button" class="seg-btn ${draft.asiMode === "1_1_1" ? "active" : ""}" id="btn-asi-111">+1 / +1 / +1</button>
@@ -803,15 +922,23 @@
       };
     }
 
-    bodyEl.querySelectorAll("[data-wiz-bg]").forEach((btn) => {
-      btn.onclick = () => {
+    const bgGridEl = bodyEl.querySelector("#wiz-bg-grid");
+    if (bgGridEl && savedBgScroll > 0) {
+      bgGridEl.scrollTop = savedBgScroll;
+    }
+
+    if (bgGridEl) {
+      bgGridEl.onclick = (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-wiz-bg]") : null;
+        if (!btn) return;
         draft.backgroundId = btn.dataset.wizBg;
+        draft.asiManuallyEdited = false;
         draft.skillPicksByPool = {};
         draft.toolPicksByPool = {};
         playSfx("click");
-        render();
+        renderStep3(bodyEl);
       };
-    });
+    }
 
     const b21 = bodyEl.querySelector("#btn-asi-21");
     const b111 = bodyEl.querySelector("#btn-asi-111");
@@ -822,6 +949,7 @@
     const s1 = bodyEl.querySelector("#wiz-asi-p1");
     if (s2) {
       s2.onchange = (e) => {
+        draft.asiManuallyEdited = true;
         draft.asiPlus2 = e.target.value;
         if (draft.asiPlus1 === draft.asiPlus2) {
           draft.asiPlus1 = allowed.find((k) => k !== draft.asiPlus2) || allowed[0];
@@ -829,10 +957,11 @@
         render();
       };
     }
-    if (s1) s1.onchange = (e) => { draft.asiPlus1 = e.target.value; render(); };
+    if (s1) s1.onchange = (e) => { draft.asiManuallyEdited = true; draft.asiPlus1 = e.target.value; render(); };
 
     bodyEl.querySelectorAll("[data-asi-triple]").forEach((chk) => {
       chk.onchange = () => {
+        draft.asiManuallyEdited = true;
         const set = new Set(draft.asiTriple || []);
         if (chk.checked) set.add(chk.dataset.asiTriple);
         else set.delete(chk.dataset.asiTriple);
@@ -852,22 +981,32 @@
     const hitDie = cls ? cls.hitDie : 8;
     const hpPreview = Math.max(1, hitDie + getMod(finals.CON) + (draft.speciesId === "anao" ? 1 : 0));
     const spent = computePointBuySpent();
+    const prio = getPriorityForClass(draft.classId);
+    const topAttrs = prio.slice(0, 3);
 
     bodyEl.innerHTML = `
       <div class="box-header">
         <div class="segmented wrap">
-          <button type="button" class="seg-btn ${draft.attrMethod === "standard" ? "active" : ""}" data-attr-m="standard">📊 Matriz Padrão (15..8)</button>
-          <button type="button" class="seg-btn ${draft.attrMethod === "pointbuy" ? "active" : ""}" data-attr-m="pointbuy">⚖️ Compra de Pontos (27)</button>
-          <button type="button" class="seg-btn ${draft.attrMethod === "manual" ? "active" : ""}" data-attr-m="manual">🎲 Rolados na Mesa (Manual)</button>
+          <button type="button" class="seg-btn ${draft.attrMethod === "standard" ? "active" : ""}" data-attr-m="standard">Matriz Padrão (15..8)</button>
+          <button type="button" class="seg-btn ${draft.attrMethod === "pointbuy" ? "active" : ""}" data-attr-m="pointbuy">Compra de Pontos (27)</button>
+          <button type="button" class="seg-btn ${draft.attrMethod === "manual" ? "active" : ""}" data-attr-m="manual">Rolados na Mesa (Manual)</button>
         </div>
-        <span class="badge ${draft.attrMethod === "pointbuy" && spent > 27 ? "badge-wax" : "badge-emerald"}">
-          ${draft.attrMethod === "pointbuy" ? `Pontos: ${spent}/27` : `PV Inicial Estimado: ${hpPreview}`}
-        </span>
+        <div class="inline-controls wrap">
+          ${draft.attrMethod !== "manual" ? `<button type="button" id="btn-wiz-attr-suggest" class="btn btn-gold btn-sm">${renderIcon("sparkle", 13)} Sugerir para ${esc(cls ? cls.name : "Classe")}</button>` : ""}
+          <span class="badge ${draft.attrMethod === "pointbuy" && spent > 27 ? "badge-wax" : "badge-emerald"}">
+            ${draft.attrMethod === "pointbuy" ? `Pontos: ${spent}/27` : `PV Inicial Estimado: ${hpPreview}`}
+          </span>
+        </div>
       </div>
+
+      ${cls ? `
+        <div class="muted-note" style="margin-bottom:0.55rem; font-size:0.8rem;">
+          Prioridade sugerida para <strong>${esc(cls.name)}</strong>: <strong>${topAttrs.join(" > ")}</strong>. Você pode ajustar qualquer valor livremente abaixo.
+        </div>` : ""}
 
       ${draft.attrMethod === "manual" ? `
         <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem; font-size:0.8rem;">
-          🎲 <strong>Modo Mesa Presencial:</strong> role 4d6 (descartando o menor) fisicamente na mesa 6 vezes e digite os valores base obtidos abaixo (3 a 18). Os bônus da Origem são somados automaticamente.
+          <strong>Mesa Presencial:</strong> role 4d6 (descartando o menor) 6 vezes e informe os valores base abaixo (3 a 18). Os bônus da Origem são somados automaticamente.
         </div>` : ""}
 
       <div class="three-col-layout">
@@ -875,10 +1014,12 @@
           const base = Number(draft.baseAttrs[k]) || 10;
           const add = asi[k] || 0;
           const fin = finals[k];
+          const isKeyAttr = topAttrs.includes(k);
+          const rankIdx = prio.indexOf(k);
           return `
-            <div class="feature-card" style="border-left-color:var(--wax);">
+            <div class="feature-card" style="border-left-color:${isKeyAttr ? "var(--wax)" : "var(--gold)"};">
               <div class="box-header" style="margin-bottom:0.2rem;">
-                <strong>${k}</strong>
+                <strong>${k}${rankIdx === 0 ? ` <span class="badge badge-wax" style="font-size:0.65rem;">Principal</span>` : (rankIdx === 1 ? ` <span class="badge badge-gold" style="font-size:0.65rem;">Chave</span>` : "")}</strong>
                 <span class="badge badge-gold">Final: ${fin} (${fmtMod(getMod(fin))})</span>
               </div>
               <label for="wiz-attr-${k}" class="inline-field">
@@ -895,13 +1036,28 @@
       </div>
     `;
 
+    const suggestBtn = bodyEl.querySelector("#btn-wiz-attr-suggest");
+    if (suggestBtn) {
+      suggestBtn.onclick = () => {
+        draft.baseAttrs = buildSuggestedBaseAttrs(draft.classId);
+        draft.attrsManuallyEdited = false;
+        playSfx("click");
+        render();
+      };
+    }
+
     bodyEl.querySelectorAll("[data-attr-m]").forEach((btn) => {
       btn.onclick = () => {
         draft.attrMethod = btn.dataset.attrM;
         if (draft.attrMethod === "standard") {
-          ATTR_KEYS.forEach((k, i) => { draft.baseAttrs[k] = STANDARD_ARRAY[i]; });
+          draft.baseAttrs = buildSuggestedBaseAttrs(draft.classId);
+          draft.attrsManuallyEdited = false;
         } else if (draft.attrMethod === "pointbuy") {
-          ATTR_KEYS.forEach((k) => { draft.baseAttrs[k] = Math.max(8, Math.min(15, Number(draft.baseAttrs[k]) || 10)); });
+          if (!draft.attrsManuallyEdited) {
+            draft.baseAttrs = buildSuggestedBaseAttrs(draft.classId);
+          } else {
+            ATTR_KEYS.forEach((k) => { draft.baseAttrs[k] = Math.max(8, Math.min(15, Number(draft.baseAttrs[k]) || 10)); });
+          }
         }
         playSfx("click");
         render();
@@ -914,6 +1070,7 @@
         const limMin = draft.attrMethod === "pointbuy" ? 8 : 3;
         const limMax = draft.attrMethod === "pointbuy" ? 15 : 18;
         draft.baseAttrs[k] = Math.max(limMin, Math.min(limMax, parseInt(el.value, 10) || 10));
+        draft.attrsManuallyEdited = true;
         render();
       };
     });
@@ -939,12 +1096,12 @@
 
     bodyEl.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.65rem;">
-        <h4>✅ Proficiências Fixas (Origem, Classe &amp; Espécie)</h4>
+        <h4>Proficiências Fixas (Origem, Classe &amp; Espécie)</h4>
         <div class="tag-list" style="margin-top:0.35rem;">
-          ${pack.fixedSkills.map((s) => `<span class="badge badge-emerald">🎯 ${esc(skillName(s))}</span>`).join("")}
-          ${pack.fixedTools.map((t) => `<span class="badge badge-steel">🛠️ ${esc(toolName(t))}</span>`).join("")}
+          ${pack.fixedSkills.map((s) => `<span class="badge badge-emerald">${esc(skillName(s))}</span>`).join("")}
+          ${pack.fixedTools.map((t) => `<span class="badge badge-steel">${esc(toolName(t))}</span>`).join("")}
         </div>
-        <p class="muted-note" style="margin-top:0.4rem; font-size:0.78rem;">ℹ️ Ter proficiência em uma ferramenta/instrumento não entrega o kit físico automaticamente — ele só entra na mochila se vier do Equipamento Inicial (Passo 6) ou se for comprado na Loja Inicial (Passo 7).</p>
+        <p class="muted-note" style="margin-top:0.4rem; font-size:0.78rem;">Ter proficiência em uma ferramenta/instrumento não entrega o kit físico automaticamente — ele só entra na mochila se vier do Equipamento Inicial (Passo 6) ou se for comprado na Loja Inicial (Passo 7).</p>
       </div>
 
       ${pack.skillPools.map((pool) => {
@@ -952,7 +1109,7 @@
         return `
           <div class="parchment-box" style="margin-bottom:0.65rem;">
             <div class="box-header">
-              <h4>🎯 ${esc(pool.label)}</h4>
+              <h4>${esc(pool.label)}</h4>
               <span class="badge ${picked.length >= pool.count ? "badge-emerald" : "badge-wax"}">${picked.length} / ${pool.count}</span>
             </div>
             <div class="tactical-checks">
@@ -975,7 +1132,7 @@
         return `
           <div class="parchment-box" style="margin-bottom:0.65rem;">
             <div class="box-header">
-              <h4>🎵🛠️ ${esc(pool.label)}</h4>
+              <h4>${esc(pool.label)}</h4>
               <span class="badge ${picked.length >= pool.count ? "badge-emerald" : "badge-wax"}">${picked.length} / ${pool.count}</span>
             </div>
             <div class="tactical-checks">
@@ -1037,10 +1194,10 @@
       <div class="two-col-layout">
         <div class="parchment-box">
           <div class="box-header">
-            <h4>⚔️ Equipamento da Classe (${esc((pack.cls && pack.cls.name) || draft.classId)})</h4>
+            <h4>Equipamento da Classe (${esc((pack.cls && pack.cls.name) || draft.classId)})</h4>
             <div class="segmented">
-              <button type="button" class="seg-btn ${draft.classEquipMode === "kit" ? "active" : ""}" id="btn-eq-kit">🎒 Kit + ${eq.goldWithEquip || 0} po</button>
-              <button type="button" class="seg-btn ${draft.classEquipMode === "wealth" ? "active" : ""}" id="btn-eq-gold">💰 ${eq.wealthOptionPo || 75} po</button>
+              <button type="button" class="seg-btn ${draft.classEquipMode === "kit" ? "active" : ""}" id="btn-eq-kit">Kit + ${eq.goldWithEquip || 0} po</button>
+              <button type="button" class="seg-btn ${draft.classEquipMode === "wealth" ? "active" : ""}" id="btn-eq-gold">${eq.wealthOptionPo || 75} po</button>
             </div>
           </div>
 
@@ -1061,21 +1218,21 @@
 
         <div class="parchment-box">
           <div class="box-header">
-            <h4>🎒 Equipamento da Origem (${esc((pack.background && pack.background.name) || draft.backgroundId)})</h4>
+            <h4>Equipamento da Origem (${esc((pack.background && pack.background.name) || draft.backgroundId)})</h4>
             <div class="segmented">
-              <button type="button" class="seg-btn ${draft.bgEquipMode === "kit" ? "active" : ""}" id="btn-bgeq-kit">🎒 Pacote</button>
-              <button type="button" class="seg-btn ${draft.bgEquipMode === "wealth" ? "active" : ""}" id="btn-bgeq-gold">💰 ${pack.backgroundWealthPo || 50} po</button>
+              <button type="button" class="seg-btn ${draft.bgEquipMode === "kit" ? "active" : ""}" id="btn-bgeq-kit">Pacote</button>
+              <button type="button" class="seg-btn ${draft.bgEquipMode === "wealth" ? "active" : ""}" id="btn-bgeq-gold">${pack.backgroundWealthPo || 50} po</button>
             </div>
           </div>
           ${draft.bgEquipMode === "kit" ? `
             <div class="tag-list">
               ${(bgEq.items || []).map((it) => `<span class="tag-chip">${it.qty || 1}× ${esc(it.name)}</span>`).join("")}
-              <span class="badge badge-gold">💰 +${bgEq.goldPo || 0} po</span>
+              <span class="badge badge-gold">+${bgEq.goldPo || 0} po</span>
             </div>` : `<p class="muted-note">Você recebe <strong>${pack.backgroundWealthPo || 50} po</strong> em moedas no lugar do pacote da origem.</p>`}
 
           <div class="feature-card" style="margin-top:0.7rem; border-left-color:var(--gold);">
-            <strong>🛒 Próximo Passo — Loja Mundana Inicial (100%):</strong>
-            <p class="muted-note" style="margin:0.2rem 0 0;">No Passo 7 você poderá <strong>vender qualquer item recebido acima por 100% do valor de tabela</strong> e comprar armas, armaduras, escudos, instrumentos e ferramentas (inclusive kits das 9 Bancadas, como Suplementos de Detonação)!</p>
+            <strong>Próximo Passo — Loja Inicial:</strong>
+            <p class="muted-note" style="margin:0.2rem 0 0;">No Passo 7 você poderá vender itens do kit inicial pelo valor integral de tabela e comprar armas, armaduras, escudos, instrumentos e ferramentas.</p>
           </div>
         </div>
       </div>
@@ -1091,7 +1248,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     PASSO 7: LOJA MUNDANA INICIAL (100% TABELA + ARTE HiDPI LIVRO_ALMA_ART)
+     PASSO 7: LOJA INICIAL
      -------------------------------------------------------------------------- */
   function renderStep7(bodyEl) {
     const pack = ensureStep7ShopInitialized(false);
@@ -1113,12 +1270,12 @@
       <div class="parchment-box" style="margin-bottom:0.65rem;">
         <div class="box-header">
           <div>
-            <h4>✨ Resumo da Criação — ${esc(draft.name || "Sem Nome")}</h4>
+            <h4>Resumo da Criação — ${esc(draft.name || "Sem Nome")}</h4>
             <div class="muted-note">${esc((pack.species && pack.species.name) || draft.speciesId)} (${esc(draft.speciesSize)}) • ${esc((pack.cls && pack.cls.name) || draft.classId)} Nv. 1 • ${esc((pack.background && pack.background.name) || draft.backgroundId)}</div>
           </div>
           <div class="inline-controls wrap">
-            <span class="badge badge-gold" style="font-size:0.95rem;">💰 Saldo: ${fmtCopper(draft.shopCopper)}</span>
-            <button type="button" id="btn-wiz-shop-reset" class="btn btn-ink btn-sm" title="Restaurar moedas e itens originais do Passo 6">↺ Restaurar Kit</button>
+            <span class="badge badge-gold" style="font-size:0.95rem;">Saldo: ${fmtCopper(draft.shopCopper)}</span>
+            <button type="button" id="btn-wiz-shop-reset" class="btn btn-ink btn-sm" title="Restaurar moedas e itens originais do Passo 6">${renderIcon("refresh", 13)} Restaurar Kit</button>
           </div>
         </div>
         <div class="tag-list" style="margin-top:0.35rem;">
@@ -1127,11 +1284,11 @@
       </div>
 
       <div class="two-col-layout">
-        <!-- Coluna Esquerda: Mochila Inicial com Venda a 100% -->
+        <!-- Coluna Esquerda: Mochila Inicial -->
         <div class="parchment-box">
           <div class="box-header">
-            <h4>🎒 Sua Mochila Inicial (${draft.shopBag.length} itens • ${totalWeight} kg)</h4>
-            <span class="badge badge-emerald">Venda: 100% Tabela</span>
+            <h4>Sua Mochila Inicial (${draft.shopBag.length} itens • ${totalWeight} kg)</h4>
+            <span class="badge badge-emerald">Valor Integral</span>
           </div>
           <div class="features-stack" style="max-height:360px; overflow-y:auto;">
             ${!draft.shopBag.length
@@ -1147,22 +1304,22 @@
                         <div class="muted-note" style="font-size:0.75rem;">${esc(entry.source)} • Unit.: ${fmtCopper(entry.unitCopper)}${entry.qty > 1 ? ` (Total: ${fmtCopper(totalCp)})` : ""}</div>
                       </div>
                       <div class="inline-controls">
-                        ${entry.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-sell-one="${esc(entry.uid)}" title="Vender 1 unidade por 100%">−1</button>` : ""}
-                        <button type="button" class="btn btn-gold btn-sm" data-sell-all="${esc(entry.uid)}" title="Vender por 100% do valor de tabela">💰 +${fmtCopper(totalCp)}</button>
+                        ${entry.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-sell-one="${esc(entry.uid)}" title="Vender 1 unidade">−1</button>` : ""}
+                        <button type="button" class="btn btn-gold btn-sm" data-sell-all="${esc(entry.uid)}" title="Vender pelo valor integral">+${fmtCopper(totalCp)}</button>
                       </div>
                     </div>`;
                 }).join("")}
           </div>
         </div>
 
-        <!-- Coluna Direita: Loja de Itens Mundanos Básicos (100% Tabela) -->
+        <!-- Coluna Direita: Loja Inicial -->
         <div class="parchment-box">
           <div class="box-header">
-            <h4>🛒 Loja Mundana Inicial (100% Tabela)</h4>
+            <h4>Loja Inicial</h4>
             <span class="badge badge-ink">${filtered.length} itens</span>
           </div>
           <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-            <input type="text" id="wiz-shop-search" name="wizardShopSearch" placeholder="🔍 Buscar arma, armadura, escudo, kit de bancada..." value="${esc(draft.shopSearch)}">
+            <input type="text" id="wiz-shop-search" name="wizardShopSearch" placeholder="Buscar arma, armadura, escudo, kit de bancada..." value="${esc(draft.shopSearch)}">
             <select id="wiz-shop-group" name="wizardShopGroup" aria-label="Categoria da loja">
               ${groups.map((g) => `<option value="${esc(g)}" ${draft.shopGroupFilter === g ? "selected" : ""}>${g === "ALL" ? "Todas Categorias" : esc(g)}</option>`).join("")}
             </select>
@@ -1180,7 +1337,7 @@
                     <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")} • ${cat.weightKg || 0} kg</div>
                   </div>
                   <button type="button" class="btn btn-sm ${canBuy ? "btn-emerald" : "btn-ink"}" data-buy-cat="${esc(cat.id)}" ${!canBuy ? "disabled" : ""}>
-                    🛒 ${fmtCopper(costCp)}
+                    ${fmtCopper(costCp)}
                   </button>
                 </div>`;
             }).join("")}
@@ -1277,7 +1434,7 @@
     const spApi = getSpecies();
     const origApi = getOrigins();
     const featApi = getFeats();
-    if (!st || !clsApi) { toast("⚠️ Motor de armazenamento indisponível."); return; }
+    if (!st || !clsApi) { toast("Motor de armazenamento indisponível."); return; }
 
     const pack = ensureStep7ShopInitialized(false);
     const cls = pack.cls || clsApi.getClassById(draft.classId);
@@ -1414,7 +1571,7 @@
     st.notifyVitalsRecalc(prof, "wizard:created");
 
     playSfx("seal");
-    toast(`✨ Personagem <strong>${esc(prof.character.name)}</strong> forjado com sucesso!`);
+    toast(`Personagem <strong>${esc(prof.character.name)}</strong> forjado com sucesso!`);
 
     const sh = getShell();
     if (sh) {
@@ -1463,7 +1620,7 @@
       <span class="muted-note">Passo ${draft.step} de ${STEPS.length}</span>
       ${draft.step < STEPS.length
         ? `<button type="button" id="btn-wiz-next" class="btn btn-wax">Próximo Passo →</button>`
-        : `<button type="button" id="btn-wiz-finish" class="btn btn-gold">✨ Selar &amp; Criar Personagem</button>`}
+        : `<button type="button" id="btn-wiz-finish" class="btn btn-gold">Selar &amp; Criar Personagem</button>`}
     `;
 
     footEl.querySelector("#btn-wiz-prev").onclick = () => {
@@ -1474,7 +1631,7 @@
     if (btnNext) {
       btnNext.onclick = () => {
         const v = validateCurrentStep();
-        if (!v.ok) { playSfx("jam"); toast(`⚠️ ${esc(v.reason)}`); return; }
+        if (!v.ok) { playSfx("jam"); toast(`${esc(v.reason)}`); return; }
         draft.step += 1;
         playSfx("page");
         render();
@@ -1485,7 +1642,7 @@
     if (btnFin) {
       btnFin.onclick = () => {
         const v = validateCurrentStep();
-        if (!v.ok) { playSfx("jam"); toast(`⚠️ ${esc(v.reason)}`); return; }
+        if (!v.ok) { playSfx("jam"); toast(`${esc(v.reason)}`); return; }
         finalizeCharacter();
       };
     }

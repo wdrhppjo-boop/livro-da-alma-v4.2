@@ -300,7 +300,7 @@
     { id: "gear_amuleto_base",   name: "Amuleto / Medalhão (Base)",    category: "gear",       costPo: 20,   weightKg: 0.15, desc: "Pingente com engaste vazio pronto para receber Essência de Joalheria." },
     { id: "gear_mascara_base",   name: "Máscara Artesanal (Base)",     category: "gear",       costPo: 10,   weightKg: 0.5,  desc: "Máscara lisa de madeira nobre ou porcelana pronta para Essência de Face & Visão." },
     { id: "gear_estatueta_base", name: "Estatueta de Bronze (Base)",   category: "gear",       costPo: 25,   weightKg: 1,    desc: "Miniatura esculpida pronta para receber Essência de Domínio (autômatos e invocações)." },
-    { id: "gear_pocao_cura",     name: "Poção de Cura (2d4+2 PV)",     category: "consumable", costPo: 50,   weightKg: 0.25, desc: "Bebe com Ação Bônus (5.5e) e recupera 2d4 + 2 PV." },
+    { id: "gear_pocao_cura",     name: "Poção de Cura (2d4+2 PV)",     category: "consumable", costPo: 50,   weightKg: 0.25, desc: "Bebe com Ação Bônus e recupera 2d4 + 2 PV." },
     { id: "gear_antitoxina",     name: "Antitoxina (Frasco)",          category: "consumable", costPo: 50,   weightKg: 0.1,  desc: "Vantagem em TR contra veneno por 1 hora." },
     { id: "gear_acido",          name: "Ácido (Frasco)",               category: "consumable", costPo: 25,   weightKg: 0.5,  desc: "Arremesso 6 m: TR DES ou 2d6 de dano ácido." },
     { id: "gear_fogo_alquimico", name: "Fogo Alquímico (Frasco)",      category: "consumable", costPo: 25,   weightKg: 0.5,  desc: "Arremesso 6 m: incendeia o alvo (1d4 Fogo/turno)." },

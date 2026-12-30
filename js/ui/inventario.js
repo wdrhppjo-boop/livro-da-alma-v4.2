@@ -703,12 +703,12 @@
     const sendableItems = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && !it.equipped && !isItemInDroppedPack(prof, it));
     const lockedCount = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && isItemInDroppedPack(prof, it)).length;
 
-    const body = sh.openDialog("🤝 Transferir Itens / Moedas via QR (LA4:XFER)", `
+    const body = sh.openDialog("Transferir Itens / Moedas via QR", `
       <div class="no-glossary">
         <p class="muted-note" style="margin-bottom:0.5rem;">Escolha moedas e/ou itens acessíveis (não equipados) para enviar a outro jogador na mesa.</p>
-        ${lockedCount > 0 ? `<div class="lock-notice" style="margin-bottom:0.5rem; font-size:0.76rem;">🔒 ${lockedCount} item(ns) dentro de mochila largada não aparecem aqui até a mochila ser recolhida.</div>` : ""}
+        ${lockedCount > 0 ? `<div class="lock-notice" style="margin-bottom:0.5rem; font-size:0.76rem;">${lockedCount} item(ns) dentro de mochila largada não aparecem aqui até a mochila ser recolhida.</div>` : ""}
         <div class="parchment-box" style="margin-bottom:0.55rem;">
-          <div class="mini-label" style="margin-bottom:0.3rem;">💰 Moedas a Enviar</div>
+          <div class="mini-label" style="margin-bottom:0.3rem;">Moedas a Enviar</div>
           <div class="field-pair" style="grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));">
             <label for="xf-pl">PL (${cur.pl || 0})<input type="number" id="xf-pl" min="0" max="${cur.pl || 0}" value="0"></label>
             <label for="xf-po">PO (${cur.po || 0})<input type="number" id="xf-po" min="0" max="${cur.po || 0}" value="0"></label>
@@ -874,9 +874,9 @@
       } else if (mode === "pack") {
         box.innerHTML = `
           <p class="muted-note" style="margin-bottom:0.45rem;">O Pacote escolhido vira um <strong>Recipiente separado</strong> que divide a carga total com a Mochila, com todos os seus itens já listados individualmente dentro dele.</p>
-          <label for="inv-pick-pack" class="mini-label" style="display:block;">Pacote de Equipamento (PHB 2024):
+          <label for="inv-pick-pack" class="mini-label" style="display:block;">Pacote de Equipamento:
             <select id="inv-pick-pack" style="width:100%; margin-top:0.2rem;">
-              ${packsAll.map((pk) => `<option value="${esc(pk.id)}">${pk.icon} ${esc(pk.name)} (${pk.valuePo} po • ${pk.contents.length} itens)</option>`).join("")}
+              ${packsAll.map((pk) => `<option value="${esc(pk.id)}">${esc(pk.name)} (${pk.valuePo} po • ${pk.contents.length} itens)</option>`).join("")}
             </select>
           </label>
           <div id="inv-pack-preview" class="feature-card" style="margin-top:0.5rem; font-size:0.78rem;"></div>
@@ -1897,10 +1897,10 @@
             <div class="vault-item" style="gap:0.5rem; align-items:center; ${isDropped ? "border-color:var(--wax); background:rgba(143,29,36,0.08);" : ""}">
               ${thumb}
               <div style="min-width:0; flex:1;">
-                <strong>${esc(c.icon || (isExtraDim ? "✨" : "🎒"))} ${esc(c.name)}</strong>
-                ${c.isPackContainer ? `<span class="badge badge-gold">Pacote PHB</span>` : ""}
+                <strong>${esc(c.name)}</strong>
+                ${c.isPackContainer ? `<span class="badge badge-gold">Pacote</span>` : ""}
                 ${isExtraDim ? `<span class="badge badge-arcane">Extradimensional</span>` : ""}
-                ${isDropped ? `<span class="badge badge-wax">🔒 Inacessível (No Chão)</span>` : (!isCarried ? `<span class="badge badge-steel">🏕️ Fora do Corpo</span>` : "")}
+                ${isDropped ? `<span class="badge badge-wax">Inacessível (No Chão)</span>` : (!isCarried ? `<span class="badge badge-steel">Fora do Corpo</span>` : "")}
                 <div class="muted-note">
                   Itens: <strong>${itemsInside.length}</strong> • Conteúdo: <strong>${usedKg} / ${c.capacityKg} kg</strong> • Recipiente: ${ownKg} kg
                 </div>

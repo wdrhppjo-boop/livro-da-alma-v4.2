@@ -490,7 +490,7 @@
         category: "magico",
         subType: it.itemType || "Item Mágico",
         rarity: rar,
-        source: it.source || (isHb ? "Homebrew (Mestre)" : "DMG 2024"),
+        source: (it.source && !/DMG|PHB|2024|5\.5e/i.test(it.source)) ? it.source : (isHb ? "Criação do Mestre" : "Tesouros"),
         priceMode: hasFixedPrice ? "fixed" : "range",
         priceLabel: rangeText,
         valuePo: Number(it.valuePo) || 0,
@@ -580,7 +580,7 @@
         category: cat,
         subType: it.group || "Mundano",
         rarity: it.rarity || "Comum",
-        source: it.group === "Gema" || it.group === "Obra de Arte" ? "DMG 2024" : "PHB 2024",
+        source: it.group === "Gema" || it.group === "Obra de Arte" ? "Tesouros" : "Equipamentos",
         priceMode: "fixed",
         valuePo: Number(it.valuePo) || 0,
         weightKg: Number(it.weightKg) || 0,
@@ -623,7 +623,7 @@
         category: isDef ? "defesa" : "arma",
         subType: w.group || (isDef ? "Defesa" : "Arma"),
         rarity: "Comum",
-        source: "PHB 2024 / Guia",
+        source: "Arsenal",
         priceMode: "fixed",
         valuePo: Number(w.costPo != null ? w.costPo : w.pricePo) || 0,
         weightKg: Number(w.weightKg) || 1,
@@ -649,7 +649,7 @@
     toolsList.forEach((t) => {
       push({
         uid: `tool:${t.id}`, id: t.id, name: t.name, enName: t.enName || "",
-        category: "ferramenta", subType: t.category || "Ferramenta", rarity: "Comum", source: "PHB 2024 / Guia",
+        category: "ferramenta", subType: t.category || "Ferramenta", rarity: "Comum", source: "Ofícios",
         priceMode: "fixed", valuePo: Number(t.costPo) || 10, weightKg: Number(t.weightKg) || 1,
         desc: t.desc || `Atributo: ${t.attr || "DES"} • CD Utilizar: ${t.utilizeCD || 10}`,
         orbCategory: "orb_artifice", enchantableWithOrb: true,
@@ -660,7 +660,7 @@
     instsList.forEach((i) => {
       push({
         uid: `inst:${i.id}`, id: i.id, name: i.name, enName: i.enName || "",
-        category: "ferramenta", subType: "Instrumento Musical", rarity: "Comum", source: "PHB 2024",
+        category: "ferramenta", subType: "Instrumento Musical", rarity: "Comum", source: "Ofícios",
         priceMode: "fixed", valuePo: Number(i.costPo) || 30, weightKg: Number(i.weightKg) || 1,
         desc: i.desc || "Instrumento musical (Atuação / Foco de Bardo).",
         orbCategory: "orb_sonora", enchantableWithOrb: true,
@@ -822,7 +822,7 @@
       (oficData.AMMO_BASE_DB || []).forEach((a) => {
         push({
           uid: `ammo:${a.id}`, id: a.id, name: a.name, enName: "",
-          category: "bomba", subType: "Munição Base", rarity: "Comum", source: "PHB 2024",
+          category: "bomba", subType: "Munição Base", rarity: "Comum", source: "Arsenal",
           priceMode: "fixed", valuePo: Number(a.costPo) || 1, weightKg: Number(a.weightKg) || 0.5,
           desc: a.note || "", isConsumable: true, shopTypes: ["armeiro", "ferreiro", "geral"], invCategory: "ammo", ammoTypeId: a.id, raw: a
         });
@@ -1231,7 +1231,7 @@
               }).join("")}
             </select>
           </label>
-          <label for="hb-val">Preço Fixo em PO (0 = usa faixa DMG)
+          <label for="hb-val">Preço Fixo em PO (0 = automático por raridade)
             <input type="number" id="hb-val" min="0" step="0.5" value="${Number(src.valuePo) || 0}">
           </label>
         </div>
@@ -1246,13 +1246,13 @@
         </div>
 
         <div class="tactical-checks">
-          <label class="check-pill" for="hb-att"><input type="checkbox" id="hb-att" ${src.attunement ? "checked" : ""}><span>🔮 Requer Sintonização</span></label>
-          <label class="check-pill" for="hb-cons"><input type="checkbox" id="hb-cons" ${src.isConsumable ? "checked" : ""}><span>🧪 Consumível (bloqueia Orbe)</span></label>
-          <label class="check-pill" for="hb-curs"><input type="checkbox" id="hb-curs" ${src.cursed ? "checked" : ""}><span>☠️ Amaldiçoado</span></label>
+          <label class="check-pill" for="hb-att"><input type="checkbox" id="hb-att" ${src.attunement ? "checked" : ""}><span>Requer Sintonização</span></label>
+          <label class="check-pill" for="hb-cons"><input type="checkbox" id="hb-cons" ${src.isConsumable ? "checked" : ""}><span>Consumível (bloqueia Orbe)</span></label>
+          <label class="check-pill" for="hb-curs"><input type="checkbox" id="hb-curs" ${src.cursed ? "checked" : ""}><span>Amaldiçoado</span></label>
         </div>
 
         <div class="feature-card" style="border-left-color:var(--steel);">
-          <div class="mini-label" style="margin-bottom:0.25rem;">👁️ Aparência Zero-Spoiler (exibida antes de Identificar)</div>
+          <div class="mini-label" style="margin-bottom:0.25rem;">Aparência Inicial (exibida antes de Identificar)</div>
           <div class="field-pair">
             <label for="hb-unid-name">Nome Não Identificado
               <input type="text" id="hb-unid-name" placeholder="Ex.: Anel de Bronze com Pedra Fumegante" value="${esc(src.unidentifiedName || "")}">
@@ -1268,7 +1268,7 @@
         </label>
 
         <div class="feature-card" style="border-left-color:var(--gold);">
-          <div class="mini-label" style="margin-bottom:0.2rem;">🎲 Integração com Geradores (Loot DMG &amp; Lojas)</div>
+          <div class="mini-label" style="margin-bottom:0.2rem;">Integração com Geradores (Loot &amp; Lojas)</div>
           <div class="tactical-checks" style="margin-bottom:0.3rem;">
             ${HB_THEMES.map((th) => `
               <label class="check-pill" for="hb-th-${th.id}">
@@ -1616,20 +1616,20 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
           <div>
-            <strong>📦 Compêndio Universal de Itens v7.3 (${allItems.length} indexados • ${filtered.length} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Unifica DMG 2024, 90 Poções/Bálsamos, 16 Lotes Trevas/Arkanum, Homebrew, <strong>65 Orbes (12 Essências + 🌟 Universal)</strong>, Armas &amp; Fogo, 21 Ferramentas, Materiais, Venenos, Herbalismo, 50 Bebidas e Tesouros — com arte semântica HiDPI 256×256 e preview ao vivo no Editor Homebrew.</div>
+            <strong>Compêndio Universal de Itens (${allItems.length} itens • ${filtered.length} no filtro)</strong>
+            <div class="muted-note" style="font-size:0.76rem;">Itens mágicos, poções, orbes de essência, armas, ferramentas, materiais, venenos, bebidas, tesouros e criações do Mestre.</div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-mi-new-hb" class="btn btn-emerald btn-sm">✨ + Novo Homebrew</button>
-            <button type="button" id="btn-mi-exp-hb" class="btn btn-ink btn-sm" title="Exportar Itens Homebrew (.json)" ${!hbCount ? "disabled" : ""}>📤 HB</button>
-            <button type="button" id="btn-mi-imp-hb" class="btn btn-ink btn-sm" title="Importar Itens Homebrew (.json)">📥 HB</button>
+            <button type="button" id="btn-mi-new-hb" class="btn btn-emerald btn-sm">+ Novo Item</button>
+            <button type="button" id="btn-mi-exp-hb" class="btn btn-ink btn-sm" title="Exportar itens criados (.json)" ${!hbCount ? "disabled" : ""}>Exportar</button>
+            <button type="button" id="btn-mi-imp-hb" class="btn btn-ink btn-sm" title="Importar itens criados (.json)">Importar</button>
             <input type="file" id="inp-mi-imp-hb" accept=".json,application/json" class="hidden">
             <button type="button" id="btn-mi-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
           </div>
         </div>
 
         <div class="shelf-controls-row" style="margin-top:0.35rem;">
-          <input type="text" id="gm-ui-q" placeholder="🔍 Buscar em todos os itens (PT/EN, efeito, essência, subtipo)..." value="${hub.esc(ui.query)}">
+          <input type="text" id="gm-ui-q" placeholder="Buscar em todos os itens (nome, efeito, essência, subtipo)..." value="${hub.esc(ui.query)}">
           <select id="gm-ui-cat">
             <option value="all">Todas Categorias (${allItems.length})</option>
             ${CATEGORY_ORDER.map((cid) => {

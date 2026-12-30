@@ -1265,7 +1265,7 @@
             <span class="st-leg-item"><span class="st-dot" style="background:#475569;"></span> Futuro</span>
             ${cfg.legendExtraHtml || ""}
           </div>
-          <span style="opacity:0.78;">${isTrailMode ? "Toque em um nó para inspecionar • Modo Trilha Zero-Lag" : "Pinça/Roda p/ Zoom • Renderização sob demanda"}</span>
+          <span style="opacity:0.78;">${isTrailMode ? "Toque em um nó para inspecionar" : "Pinça ou roda do mouse para zoom"}</span>
         </div>
 
         <div class="st-inspector-wrap">

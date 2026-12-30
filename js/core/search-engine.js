@@ -196,7 +196,7 @@
           icon: "📘",
           title: t.term,
           alt: (t.aliases || []).join(" "),
-          subtitle: `${t.category || "Regras 5.5e"} • ${t.badge || "Verbete"}`,
+          subtitle: `${t.category || "Regras"} • ${t.badge || "Verbete"}`,
           badge: t.badge || "Regra",
           meta: `${t.category || ""} ${t.badge || ""}`,
           body: `${t.desc || ""}${t.example ? ` Exemplo: ${t.example}` : ""}`,
@@ -500,7 +500,7 @@
         icon: ft.category === "epica" ? "👑" : "🏆",
         title: ft.name,
         alt: ft.en || ft.enName || "",
-        subtitle: `Talento (${ft.category || "geral"}) • ${ft.source || "PHB 2024"}`,
+        subtitle: `Talento (${ft.category || "geral"})`,
         badge: ft.category || "Talento",
         meta: `talento ${ft.category || ""} ${ft.prereqText || ""}`,
         body: `${ft.summary || ""} ${ft.desc || ""}`,
@@ -1006,7 +1006,7 @@
 
     const entry = ui.previewEntry;
     if (!entry) {
-      prevEl.innerHTML = `<div class="muted-note" style="padding:1rem; text-align:center;">Digite para pesquisar em todo o <strong>Livro da Alma v7.0</strong> (Regras, Magias, Poções, Venenos, Bebidas, Talentos, Mochila${isGm() ? ", 400+ Armadilhas, 90+ Puzzles e 2.373 Criaturas" : ""}).</div>`;
+      prevEl.innerHTML = `<div class="muted-note" style="padding:1rem; text-align:center;">Digite para pesquisar em todo o <strong>Livro da Alma</strong> (Regras, Magias, Poções, Venenos, Bebidas, Talentos, Mochila${isGm() ? ", Armadilhas, Puzzles e Bestiário" : ""}).</div>`;
       return;
     }
 
@@ -1014,21 +1014,21 @@
       || (isGm() && ["magic_item", "compendium_item", "trap", "puzzle"].includes(entry.refKind));
 
     const jumpLabel = entry.refKind === "monster"
-      ? "🐉 Abrir no Bestiário"
+      ? "Abrir no Bestiário"
       : (entry.refKind === "trap"
-        ? "🪤 Abrir nas Armadilhas"
+        ? "Abrir nas Armadilhas"
         : (entry.refKind === "puzzle"
-          ? "🧩 Abrir nos Puzzles"
+          ? "Abrir nos Puzzles"
           : ((entry.refKind === "magic_item" || entry.refKind === "compendium_item")
-            ? "📦 Abrir no Compêndio"
+            ? "Abrir no Compêndio"
             : (entry.refKind === "spell"
-              ? "🔮 Ir para o Grimório"
-              : (entry.refKind === "inventory" ? "🎒 Ir para o Inventário" : "📘 Abrir Verbete")))));
+              ? "Ir para o Grimório"
+              : (entry.refKind === "inventory" ? "Ir para o Inventário" : "Abrir Verbete")))));
 
     prevEl.innerHTML = `
       <div class="box-header" style="margin-bottom:0.35rem;">
         <div>
-          <h3 style="font-size:1rem;">${esc(entry.icon)} ${esc(entry.title)}</h3>
+          <h3 style="font-size:1rem;">${esc(entry.title)}</h3>
           <div class="muted-note" style="font-size:0.75rem;">${esc(entry.subtitle)}</div>
         </div>
         ${entry.badge ? `<span class="badge badge-gold">${esc(entry.badge)}</span>` : ""}
@@ -1080,9 +1080,9 @@
     overlayEl.innerHTML = `
       <div class="omni-dialog">
         <div class="omni-top">
-          <input type="search" id="omni-search-input" class="omni-input" value="${esc(ui.query)}" placeholder="🔍 Buscar magia, regra, poção, veneno, bebida${isGm() ? ", armadilha (400+), puzzle (90+), monstro (2.373)" : ""}..." autocomplete="off">
-          <button type="button" id="btn-omni-actions" class="btn btn-gold btn-sm" title="Guia Rápido de Ações 2024">📖 Ações 2024</button>
-          <button type="button" id="btn-omni-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens 5.5e">🎲 Dados</button>
+          <input type="search" id="omni-search-input" class="omni-input" value="${esc(ui.query)}" placeholder="Buscar magia, regra, poção, veneno, bebida${isGm() ? ", armadilha, puzzle ou criatura" : ""}..." autocomplete="off">
+          <button type="button" id="btn-omni-actions" class="btn btn-gold btn-sm" title="Guia Rápido de Ações de Combate">Ações</button>
+          <button type="button" id="btn-omni-dice" class="btn btn-emerald btn-sm" title="Central de Rolagens">Dados</button>
           <button type="button" id="btn-omni-close" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
         </div>
         <div id="omni-cats-bar" class="omni-cats"></div>

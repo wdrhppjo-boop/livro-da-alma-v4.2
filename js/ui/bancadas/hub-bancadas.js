@@ -13,7 +13,7 @@
    Mudanças v7.2:
      - Removidas árvores SVG individuais das bancadas (unificadas na Árvore da Alma)
      - Removidos vínculos com Relógio complexo, Oficina do jogador e Dados digitais
-     - Adicionado padrão unificado "✅ Êxito / ❌ Fracasso" para dados físicos
+     - Adicionado padrão unificado "Êxito / Fracasso" para dados físicos
      - Mantido stub seguro `registerSvgRenderer` para retrocompatibilidade
    ============================================================================ */
 
@@ -34,6 +34,13 @@
   function getShell()    { return shellRef || global.LIVRO_ALMA_SHELL || null; }
   function getHubData()  { return global.LIVRO_ALMA_BANCADAS || null; }
   function getVenApi()   { return global.LIVRO_ALMA_VENENOS || null; }
+
+  function ico(name, size) {
+    if (global.LIVRO_ALMA_ICONS && typeof global.LIVRO_ALMA_ICONS.get === "function") {
+      return global.LIVRO_ALMA_ICONS.get(name, { size: size || 14 });
+    }
+    return "";
+  }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -140,20 +147,20 @@
       playSfx("click");
       qr.openScannerModal();
     } else {
-      toast("⚠️ Motor QR indisponível.");
+      toast("Motor QR indisponível.");
     }
   }
 
   /**
-   * Helper padrão v7.2 para testes presenciais nas 9 Bancadas:
-   * Exibe a CD e os botões "✅ Êxito" e "❌ Fracasso" para o jogador clicar
+   * Helper padrão editorial para testes presenciais nas 9 Bancadas:
+   * Exibe a CD e os botões "Êxito" e "Fracasso" para o jogador clicar
    * após rolar o dado físico na mesa.
    */
   function renderOutcomeButtons(cfg) {
     const o = cfg || {};
     const dis = o.disabled ? "disabled" : "";
-    const okLabel = o.successLabel || "✅ Êxito";
-    const failLabel = o.failLabel || "❌ Fracasso";
+    const okLabel = o.successLabel || "Êxito";
+    const failLabel = o.failLabel || "Fracasso";
     const okAttr = o.successAttr || "";
     const failAttr = o.failAttr || "";
     const dcBadge = o.dcText ? `<span class="badge badge-steel">${esc(o.dcText)}</span>` : "";
@@ -161,7 +168,7 @@
     return `
       <div class="inline-controls wrap" style="gap:0.35rem; align-items:center;">
         ${dcBadge}
-        <button type="button" class="btn btn-emerald btn-sm" ${okAttr} ${dis}>${esc(okLabel)}</button>
+        <button type="button" class="btn btn-emerald btn-sm" ${okAttr} ${dis}>${ico("check", 13)} ${esc(okLabel)}</button>
         <button type="button" class="btn btn-wax btn-sm" ${failAttr} ${dis}>${esc(failLabel)}</button>
       </div>`;
   }
@@ -202,10 +209,10 @@
 
     return `
       <div class="lock-notice" style="margin-bottom:0.55rem;">
-        <strong>🔒 Trava Dupla Ativa:</strong> ${esc(msg)}
+        <strong style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("lock", 14)} Trava Dupla Ativa:</strong> ${esc(msg)}
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">🎒 Abrir Inventário / Mercado</button>` : ""}
-          ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">🛠️ Ver Proficiências</button>` : ""}
+          ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">${ico("bag", 13)} Abrir Inventário / Mercado</button>` : ""}
+          ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">${ico("anvil", 13)} Ver Proficiências</button>` : ""}
         </div>
       </div>`;
   }
@@ -302,8 +309,8 @@
     if (profBadge) {
       profBadge.className = `badge ${access.ok ? (access.bypassedByGm ? "badge-gold" : "badge-emerald") : "badge-wax"}`;
       profBadge.textContent = access.ok
-        ? (access.bypassedByGm ? "👑 Liberado (Mestre)" : "✓ Kit & Proficiência OK")
-        : "🔒 Trava Dupla Pendente";
+        ? (access.bypassedByGm ? "Liberado (Mestre)" : "✓ Kit & Proficiência OK")
+        : "Trava Dupla Pendente";
     }
 
     const fn = renderers[activeBenchId];
@@ -375,6 +382,7 @@
     hasFeat,
     spendGold,
     addItem,
+    ico,
     esc,
     norm,
     trunc,

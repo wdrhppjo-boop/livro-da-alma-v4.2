@@ -71,14 +71,21 @@
      2. CONFIGURAÇÃO PERSISTIDA & 6 PAISAGENS SONORAS OFFLINE
      -------------------------------------------------------------------------- */
   const AMBIENT_SCENES = [
-    { id: "silencio",  icon: "🔇", name: "Silêncio",   desc: "Desliga a trilha ambiente mantendo apenas SFX." },
-    { id: "taverna",   icon: "🍺", name: "Taverna",    desc: "Calor acolhedor de salão com dedilhado folk suave." },
-    { id: "chuva",     icon: "🌧️", name: "Chuva",      desc: "Chuva constante com gotas leves em telhado." },
-    { id: "fogueira",  icon: "🔥", name: "Fogueira",   desc: "Brasas graves e crepitação suave de acampamento." },
-    { id: "floresta",  icon: "🌲", name: "Floresta",   desc: "Brisa entre copas e trinados esparsos da mata." },
-    { id: "masmorra",  icon: "🏰", name: "Masmorra",   desc: "Eco subterrâneo grave e gotejamento distante." },
-    { id: "meditacao", icon: "🕯️", name: "Santuário",  desc: "Taças harmônicas lentas para foco, descanso e momentos solenes." }
+    { id: "silencio",  iconName: "audioOff", name: "Silêncio",   desc: "Desliga a trilha ambiente mantendo apenas efeitos táteis." },
+    { id: "taverna",   iconName: "mug",      name: "Taverna",    desc: "Calor acolhedor de salão com dedilhado folk suave." },
+    { id: "chuva",     iconName: "water",    name: "Chuva",      desc: "Chuva constante com gotas leves em telhado." },
+    { id: "fogueira",  iconName: "flame",    name: "Fogueira",   desc: "Brasas graves e crepitação suave de acampamento." },
+    { id: "floresta",  iconName: "forest",   name: "Floresta",   desc: "Brisa entre copas e trinados esparsos da mata." },
+    { id: "masmorra",  iconName: "castle",   name: "Masmorra",   desc: "Eco subterrâneo grave e gotejamento distante." },
+    { id: "meditacao", iconName: "candle",   name: "Santuário",  desc: "Taças harmônicas lentas para foco, descanso e momentos solenes." }
   ];
+
+  function ico(name, size) {
+    if (global.LIVRO_ALMA_ICONS && typeof global.LIVRO_ALMA_ICONS.get === "function") {
+      return global.LIVRO_ALMA_ICONS.get(name, { size: size || 15 });
+    }
+    return "";
+  }
 
   const audioPrefs = loadAudioPrefs();
   let ctx = null;
@@ -246,16 +253,22 @@
         playTone(ac, { type: "triangle", freq: 520, freqEnd: 380, dur: 0.055, gain: 0.13 });
         break;
       case "page":
-        playNoiseBurst(ac, { filterType: "highpass", freq: 1450, dur: 0.09, gain: 0.12 });
-        playTone(ac, { type: "sine", freq: 310, freqEnd: 260, dur: 0.06, delay: 0.02, gain: 0.05 });
+        playNoiseBurst(ac, { filterType: "highpass", freq: 1550, q: 0.9, dur: 0.085, gain: 0.11 });
+        playNoiseBurst(ac, { filterType: "bandpass", freq: 920, q: 1.4, dur: 0.06, delay: 0.03, gain: 0.07 });
+        playTone(ac, { type: "sine", freq: 290, freqEnd: 230, dur: 0.055, delay: 0.02, gain: 0.045 });
+        break;
+      case "quill":
+        playNoiseBurst(ac, { filterType: "bandpass", freq: 2450, q: 3.1, dur: 0.048, gain: 0.095 });
+        playNoiseBurst(ac, { filterType: "bandpass", freq: 2100, q: 2.8, dur: 0.042, delay: 0.055, gain: 0.075 });
         break;
       case "draft":
         playNoiseBurst(ac, { filterType: "bandpass", freq: 1900, q: 2.2, dur: 0.07, gain: 0.11 });
         break;
       case "seal":
-        playTone(ac, { type: "sine", freq: 150, freqEnd: 68, dur: 0.14, gain: 0.24 });
-        playTone(ac, { type: "triangle", freq: 587.33, dur: 0.2, delay: 0.06, gain: 0.16 });
-        playTone(ac, { type: "sine", freq: 880, dur: 0.34, delay: 0.12, gain: 0.17 });
+        playTone(ac, { type: "sine", freq: 138, freqEnd: 62, dur: 0.14, gain: 0.23 });
+        playNoiseBurst(ac, { filterType: "lowpass", freq: 520, dur: 0.07, delay: 0.02, gain: 0.1 });
+        playTone(ac, { type: "triangle", freq: 587.33, dur: 0.19, delay: 0.065, gain: 0.15 });
+        playTone(ac, { type: "sine", freq: 880, dur: 0.34, delay: 0.12, gain: 0.16 });
         break;
       case "coin":
         playTone(ac, { type: "sine", freq: 1320, freqEnd: 1760, dur: 0.09, gain: 0.15 });
@@ -580,18 +593,28 @@
 
   function syncHeaderAudioBtn() {
     if (!global.document) return;
-    const btn = global.document.getElementById("btn-hdr-audio") || global.document.getElementById("btn-header-audio");
-    if (!btn) return;
     const ambientOn = activeAmbientId !== "silencio";
-    if (audioPrefs.muted || (!audioPrefs.sfxEnabled && !ambientOn)) {
-      btn.textContent = SAFE_ICONS.audioOff;
-      btn.title = "Som silenciado (clique para ativar • clique direito para Mesa de Som)";
-    } else if (ambientOn) {
-      btn.textContent = SAFE_ICONS.ambientOn;
-      btn.title = `Trilha ambiente ativa (${activeAmbientId}) — clique para silenciar`;
-    } else {
-      btn.textContent = SAFE_ICONS.audioOn;
-      btn.title = "Efeitos sonoros ativos (clique para silenciar • clique direito para Mesa de Som)";
+    const mutedState = audioPrefs.muted || (!audioPrefs.sfxEnabled && !ambientOn);
+    const iconName = mutedState ? "audioOff" : (ambientOn ? "music" : "audioOn");
+    const sceneObj = AMBIENT_SCENES.find((s) => s.id === activeAmbientId);
+    const tip = mutedState
+      ? "Som silenciado — clique para abrir a Mesa de Som"
+      : (ambientOn
+        ? `Som Ambiente: ${sceneObj ? sceneObj.name : activeAmbientId} — clique para ajustar`
+        : "Efeitos táteis ativos — clique para abrir a Mesa de Som");
+
+    const sbBtn = global.document.getElementById("btn-sb-audio");
+    if (sbBtn) {
+      sbBtn.innerHTML = ico(iconName, 15);
+      sbBtn.title = tip;
+      sbBtn.classList.toggle("active", ambientOn && !mutedState);
+      sbBtn.classList.toggle("is-muted", mutedState);
+    }
+
+    const btn = global.document.getElementById("btn-hdr-audio") || global.document.getElementById("btn-header-audio");
+    if (btn) {
+      btn.innerHTML = ico(iconName, 15);
+      btn.title = tip;
     }
   }
 
@@ -606,37 +629,37 @@
       const html = `
         <div class="parchment-box no-glossary" style="margin-bottom:0.55rem;">
           <div class="box-header">
-            <h3>🔊 Efeitos Sonoros do Livro Vivo</h3>
+            <h3>${ico("audioOn", 16)} Efeitos Táteis do Grimório</h3>
             <div class="inline-controls">
               <label class="check-pill" for="chk-audio-mute">
                 <input type="checkbox" id="chk-audio-mute" name="audioMasterMute" ${audioPrefs.muted ? "checked" : ""}>
-                <span>${audioPrefs.muted ? "🔇 Mudo" : "🔊 Ativo"}</span>
+                <span>${ico(audioPrefs.muted ? "audioOff" : "audioOn", 14)} ${audioPrefs.muted ? "Mudo" : "Ativo"}</span>
               </label>
               <label class="check-pill" for="chk-audio-sfx">
                 <input type="checkbox" id="chk-audio-sfx" name="audioSfxEnabled" ${audioPrefs.sfxEnabled ? "checked" : ""}>
-                <span>SFX</span>
+                <span>Efeitos</span>
               </label>
             </div>
           </div>
           <label for="rng-audio-sfx-vol" style="display:flex; flex-direction:column; gap:0.25rem; margin-top:0.35rem; font-size:0.84rem; font-weight:700;">
-            <span>Volume dos SFX (<span id="lbl-audio-sfx-pct">${Math.round(audioPrefs.sfxVolume * 100)}</span>%)</span>
+            <span>Volume dos Efeitos (<span id="lbl-audio-sfx-pct">${Math.round(audioPrefs.sfxVolume * 100)}</span>%)</span>
             <input type="range" id="rng-audio-sfx-vol" name="audioSfxVolume" min="0" max="100" value="${Math.round(audioPrefs.sfxVolume * 100)}">
           </label>
           <div class="inline-controls wrap" style="margin-top:0.45rem;">
-            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="page">📖 Página</button>
-            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="coin">💰 Moeda</button>
-            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="forge">⚒️ Bigorna</button>
-            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="rest_long">🌙 Descanso</button>
-            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="seal">🔏 Sinete</button>
-            <button type="button" class="btn btn-gold btn-sm" data-test-sfx="ascension">✨ Nível</button>
-            <button type="button" class="btn btn-gold btn-sm" data-test-sfx="milestone">🌟 Marco</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="page">${ico("book", 13)} Página</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="quill">${ico("quill", 13)} Pena</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="seal">${ico("bookmark", 13)} Lacre</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="coin">${ico("coins", 13)} Moeda</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="forge">${ico("anvil", 13)} Bigorna</button>
+            <button type="button" class="btn btn-ink btn-sm" data-test-sfx="rest_long">${ico("moon", 13)} Descanso</button>
+            <button type="button" class="btn btn-gold btn-sm" data-test-sfx="ascension">${ico("sparkle", 13)} Ascensão</button>
           </div>
         </div>
 
         <div class="parchment-box no-glossary">
           <div class="box-header">
-            <h3>🎵 Clima &amp; Paisagem Sonora (6 Cenários Offline)</h3>
-            <span class="badge badge-arcane">${esc((AMBIENT_SCENES.find((s) => s.id === activeAmbientId) || AMBIENT_SCENES[0]).name)}</span>
+            <h3>${ico("music", 16)} Paisagem Sonora Ambiente</h3>
+            <span class="badge badge-gold">${esc((AMBIENT_SCENES.find((s) => s.id === activeAmbientId) || AMBIENT_SCENES[0]).name)}</span>
           </div>
           <label for="rng-audio-amb-vol" style="display:flex; flex-direction:column; gap:0.25rem; margin:0.35rem 0 0.5rem; font-size:0.84rem; font-weight:700;">
             <span>Volume Ambiente (<span id="lbl-audio-amb-pct">${Math.round(audioPrefs.ambientVolume * 100)}</span>%)</span>
@@ -645,14 +668,14 @@
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.4rem;">
             ${AMBIENT_SCENES.map((s) => `
               <button type="button" class="service-card ${activeAmbientId === s.id ? "selected" : ""}" data-amb-id="${s.id}" style="text-align:left;">
-                <div class="service-card-head"><strong>${s.icon} ${esc(s.name)}</strong></div>
+                <div class="service-card-head"><strong>${ico(s.iconName, 14)} ${esc(s.name)}</strong></div>
                 <p style="font-size:0.76rem; margin:0.15rem 0 0;">${esc(s.desc)}</p>
               </button>`).join("")}
           </div>
         </div>
       `;
 
-      const body = sh.openDialog("🔊 Mesa de Som & Clima Ambiente (Offline)", html, "modal-md");
+      const body = sh.openDialog("Mesa de Som & Clima Ambiente", html, "modal-md");
       if (!body) return;
 
       const chkMute = body.querySelector("#chk-audio-mute");

@@ -738,7 +738,7 @@
         <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.65rem;">
           <div class="parchment-box" style="border-color:var(--wax);">
             <div class="box-header" style="margin-bottom:0.35rem;">
-              <strong>💥 Críticos Brutais — Consulta Rápida${contextLabel ? ` (${esc(contextLabel)})` : ""}</strong>
+              <strong>Críticos Brutais — Consulta Rápida${contextLabel ? ` (${esc(contextLabel)})` : ""}</strong>
               <span class="badge badge-wax">20 Natural • Tabelas Informativas</span>
             </div>
             <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.5rem;">
@@ -747,13 +747,13 @@
             <div class="field-pair" style="align-items:end;">
               <label for="bc-dmg-type">Tipo de Dano (13 Tabelas)
                 <select id="bc-dmg-type">
-                  ${types.map((t) => `<option value="${esc(t.id)}" ${t.id === currentType ? "selected" : ""}>${esc(t.icon)} ${esc(t.name)}</option>`).join("")}
+                  ${types.map((t) => `<option value="${esc(t.id)}" ${t.id === currentType ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
                 </select>
               </label>
               <label for="bc-d100-lookup">Localizar resultado do d100 (1–100)
                 <div class="inline-controls">
                   <input type="number" id="bc-d100-lookup" min="1" max="100" value="${esc(lookupRoll)}" placeholder="Ex.: 67" style="flex:1;">
-                  ${gmMode ? `<button type="button" id="btn-bc-gm-roll" class="btn btn-wax btn-sm" title="Sortear d100 pelo Mestre (CSPRNG)">🎲 d100</button>` : ""}
+                  ${gmMode ? `<button type="button" id="btn-bc-gm-roll" class="btn btn-wax btn-sm" title="Sortear d100 pelo Mestre">d100</button>` : ""}
                 </div>
               </label>
             </div>
@@ -841,7 +841,7 @@
       }
     };
 
-    const body = sh.openDialog("💥 Tabelas de Críticos Brutais (5.5e)", "", "modal-md");
+    const body = sh.openDialog("Tabelas de Críticos Brutais", "", "modal-md");
     renderBody(body);
   }
 
@@ -986,7 +986,7 @@
     if (ui.activePanel === "quick") {
       panelHtml = `
         <div class="parchment-box" style="padding:0.6rem 0.7rem;">
-          <div class="mini-label" style="margin-bottom:0.3rem;">Modo do d20 (CSPRNG Zero Viés)</div>
+          <div class="mini-label" style="margin-bottom:0.3rem;">Modo do d20</div>
           <div class="segmented wrap full-width" style="justify-content:space-between; margin-bottom:0.45rem;">
             <button type="button" class="seg-btn ${ui.mode === "dis" ? "active" : ""}" data-dice-mode="dis" style="flex:1;">▼ Desvant.</button>
             <button type="button" class="seg-btn ${ui.mode === "normal" ? "active" : ""}" data-dice-mode="normal" style="flex:1;">Normal</button>
@@ -1131,20 +1131,20 @@
             </div>` : ""}
         </div>` : `
         <div class="parchment-box" style="text-align:center; padding:0.55rem;">
-          <span class="muted-note">Central exclusiva do Mestre — CSPRNG com Rejection Sampling.</span>
+          <span class="muted-note">Central de rolagens exclusiva do Mestre.</span>
         </div>`}
 
       <div class="segmented wrap full-width">
-        <button type="button" class="seg-btn ${ui.activePanel === "quick" ? "active" : ""}" data-dice-panel="quick" style="flex:1;">🎲 Dados</button>
-        <button type="button" class="seg-btn ${ui.activePanel === "batch" ? "active" : ""}" data-dice-panel="batch" style="flex:1;">⚔️ Lote</button>
-        <button type="button" class="seg-btn ${ui.activePanel === "audit" ? "active" : ""}" data-dice-panel="audit" style="flex:1;">📊 Entropia</button>
+        <button type="button" class="seg-btn ${ui.activePanel === "quick" ? "active" : ""}" data-dice-panel="quick" style="flex:1;">Dados</button>
+        <button type="button" class="seg-btn ${ui.activePanel === "batch" ? "active" : ""}" data-dice-panel="batch" style="flex:1;">Lote</button>
+        <button type="button" class="seg-btn ${ui.activePanel === "audit" ? "active" : ""}" data-dice-panel="audit" style="flex:1;">Estatística</button>
       </div>
 
       ${panelHtml}
 
       <div class="parchment-box" style="padding:0.6rem 0.7rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
-          <strong>📜 Histórico do Mestre (${gmSessionHistory.length})</strong>
+          <strong>Histórico do Mestre (${gmSessionHistory.length})</strong>
           <button type="button" id="btn-dice-clear-hist" class="btn btn-ink btn-sm" ${!gmSessionHistory.length ? "disabled" : ""}>Limpar</button>
         </div>
         <div style="display:flex; flex-direction:column; gap:0.32rem;">
@@ -1259,7 +1259,7 @@
     drawerBackdropEl.innerHTML = `
       <aside class="dice-drawer-panel">
         <div class="dice-drawer-head">
-          <h3>👑 Dados do Mestre (CSPRNG)</h3>
+          <h3>Dados do Mestre</h3>
           <button type="button" id="btn-dice-drawer-close" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
         </div>
         <div id="la-dice-drawer-body" class="dice-drawer-body"></div>

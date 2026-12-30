@@ -21,8 +21,25 @@
   "use strict";
 
   let compactModeFallback = false;
-  let skillsFilterProfOnly = Boolean(global.innerWidth && global.innerWidth <= 768);
+  let skillsFilterProfOnly = Boolean(global.innerWidth && global.innerWidth <= 699);
+  let skillSearchQuery = "";
   let hpAdjustOpen = false;
+  const turnRitualByProfile = {};
+
+  function getTurnRitual(prof) {
+    const pid = (prof && prof.id) || "_default";
+    if (!turnRitualByProfile[pid]) {
+      turnRitualByProfile[pid] = {
+        round: 1,
+        action: false,
+        bonus: false,
+        reaction: false,
+        move: false,
+        pendingConcCheck: null
+      };
+    }
+    return turnRitualByProfile[pid];
+  }
 
   const CLASS_ROLE_HINTS = {
     barbaro:     "barbaro berserker",
@@ -373,11 +390,14 @@
       vit.hpCurrent = ch.hpCurrent;
 
       const concSpell = prof.spells && prof.spells.concentration;
+      const trState = getTurnRitual(prof);
       if (ch.hpCurrent === 0 && concSpell) {
         prof.spells.concentration = null;
+        trState.pendingConcCheck = null;
         toast(`0 PV — Concentração em <strong>${esc(concSpell)}</strong> encerrada.`, 4200);
       } else if (concSpell && rawDmg > 0) {
         const concDc = Math.min(30, Math.max(10, Math.floor(rawDmg / 2)));
+        trState.pendingConcCheck = { dc: concDc, spell: concSpell };
         toast(`<strong>Concentração (${esc(concSpell)}):</strong> role TR de CON <strong>CD ${concDc}</strong> na mesa!`, 4800);
       }
       playSfx(ch.hpCurrent === 0 ? "jam" : "hit");
@@ -547,26 +567,209 @@
     return out.join("");
   }
 
-  function renderAttackCardHtml(atk, isMobile) {
+  function renderAttackCardHtml(atk, idx, isMobile) {
     const thumb = renderWeaponThumb(atk, isMobile ? 38 : 34);
     const extraTxt = atk.extraDice.map((e) => `+ ${e.dice} ${e.type}`).join(" ");
     const flatTxt = atk.flatElemental.map((e) => `+ ${e.amount} ${e.type}`).join(" ");
     const dmgLine = `${atk.dmgDie}${fmtMod(atk.dmgBonus)} ${atk.dmgType}${extraTxt ? ` ${extraTxt}` : ""}${flatTxt ? ` ${flatTxt}` : ""}`;
-    const masteryLine = atk.masteries && atk.masteries.length ? ` • ${atk.masteries.join(", ")}` : "";
-    const critLine = atk.critMin < 20 ? ` • Crít. ${atk.critMin}–20` : "";
+    const masteryLine = atk.masteries && atk.masteries.length ? ` · ${atk.masteries.join(", ")}` : "";
+    const critLine = atk.critMin < 20 ? ` · Crít. ${atk.critMin}–20` : "";
 
     return `
-      <div class="la-atk-card">
+      <div class="la-atk-card is-inspectable" data-st-atk-idx="${idx}" role="button" tabindex="0" title="Clique para ver detalhes completos do ataque">
         <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
           ${thumb ? `<div class="no-glossary" style="flex-shrink:0;">${thumb}</div>` : `<span style="display:inline-flex; flex-shrink:0;">${ico("sword", 20, "gold")}</span>`}
           <div style="min-width:0; flex:1;">
             <div class="la-atk-name">${esc(atk.name)}</div>
             <div class="la-atk-sub">${esc(dmgLine)}${esc(masteryLine)}${esc(critLine)}</div>
-            ${!isMobile && atk.notes && atk.notes.length ? `<div class="la-atk-sub" style="color:var(--la-gold-dark);">${esc(atk.notes.join(" • "))}</div>` : ""}
+            ${!isMobile && atk.notes && atk.notes.length ? `<div class="la-atk-sub" style="color:var(--la-gold-dark);">${esc(atk.notes.join(" · "))}</div>` : ""}
           </div>
         </div>
         <div class="la-atk-bonus" title="Bônus total para somar ao d20 físico (${atk.attrKey})">${fmtMod(atk.atkBonus)}</div>
       </div>`;
+  }
+
+  function openAttackDetailDrawer(atk, snap, ctx) {
+    const { sh, ch } = ctx;
+    if (!sh || typeof sh.openDrawer !== "function" || !atk) return;
+    playSfx("page");
+
+    const thumb = renderWeaponThumb(atk, 54);
+    const extraTxt = (atk.extraDice || []).map((e) => `+ ${e.dice} ${e.type}`).join(" ");
+    const flatTxt = (atk.flatElemental || []).map((e) => `+ ${e.amount} ${e.type}`).join(" ");
+    const dmgLine = `${atk.dmgDie}${fmtMod(atk.dmgBonus)} ${atk.dmgType}${extraTxt ? ` ${extraTxt}` : ""}${flatTxt ? ` ${flatTxt}` : ""}`;
+    const masteryDb = global.LIVRO_ALMA_MAESTRIAS || null;
+
+    const masteriesHtml = (atk.masteries && atk.masteries.length)
+      ? atk.masteries.map((mName) => {
+          let desc = "";
+          if (masteryDb) {
+            const list = Array.isArray(masteryDb.LIST) ? masteryDb.LIST : (typeof masteryDb.getAll === "function" ? masteryDb.getAll() : []);
+            const hit = list.find((x) => x && (norm(x.name) === norm(mName) || norm(x.id) === norm(mName)));
+            if (hit) desc = hit.desc || hit.effect || hit.summary || "";
+          }
+          return `
+            <div class="feature-card" style="padding:0.5rem 0.65rem; margin:0;">
+              <strong>${esc(mName)}</strong>
+              ${desc ? `<div class="muted-note" style="font-size:0.8rem; margin-top:0.15rem;">${esc(desc)}</div>` : ""}
+            </div>`;
+        }).join("")
+      : "";
+
+    const footerBtns = [];
+    if (snap.rules && snap.rules.optCriticosBrutais) {
+      footerBtns.push(`<button type="button" id="dr-atk-crit" class="btn btn-gold btn-sm">Críticos Brutais</button>`);
+    }
+    footerBtns.push(`<button type="button" id="dr-atk-inv" class="btn btn-ink btn-sm">Abrir Mochila</button>`);
+
+    sh.openDrawer({
+      kicker: `Ataque · ${atk.attrKey || "FOR"}`,
+      title: atk.name || "Ataque",
+      bodyHtml: `
+        <div class="parchment-box" style="display:flex; align-items:center; gap:0.8rem;">
+          ${thumb ? `<div style="flex-shrink:0;">${thumb}</div>` : `<span style="display:inline-flex;">${ico("sword", 28, "gold")}</span>`}
+          <div style="flex:1; min-width:0;">
+            <div class="mini-label">Acerto (somar ao d20)</div>
+            <div style="font-family:var(--la-font-display); font-size:1.5rem; font-weight:700; color:var(--la-wax-dark); line-height:1.15;">${fmtMod(atk.atkBonus)}</div>
+            <div class="muted-note" style="font-size:0.82rem; margin-top:0.15rem;"><strong>Dano:</strong> ${esc(dmgLine)}</div>
+          </div>
+        </div>
+
+        <div class="parchment-box">
+          <div class="mini-label" style="margin-bottom:0.35rem;">Detalhes de Combate</div>
+          <div class="la-meta-line">
+            <span>Atributo: <strong>${esc(atk.attrKey || "FOR")}</strong></span>
+            <span class="la-meta-dot">·</span>
+            <span>Crítico: <strong>${atk.critMin < 20 ? `${atk.critMin}–20` : "20"}</strong></span>
+            ${atk.isMagic ? `<span class="la-meta-dot">·</span><span><strong>Mágica</strong></span>` : ""}
+          </div>
+          ${atk.notes && atk.notes.length ? `
+            <div style="margin-top:0.5rem; font-size:0.84rem; display:flex; flex-direction:column; gap:0.2rem;">
+              ${atk.notes.map((n) => `<div>• ${esc(n)}</div>`).join("")}
+            </div>` : ""}
+        </div>
+
+        ${masteriesHtml ? `
+          <div style="display:flex; flex-direction:column; gap:0.4rem;">
+            <div class="mini-label">Maestrias de Arma</div>
+            ${masteriesHtml}
+          </div>` : ""}
+      `,
+      footerHtml: footerBtns.join(""),
+      onBind: (_, footer) => {
+        const bCrit = footer && footer.querySelector("#dr-atk-crit");
+        if (bCrit) {
+          bCrit.onclick = () => {
+            sh.closeDrawer();
+            openBrutalCritModal(atk.dmgType || "cortante", `${ch.name || "Herói"} — ${atk.name}`);
+          };
+        }
+        const bInv = footer && footer.querySelector("#dr-atk-inv");
+        if (bInv) {
+          bInv.onclick = () => {
+            sh.closeDrawer();
+            sh.switchFichaSub("sub-ficha-inventario");
+          };
+        }
+      }
+    });
+  }
+
+  function openResourceDetailDrawer(rpId, prof, ctx) {
+    const { sh, ch, sheet } = ctx;
+    if (!sh || typeof sh.openDrawer !== "function" || !sheet) return;
+    playSfx("page");
+
+    const renderBody = (body) => {
+      if (!body) return;
+      const freshSnap = sheet.buildSheetSnapshot(prof);
+      const rp = freshSnap && (freshSnap.resources || []).find((r) => r.id === rpId);
+      if (!rp) return;
+      body.innerHTML = `
+        <div class="parchment-box" style="text-align:center;">
+          <div class="mini-label">Usos Disponíveis</div>
+          <div class="la-hp-huge" style="margin:0.2rem 0 0.55rem;">${rp.available} <small>/ ${rp.max}</small></div>
+          <div class="inline-controls" style="justify-content:center; gap:0.5rem;">
+            <button type="button" id="dr-res-spend" class="btn btn-wax btn-sm" ${rp.available <= 0 ? "disabled" : ""}>− Gastar 1 Uso</button>
+            <button type="button" id="dr-res-rec" class="btn btn-ink btn-sm" ${rp.spent <= 0 ? "disabled" : ""}>+ Recuperar 1</button>
+          </div>
+        </div>
+        ${rp.desc ? `
+          <div class="parchment-box">
+            <div class="mini-label" style="margin-bottom:0.3rem;">Descrição</div>
+            <p style="margin:0; font-size:0.88rem; line-height:1.5;">${esc(rp.desc)}</p>
+          </div>` : ""}
+      `;
+      const bSpend = body.querySelector("#dr-res-spend");
+      const bRec = body.querySelector("#dr-res-rec");
+      if (bSpend) {
+        bSpend.onclick = () => {
+          ch.resourceSpent[rp.id] = Math.min(rp.max, (Number(ch.resourceSpent[rp.id]) || 0) + 1);
+          playSfx("click");
+          ctx.refresh();
+          renderBody(body);
+        };
+      }
+      if (bRec) {
+        bRec.onclick = () => {
+          ch.resourceSpent[rp.id] = Math.max(0, (Number(ch.resourceSpent[rp.id]) || 0) - 1);
+          playSfx("heal");
+          ctx.refresh();
+          renderBody(body);
+        };
+      }
+    };
+
+    const initialSnap = sheet.buildSheetSnapshot(prof);
+    const initialRp = initialSnap && (initialSnap.resources || []).find((r) => r.id === rpId);
+    if (!initialRp) return;
+
+    sh.openDrawer({
+      kicker: "Recurso de Classe",
+      title: initialRp.name,
+      onBind: (body) => renderBody(body)
+    });
+  }
+
+  function openQuickItemDetailDrawer(it, ctx) {
+    const { sh } = ctx;
+    if (!sh || typeof sh.openDrawer !== "function" || !it) return;
+    playSfx("page");
+    const art = getArt();
+    const thumb = art && typeof art.renderThumbHtml === "function"
+      ? art.renderThumbHtml({
+          name: it.name || "Item",
+          category: it.category || "gear",
+          weaponId: it.weaponId || null,
+          rarity: it.rarity || "Comum",
+          isMagic: Boolean(it.isMagic || it.attuned)
+        }, { size: 52 })
+      : "";
+
+    sh.openDrawer({
+      kicker: it.equipped ? "Equipado" : "Na Mochila",
+      title: it.name || "Item",
+      bodyHtml: `
+        <div class="parchment-box" style="display:flex; align-items:center; gap:0.75rem;">
+          ${thumb ? `<div style="flex-shrink:0;">${thumb}</div>` : `<span style="display:inline-flex;">${ico("bag", 26, "gold")}</span>`}
+          <div class="la-meta-line">
+            <span>Quantidade: <strong>${Number(it.qty) || 1}</strong></span>
+            ${Number(it.weight) > 0 ? `<span class="la-meta-dot">·</span><span>Peso: <strong>${it.weight} kg</strong></span>` : ""}
+            ${it.attuned ? `<span class="la-meta-dot">·</span><span><strong>Sintonizado</strong></span>` : ""}
+          </div>
+        </div>
+        ${it.notes || it.desc ? `
+          <div class="parchment-box">
+            <div class="mini-label" style="margin-bottom:0.3rem;">Detalhes</div>
+            <p style="margin:0; font-size:0.88rem; line-height:1.5;">${esc(it.notes || it.desc)}</p>
+          </div>` : `<div class="muted-note" style="font-size:0.84rem;">Abra a aba Mochila para editar propriedades, peso, sintonização ou mover entre recipientes.</div>`}
+      `,
+      footerHtml: `<button type="button" id="dr-item-inv" class="btn btn-gold btn-sm">Gerenciar na Mochila</button>`,
+      onBind: (_, footer) => {
+        const b = footer && footer.querySelector("#dr-item-inv");
+        if (b) b.onclick = () => { sh.closeDrawer(); sh.switchFichaSub("sub-ficha-inventario"); };
+      }
+    });
   }
 
   function getQuickEquipmentSummary(prof) {
@@ -633,9 +836,40 @@
       }
     }
 
+    const tr = getTurnRitual(prof);
+    const activeConc = sp.state && sp.state.concentration ? String(sp.state.concentration) : "";
+    if (!activeConc && tr.pendingConcCheck) tr.pendingConcCheck = null;
+
     container.innerHTML = `
-      <div class="la-mobile-combat-stack">
+      <div class="la-mobile-combat-stack" style="max-width:740px; margin:0 auto;">
         ${renderConditionWarningsHtml(snap)}
+
+        <!-- 0. RITUAL DE TURNO (ECONOMIA DE AÇÕES AO VIVO) -->
+        <div class="la-turn-ritual-bar no-glossary" role="region" aria-label="Ritual de Turno">
+          <div class="la-turn-ritual-head">
+            ${ico("hourglass", 14, "gold")}
+            <span>Turno ${tr.round}</span>
+          </div>
+          <div class="la-turn-chips">
+            <button type="button" class="la-turn-chip${tr.action ? " spent" : ""}" data-turn-toggle="action" title="Marcar Ação como usada">Ação</button>
+            <button type="button" class="la-turn-chip${tr.bonus ? " spent" : ""}" data-turn-toggle="bonus" title="Marcar Ação Bônus como usada">Bônus</button>
+            <button type="button" class="la-turn-chip${tr.reaction ? " spent" : ""}" data-turn-toggle="reaction" title="Marcar Reação como usada">Reação</button>
+            <button type="button" class="la-turn-chip${tr.move ? " spent" : ""}" data-turn-toggle="move" title="Marcar Movimento (${snap.speed.total} m) como usado">Mov. ${snap.speed.total}m</button>
+            ${activeConc ? `<button type="button" class="la-turn-chip is-conc" id="btn-cc-conc-drop" title="Clique para encerrar Concentração">${ico("magic", 12, "wax")} ${esc(activeConc)}</button>` : ""}
+          </div>
+          <button type="button" id="btn-cc-next-turn" class="btn btn-gold btn-sm" style="min-height:28px; padding:0.18rem 0.56rem;" title="Renovar Ação, Bônus, Reação e Movimento para o próximo turno">
+            ${inlineIco("refresh", "Novo Turno", 12, "current")}
+          </button>
+        </div>
+
+        ${tr.pendingConcCheck ? `
+          <div class="la-conc-reminder-card no-glossary" role="alert">
+            <span>${ico("warning", 14, "wax")} <strong>Teste de Concentração (${esc(tr.pendingConcCheck.spell)}):</strong> TR de CON <strong>CD ${tr.pendingConcCheck.dc}</strong></span>
+            <div class="inline-controls" style="gap:0.3rem;">
+              <button type="button" id="btn-conc-kept" class="btn btn-emerald btn-sm" style="min-height:26px;">Mantida</button>
+              <button type="button" id="btn-conc-lost" class="btn btn-wax btn-sm" style="min-height:26px;">Perdeu</button>
+            </div>
+          </div>` : ""}
 
         <!-- 1. CARD PONTOS DE VIDA COM 4 ROSETAS CARMESIM & 4 DISCOS TÁTEIS -->
         <div class="la-grimoire-card la-card-rosette no-glossary">
@@ -685,7 +919,7 @@
           </div>
 
           <div style="display:flex; flex-direction:column; gap:0.48rem;">
-            ${accessibleAtks.map((atk) => renderAttackCardHtml(atk, true)).join("")}
+            ${accessibleAtks.map((atk, idx) => renderAttackCardHtml(atk, idx, true)).join("")}
           </div>
 
           ${droppedAtks.length ? `
@@ -700,7 +934,7 @@
           <div class="la-mobile-magic-strip no-glossary">
             <div style="min-width:0; flex:1;">
               <div style="font-size:0.74rem; color:var(--la-ink-muted); font-weight:700; display:inline-flex; align-items:center; gap:0.28rem;">
-                ${ico("magic", 14, "arcane")} <span>Magias Rápidas</span>
+                ${ico("magic", 14, "gold")} <span>Magias Rápidas</span>
               </div>
               <div style="font-family:var(--la-font-display); font-weight:700; font-size:0.94rem; color:var(--la-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${esc(quickSlotLabel || "Abrir Grimório")}
@@ -711,37 +945,49 @@
             </div>
           </div>` : ""}
 
-        <!-- 4. RECURSOS ATIVOS (RECOLHÍVEL) -->
+        <!-- 4. RECURSOS ATIVOS (ACORDEÃO ILUMINADO PERSISTIDO) -->
         ${snap.resources.length ? `
-          <details class="la-grimoire-card no-glossary">
-            <summary style="cursor:pointer; font-family:var(--la-font-display); font-weight:700; font-size:0.82rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--la-ink-soft);">
-              Recursos Ativos (${snap.resources.length}) • DV ${snap.hitDice.available}/${snap.hitDice.max}
+          <details class="la-accordion la-filigree-card no-glossary" data-la-acc="combat-resources" data-acc-default="closed">
+            <summary>
+              <span class="la-acc-head-left">${ico("sparkle", 15, "gold")} Recursos Ativos</span>
+              <span class="la-acc-head-right">
+                <span class="la-acc-meta">${snap.resources.length} · DV ${snap.hitDice.available}/${snap.hitDice.max}</span>
+                <span class="la-acc-chev">${ico("chevronRight", 14, "gold")}</span>
+              </span>
             </summary>
-            <div style="display:flex; flex-direction:column; gap:0.35rem; margin-top:0.55rem;">
+            <div class="la-acc-body" style="display:flex; flex-direction:column; gap:0.2rem;">
               ${snap.resources.map((rp) => `
-                <div class="la-skill-row">
+                <div class="la-inspect-row" data-st-res-id="${esc(rp.id)}" role="button" tabindex="0">
                   <div style="min-width:0; flex:1;">
-                    <strong>${esc(rp.name)}</strong>
+                    <span class="la-manuscript-bullet">•</span><strong>${esc(rp.name)}</strong>
                     <small class="muted-note"> (${rp.available}/${rp.max})</small>
                   </div>
-                  <div class="inline-controls">
+                  <div class="inline-controls" style="gap:0.25rem;">
                     <button type="button" class="btn btn-ink btn-sm" style="min-height:30px; padding:0.12rem 0.5rem;" data-res-spend="${esc(rp.id)}" data-res-max="${rp.max}" ${rp.available <= 0 ? "disabled" : ""}>−</button>
-                    <button type="button" class="btn btn-emerald btn-sm" style="min-height:30px; padding:0.12rem 0.5rem;" data-res-rec="${esc(rp.id)}" ${rp.spent <= 0 ? "disabled" : ""}>+</button>
+                    <button type="button" class="btn btn-ink btn-sm" style="min-height:30px; padding:0.12rem 0.5rem;" data-res-rec="${esc(rp.id)}" ${rp.spent <= 0 ? "disabled" : ""}>+</button>
                   </div>
                 </div>`).join("")}
             </div>
           </details>` : ""}
 
-        <!-- 5. CONDIÇÕES, DEFESAS & SALVAGUARDAS -->
-        <details class="la-grimoire-card no-glossary" ${snap.conditions.totalActiveCount > 0 ? "open" : ""}>
-          <summary style="cursor:pointer; font-family:var(--la-font-display); font-weight:700; font-size:0.82rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--la-ink-soft);">
-            Condições (${snap.conditions.totalActiveCount}), Defesas &amp; Salvaguardas
+        <!-- 5. CONDIÇÕES, DEFESAS & SALVAGUARDAS (ACORDEÃO ILUMINADO PERSISTIDO) -->
+        <details class="la-accordion la-filigree-card no-glossary" data-la-acc="combat-conds" data-acc-default="closed" ${snap.conditions.totalActiveCount > 0 ? 'data-acc-force-open="1" open' : ""}>
+          <summary>
+            <span class="la-acc-head-left">${ico("shield", 15, "gold")} Condições, Defesas e Salvaguardas</span>
+            <span class="la-acc-head-right">
+              <span class="la-acc-meta">${snap.conditions.totalActiveCount > 0 ? `${snap.conditions.totalActiveCount} ativa(s)` : "Normal"}</span>
+              <span class="la-acc-chev">${ico("chevronRight", 14, "gold")}</span>
+            </span>
           </summary>
-          <div style="margin-top:0.55rem; display:flex; flex-direction:column; gap:0.55rem;">
+          <div class="la-acc-body" style="display:flex; flex-direction:column; gap:0.6rem;">
             <div class="inline-controls wrap" style="justify-content:space-between;">
-              <span class="tag-chip">${inlineIco("compass", `${snap.speed.total} m`, 13, "ink")}</span>
-              <span class="tag-chip">${inlineIco("bolt", `Init ${fmtMod(snap.initiative.total)}`, 13, "gold")}</span>
-              <span class="tag-chip">${inlineIco("eye", `Perc. ${snap.passives.perception}`, 13, "ink")}</span>
+              <div class="la-meta-line">
+                <span>${snap.speed.total} m</span>
+                <span class="la-meta-dot">·</span>
+                <span>Inic. <strong>${fmtMod(snap.initiative.total)}</strong></span>
+                <span class="la-meta-dot">·</span>
+                <span>Perc. <strong>${snap.passives.perception}</strong></span>
+              </div>
               <button type="button" id="btn-st-defenses" class="btn btn-ink btn-sm">${inlineIco("shield", "Defesas", 13, "gold")}</button>
             </div>
 
@@ -754,33 +1000,40 @@
             </div>
 
             <div class="tactical-checks">
-              ${sheet.CONDITIONS_55E.map((c) => {
-                const on = ch.conditions.includes(c.id);
-                return `
-                  <label class="check-pill" for="st-cond-${c.id}" title="${esc(c.hint)}" style="${on ? "border-color:var(--wax); background:rgba(141,29,34,0.14);" : ""}">
-                    <input type="checkbox" id="st-cond-${c.id}" data-toggle-cond="${c.id}" ${on ? "checked" : ""}>
+              ${(() => {
+                const unifiedConds = sheet.CONDITIONS_55E.map((c) => ({
+                  kind: "std",
+                  id: c.id,
+                  name: c.name,
+                  title: c.hint || "",
+                  on: ch.conditions.includes(c.id)
+                }));
+                if (snap.rules.optCondicoesHumanoides && humCondsDb.length) {
+                  humCondsDb.forEach((hc) => {
+                    unifiedConds.push({
+                      kind: "hum",
+                      id: hc.id,
+                      name: hc.name,
+                      title: `${hc.summary || ""}${hc.cure ? ` • Cura: ${hc.cure}` : ""}`,
+                      on: ch.humanoidConditions.some((x) => norm(x) === norm(hc.name) || norm(x) === norm(hc.id))
+                    });
+                  });
+                }
+                unifiedConds.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+                return unifiedConds.map((c) => `
+                  <label class="check-pill" for="st-${c.kind}-${esc(c.id)}" title="${esc(c.title)}" style="${c.on ? "border-color:var(--wax); background:rgba(141,29,34,0.14);" : ""}">
+                    <input type="checkbox" id="st-${c.kind}-${esc(c.id)}" ${c.kind === "std" ? `data-toggle-cond="${esc(c.id)}"` : `data-toggle-hcond="${esc(c.name)}"`} ${c.on ? "checked" : ""}>
                     <span>${esc(c.name)}</span>
-                  </label>`;
-              }).join("")}
+                  </label>`).join("");
+              })()}
             </div>
-
-            ${snap.rules.optCondicoesHumanoides && humCondsDb.length ? `
-              <div class="tactical-checks" style="padding-top:0.35rem; border-top:1px dashed var(--border);">
-                ${humCondsDb.map((hc) => {
-                  const on = ch.humanoidConditions.some((x) => norm(x) === norm(hc.name) || norm(x) === norm(hc.id));
-                  return `
-                    <label class="check-pill" for="st-hcond-${esc(hc.id)}" title="${esc(hc.summary)}" style="${on ? "border-color:var(--wax); background:rgba(185,28,28,0.16);" : ""}">
-                      <input type="checkbox" id="st-hcond-${esc(hc.id)}" data-toggle-hcond="${esc(hc.name)}" ${on ? "checked" : ""}>
-                      <span>${esc(hc.name)}</span>
-                    </label>`;
-                }).join("")}
-              </div>` : ""}
           </div>
         </details>
       </div>
     `;
 
     bindCommonEvents(prof, container, snap, ctx);
+    if (ctx.sh && typeof ctx.sh.bindAccordions === "function") ctx.sh.bindAccordions(container);
 
     const bTemp5 = container.querySelector("#btn-cc-temp-add");
     if (bTemp5) {
@@ -807,25 +1060,84 @@
     if (bAct24 && ctx.sh && typeof ctx.sh.openActions2024Modal === "function") {
       bAct24.onclick = () => ctx.sh.openActions2024Modal();
     }
+
+    container.querySelectorAll("[data-turn-toggle]").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.turnToggle;
+        if (key in tr) {
+          tr[key] = !tr[key];
+          playSfx("click");
+          ctx.redraw();
+        }
+      };
+    });
+
+    const bNextTurn = container.querySelector("#btn-cc-next-turn");
+    if (bNextTurn) {
+      bNextTurn.onclick = () => {
+        tr.round = (Number(tr.round) || 1) + 1;
+        tr.action = false;
+        tr.bonus = false;
+        tr.reaction = false;
+        tr.move = false;
+        playSfx("combat_turn");
+        toast(`<strong>Turno ${tr.round}</strong> iniciado — economia de ações restaurada.`);
+        ctx.redraw();
+      };
+    }
+
+    const dropConcNow = () => {
+      if (sp.state) sp.state.concentration = null;
+      if (prof.spells) prof.spells.concentration = null;
+      tr.pendingConcCheck = null;
+      if (ctx.st) {
+        ctx.st.save("spells:conc-dropped");
+        ctx.st.emit("spells:changed", { profileId: prof.id });
+      }
+      playSfx("click");
+      ctx.redraw();
+    };
+
+    const bCcConcDrop = container.querySelector("#btn-cc-conc-drop");
+    if (bCcConcDrop) bCcConcDrop.onclick = dropConcNow;
+
+    const bConcKept = container.querySelector("#btn-conc-kept");
+    if (bConcKept) {
+      bConcKept.onclick = () => {
+        tr.pendingConcCheck = null;
+        playSfx("heal");
+        toast("Concentração mantida com sucesso!");
+        ctx.redraw();
+      };
+    }
+    const bConcLost = container.querySelector("#btn-conc-lost");
+    if (bConcLost) bConcLost.onclick = dropConcNow;
   }
 
   /* --------------------------------------------------------------------------
-     5. FICHA COMPLETA EM 3 COLUNAS (PROPOSTA 1 — GRIMÓRIO EDITORIAL CLÁSSICO)
+     5. FICHA ILUMINADA EM 3 COLUNAS + FILIGRANA 9-SLICE + PAINEL LATERAL
      -------------------------------------------------------------------------- */
   function renderFullStatusView(prof, container, snap, ctx) {
-    const { ch, sheet, humCondsDb, flags } = ctx;
+    const { ch, sheet, humCondsDb, flags, sh } = ctx;
     const hp = snap.hp;
     const sp = snap.spellcasting;
     const exh = snap.conditions.exhaustion;
     const initBadge = snap.initiative.advantage ? " ▲" : (snap.initiative.disadvantage ? " ▼" : "");
     const atkTag = snap.conditions.disadvantageOnAttacks
       ? `<span class="badge badge-wax">▼ Desv.</span>`
-      : (snap.conditions.advantageOnAttacks ? `<span class="badge badge-emerald">▲ Vant.</span>` : "");
+      : (snap.conditions.advantageOnAttacks ? `<span class="badge badge-gold">▲ Vant.</span>` : "");
 
-    const visibleSkills = skillsFilterProfOnly
+    const profSkillsCount = snap.skills.filter((s) => s.isProficient || s.isExpertise).length;
+    const baseSkills = skillsFilterProfOnly
       ? snap.skills.filter((s) => s.isProficient || s.isExpertise)
       : snap.skills;
+    const qSkill = norm(skillSearchQuery);
+    const visibleSkills = qSkill
+      ? baseSkills.filter((s) => norm(`${s.name} ${s.attr}`).includes(qSkill))
+      : baseSkills;
+
     const quickEquip = getQuickEquipmentSummary(prof);
+    const accessibleAtks = snap.attacks.accessible || [];
 
     const activeCondNames = ch.conditions
       .map((cid) => {
@@ -834,324 +1146,399 @@
       })
       .concat(ch.humanoidConditions || []);
 
+    const hasSecondarySenses = Boolean(
+      snap.speed.fly > 0 || snap.speed.swim > 0 || snap.speed.climb > 0 || snap.darkvision > 0
+    );
+
+    const sensesStripHtml = hasSecondarySenses ? `
+      <div class="la-meta-line no-glossary" style="margin-bottom:0.65rem; padding:0.1rem 0.1rem;">
+        ${snap.darkvision > 0 ? `<span>Visão no Escuro <strong>${snap.darkvision} m</strong></span>` : ""}
+        ${snap.speed.fly > 0 ? `<span class="la-meta-dot">·</span><span>Voo <strong>${snap.speed.fly} m</strong>${snap.speed.flyBlocked ? " (bloqueado)" : ""}</span>` : ""}
+        ${snap.speed.swim > 0 ? `<span class="la-meta-dot">·</span><span>Natação <strong>${snap.speed.swim} m</strong></span>` : ""}
+        ${snap.speed.climb > 0 ? `<span class="la-meta-dot">·</span><span>Escalada <strong>${snap.speed.climb} m</strong></span>` : ""}
+      </div>` : "";
+
     container.innerHTML = `
       ${renderConditionWarningsHtml(snap)}
       ${renderQuickStatesHtml(ch, flags)}
+      ${sensesStripHtml}
 
       <div class="la-sheet-3col">
-        <!-- ==================== COLUNA 1: ATRIBUTOS & PERÍCIAS ==================== -->
+        <!-- ==================== COLUNA 1: ATRIBUTOS & PERÍCIAS (CARTÃO UNIFICADO) ==================== -->
         <div class="la-sheet-col">
-          <section class="la-grimoire-card">
-            <h3 class="la-card-title">
-              <span>ATRIBUTOS &amp; PERÍCIAS</span>
-              <span class="badge badge-ink no-glossary">BP +${snap.bp}</span>
-            </h3>
+          <details class="la-accordion la-filigree-card no-glossary" data-la-acc="ficha-attrs-skills" data-acc-default="open" open>
+            <summary>
+              <span class="la-acc-head-left">Atributos &amp; Perícias</span>
+              <span class="la-acc-head-right">
+                <span class="la-acc-meta">BP +${snap.bp}</span>
+                <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+              </span>
+            </summary>
+            <div class="la-acc-body">
+              <div class="la-attr-grid">
+                ${sheet.ATTR_KEYS.map((k) => {
+                  const sc = snap.finals[k];
+                  const mod = snap.mods[k];
+                  const sv = snap.saves[k];
+                  const saveMark = sv.autoFail ? " ✕" : (sv.disadvantage ? " ▼" : "");
+                  return `
+                    <div style="display:flex; flex-direction:column; align-items:center;">
+                      <div class="la-attr-shield" style="width:100%;" title="${esc(sheet.ATTR_LABELS[k])}: Valor ${sc} • Mod ${fmtMod(mod)}">
+                        <span class="la-attr-label">${k}</span>
+                        <span class="la-attr-score">${sc}</span>
+                        <span class="la-attr-mod">${fmtMod(mod)}</span>
+                      </div>
+                      <div class="la-attr-pips" title="Salvaguarda de ${esc(sheet.ATTR_LABELS[k])}: ${fmtMod(sv.bonus)}${sv.proficient ? " (Proficiente)" : ""}">
+                        <span class="la-pip${sv.proficient ? " filled" : ""}" style="width:8px; height:8px; cursor:default;"></span>
+                        <span style="font-size:0.71rem; font-weight:${sv.proficient ? "800" : "600"}; color:${sv.autoFail ? "var(--la-wax)" : "var(--la-ink-muted)"};">TR ${fmtMod(sv.bonus)}${saveMark}</span>
+                      </div>
+                    </div>`;
+                }).join("")}
+              </div>
 
-            <!-- 6 ESCUDOS DE ATRIBUTO (3×2) -->
-            <div class="la-attr-grid no-glossary">
-              ${sheet.ATTR_KEYS.map((k) => {
-                const sc = snap.finals[k];
-                const mod = snap.mods[k];
-                const sv = snap.saves[k];
-                const saveMark = sv.autoFail ? " ✕" : (sv.disadvantage ? " ▼" : "");
-                return `
-                  <div style="display:flex; flex-direction:column; align-items:center;">
-                    <div class="la-attr-shield" style="width:100%;" title="${esc(sheet.ATTR_LABELS[k])}: Valor ${sc} • Mod ${fmtMod(mod)}">
-                      <span class="la-attr-label">${k}</span>
-                      <span class="la-attr-score">${sc}</span>
-                      <span class="la-attr-mod">${fmtMod(mod)}</span>
-                    </div>
-                    <div class="la-attr-pips" title="Salvaguarda de ${esc(sheet.ATTR_LABELS[k])}: ${fmtMod(sv.bonus)}${sv.proficient ? " (Proficiente)" : ""}">
-                      <span class="la-pip${sv.proficient ? " filled" : ""}" style="width:8px; height:8px; cursor:default;"></span>
-                      <span style="font-size:0.69rem; font-weight:${sv.proficient ? "800" : "600"}; color:${sv.autoFail ? "var(--la-wax)" : "var(--la-ink-muted)"};">TR ${fmtMod(sv.bonus)}${saveMark}</span>
-                    </div>
-                  </div>`;
-              }).join("")}
-            </div>
+              <div class="la-manuscript-subhead">
+                <span>Perícias</span>
+                <button type="button" id="btn-st-skill-filter" class="btn btn-ink btn-sm" style="min-height:24px; padding:0.08rem 0.45rem; font-size:0.68rem;">
+                  ${skillsFilterProfOnly ? `Proficientes (${profSkillsCount})` : `Todas (${snap.skills.length})`}
+                </button>
+              </div>
 
-            <!-- PERÍCIAS -->
-            <div class="la-card-title" style="margin-top:0.55rem;">
-              <span>PERÍCIAS</span>
-              <button type="button" id="btn-st-skill-filter" class="btn btn-ink btn-sm no-glossary" style="padding:0.1rem 0.45rem; min-height:24px; font-size:0.7rem;">
-                ${skillsFilterProfOnly ? `Prof. (${visibleSkills.length})` : `Todas (${snap.skills.length})`}
-              </button>
-            </div>
+              <div style="margin-bottom:0.42rem;">
+                <input type="text" id="st-skill-search" name="sheetSkillSearch" placeholder="Filtrar perícia..." value="${esc(skillSearchQuery)}" style="width:100%; min-height:30px; padding:0.2rem 0.5rem; font-size:0.8rem;">
+              </div>
 
-            <div class="no-glossary">
-              ${visibleSkills.length ? visibleSkills.map((sk) => `
-                <div class="la-skill-row">
-                  <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    <span style="color:${sk.isExpertise ? "var(--la-gold-dark)" : (sk.isProficient ? "var(--la-ink)" : "var(--la-ink-muted)")}; margin-right:0.28rem;">${sk.isExpertise ? "◆" : (sk.isProficient ? "●" : "○")}</span>
-                    <span style="font-weight:${sk.isProficient || sk.isExpertise ? "700" : "400"};">${esc(sk.name)}</span>
-                    <small class="muted-note" style="font-size:0.68rem;"> (${sk.attr})</small>
-                  </span>
-                  <span class="la-skill-val">
-                    ${fmtMod(sk.total)}${sk.disadvantage ? " ▼" : ""}${sk.isExpertise ? `<span class="la-star-exp" title="Especialização (2× BP)">${ico("star", 12, "gold")}</span>` : ""}
-                  </span>
-                </div>`).join("") : `<div class="muted-note" style="font-size:0.78rem;">Nenhuma perícia proficiente marcada.</div>`}
+              <div>
+                ${visibleSkills.length ? visibleSkills.map((sk) => `
+                  <div class="la-skill-row">
+                    <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                      <span style="color:${sk.isExpertise ? "var(--la-gold-dark)" : (sk.isProficient ? "var(--la-ink)" : "var(--la-ink-muted)")}; margin-right:0.26rem;">${sk.isExpertise ? "◆" : (sk.isProficient ? "●" : "○")}</span>
+                      <span style="font-weight:${sk.isProficient || sk.isExpertise ? "700" : "400"};">${esc(sk.name)}</span>
+                      <small class="muted-note" style="font-size:0.69rem;"> (${sk.attr})</small>
+                    </span>
+                    <span class="la-skill-val">
+                      ${fmtMod(sk.total)}${sk.disadvantage ? " ▼" : ""}${sk.isExpertise ? `<span class="la-star-exp" title="Especialização (2× BP)">${ico("star", 12, "gold")}</span>` : ""}
+                    </span>
+                  </div>`).join("") : `<div class="muted-note" style="font-size:0.8rem;">Nenhuma perícia encontrada.</div>`}
+              </div>
             </div>
-          </section>
+          </details>
         </div>
 
-        <!-- ==================== COLUNA 2: VITAIS, ATAQUES & MAGIAS ==================== -->
+        <!-- ==================== COLUNA 2: VITAIS, ATAQUES & ESPAÇOS DE MAGIA ==================== -->
         <div class="la-sheet-col">
-          <!-- VITAIS 2×2 -->
-          <section class="la-grimoire-card no-glossary">
-            <h3 class="la-card-title">
-              <span>VITAIS</span>
-              <div class="inline-controls" style="gap:0.25rem;">
-                <button type="button" id="btn-st-insp" class="btn btn-sm ${ch.inspiration ? "btn-gold" : "btn-ink"}" style="padding:0.1rem 0.45rem; min-height:24px; font-size:0.7rem;">
-                  ${inlineIco("star", ch.inspiration ? "Inspiração" : "Insp.", 12, ch.inspiration ? "ink" : "gold")}
+          <!-- CARTÃO ILUMINADO: VITAIS -->
+          <details class="la-accordion la-filigree-card no-glossary" data-la-acc="ficha-vitals" data-acc-default="open" open>
+            <summary>
+              <span class="la-acc-head-left">Vitais</span>
+              <span class="la-acc-head-right">
+                <button type="button" id="btn-st-insp" class="btn btn-sm ${ch.inspiration ? "btn-gold" : "btn-ink"}" style="padding:0.08rem 0.42rem; min-height:24px; font-size:0.68rem;" title="Alternar Inspiração Heroica">
+                  ${inlineIco("star", ch.inspiration ? "Inspirado" : "Insp.", 11, ch.inspiration ? "ink" : "gold")}
                 </button>
-                <button type="button" id="btn-st-hp-toggle" class="btn btn-ink btn-sm" style="padding:0.1rem 0.42rem; min-height:24px; font-size:0.7rem;" title="Ajustar PV Máx / Temp / Valor">
-                  ${ico("settings", 13, "ink")}
+                <button type="button" id="btn-st-hp-toggle" class="btn btn-ink btn-sm" style="padding:0.08rem 0.36rem; min-height:24px; font-size:0.68rem;" title="Ajustar PV Máx / Temp / Valor">
+                  ${ico("settings", 12, "ink")}
                 </button>
+                <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+              </span>
+            </summary>
+            <div class="la-acc-body">
+              <div class="la-vitals-2x2">
+                <div class="la-vital-cell" style="${hp.current === 0 || hp.isBloodied ? "border-color:var(--la-wax); background:var(--la-blush-bg);" : ""}">
+                  <span class="la-vital-ico">${ico("heart", 18, "wax")}</span>
+                  <div>
+                    <span class="la-vital-lbl">PV${hp.temp > 0 ? ` (+${hp.temp} T)` : ""}</span>
+                    <span class="la-vital-val">${hp.current} / ${hp.max}</span>
+                  </div>
+                </div>
+                <div class="la-vital-cell" title="${esc(snap.ac.breakdown)}">
+                  <span class="la-vital-ico">${ico("shield", 18, "gold")}</span>
+                  <div>
+                    <span class="la-vital-lbl">CA</span>
+                    <span class="la-vital-val">${snap.ac.total}</span>
+                  </div>
+                </div>
+                <div class="la-vital-cell" title="${esc(snap.speed.breakdown)}">
+                  <span class="la-vital-ico">${ico("compass", 18, "ink")}</span>
+                  <div>
+                    <span class="la-vital-lbl">Deslocamento</span>
+                    <span class="la-vital-val">${snap.speed.total} m</span>
+                  </div>
+                </div>
+                <div class="la-vital-cell" title="${esc(snap.initiative.breakdown)}">
+                  <span class="la-vital-ico">${ico("bolt", 18, "gold")}</span>
+                  <div>
+                    <span class="la-vital-lbl">Iniciativa</span>
+                    <span class="la-vital-val">${fmtMod(snap.initiative.total)}${initBadge}</span>
+                  </div>
+                </div>
               </div>
-            </h3>
 
-            <div class="la-vitals-2x2">
-              <div class="la-vital-cell" style="${hp.current === 0 || hp.isBloodied ? "border-color:var(--la-wax); background:var(--la-blush-bg);" : ""}">
-                <span class="la-vital-ico">${ico("heart", 18, "wax")}</span>
-                <div>
-                  <span class="la-vital-lbl">PV${hp.temp > 0 ? ` (+${hp.temp} T)` : ""}</span>
-                  <span class="la-vital-val">${hp.current} / ${hp.max}</span>
+              <div class="la-hp-track" style="margin:0.55rem 0 0.5rem; height:8px;">
+                <div class="la-hp-fill${hp.isBloodied || hp.current === 0 ? " bloodied" : ""}" style="width:${hp.pct}%;"></div>
+              </div>
+
+              <div class="inline-controls wrap" style="justify-content:space-between; gap:0.35rem;">
+                <div class="inline-controls" style="gap:0.22rem;">
+                  <button type="button" class="btn btn-ink btn-sm la-hp-btn-neg" style="min-height:26px; padding:0.1rem 0.42rem;" data-hp-step="-5">−5</button>
+                  <button type="button" class="btn btn-ink btn-sm la-hp-btn-neg" style="min-height:26px; padding:0.1rem 0.42rem;" data-hp-step="-1">−1</button>
+                  <button type="button" class="btn btn-ink btn-sm la-hp-btn-pos" style="min-height:26px; padding:0.1rem 0.42rem;" data-hp-step="1">+1</button>
+                  <button type="button" class="btn btn-ink btn-sm la-hp-btn-pos" style="min-height:26px; padding:0.1rem 0.42rem;" data-hp-step="5">+5</button>
+                </div>
+                <div class="la-meta-line" style="font-size:0.74rem;">
+                  <span>Perc. <strong>${snap.passives.perception}</strong></span>
+                  <span class="la-meta-dot">·</span>
+                  <span>DV <strong>${snap.hitDice.available}/${snap.hitDice.max}</strong></span>
                 </div>
               </div>
-              <div class="la-vital-cell" title="${esc(snap.ac.breakdown)}">
-                <span class="la-vital-ico">${ico("shield", 18, "gold")}</span>
-                <div>
-                  <span class="la-vital-lbl">CA</span>
-                  <span class="la-vital-val">${snap.ac.total}</span>
-                </div>
+
+              ${hpAdjustOpen ? `
+                <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--la-gold-hairline); display:flex; flex-direction:column; gap:0.4rem;">
+                  <div class="inline-controls wrap">
+                    <label for="st-hp-delta" class="inline-field">Valor:<input type="number" id="st-hp-delta" name="hpDeltaValue" min="1" value="5" style="width:60px;"></label>
+                    <button type="button" id="btn-hp-dmg" class="btn btn-wax btn-sm">− Dano</button>
+                    <button type="button" id="btn-hp-heal" class="btn btn-ink btn-sm">+ Cura</button>
+                    <button type="button" id="btn-hp-temp" class="btn btn-gold btn-sm">+ Temp</button>
+                  </div>
+                  <div class="inline-controls wrap" style="justify-content:space-between;">
+                    <label for="st-hp-max" class="inline-field">PV Máx:<input type="number" id="st-hp-max" name="hpMaxManual" min="1" value="${hp.max}" style="width:68px;"></label>
+                    <span class="muted-note" style="font-size:0.74rem;">Inv. ${snap.passives.investigation} · Intuição ${snap.passives.insight}</span>
+                  </div>
+                </div>` : ""}
+
+              ${hp.current === 0 ? `
+                <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--la-wax);">
+                  ${renderDeathSavesHtml(hp.deathSaves)}
+                </div>` : ""}
+            </div>
+          </details>
+
+          <!-- CARTÃO ILUMINADO: ATAQUES E MAESTRIAS -->
+          <details class="la-accordion la-filigree-card" data-la-acc="ficha-attacks" data-acc-default="open" open>
+            <summary>
+              <span class="la-acc-head-left">Ataques e Maestrias ${atkTag}</span>
+              <span class="la-acc-head-right">
+                <span class="la-acc-meta">${accessibleAtks.length}</span>
+                <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+              </span>
+            </summary>
+            <div class="la-acc-body">
+              <div style="display:flex; flex-direction:column; gap:0.46rem;">
+                ${accessibleAtks.map((atk, idx) => renderAttackCardHtml(atk, idx, false)).join("")}
               </div>
-              <div class="la-vital-cell" title="${esc(snap.speed.breakdown)}">
-                <span class="la-vital-ico">${ico("compass", 18, "ink")}</span>
-                <div>
-                  <span class="la-vital-lbl">Deslocamento</span>
-                  <span class="la-vital-val">${snap.speed.total} m</span>
-                </div>
-              </div>
-              <div class="la-vital-cell" title="${esc(snap.initiative.breakdown)}">
-                <span class="la-vital-ico">${ico("bolt", 18, "gold")}</span>
-                <div>
-                  <span class="la-vital-lbl">Iniciativa</span>
-                  <span class="la-vital-val">${fmtMod(snap.initiative.total)}${initBadge}</span>
+
+              ${(snap.attacks.dropped || []).length ? `
+                <div class="muted-note no-glossary" style="margin-top:0.5rem; display:flex; justify-content:space-between; align-items:center; gap:0.4rem; font-size:0.76rem;">
+                  <span>${snap.attacks.dropped.length} arma(s) em mochila largada</span>
+                  <button type="button" id="btn-st-recover-packs" class="btn btn-ink btn-sm">Recolher</button>
+                </div>` : ""}
+
+              <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-top:0.58rem; padding-top:0.48rem; border-top:1px solid rgba(154,120,62,0.28);">
+                <span class="muted-note" style="font-size:0.72rem;">Toque em um ataque para maestrias</span>
+                <div class="inline-controls" style="gap:0.3rem;">
+                  ${snap.rules.optCriticosBrutais ? `<button type="button" id="btn-st-brutal-crit-top" class="btn btn-ink btn-sm" style="min-height:26px; padding:0.1rem 0.45rem; font-size:0.71rem;">Críticos</button>` : ""}
+                  <button type="button" id="btn-st-goto-inv" class="btn btn-ink btn-sm" style="min-height:26px; padding:0.1rem 0.45rem; font-size:0.71rem;">${inlineIco("bag", "Armas", 11, "ink")}</button>
                 </div>
               </div>
             </div>
+          </details>
 
-            <div class="la-hp-track" style="margin:0.55rem 0 0.5rem; height:9px;">
-              <div class="la-hp-fill${hp.isBloodied || hp.current === 0 ? " bloodied" : ""}" style="width:${hp.pct}%;"></div>
-            </div>
-
-            <div class="inline-controls wrap" style="justify-content:space-between; gap:0.3rem;">
-              <div class="inline-controls" style="gap:0.25rem;">
-                <button type="button" class="btn btn-ink btn-sm la-hp-btn-neg" data-hp-step="-5">−5</button>
-                <button type="button" class="btn btn-ink btn-sm la-hp-btn-neg" data-hp-step="-1">−1</button>
-                <button type="button" class="btn btn-ink btn-sm la-hp-btn-pos" data-hp-step="1">+1</button>
-                <button type="button" class="btn btn-ink btn-sm la-hp-btn-pos" data-hp-step="5">+5</button>
-              </div>
-              <div class="inline-controls" style="gap:0.25rem;">
-                <span class="tag-chip" title="Percepção Passiva">${inlineIco("eye", `${snap.passives.perception}`, 12, "ink")}</span>
-                <span class="tag-chip" title="Dados de Vida disponíveis">DV ${snap.hitDice.available}/${snap.hitDice.max}</span>
-              </div>
-            </div>
-
-            ${(snap.speed.fly > 0 || snap.speed.swim > 0 || snap.speed.climb > 0 || snap.darkvision > 0) ? `
-              <div class="tag-list" style="margin-top:0.42rem;">
-                ${snap.speed.fly > 0 ? `<span class="badge badge-ink">Voo ${snap.speed.fly} m</span>` : ""}
-                ${snap.speed.flyBlocked ? `<span class="badge badge-wax">Voo Bloqueado</span>` : ""}
-                ${snap.speed.swim > 0 ? `<span class="badge badge-ink">Nat. ${snap.speed.swim} m</span>` : ""}
-                ${snap.speed.climb > 0 ? `<span class="badge badge-ink">Esc. ${snap.speed.climb} m</span>` : ""}
-                ${snap.darkvision > 0 ? `<span class="tag-chip">Escuro ${snap.darkvision} m</span>` : ""}
-              </div>` : ""}
-
-            ${hpAdjustOpen ? `
-              <div style="margin-top:0.55rem; padding-top:0.45rem; border-top:1px dashed var(--la-gold-hairline); display:flex; flex-direction:column; gap:0.4rem;">
-                <div class="inline-controls wrap">
-                  <label for="st-hp-delta" class="inline-field">Valor:<input type="number" id="st-hp-delta" name="hpDeltaValue" min="1" value="5" style="width:60px;"></label>
-                  <button type="button" id="btn-hp-dmg" class="btn btn-wax btn-sm">− Dano</button>
-                  <button type="button" id="btn-hp-heal" class="btn btn-emerald btn-sm">+ Cura</button>
-                  <button type="button" id="btn-hp-temp" class="btn btn-gold btn-sm">+ Temp</button>
-                </div>
-                <div class="inline-controls wrap" style="justify-content:space-between;">
-                  <label for="st-hp-max" class="inline-field">PV Máx:<input type="number" id="st-hp-max" name="hpMaxManual" min="1" value="${hp.max}" style="width:68px;"></label>
-                  <span class="muted-note" style="font-size:0.74rem;">Inv. Passiva ${snap.passives.investigation} • Intuição ${snap.passives.insight}</span>
-                </div>
-              </div>` : ""}
-
-            ${hp.current === 0 ? `
-              <div style="margin-top:0.5rem; padding-top:0.45rem; border-top:1px dashed var(--la-wax);">
-                ${renderDeathSavesHtml(hp.deathSaves)}
-              </div>` : ""}
-          </section>
-
-          <!-- ATAQUES E MAESTRIAS -->
-          <section class="la-grimoire-card">
-            <h3 class="la-card-title">
-              <span class="inline-controls" style="gap:0.35rem;">ATAQUES E MAESTRIAS ${atkTag}</span>
-              <div class="inline-controls no-glossary" style="gap:0.25rem;">
-                ${snap.rules.optCriticosBrutais ? `<button type="button" id="btn-st-brutal-crit-top" class="btn btn-ink btn-sm" style="padding:0.1rem 0.42rem; min-height:24px; font-size:0.7rem;" title="Consultar Tabelas de Críticos Brutais">Crít.</button>` : ""}
-                <button type="button" id="btn-st-goto-inv" class="btn btn-ink btn-sm" style="padding:0.1rem 0.42rem; min-height:24px; font-size:0.7rem;">${inlineIco("bag", "Armas", 12, "ink")}</button>
-              </div>
-            </h3>
-
-            <div style="display:flex; flex-direction:column; gap:0.45rem;">
-              ${(snap.attacks.accessible || []).map((atk) => renderAttackCardHtml(atk, false)).join("")}
-            </div>
-
-            ${(snap.attacks.dropped || []).length ? `
-              <div class="muted-note no-glossary" style="margin-top:0.45rem; display:flex; justify-content:space-between; align-items:center; gap:0.4rem; font-size:0.75rem;">
-                <span>${snap.attacks.dropped.length} arma(s) em mochila largada</span>
-                <button type="button" id="btn-st-recover-packs" class="btn btn-emerald btn-sm">Recolher</button>
-              </div>` : ""}
-          </section>
-
-          <!-- ESPAÇOS DE MAGIA (COM BOLINHAS CLICÁVEIS) -->
+          <!-- CARTÃO ILUMINADO: ESPAÇOS DE MAGIA (SE CONJURADOR) -->
           ${sp.hasCasting ? `
-            <section class="la-grimoire-card no-glossary">
-              <h3 class="la-card-title">
-                <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico("magic", 15, "arcane")} ESPAÇOS DE MAGIA</span>
-                <button type="button" id="btn-st-goto-grim" class="btn btn-ink btn-sm" style="padding:0.1rem 0.45rem; min-height:24px; font-size:0.7rem;">Grimório</button>
-              </h3>
+            <details class="la-accordion la-filigree-card no-glossary" data-la-acc="ficha-spells" data-acc-default="open" open>
+              <summary>
+                <span class="la-acc-head-left">Espaços de Magia</span>
+                <span class="la-acc-head-right">
+                  <span class="la-acc-meta">${sp.castingClasses.length ? `CD ${sp.castingClasses[0].saveDC} · Atq ${fmtMod(sp.castingClasses[0].attackBonus)}` : "Grimório"}</span>
+                  <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+                </span>
+              </summary>
+              <div class="la-acc-body">
+                ${sp.castingClasses.length > 1 ? `
+                  <div class="la-meta-line" style="margin-bottom:0.48rem;">
+                    ${sp.castingClasses.map((cc) => `<span><strong>${esc(cc.className)}:</strong> CD ${cc.saveDC} · Atq ${fmtMod(cc.attackBonus)}</span>`).join('<span class="la-meta-dot">·</span>')}
+                  </div>` : ""}
 
-              ${sp.castingClasses.length ? `
-                <div class="tag-list" style="margin-bottom:0.4rem;">
-                  ${sp.castingClasses.map((cc) => `<span class="badge badge-ink">${esc(cc.className)}: CD ${cc.saveDC} • Atq ${fmtMod(cc.attackBonus)}</span>`).join("")}
-                </div>` : ""}
+                ${sp.concentration ? `
+                  <div class="vault-item" style="margin:0 0 0.48rem; padding:0.32rem 0.52rem; border-color:var(--la-gold-dark); background:rgba(182,142,66,0.14);">
+                    <span style="font-size:0.8rem;"><strong>Concentração:</strong> ${esc(sp.concentration)}</span>
+                    <button type="button" id="btn-st-drop-conc" class="btn btn-ink btn-sm" style="padding:0.06rem 0.4rem; min-height:24px;" title="Encerrar Concentração">✕</button>
+                  </div>` : ""}
 
-              ${sp.concentration ? `
-                <div class="vault-item" style="margin:0 0 0.4rem; padding:0.32rem 0.5rem; border-color:var(--arcane); background:rgba(90,36,122,0.09);">
-                  <span style="font-size:0.79rem;"><strong>Conc.:</strong> ${esc(sp.concentration)}</span>
-                  <button type="button" id="btn-st-drop-conc" class="btn btn-ink btn-sm" style="padding:0.08rem 0.4rem; min-height:24px;">✕</button>
-                </div>` : ""}
+                ${sp.hasAnySlots ? `
+                  <div>
+                    ${sp.standard.map((max, idx) => {
+                      if (max <= 0) return "";
+                      const circle = idx + 1;
+                      const spent = Math.max(0, Math.min(max, Number(sp.state.slotsSpent[circle]) || 0));
+                      const avail = max - spent;
+                      return `
+                        <div class="la-slot-row">
+                          <span><strong>${circle}º Círculo</strong> <small class="muted-note">(${avail}/${max})</small></span>
+                          <div class="la-slot-pips">${renderSpellPipsHtml(circle, max, avail, false)}</div>
+                        </div>`;
+                    }).join("")}
+                    ${sp.pact.slots > 0 ? (() => {
+                      const pMax = sp.pact.slots;
+                      const pSpent = Math.max(0, Math.min(pMax, Number(sp.state.pactSpent) || 0));
+                      const pAvail = pMax - pSpent;
+                      return `
+                        <div class="la-slot-row">
+                          <span><strong>Pacto (${sp.pact.circle}º)</strong> <small class="muted-note">(${pAvail}/${pMax})</small></span>
+                          <div class="la-slot-pips">${renderSpellPipsHtml("pact", pMax, pAvail, true)}</div>
+                        </div>`;
+                    })() : ""}
+                  </div>` : `<div class="muted-note" style="font-size:0.8rem;">Apenas truques ou conjuração inata disponível.</div>`}
 
-              ${sp.hasAnySlots ? `
-                <div>
-                  ${sp.standard.map((max, idx) => {
-                    if (max <= 0) return "";
-                    const circle = idx + 1;
-                    const spent = Math.max(0, Math.min(max, Number(sp.state.slotsSpent[circle]) || 0));
-                    const avail = max - spent;
-                    return `
-                      <div class="la-slot-row">
-                        <span><strong>${circle}º Círculo</strong> <small class="muted-note">(${avail}/${max})</small></span>
-                        <div class="la-slot-pips">${renderSpellPipsHtml(circle, max, avail, false)}</div>
-                      </div>`;
-                  }).join("")}
-                  ${sp.pact.slots > 0 ? (() => {
-                    const pMax = sp.pact.slots;
-                    const pSpent = Math.max(0, Math.min(pMax, Number(sp.state.pactSpent) || 0));
-                    const pAvail = pMax - pSpent;
-                    return `
-                      <div class="la-slot-row">
-                        <span><strong>Pacto (${sp.pact.circle}º)</strong> <small class="muted-note">(${pAvail}/${pMax})</small></span>
-                        <div class="la-slot-pips">${renderSpellPipsHtml("pact", pMax, pAvail, true)}</div>
-                      </div>`;
-                  })() : ""}
-                </div>` : `<div class="muted-note" style="font-size:0.78rem;">Apenas truques ou conjuração inata disponível.</div>`}
-            </section>` : ""}
+                <div style="margin-top:0.52rem; text-align:right;">
+                  <button type="button" id="btn-st-goto-grim" class="btn btn-ink btn-sm" style="min-height:26px; padding:0.12rem 0.5rem; font-size:0.72rem;">Abrir Grimório</button>
+                </div>
+              </div>
+            </details>` : ""}
         </div>
 
         <!-- ==================== COLUNA 3: RECURSOS, CONDIÇÕES & EQUIPAMENTO ==================== -->
         <div class="la-sheet-col">
-          <!-- RECURSOS DE CLASSE -->
-          <section class="la-grimoire-card no-glossary">
-            <h3 class="la-card-title">
-              <span>RECURSOS DE CLASSE</span>
-              <span class="badge badge-ink">${snap.resources.length}</span>
-            </h3>
-            ${snap.resources.length ? `
-              <div>
-                ${snap.resources.map((rp) => `
-                  <div class="la-skill-row" title="${esc(rp.desc)}">
-                    <span style="min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                      • <strong>${esc(rp.name)}</strong>
-                    </span>
-                    <div class="inline-controls" style="gap:0.25rem;">
-                      <span class="tabular-nums" style="font-weight:700; font-size:0.8rem;">${rp.available}/${rp.max}</span>
-                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.05rem 0.36rem; min-height:24px;" data-res-spend="${esc(rp.id)}" data-res-max="${rp.max}" ${rp.available <= 0 ? "disabled" : ""}>−</button>
-                      <button type="button" class="btn btn-ink btn-sm" style="padding:0.05rem 0.36rem; min-height:24px;" data-res-rec="${esc(rp.id)}" ${rp.spent <= 0 ? "disabled" : ""}>+</button>
-                    </div>
-                  </div>`).join("")}
-              </div>` : `<div class="muted-note" style="font-size:0.8rem;">Sem recursos limitados neste nível.</div>`}
-          </section>
+          <!-- CARTÃO ILUMINADO: RECURSOS DE CLASSE -->
+          <details class="la-accordion la-filigree-card no-glossary" data-la-acc="ficha-resources" data-acc-default="open" open>
+            <summary>
+              <span class="la-acc-head-left">Recursos de Classe</span>
+              <span class="la-acc-head-right">
+                <span class="la-acc-meta">${snap.resources.length}</span>
+                <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+              </span>
+            </summary>
+            <div class="la-acc-body">
+              ${snap.resources.length ? `
+                <div>
+                  ${snap.resources.map((rp) => `
+                    <div class="la-inspect-row" data-st-res-id="${esc(rp.id)}" role="button" tabindex="0" title="Clique para ver detalhes de ${esc(rp.name)}">
+                      <span style="min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.84rem;">
+                        <span class="la-manuscript-bullet">•</span><strong>${esc(rp.name)}</strong>
+                      </span>
+                      <div class="inline-controls" style="gap:0.24rem;">
+                        <span class="tabular-nums" style="font-weight:700; font-size:0.82rem; min-width:30px; text-align:right;">${rp.available}/${rp.max}</span>
+                        <button type="button" class="btn btn-ink btn-sm" style="padding:0.04rem 0.36rem; min-height:24px;" data-res-spend="${esc(rp.id)}" data-res-max="${rp.max}" ${rp.available <= 0 ? "disabled" : ""}>−</button>
+                        <button type="button" class="btn btn-ink btn-sm" style="padding:0.04rem 0.36rem; min-height:24px;" data-res-rec="${esc(rp.id)}" ${rp.spent <= 0 ? "disabled" : ""}>+</button>
+                      </div>
+                    </div>`).join("")}
+                </div>` : `<div class="muted-note" style="font-size:0.82rem;"><span class="la-manuscript-bullet">•</span>Sem recursos limitados neste nível.</div>`}
+            </div>
+          </details>
 
-          <!-- CONDIÇÕES & DEFESAS -->
-          <section class="la-grimoire-card no-glossary">
-            <h3 class="la-card-title">
-              <span>CONDIÇÕES &amp; DEFESAS</span>
-              <button type="button" id="btn-st-defenses" class="btn btn-ink btn-sm" style="padding:0.1rem 0.42rem; min-height:24px; font-size:0.7rem;">${inlineIco("shield", "Defesas", 12, "gold")}</button>
-            </h3>
-
-            <div style="font-size:0.83rem; display:flex; flex-direction:column; gap:0.28rem;">
-              <div>• <strong>Estado:</strong> ${activeCondNames.length ? `<span style="color:var(--la-wax); font-weight:700;">${esc(activeCondNames.join(", "))}</span>` : "Normal"}</div>
-              ${snap.defenses.resistanceLabels.length ? `<div>• <strong>Resistência:</strong> ${esc(snap.defenses.resistanceLabels.join(", "))}</div>` : ""}
-              ${snap.defenses.immunityLabels.length ? `<div>• <strong>Imunidade:</strong> ${esc(snap.defenses.immunityLabels.join(", "))}</div>` : ""}
-              ${snap.defenses.vulnerabilityLabels.length ? `<div>• <strong style="color:var(--la-wax);">Vulnerabilidade:</strong> ${esc(snap.defenses.vulnerabilityLabels.join(", "))}</div>` : ""}
-              <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.15rem;">
-                <span>• <strong>Exaustão:</strong> ${exh}/6${exh > 0 ? ` <small class="muted-note">(${snap.conditions.d20Penalty} d20)</small>` : ""}</span>
-                <div class="inline-controls" style="gap:0.22rem;">
-                  <button type="button" id="btn-exh-dec" class="btn btn-ink btn-sm" style="padding:0.05rem 0.38rem; min-height:24px;" ${exh <= 0 ? "disabled" : ""}>−</button>
-                  <button type="button" id="btn-exh-inc" class="btn btn-wax btn-sm" style="padding:0.05rem 0.38rem; min-height:24px;" ${exh >= 6 ? "disabled" : ""}>+</button>
+          <!-- CARTÃO ILUMINADO: CONDIÇÕES & DEFESAS -->
+          <details class="la-accordion la-filigree-card no-glossary" data-la-acc="ficha-conditions" data-acc-default="open" open>
+            <summary>
+              <span class="la-acc-head-left">Condições &amp; Defesas</span>
+              <span class="la-acc-head-right">
+                <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+              </span>
+            </summary>
+            <div class="la-acc-body" style="display:flex; flex-direction:column; gap:0.48rem;">
+              <div style="font-size:0.84rem; display:flex; flex-direction:column; gap:0.26rem;">
+                <div>
+                  <span class="la-manuscript-bullet">•</span>${activeCondNames.length ? `<strong style="color:var(--la-wax-dark);">${esc(activeCondNames.join(", "))}</strong>` : "Normal"}
+                </div>
+                ${snap.defenses.resistanceLabels.length ? `<div><span class="la-manuscript-bullet">•</span>Resistência a ${esc(snap.defenses.resistanceLabels.join(", "))}</div>` : ""}
+                ${snap.defenses.immunityLabels.length ? `<div><span class="la-manuscript-bullet">•</span>Imunidade a ${esc(snap.defenses.immunityLabels.join(", "))}</div>` : ""}
+                ${snap.defenses.vulnerabilityLabels.length ? `<div><span class="la-manuscript-bullet">•</span><strong style="color:var(--la-wax-dark);">Vulnerabilidade:</strong> ${esc(snap.defenses.vulnerabilityLabels.join(", "))}</div>` : ""}
+                <div class="inline-controls wrap" style="justify-content:space-between; gap:0.35rem;">
+                  <span><span class="la-manuscript-bullet">•</span>Exaustão: <strong>${exh}</strong>${exh > 0 ? ` <small class="muted-note">(${snap.conditions.d20Penalty} d20)</small>` : ""}</span>
+                  <div class="inline-controls" style="gap:0.22rem;">
+                    <button type="button" id="btn-exh-dec" class="btn btn-ink btn-sm" style="padding:0.04rem 0.36rem; min-height:24px;" ${exh <= 0 ? "disabled" : ""}>−</button>
+                    <button type="button" id="btn-exh-inc" class="btn btn-wax btn-sm" style="padding:0.04rem 0.36rem; min-height:24px;" ${exh >= 6 ? "disabled" : ""}>+</button>
+                    <button type="button" id="btn-st-defenses" class="btn btn-ink btn-sm" style="min-height:24px; padding:0.08rem 0.44rem; font-size:0.71rem;">${inlineIco("shield", "Defesas", 11, "gold")}</button>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <details style="margin-top:0.5rem; padding-top:0.4rem; border-top:1px dashed var(--la-gold-hairline);" ${snap.conditions.totalActiveCount > 0 ? "open" : ""}>
-              <summary style="cursor:pointer; font-size:0.76rem; font-weight:700; color:var(--la-ink-soft);">
-                Marcar Condições 5.5e${snap.rules.optCondicoesHumanoides ? " &amp; 11 Humanoides" : ""} (${snap.conditions.totalActiveCount})
-              </summary>
-              <div class="tactical-checks" style="margin-top:0.4rem;">
-                ${sheet.CONDITIONS_55E.map((c) => {
-                  const on = ch.conditions.includes(c.id);
-                  return `
-                    <label class="check-pill" for="st-cond-${c.id}" title="${esc(c.hint)}" style="font-size:0.74rem; padding:0.2rem 0.45rem; ${on ? "border-color:var(--wax); background:rgba(141,29,34,0.14);" : ""}">
-                      <input type="checkbox" id="st-cond-${c.id}" name="condition_${c.id}" data-toggle-cond="${c.id}" ${on ? "checked" : ""}>
-                      <span>${esc(c.name)}</span>
-                    </label>`;
-                }).join("")}
+              <details style="margin-top:0.12rem; border-top:1px solid rgba(154,120,62,0.3); padding-top:0.42rem;" ${activeCondNames.length > 0 ? "open" : ""}>
+                <summary style="cursor:pointer; font-family:var(--la-font-display); font-size:0.72rem; font-weight:700; letter-spacing:0.04em; color:var(--la-ink-muted); list-style:none;">
+                  Alterar Condições (${activeCondNames.length ? `${activeCondNames.length} ativa(s)` : "Nenhuma"}) ▾
+                </summary>
+                <div class="tactical-checks" style="margin-top:0.45rem;">
+                  ${(() => {
+                    const unifiedConds = sheet.CONDITIONS_55E.map((c) => ({
+                      kind: "std",
+                      id: c.id,
+                      name: c.name,
+                      title: c.hint || "",
+                      on: ch.conditions.includes(c.id)
+                    }));
+                    if (snap.rules.optCondicoesHumanoides && humCondsDb.length) {
+                      humCondsDb.forEach((hc) => {
+                        unifiedConds.push({
+                          kind: "hum",
+                          id: hc.id,
+                          name: hc.name,
+                          title: `${hc.summary || ""}${hc.cure ? ` • Cura: ${hc.cure}` : ""}`,
+                          on: ch.humanoidConditions.some((x) => norm(x) === norm(hc.name) || norm(x) === norm(hc.id))
+                        });
+                      });
+                    }
+                    unifiedConds.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+                    return unifiedConds.map((c) => `
+                      <label class="check-pill" for="st-${c.kind}-${esc(c.id)}" title="${esc(c.title)}" style="font-size:0.73rem; padding:0.16rem 0.44rem; ${c.on ? "border-color:var(--la-wax); background:var(--la-blush-bg);" : ""}">
+                        <input type="checkbox" id="st-${c.kind}-${esc(c.id)}" name="cond_${c.kind}_${esc(c.id)}" ${c.kind === "std" ? `data-toggle-cond="${esc(c.id)}"` : `data-toggle-hcond="${esc(c.name)}"`} ${c.on ? "checked" : ""}>
+                        <span>${esc(c.name)}</span>
+                      </label>`).join("");
+                  })()}
+                </div>
+              </details>
+            </div>
+          </details>
+
+          <!-- CARTÃO ILUMINADO: EQUIPAMENTO RÁPIDO -->
+          <details class="la-accordion la-filigree-card no-glossary" data-la-acc="ficha-equip" data-acc-default="open" open>
+            <summary>
+              <span class="la-acc-head-left">Equipamento Rápido</span>
+              <span class="la-acc-head-right">
+                <span class="la-acc-meta">Sint. ${snap.attunement.used}/${snap.attunement.max}</span>
+                <span class="la-acc-chev">${ico("chevronRight", 13, "gold")}</span>
+              </span>
+            </summary>
+            <div class="la-acc-body">
+              ${quickEquip.length ? `
+                <div>
+                  ${quickEquip.map((it, i) => `
+                    <div class="la-inspect-row" data-st-item-idx="${i}" role="button" tabindex="0">
+                      <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.84rem;">
+                        <span class="la-manuscript-bullet">•</span>${esc(it.name)}${Number(it.qty) > 1 ? ` <small class="muted-note">(×${it.qty})</small>` : ""}
+                      </span>
+                      <span class="muted-note" style="font-size:0.71rem; flex-shrink:0;">${it.equipped ? "Equip." : "Bolsa"}</span>
+                    </div>`).join("")}
+                </div>` : `<div class="muted-note" style="font-size:0.82rem;"><span class="la-manuscript-bullet">•</span>Nenhum item equipado ainda.</div>`}
+              <div style="margin-top:0.5rem; text-align:right;">
+                <button type="button" id="btn-st-goto-inv-eq" class="btn btn-ink btn-sm" style="padding:0.12rem 0.5rem; min-height:26px; font-size:0.72rem;">${inlineIco("bag", "Mochila", 11, "ink")}</button>
               </div>
-
-              ${snap.rules.optCondicoesHumanoides && humCondsDb.length ? `
-                <div class="tactical-checks" style="margin-top:0.4rem; padding-top:0.35rem; border-top:1px dashed var(--la-gold-hairline);">
-                  ${humCondsDb.map((hc) => {
-                    const on = ch.humanoidConditions.some((x) => norm(x) === norm(hc.name) || norm(x) === norm(hc.id));
-                    return `
-                      <label class="check-pill" for="st-hcond-${esc(hc.id)}" title="${esc(hc.summary)} • Cura: ${esc(hc.cure)}" style="font-size:0.74rem; padding:0.2rem 0.45rem; ${on ? "border-color:var(--wax); background:rgba(185,28,28,0.16);" : ""}">
-                        <input type="checkbox" id="st-hcond-${esc(hc.id)}" name="humCond_${esc(hc.id)}" data-toggle-hcond="${esc(hc.name)}" ${on ? "checked" : ""}>
-                        <span>${esc(hc.name)}</span>
-                      </label>`;
-                  }).join("")}
-                </div>` : ""}
-            </details>
-          </section>
-
-          <!-- EQUIPAMENTO RÁPIDO -->
-          <section class="la-grimoire-card no-glossary">
-            <h3 class="la-card-title">
-              <span>EQUIPAMENTO RÁPIDO</span>
-              <span class="badge badge-ink">Sint. ${snap.attunement.used}/${snap.attunement.max}</span>
-            </h3>
-            ${quickEquip.length ? `
-              <div style="font-size:0.82rem;">
-                ${quickEquip.map((it) => `
-                  <div class="la-skill-row">
-                    <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                      • ${esc(it.name)}${Number(it.qty) > 1 ? ` <small class="muted-note">(×${it.qty})</small>` : ""}
-                    </span>
-                    ${it.equipped ? `<span class="badge badge-ink" style="font-size:0.64rem;">Eq.</span>` : ""}
-                  </div>`).join("")}
-              </div>` : `<div class="muted-note" style="font-size:0.8rem;">Nenhum item equipado ainda.</div>`}
-            <div style="margin-top:0.45rem; text-align:right;">
-              <button type="button" id="btn-st-goto-inv-eq" class="btn btn-ink btn-sm" style="padding:0.14rem 0.5rem; min-height:26px; font-size:0.74rem;">${inlineIco("bag", "Abrir Inventário", 12, "ink")}</button>
             </div>
-          </section>
+          </details>
         </div>
       </div>
     `;
 
     bindCommonEvents(prof, container, snap, ctx);
+    if (sh && typeof sh.bindAccordions === "function") sh.bindAccordions(container);
+
+    container.querySelectorAll("[data-st-item-idx]").forEach((row) => {
+      const openItem = () => {
+        const idx = parseInt(row.dataset.stItemIdx, 10);
+        if (Number.isFinite(idx) && quickEquip[idx]) openQuickItemDetailDrawer(quickEquip[idx], ctx);
+      };
+      row.onclick = openItem;
+      row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openItem(); } };
+    });
+
+    const inpSkill = container.querySelector("#st-skill-search");
+    if (inpSkill) {
+      inpSkill.oninput = (e) => {
+        skillSearchQuery = e.target.value || "";
+        ctx.redraw();
+        const freshInp = container.querySelector("#st-skill-search");
+        if (freshInp) {
+          freshInp.focus();
+          try { freshInp.setSelectionRange(freshInp.value.length, freshInp.value.length); } catch (_) {}
+        }
+      };
+    }
 
     const bSkillFilt = container.querySelector("#btn-st-skill-filter");
     if (bSkillFilt) {
@@ -1164,7 +1551,9 @@
 
     const bHpTog = container.querySelector("#btn-st-hp-toggle");
     if (bHpTog) {
-      bHpTog.onclick = () => {
+      bHpTog.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         hpAdjustOpen = !hpAdjustOpen;
         playSfx("click");
         ctx.redraw();
@@ -1173,7 +1562,9 @@
 
     const bInsp = container.querySelector("#btn-st-insp");
     if (bInsp) {
-      bInsp.onclick = () => {
+      bInsp.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         ch.inspiration = !ch.inspiration;
         ch.vitals.heroicInspiration = ch.inspiration;
         playSfx("click");
@@ -1358,8 +1749,28 @@
       };
     });
 
+    const accessibleAtks = (snap.attacks && snap.attacks.accessible) || [];
+    container.querySelectorAll("[data-st-atk-idx]").forEach((card) => {
+      const openAtk = () => {
+        const idx = parseInt(card.dataset.stAtkIdx, 10);
+        if (Number.isFinite(idx) && accessibleAtks[idx]) openAttackDetailDrawer(accessibleAtks[idx], snap, ctx);
+      };
+      card.onclick = openAtk;
+      card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAtk(); } };
+    });
+
+    container.querySelectorAll("[data-st-res-id]").forEach((row) => {
+      const openRes = () => openResourceDetailDrawer(row.dataset.stResId, prof, ctx);
+      row.onclick = (e) => {
+        if (e.target && e.target.closest && e.target.closest("button")) return;
+        openRes();
+      };
+      row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openRes(); } };
+    });
+
     container.querySelectorAll("[data-res-spend]").forEach((b) => {
-      b.onclick = () => {
+      b.onclick = (e) => {
+        e.stopPropagation();
         const id = b.dataset.resSpend;
         const max = parseInt(b.dataset.resMax, 10) || 1;
         ch.resourceSpent[id] = Math.min(max, (Number(ch.resourceSpent[id]) || 0) + 1);
@@ -1368,7 +1779,8 @@
       };
     });
     container.querySelectorAll("[data-res-rec]").forEach((b) => {
-      b.onclick = () => {
+      b.onclick = (e) => {
+        e.stopPropagation();
         const id = b.dataset.resRec;
         ch.resourceSpent[id] = Math.max(0, (Number(ch.resourceSpent[id]) || 0) - 1);
         playSfx("heal");

@@ -11,8 +11,8 @@
      - Removida a árvore SVG individual e o vínculo com o Relógio complexo
      - Forrageio convertido para registro manual do resultado obtido na mesa
      - Todos os testes (Estudo Herbal, Estudo de Poções, Preparo Herbal e
-       Preparo de Poções/Bálsamos) convertidos para "✅ Êxito / ❌ Fracasso"
-       (com opção "🌟 20 Nat. ×2" nas poções) sem rolagens digitais
+       Preparo de Poções/Bálsamos) convertidos para "Êxito / Fracasso"
+       (com opção "20 Nat. ×2" nas poções) sem rolagens digitais
    ============================================================================ */
 
 (function (global) {
@@ -22,17 +22,17 @@
   if (!hubUi || typeof hubUi.registerRenderer !== "function") return;
 
   const COND_LABELS = {
-    hemorragia:     "🩸 Hemorragia",
-    queimando:      "🔥 Queimando",
-    ensopado:       "💧 Ensopado",
-    inflamavel:     "🛢️ Inflamável",
-    membro_inut:    "🦴 Membro Inut.",
-    ferimento_int:  "💔 Ferim. Interno",
-    manco:          "🦿 Manco",
-    mudo:           "🤐 Mudo",
-    visao_prej:     "👁️ Visão Prej.",
-    vulneravel:     "🎯 Vulnerável",
-    atordoado_leve: "💫 Abalado"
+    hemorragia:     "Hemorragia",
+    queimando:      "Queimando",
+    ensopado:       "Ensopado",
+    inflamavel:     "Inflamável",
+    membro_inut:    "Membro Inut.",
+    ferimento_int:  "Ferim. Interno",
+    manco:          "Manco",
+    mudo:           "Mudo",
+    visao_prej:     "Visão Prej.",
+    vulneravel:     "Vulnerável",
+    atordoado_leve: "Abalado"
   };
 
   let useBrownWildcard = false;
@@ -56,7 +56,7 @@
   function formatConditionTags(condIds) {
     const arr = Array.isArray(condIds) ? condIds : [];
     if (!arr.length) return [];
-    if (arr.length > 4) return ["🩺 Trata até 3 das 11 Condições"];
+    if (arr.length > 4) return ["Trata até 3 condições de combate"];
     return arr.map((id) => COND_LABELS[id] || id);
   }
 
@@ -116,7 +116,7 @@
     }
 
     if (st) st.save("herbalismo:forage-manual");
-    const msg = `🌿 Coleta registrada: <strong>+${totalAdded}× ${hub.esc(branch.name)}</strong>${hasColhedor ? " (incl. +1 Colhedor)" : ""}${brownNote}.`;
+    const msg = `Coleta registrada: <strong>+${totalAdded}× ${hub.esc(branch.name)}</strong>${hasColhedor ? " (incl. +1 Colhedor)" : ""}${brownNote}.`;
     hub.playSfx("craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -130,7 +130,7 @@
     if (!rec) return;
 
     if (outcome === "fail") {
-      const msg = `❌ <strong>Estudo sem êxito:</strong> não conseguiu decifrar <strong>${hub.esc(rec.name)}</strong> (CD ${rec.craftDC}) nesta tentativa.`;
+      const msg = `<strong>Estudo sem êxito:</strong> não conseguiu decifrar <strong>${hub.esc(rec.name)}</strong> (CD ${rec.craftDC}) nesta tentativa.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -146,7 +146,7 @@
     }
 
     if (learnedOk) {
-      const msg = `✅ <strong>Estudo bem-sucedido!</strong> Aprendeu a receita herbal <strong>${hub.esc(rec.name)}</strong>.`;
+      const msg = `<strong>Estudo bem-sucedido!</strong> Aprendeu a receita herbal <strong>${hub.esc(rec.name)}</strong>.`;
       hub.playSfx("unlock");
       hub.appendLog(msg, "log-hit");
       hub.toast(msg);
@@ -166,19 +166,19 @@
     const stockChk = hubData.checkHerbStockForRecipe(herbsBag, r.ingredients, prof, { useBrownWildcard: allowBrown });
     if (!stockChk.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ Faltam ramos: ${hub.esc(stockChk.missing.join(", "))}`);
+      hub.toast(`Faltam ramos: ${hub.esc(stockChk.missing.join(", "))}`);
       return;
     }
 
     if (!consumeHerbsFromBag(prof, r.ingredients, allowBrown)) {
       hub.playSfx("jam");
-      hub.toast("⚠️ Ramos insuficientes na bolsa.");
+      hub.toast("Ramos insuficientes na bolsa.");
       return;
     }
 
     if (outcome === "fail") {
       if (st) st.save("herbalismo:brew-fail");
-      const msg = `❌ <strong>Fracasso no preparo:</strong> os ramos de <strong>${hub.esc(r.name)}</strong> foram perdidos.`;
+      const msg = `<strong>Fracasso no preparo:</strong> os ramos de <strong>${hub.esc(r.name)}</strong> foram perdidos.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -198,7 +198,7 @@
     }, prof);
 
     if (st) st.save("herbalismo:brew-ok");
-    const msg = `✅ <strong>Preparo concluído:</strong> <strong>${hub.esc(r.name)}</strong> adicionado ao Inventário!`;
+    const msg = `<strong>Preparo concluído:</strong> <strong>${hub.esc(r.name)}</strong> adicionado ao Inventário!`;
     hub.playSfx("craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -210,13 +210,13 @@
     const res = pocApi.learnPotionRecipe(potionId, "Escolha na Bancada de Herbalismo", prof);
     if (!res.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc(res.reason)}`);
+      hub.toast(`${hub.esc(res.reason)}`);
       return;
     }
     const nm = (res.recipe && res.recipe.name) || potionId;
     hub.playSfx("unlock");
-    hub.appendLog(`📖 Aprendeu fórmula de poção: <strong>${hub.esc(nm)}</strong>.`, "log-hit");
-    hub.toast(`📖 Fórmula <strong>${hub.esc(nm)}</strong> aprendida!`);
+    hub.appendLog(`Aprendeu fórmula de poção: <strong>${hub.esc(nm)}</strong>.`, "log-hit");
+    hub.toast(`Fórmula <strong>${hub.esc(nm)}</strong> aprendida!`);
     hub.refreshAll(prof);
   }
 
@@ -227,7 +227,7 @@
     if (!it) return;
 
     if (outcome === "fail") {
-      const msg = `❌ <strong>Estudo sem êxito:</strong> fórmula de <strong>${hub.esc(it.name)}</strong> (CD ${it.craftDC}) não foi decifrada.`;
+      const msg = `<strong>Estudo sem êxito:</strong> fórmula de <strong>${hub.esc(it.name)}</strong> (CD ${it.craftDC}) não foi decifrada.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -240,7 +240,7 @@
       pocApi.learnPotionRecipe(it.id, "Estudo (Êxito)", prof);
     }
 
-    const msg = `✅ <strong>Fórmula decifrada!</strong> <strong>${hub.esc(it.name)}</strong> agora está disponível para preparo.`;
+    const msg = `<strong>Fórmula decifrada!</strong> <strong>${hub.esc(it.name)}</strong> agora está disponível para preparo.`;
     hub.playSfx("unlock");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -258,7 +258,7 @@
     const chk = pocApi.canCraftPotion(it.id, prof, { useBrownWildcard: allowBrown });
     if (!chk.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc((chk.reasons || ["Requisitos não atendidos."]).join(" • "))}`);
+      hub.toast(`${hub.esc((chk.reasons || ["Requisitos não atendidos."]).join(" • "))}`);
       return;
     }
 
@@ -267,7 +267,7 @@
       const paid = hub.spendGold(costPo, prof, "bancada:pocao", `Reagentes: ${it.name}`);
       if (!paid || !paid.ok) {
         hub.playSfx("jam");
-        hub.toast(`💰 ${hub.esc((paid && paid.reason) || "Saldo insuficiente para reagentes.")}`);
+        hub.toast(`${hub.esc((paid && paid.reason) || "Saldo insuficiente para reagentes.")}`);
         return;
       }
     }
@@ -277,13 +277,13 @@
         st.addMoney(costPo, "po", { profile: prof, reason: "bancada:pocao-refund" });
       }
       hub.playSfx("jam");
-      hub.toast("⚠️ Ramos insuficientes na bolsa.");
+      hub.toast("Ramos insuficientes na bolsa.");
       return;
     }
 
     if (outcome === "fail") {
       if (st) st.save("herbalismo:potion-fail");
-      const msg = `❌ <strong>Fracasso no preparo:</strong> os ingredientes de <strong>${hub.esc(it.name)}</strong> se perderam.`;
+      const msg = `<strong>Fracasso no preparo:</strong> os ingredientes de <strong>${hub.esc(it.name)}</strong> se perderam.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -307,8 +307,8 @@
 
     if (st) st.save("herbalismo:potion-ok");
     const msg = isCrit
-      ? `🌟 <strong>20 Natural (Rendimento ×2)!</strong> Preparou <strong>2× ${hub.esc(it.name)}</strong>!`
-      : `✅ <strong>Preparo concluído:</strong> <strong>1× ${hub.esc(it.name)}</strong> adicionado ao Inventário!`;
+      ? `<strong>20 Natural (Rendimento ×2)!</strong> Preparou <strong>2× ${hub.esc(it.name)}</strong>!`
+      : `<strong>Preparo concluído:</strong> <strong>1× ${hub.esc(it.name)}</strong> adicionado ao Inventário!`;
     hub.playSfx(isCrit ? "crit" : "craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -363,18 +363,18 @@
 
     if (rightTitleEl) {
       rightTitleEl.textContent = blockRightTab === "pocoes"
-        ? "🧪 Poções & Bálsamos Médicos Conhecidos"
-        : "🌿 Receitas de Herbalismo Conhecidas";
+        ? "Poções & Bálsamos Médicos Conhecidos"
+        : "Receitas de Herbalismo Conhecidas";
     }
 
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
-        <span class="mini-label">🌿 Bolsa de Ramos &amp; Coleta</span>
+        <span class="mini-label">Bolsa de Ramos &amp; Coleta</span>
         <div class="tag-list">
           <span class="badge badge-emerald">${knownRecipes.length}/${eligibleRecipes.length} Herbais</span>
           ${pocApi ? `<span class="badge badge-arcane">${knownPotions.length}/${benchPotions.length} Poções</span>` : ""}
-          ${hasColhedor ? `<span class="badge badge-gold">🌱 Colhedor (+1 Ramo)</span>` : ""}
+          ${hasColhedor ? `<span class="badge badge-gold">Colhedor (+1 Ramo)</span>` : ""}
         </div>
       </div>
 
@@ -387,7 +387,7 @@
       </div>
 
       <div class="feature-card" style="border-left-color:var(--emerald); margin-bottom:0.55rem;">
-        <div class="mini-label" style="margin-bottom:0.25rem;">🌱 Registrar Forrageio (Dado Físico na Mesa)</div>
+        <div class="mini-label" style="margin-bottom:0.25rem;">Registrar Forrageio (Dado Físico na Mesa)</div>
         <div class="inline-controls wrap" style="gap:0.35rem;">
           <select id="sel-herb-forage-branch" style="flex:1.4; min-width:130px;">
             ${visibleBranches.map((b) => `<option value="${hub.esc(b.id)}" ${b.id === forageBranchId ? "selected" : ""}>${hub.esc(b.name)}</option>`).join("")}
@@ -396,15 +396,15 @@
           <button type="button" id="btn-herb-forage-add" class="btn btn-emerald btn-sm" ${!access.ok ? "disabled" : ""}>+ Coletar</button>
         </div>
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">🎒 Bolsa no Inventário</button>
-          ${canBrown ? `<label class="check-pill" for="chk-herb-brown"><input type="checkbox" id="chk-herb-brown" name="herbalUseBrownWildcard" ${useBrownWildcard ? "checked" : ""}><span>🌟 Ramo Marrom Coringa</span></label>` : ""}
+          <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa no Inventário</button>
+          ${canBrown ? `<label class="check-pill" for="chk-herb-brown"><input type="checkbox" id="chk-herb-brown" name="herbalUseBrownWildcard" ${useBrownWildcard ? "checked" : ""}><span>Ramo Marrom Coringa</span></label>` : ""}
         </div>
       </div>
 
       ${!allowance.allKnownByClass && unknownRecipes.length ? `
         <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
           <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>📖 Aprender / Estudar Receita Herbal</strong>
+            <strong>Aprender / Estudar Receita Herbal</strong>
             <span class="badge ${allowance.remainingFreePicks > 0 ? "badge-emerald" : "badge-ink"}">Livres: ${allowance.remainingFreePicks}</span>
           </div>
           <select id="sel-herb-learn" name="herbalLearnSelect" style="width:100%; margin-top:0.2rem;">
@@ -414,46 +414,46 @@
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-herb-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
             ${selUnknownHerbal ? hub.renderOutcomeButtons({
               dcText: `Estudo CD ${selUnknownHerbal.craftDC}`,
-              successLabel: "✅ Êxito",
-              failLabel: "❌ Fracasso",
+              successLabel: "Êxito",
+              failLabel: "Fracasso",
               successAttr: `id="btn-herb-study-ok"`,
               failAttr: `id="btn-herb-study-fail"`,
               disabled: !access.ok
             }) : ""}
           </div>
-        </div>` : (isCur ? `<div class="muted-note" style="margin-bottom:0.5rem;">🩺 Como <strong>Curandeiro</strong>, você conhece todas as receitas herbais elegíveis!</div>` : "")}
+        </div>` : (isCur ? `<div class="muted-note" style="margin-bottom:0.5rem;">Como <strong>Curandeiro</strong>, você conhece todas as receitas herbais elegíveis!</div>` : "")}
 
       ${pocApi && unknownPotions.length ? `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
           <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>🧪 Fórmulas de Poções &amp; Bálsamos (Zero-Spoiler)</strong>
+            <strong>Fórmulas de Poções &amp; Bálsamos (Zero-Spoiler)</strong>
             <span class="badge ${potionAllowance.remainingFreePicks > 0 ? "badge-emerald" : "badge-ink"}">Livres: ${potionAllowance.remainingFreePicks}</span>
           </div>
           <select id="sel-herb-poc-learn" name="herbalPotionLearnSelect" style="width:100%; margin-top:0.2rem;">
-            ${unknownPotions.map((it) => `<option value="${hub.esc(it.id)}" ${it.id === selectedPotionLearnId ? "selected" : ""}>${it.requiresFormulaScroll ? "📜 [Rara] " : ""}${hub.esc(it.name)} (${hub.esc(it.rarity)} • CD ${it.craftDC})</option>`).join("")}
+            ${unknownPotions.map((it) => `<option value="${hub.esc(it.id)}" ${it.id === selectedPotionLearnId ? "selected" : ""}>${it.requiresFormulaScroll ? "[Rara] " : ""}${hub.esc(it.name)} (${hub.esc(it.rarity)} • CD ${it.craftDC})</option>`).join("")}
           </select>
           ${selUnknownPotion ? `
             <div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">
-              👁️ <em>${hub.esc(selUnknownPotion.surfaceDesc)}</em>${selUnknownPotion.requiresFormulaScroll ? " <strong>(Rara: exige amostra física ou QR do Mestre)</strong>" : ""}
+              <em>${hub.esc(selUnknownPotion.surfaceDesc)}</em>${selUnknownPotion.requiresFormulaScroll ? " <strong>(Rara: exige amostra física ou QR do Mestre)</strong>" : ""}
             </div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${selUnknownPotion && ((!selUnknownPotion.requiresFormulaScroll && potionAllowance.remainingFreePicks > 0) || hub.isGm())
               ? `<button type="button" id="btn-herb-poc-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
             ${selUnknownPotion ? hub.renderOutcomeButtons({
               dcText: selUnknownPotion.requiresFormulaScroll ? `Amostra CD ${selUnknownPotion.craftDC}` : `Estudo CD ${selUnknownPotion.craftDC}`,
-              successLabel: "✅ Êxito",
-              failLabel: "❌ Fracasso",
+              successLabel: "Êxito",
+              failLabel: "Fracasso",
               successAttr: `id="btn-herb-poc-study-ok"`,
               failAttr: `id="btn-herb-poc-study-fail"`,
               disabled: !access.ok
             }) : ""}
-            <button type="button" class="btn btn-ink btn-sm" data-bench-nav="qr">📷 Ler Fórmula QR</button>
+            <button type="button" class="btn btn-ink btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
           </div>
         </div>` : ""}
 
       ${(isCur || hub.isGm()) ? `
         <details class="feature-card" style="border-left-color:var(--steel);">
-          <summary style="cursor:pointer; font-weight:700; font-size:0.82rem;">🩺 Tabelas de Curandeiro (Sangue d8 &amp; Dr. Morte)</summary>
+          <summary style="cursor:pointer; font-weight:700; font-size:0.82rem;">Tabelas de Curandeiro (Sangue d8 &amp; Dr. Morte)</summary>
           <div style="margin-top:0.4rem; font-size:0.76rem;">
             <div class="mini-label">Compatibilidade Sanguínea (1d8)</div>
             ${(herbApi.BLOOD_COMPATIBILITY || []).map((b) => `<div><strong>${b.d8}. ${b.type}</strong> — Doa: ${b.donatesTo.join(", ")} • Recebe: ${b.receivesFrom.join(", ")}</div>`).join("")}
@@ -474,8 +474,8 @@
     const btnFree = leftEl.querySelector("#btn-herb-learn-free");
     if (btnFree) btnFree.onclick = () => {
       const res = hubData.learnRecipe("herbalismo", selectedLearnId, "Escolha da Bancada", prof);
-      if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-      hub.playSfx("unlock"); hub.appendLog(`📖 Aprendeu: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
+      if (!res.ok) { hub.playSfx("jam"); hub.toast(`${hub.esc(res.reason)}`); return; }
+      hub.playSfx("unlock"); hub.appendLog(`Aprendeu: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
     };
     const btnStOk = leftEl.querySelector("#btn-herb-study-ok");
     if (btnStOk) btnStOk.onclick = () => handleStudyHerbalOutcome("success", selectedLearnId, prof, hubData, herbApi, hub);
@@ -493,8 +493,8 @@
 
     const switcherHtml = pocApi ? `
       <div class="segmented" style="margin-bottom:0.5rem;">
-        <button type="button" class="seg-btn ${blockRightTab === "herbalismo" ? "active" : ""}" data-herb-rtab="herbalismo">🌿 Herbalismo Clássico (${knownRecipes.length})</button>
-        <button type="button" class="seg-btn ${blockRightTab === "pocoes" ? "active" : ""}" data-herb-rtab="pocoes">🧪 Poções &amp; Bálsamos (${knownPotions.length}/${benchPotions.length})</button>
+        <button type="button" class="seg-btn ${blockRightTab === "herbalismo" ? "active" : ""}" data-herb-rtab="herbalismo">Herbalismo Clássico (${knownRecipes.length})</button>
+        <button type="button" class="seg-btn ${blockRightTab === "pocoes" ? "active" : ""}" data-herb-rtab="pocoes">Poções &amp; Bálsamos (${knownPotions.length}/${benchPotions.length})</button>
       </div>` : "";
 
     if (blockRightTab === "pocoes" && pocApi) {
@@ -510,12 +510,12 @@
       rightEl.innerHTML = `
         ${switcherHtml}
         <div class="shelf-controls-row">
-          <input type="text" id="herb-poc-search" name="herbalPotionSearch" placeholder="🔍 Filtrar poções e bálsamos conhecidos..." value="${hub.esc(potionSearch)}">
+          <input type="text" id="herb-poc-search" name="herbalPotionSearch" placeholder="Filtrar poções e bálsamos conhecidos..." value="${hub.esc(potionSearch)}">
           <select id="herb-poc-group" name="herbalPotionGroup">
             <option value="all">Todos Grupos</option>
             ${groupsPresent.map((gk) => {
-              const gm = (pocApi.GROUPS && pocApi.GROUPS[gk]) || { icon: "🧪", label: gk };
-              return `<option value="${hub.esc(gk)}" ${potionGroupFilter === gk ? "selected" : ""}>${gm.icon} ${hub.esc(gm.label)}</option>`;
+              const gm = (pocApi.GROUPS && pocApi.GROUPS[gk]) || { icon: "", label: gk };
+              return `<option value="${hub.esc(gk)}" ${potionGroupFilter === gk ? "selected" : ""}>${hub.esc(gm.label)}</option>`;
             }).join("")}
           </select>
           <label class="check-pill" for="herb-poc-only-brew"><input type="checkbox" id="herb-poc-only-brew" ${potionOnlyBrewable ? "checked" : ""}><span>Preparáveis</span></label>
@@ -530,21 +530,21 @@
               return `
                 <div class="feature-card" style="border-left-color:${canBrew ? "var(--emerald)" : "var(--border-strong)"};">
                   <div class="box-header" style="margin-bottom:0.15rem;">
-                    <strong>${it.group === "condicoes" ? "🩺" : "🧪"} ${hub.esc(it.name)} <small class="muted-note">(${hub.esc(it.craftTime)})</small></strong>
-                    <span class="badge badge-steel">🎯 CD ${it.craftDC}</span>
+                    <strong>${hub.esc(it.name)} <small class="muted-note">(${hub.esc(it.craftTime)})</small></strong>
+                    <span class="badge badge-steel">CD ${it.craftDC}</span>
                   </div>
                   <div class="tag-list">
                     <span class="badge ${getRarityBadgeClass(it.rarity)}">${hub.esc(it.rarity)}</span>
-                    <span class="tag-chip">🌿 ${hub.esc(ingTxt)}</span>
-                    ${Number(it.craftCostPo) > 0 ? `<span class="badge badge-gold">💰 ${hub.fmtPo(it.craftCostPo)}</span>` : ""}
+                    <span class="tag-chip">${hub.esc(ingTxt)}</span>
+                    ${Number(it.craftCostPo) > 0 ? `<span class="badge badge-gold">${hub.fmtPo(it.craftCostPo)}</span>` : ""}
                     ${condLabels.map((c) => `<span class="badge badge-wax">${hub.esc(c)}</span>`).join("")}
                   </div>
                   <p style="font-size:0.8rem; margin:0.2rem 0;">${hub.esc(it.effect)}</p>
                   ${!chk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.25rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
                   <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
-                    <button type="button" class="btn btn-emerald btn-sm" data-herb-poc-ok="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>✅ Êxito</button>
-                    <button type="button" class="btn btn-gold btn-sm" data-herb-poc-crit="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural no dado físico: produz 2 doses">🌟 20 Nat. (×2)</button>
-                    <button type="button" class="btn btn-wax btn-sm" data-herb-poc-fail="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>❌ Fracasso</button>
+                    <button type="button" class="btn btn-emerald btn-sm" data-herb-poc-ok="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Êxito</button>
+                    <button type="button" class="btn btn-gold btn-sm" data-herb-poc-crit="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural no dado físico: produz 2 doses">20 Nat. (×2)</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-herb-poc-fail="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
                   </div>
                 </div>`;
             }).join("")}
@@ -575,7 +575,7 @@
     rightEl.innerHTML = `
       ${switcherHtml}
       <div class="shelf-controls-row">
-        <input type="text" id="herb-search-inp" name="herbalSearch" placeholder="🔍 Filtrar receitas conhecidas..." value="${hub.esc(searchQuery)}">
+        <input type="text" id="herb-search-inp" name="herbalSearch" placeholder="Filtrar receitas conhecidas..." value="${hub.esc(searchQuery)}">
         <label class="check-pill" for="herb-only-brew"><input type="checkbox" id="herb-only-brew" name="herbalOnlyBrewable" ${onlyBrewable ? "checked" : ""}><span>Só preparáveis</span></label>
       </div>
       ${filteredKnown.length ? `
@@ -586,18 +586,18 @@
             return `
               <div class="feature-card" style="border-left-color:${canBrew ? "var(--emerald)" : "var(--border-strong)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>🧪 ${hub.esc(r.name)} <small class="muted-note">(${hub.esc(r.scope)})</small></strong>
-                  <span class="badge badge-steel">🎯 CD ${r.craftDC || 12}</span>
+                  <strong>${hub.esc(r.name)} <small class="muted-note">(${hub.esc(r.scope)})</small></strong>
+                  <span class="badge badge-steel">CD ${r.craftDC || 12}</span>
                 </div>
                 <div class="tag-list">
-                  <span class="tag-chip">🌿 ${hub.esc(herbApi.formatIngredientsText(r.ingredients))}</span>
+                  <span class="tag-chip">${hub.esc(herbApi.formatIngredientsText(r.ingredients))}</span>
                   <span class="badge badge-ink">Ref. ${hub.fmtPo(r.pricePo)}</span>
                 </div>
                 <p style="font-size:0.8rem; margin:0.2rem 0;">${hub.esc(r.effect)}</p>
                 ${!stockChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.25rem;">Faltam: ${hub.esc(stockChk.missing.join(", "))}</div>` : ""}
                 <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-herb-ok="${hub.esc(r.id)}" ${!canBrew ? "disabled" : ""}>✅ Êxito</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-herb-fail="${hub.esc(r.id)}" ${!canBrew ? "disabled" : ""}>❌ Fracasso</button>
+                  <button type="button" class="btn btn-emerald btn-sm" data-herb-ok="${hub.esc(r.id)}" ${!canBrew ? "disabled" : ""}>Êxito</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-herb-fail="${hub.esc(r.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
                 </div>
               </div>`;
           }).join("")}

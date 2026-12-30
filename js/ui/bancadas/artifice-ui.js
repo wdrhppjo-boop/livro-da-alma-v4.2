@@ -40,7 +40,7 @@
       prof.inventory.containers.push({
         id: contId,
         name: `${planObj.name} (${planObj.capacityKg} kg)`,
-        icon: "🎒",
+        icon: "",
         capacityKg: Number(planObj.capacityKg) || 450,
         weightKg: 7.5,
         ownWeightKg: 7.5,
@@ -69,13 +69,13 @@
       qty: 1,
       weightKg: 0.25,
       valuePo: 0,
-      desc: "Funileiro Mágico (Artífice 5.5e — dura até o próximo Descanso Longo)."
+      desc: "Funileiro Mágico (dura até o próximo Descanso Longo)."
     }, prof);
     if (!added) return;
     if (st) st.save("bancada:artifice-tinker");
     hub.playSfx("anvil");
-    hub.appendLog(`🔧 Funileiro criou <strong>${hub.esc(itemName)}</strong>.`, "log-hit");
-    hub.toast(`🔧 <strong>${hub.esc(itemName)}</strong> criado!`);
+    hub.appendLog(`Funileiro criou <strong>${hub.esc(itemName)}</strong>.`, "log-hit");
+    hub.toast(`<strong>${hub.esc(itemName)}</strong> criado!`);
     hub.refreshAll(prof);
   }
 
@@ -99,7 +99,7 @@
 
     if (st) st.save("bancada:artifice-elixir");
     hub.playSfx("craft_success");
-    const msg = `🧪 Elixir Experimental (#${elx.d6}): <strong>${hub.esc(elx.name)}</strong> adicionado ao Cinto — ${hub.esc(elx.effect)}`;
+    const msg = `Elixir Experimental (#${elx.d6}): <strong>${hub.esc(elx.name)}</strong> adicionado ao Cinto — ${hub.esc(elx.effect)}`;
     hub.appendLog(msg, "log-hit");
     hub.toast(msg, 4500);
     hub.refreshAll(prof);
@@ -111,7 +111,7 @@
     const artApi = getArtApi();
     const st = global.LIVRO_ALMA_STORE;
 
-    if (rightTitleEl) rightTitleEl.textContent = "⚙️ Planos de Replicação Conhecidos (Artífice 5.5e)";
+    if (rightTitleEl) rightTitleEl.textContent = "Planos de Replicação Conhecidos";
     if (!hubData || !artApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor do Artífice não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -133,7 +133,7 @@
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
-        <span class="mini-label">⚙️ Replicar Item Mágico</span>
+        <span class="mini-label">Replicar Item Mágico</span>
         <div class="tag-list">
           <span class="badge badge-steel">Conhecidos: ${knownPlans.length}/${lim.knownMax}</span>
           <span class="badge badge-emerald">Ativos: ${activeIds.length}/${lim.activeMax}</span>
@@ -142,7 +142,7 @@
 
       ${unknownPlans.length ? `
         <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
-          <div class="mini-label" style="margin-bottom:0.2rem;">📖 Aprender Novo Plano</div>
+          <div class="mini-label" style="margin-bottom:0.2rem;">Aprender Novo Plano</div>
           <select id="art-plan-learn" name="artificePlanLearn" style="width:100%;">
             ${unknownPlans.map((p) => `<option value="${hub.esc(p.id)}" ${p.id === selectedLearnPlanId ? "selected" : ""}>[Nv.${p.minLvl}] ${hub.esc(p.name)}</option>`).join("")}
           </select>
@@ -152,18 +152,18 @@
         </div>` : ""}
 
       <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem;">
-        <div class="box-header" style="margin-bottom:0.2rem;"><strong>🔧 Funileiro Mágico (${artApi.ARTIFICER_TINKER_ITEMS.length})</strong><span class="badge badge-ink">Desc. Longo</span></div>
+        <div class="box-header" style="margin-bottom:0.2rem;"><strong>Funileiro Mágico (${artApi.ARTIFICER_TINKER_ITEMS.length})</strong><span class="badge badge-ink">Desc. Longo</span></div>
         <div class="inline-controls wrap">
           <select id="art-tinker-sel" name="artificeTinkerItem" style="flex:1;">
             ${artApi.ARTIFICER_TINKER_ITEMS.map((it) => `<option value="${hub.esc(it)}" ${it === selectedTinkerItem ? "selected" : ""}>${hub.esc(it)}</option>`).join("")}
           </select>
-          <button type="button" id="btn-art-tinker" class="btn btn-emerald btn-sm" ${!access.ok ? "disabled" : ""}>🔧 Criar</button>
+          <button type="button" id="btn-art-tinker" class="btn btn-emerald btn-sm" ${!access.ok ? "disabled" : ""}>Criar</button>
         </div>
       </div>
 
       <div class="feature-card" style="border-left-color:var(--arcane);">
         <div class="box-header" style="margin-bottom:0.25rem;">
-          <strong>🧪 Elixir Experimental (Alquimista • d6 físico)</strong>
+          <strong>Elixir Experimental (Alquimista • d6 físico)</strong>
         </div>
         <p class="muted-note" style="font-size:0.74rem; margin:0 0 0.35rem;">
           Role 1d6 na mesa (ou escolha livremente ao gastar 1 Espaço de Magia) e crie o frasco no Cinto:
@@ -184,8 +184,8 @@
     const btnLp = leftEl.querySelector("#btn-art-learn-plan");
     if (btnLp) btnLp.onclick = () => {
       const res = hubData.learnRecipe("artifice", selectedLearnPlanId, "Plano do Artífice", prof);
-      if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-      hub.playSfx("unlock"); hub.appendLog(`⚙️ Aprendeu Plano: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
+      if (!res.ok) { hub.playSfx("jam"); hub.toast(`${hub.esc(res.reason)}`); return; }
+      hub.playSfx("unlock"); hub.appendLog(`Aprendeu Plano: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
     };
     leftEl.querySelector("#art-tinker-sel").onchange = (e) => { selectedTinkerItem = e.target.value; };
     leftEl.querySelector("#btn-art-tinker").onclick = () => createTinkerItem(selectedTinkerItem, prof, st, hub);
@@ -197,7 +197,7 @@
 
     rightEl.innerHTML = `
       <div class="shelf-controls-row">
-        <input type="text" id="art-plan-search" name="artificePlanSearch" placeholder="🔍 Filtrar planos conhecidos..." value="${hub.esc(planSearch)}">
+        <input type="text" id="art-plan-search" name="artificePlanSearch" placeholder="Filtrar planos conhecidos..." value="${hub.esc(planSearch)}">
       </div>
       ${filteredKnown.length ? `
         <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:460px; overflow-y:auto;">
@@ -206,13 +206,13 @@
             return `
               <div class="feature-card" style="border-left-color:${isOn ? "var(--emerald)" : "var(--steel)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>⚙️ ${hub.esc(p.name)} <small class="muted-note">(Nv.${p.minLvl}+${p.attune ? " • Sinton." : ""})</small></strong>
+                  <strong>${hub.esc(p.name)} <small class="muted-note">(Nv.${p.minLvl}+${p.attune ? " • Sinton." : ""})</small></strong>
                   <div class="inline-controls">
-                    <button type="button" class="btn btn-sm ${isOn ? "btn-emerald" : "btn-gold"}" data-art-toggle="${hub.esc(p.id)}" ${!access.ok ? "disabled" : ""}>${isOn ? "✓ Ativo" : "⚡ Replicar"}</button>
+                    <button type="button" class="btn btn-sm ${isOn ? "btn-emerald" : "btn-gold"}" data-art-toggle="${hub.esc(p.id)}" ${!access.ok ? "disabled" : ""}>${isOn ? "✓ Ativo" : "Replicar"}</button>
                     <button type="button" class="btn btn-ink btn-sm" data-art-forget="${hub.esc(p.id)}">✕</button>
                   </div>
                 </div>
-                ${p.capacityKg ? `<div class="muted-note" style="font-size:0.74rem;">🎒 Sincroniza recipiente extradimensional de ${p.capacityKg} kg no Inventário.</div>` : ""}
+                ${p.capacityKg ? `<div class="muted-note" style="font-size:0.74rem;">Sincroniza recipiente extradimensional de ${p.capacityKg} kg no Inventário.</div>` : ""}
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhum Plano conhecido encontrado neste filtro.</div>`}`;
@@ -227,11 +227,11 @@
           syncBagOfHoldingContainer(prof, pl, false);
           hub.playSfx("click");
         } else {
-          if (!hub.isGm() && activeIds.length >= lim.activeMax) { hub.playSfx("jam"); hub.toast(`⚠️ Limite de ${lim.activeMax} Plano(s) ativo(s).`); return; }
+          if (!hub.isGm() && activeIds.length >= lim.activeMax) { hub.playSfx("jam"); hub.toast(`Limite de ${lim.activeMax} Plano(s) ativo(s).`); return; }
           prof.character.replicatedPlanIds.push(pid);
           syncBagOfHoldingContainer(prof, pl, true);
           hub.playSfx("unlock");
-          hub.appendLog(`⚙️ Replicou <strong>${hub.esc(pl ? pl.name : pid)}</strong>.`, "log-hit");
+          hub.appendLog(`Replicou <strong>${hub.esc(pl ? pl.name : pid)}</strong>.`, "log-hit");
         }
         if (st) { st.save("bancada:artifice-plan-toggle"); if (typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "bancada:artifice-plan-toggle"); }
         hub.refreshAll(prof);

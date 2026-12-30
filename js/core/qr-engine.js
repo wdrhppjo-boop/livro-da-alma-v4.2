@@ -33,7 +33,7 @@
     XFER: { code: "XFER", icon: "🤝", label: "Transferência de Itens/Moedas",  badge: "Entre Jogadores" },
     ALLY: { code: "ALLY", icon: "🛡️", label: "Cartão de Aliado",               badge: "Espiar Companheiro" },
     SHOP: { code: "SHOP", icon: "🏪", label: "Loja / Mercado",                 badge: "Mestre → Jogador" },
-    LOOT: { code: "LOOT", icon: "💰", label: "Baú de Espólio / Tesouro",       badge: "Tesouro DMG" },
+    LOOT: { code: "LOOT", icon: "💰", label: "Baú de Espólio / Tesouro",       badge: "Tesouro" },
     TAVN: { code: "TAVN", icon: "🍺", label: "Taverna & Serviços",             badge: "Estalagem" },
     NOTE: { code: "NOTE", icon: "📜", label: "Carta / Pista Manuscrita",       badge: "Documento" },
     CONT: { code: "CONT", icon: "📌", label: "Contrato / Boato / Receita",     badge: "Missão" },
@@ -1155,7 +1155,7 @@
     modal.innerHTML = `
       <div class="modal-dialog modal-md">
         <div class="modal-header">
-          <h3 id="qr-scan-title">📷 Ler QR Code ou Colar Código (LA4)</h3>
+          <h3 id="qr-scan-title">Ler QR Code ou Colar Código</h3>
           <button type="button" id="btn-close-qr-scan" class="btn btn-ink btn-sm" aria-label="Fechar">✕</button>
         </div>
         <div class="modal-body">
@@ -1163,19 +1163,19 @@
             <video id="qr-cam-video" playsinline muted style="width:100%; max-height:240px; border-radius:8px; background:#120c08; display:none;"></video>
             <div id="qr-cam-status" class="muted-note">Aponte a câmera para qualquer QR do Mestre ou aliado (Tesouro, Orbes, Fórmulas, XP/Marco, Desbloqueio, Título, Carta ou Transferência).</div>
             <div class="inline-controls wrap" style="justify-content:center; margin-top:0.45rem;">
-              <button type="button" id="btn-qr-start-cam" class="btn btn-wax btn-sm">📷 Ativar Câmera</button>
-              <button type="button" id="btn-qr-stop-cam" class="btn btn-ink btn-sm hidden">⏹️ Parar</button>
-              <button type="button" id="btn-qr-from-file" class="btn btn-gold btn-sm">🖼️ Ler Imagem/Print</button>
+              <button type="button" id="btn-qr-start-cam" class="btn btn-wax btn-sm">Ativar Câmera</button>
+              <button type="button" id="btn-qr-stop-cam" class="btn btn-ink btn-sm hidden">Parar</button>
+              <button type="button" id="btn-qr-from-file" class="btn btn-gold btn-sm">Ler Imagem</button>
               <input type="file" id="inp-qr-from-file" name="qrScanImageFile" accept="image/*" class="hidden">
             </div>
           </div>
 
           <div class="parchment-box" style="margin-top:0.6rem;">
-            <label for="qr-scan-paste" class="mini-label">📋 Plano B — Colar Código Texto (LA4:...)</label>
-            <textarea id="qr-scan-paste" name="qrScanPasteCode" rows="3" placeholder="Cole aqui o código enviado no WhatsApp/Discord..." style="width:100%; margin-top:0.25rem; font-family:monospace; font-size:0.8rem;"></textarea>
+            <label for="qr-scan-paste" class="mini-label">Colar Código em Texto</label>
+            <textarea id="qr-scan-paste" name="qrScanPasteCode" rows="3" placeholder="Cole aqui o código compartilhado..." style="width:100%; margin-top:0.25rem; font-family:monospace; font-size:0.8rem;"></textarea>
             <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.45rem;">
               <span id="qr-scan-feedback" class="muted-note"></span>
-              <button type="button" id="btn-qr-apply-paste" class="btn btn-emerald btn-sm">✅ Ler &amp; Aplicar</button>
+              <button type="button" id="btn-qr-apply-paste" class="btn btn-emerald btn-sm">Ler &amp; Aplicar</button>
             </div>
           </div>
         </div>
@@ -1209,8 +1209,8 @@
 
     const hasNativeDetector = typeof global.BarcodeDetector !== "undefined";
     statusEl.textContent = hasNativeDetector
-      ? "Câmera pronta! Toque em Ativar Câmera ou cole um código LA4 abaixo."
-      : "Leitor de câmera nativo indisponível neste navegador. Use o campo Colar Código abaixo!";
+      ? "Câmera pronta! Toque em Ativar Câmera ou cole um código abaixo."
+      : "Leitor de câmera indisponível neste navegador. Use o campo Colar Código abaixo.";
 
     const handleDetectedRaw = (rawText) => {
       try {

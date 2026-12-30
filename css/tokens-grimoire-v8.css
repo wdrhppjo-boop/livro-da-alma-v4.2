@@ -33,34 +33,34 @@
   --la-leather-active-ink: #fff9ec;
 
   /* ---------------- PALETA DE PERGAMINHO (TRANSLÚCIDA P/ EXIBIR FIBRAS) ---------------- */
-  --la-parch-light: #f6eedb;
-  --la-parch-base: #eadcc0;
-  --la-parch-warm: #e0cea8;
-  --la-parch-edge: #ccb688;
-  --la-parch-recess: #d4bf94;
-  --la-card-tint: linear-gradient(180deg, rgba(255, 250, 238, 0.24) 0%, rgba(210, 184, 134, 0.22) 100%);
-  --la-card-sub-tint: linear-gradient(180deg, rgba(255, 252, 244, 0.32) 0%, rgba(218, 194, 148, 0.24) 100%);
-  --la-vital-bg: rgba(255, 250, 236, 0.38);
-  --la-disk-bg: radial-gradient(circle at 34% 28%, rgba(255, 253, 246, 0.88) 0%, rgba(235, 218, 180, 0.74) 60%, rgba(186, 156, 100, 0.8) 100%);
+  --la-parch-light: #faf3e4;
+  --la-parch-base: #f0e4cc;
+  --la-parch-warm: #e5d5b5;
+  --la-parch-edge: #cfb98f;
+  --la-parch-recess: #d9c59d;
+  --la-card-tint: linear-gradient(180deg, rgba(255, 252, 244, 0.36) 0%, rgba(220, 198, 154, 0.22) 100%);
+  --la-card-sub-tint: linear-gradient(180deg, rgba(255, 253, 246, 0.48) 0%, rgba(226, 205, 164, 0.28) 100%);
+  --la-vital-bg: rgba(255, 251, 240, 0.44);
+  --la-disk-bg: radial-gradient(circle at 34% 26%, rgba(255, 253, 248, 0.94) 0%, rgba(238, 224, 192, 0.86) 58%, rgba(196, 169, 118, 0.88) 100%);
 
   /* ---------------- TINTAS & PIGMENTOS HERÁLDICOS ENVELHECIDOS ---------------- */
-  --la-ink: #26170d;
-  --la-ink-soft: #483220;
-  --la-ink-muted: #6e563d;
-  --la-gold: #b88e3d;
-  --la-gold-bright: #dfc074;
-  --la-gold-dark: #7a581c;
-  --la-gold-hairline: #a8874b;
-  --la-wax: #7c1c21;
-  --la-wax-bright: #9e2a30;
-  --la-wax-dark: #4b0d11;
-  --la-blush-bg: rgba(138, 34, 38, 0.12);
-  --la-emerald: #2d513b;
-  --la-emerald-dark: #1d3727;
-  --la-steel: #374a5c;
-  --la-steel-dark: #22303d;
-  --la-arcane: #4c3259;
-  --la-arcane-dark: #311e3b;
+  --la-ink: #2a1b10;
+  --la-ink-soft: #4a3421;
+  --la-ink-muted: #70583e;
+  --la-gold: #b68e42;
+  --la-gold-bright: #dfc178;
+  --la-gold-dark: #7d5a20;
+  --la-gold-hairline: #b29154;
+  --la-wax: #7d2125;
+  --la-wax-bright: #982b30;
+  --la-wax-dark: #541215;
+  --la-blush-bg: rgba(138, 34, 38, 0.09);
+  --la-emerald: #5b6347;
+  --la-emerald-dark: #3f4631;
+  --la-steel: #585249;
+  --la-steel-dark: #3d3831;
+  --la-arcane: #66515a;
+  --la-arcane-dark: #47363e;
 
   /* ---------------- TIPOGRAFIA & MÉTRICAS ---------------- */
   --la-font-display: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
@@ -89,8 +89,11 @@
   --wax: var(--la-wax);
   --wax-dark: var(--la-wax-dark);
   --emerald: var(--la-emerald);
+  --emerald-dark: var(--la-emerald-dark);
   --steel: var(--la-steel);
+  --steel-dark: var(--la-steel-dark);
   --arcane: var(--la-arcane);
+  --arcane-dark: var(--la-arcane-dark);
   --parchment-light: var(--la-parch-light);
   --parchment-base: var(--la-parch-base);
   --parchment-warm: var(--la-parch-warm);
@@ -129,6 +132,16 @@ html, body {
 .la-ico-svg {
   display: inline-block;
   vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.la-ico-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.15em;
+  line-height: 1;
+  margin-right: 0.16em;
   flex-shrink: 0;
 }
 
@@ -394,16 +407,20 @@ html, body {
 .la-hp-btn-pos { border-color: rgba(45, 81, 59, 0.5) !important; color: var(--la-emerald-dark) !important; }
 
 /* ----------------------------------------------------------------------------
-   5. REPAGINAÇÃO TOTAL DE BOTÕES, BADGES, CARTUCHOS & CONTROLES (v8.2.2)
-   ESTILO MANUSCRITO / LATÃO ENVELHECIDO / LACRE DE CERA (ZERO VISUAL PLÁSTICO)
+   5. REPAGINAÇÃO EDITORIAL DE BOTÕES, SELOS & CONTROLES (LIVRO DA ALMA)
+   PALETA COESA DE PERGAMINHO, TINTA SÉPIA, OURO ENVELHECIDO E LACRE CARMESIM
+   (ZERO BOTÕES COLORIDOS DESTOANTES — VERDE, ROXO OU AZUL ELIMINADOS)
    ---------------------------------------------------------------------------- */
 html:not([data-high-contrast="true"]) .parchment-box,
 html:not([data-high-contrast="true"]) .gm-stat-panel {
   background-color: var(--la-parch-base);
   background-image: var(--la-card-tint), var(--la-tex-parchment);
   background-size: 100% 100%, 420px 420px;
-  border-color: var(--la-gold-hairline);
-  box-shadow: var(--la-shadow-card);
+  border: 1.5px solid var(--la-gold-hairline);
+  box-shadow:
+    var(--la-shadow-card),
+    inset 0 0 0 3px rgba(255, 251, 240, 0.34),
+    inset 0 0 0 4px rgba(168, 135, 75, 0.24);
 }
 
 html:not([data-high-contrast="true"]) .feature-card,
@@ -417,179 +434,234 @@ html:not([data-high-contrast="true"]) .vault-item {
   background-color: var(--la-parch-light);
   background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
   background-size: 100% 100%, 340px 340px;
-  border: 1.3px solid var(--la-gold-hairline);
-  box-shadow: var(--la-shadow-card);
+  border: 1.25px solid rgba(168, 135, 75, 0.56);
+  box-shadow: 0 2px 6px rgba(38, 24, 12, 0.10), inset 0 1px 0 rgba(255, 252, 242, 0.6);
+}
+
+html:not([data-high-contrast="true"]) .service-card:hover {
+  border-color: var(--la-gold-dark);
+  box-shadow: 0 3px 9px rgba(34, 20, 10, 0.18);
+}
+
+html:not([data-high-contrast="true"]) .service-card.selected {
+  background-color: var(--la-parch-warm);
+  background-image:
+    linear-gradient(180deg, rgba(184, 142, 61, 0.22) 0%, rgba(124, 28, 33, 0.08) 100%),
+    var(--la-tex-parchment);
+  border: 1.8px solid var(--la-wax);
+  box-shadow: 0 0 0 2px rgba(124, 28, 33, 0.18), var(--la-shadow-raised);
+}
+
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .service-card.selected {
+  background-image: linear-gradient(180deg, rgba(184, 142, 61, 0.22) 0%, rgba(143, 29, 36, 0.24) 100%);
+  border-color: var(--la-gold-bright);
+  box-shadow: 0 0 0 2px rgba(212, 169, 77, 0.28), var(--la-shadow-raised);
+}
+
+html[data-high-contrast="true"] .service-card.selected {
+  border: 2px solid #ffd700 !important;
+  box-shadow: 0 0 0 2px #ffd700 !important;
 }
 
 html:not([data-high-contrast="true"]) .spell-card {
-  border-left: 3.5px solid var(--la-gold-dark);
+  border: 1.25px solid rgba(168, 135, 75, 0.58);
 }
 
 html:not([data-high-contrast="true"]) .gm-stat-panel { padding: 0.85rem 0.95rem; border: 1.5px solid var(--la-gold-hairline); border-radius: var(--la-radius-md); }
-html:not([data-high-contrast="true"]) .profile-card.active-profile { border-color: var(--la-wax); box-shadow: 0 0 0 2px rgba(124, 28, 33, 0.24), var(--la-shadow-raised); }
-html:not([data-high-contrast="true"]) .box-header { border-bottom-color: rgba(154, 120, 62, 0.45); }
+html:not([data-high-contrast="true"]) .profile-card.active-profile { border-color: var(--la-wax); box-shadow: 0 0 0 2px rgba(124, 28, 33, 0.2), var(--la-shadow-raised); }
+html:not([data-high-contrast="true"]) .box-header { border-bottom-color: rgba(154, 120, 62, 0.42); }
 
-/* ---- BASE UNIFICADA DE BOTÕES (PLACAS CHANFRADAS DE PERGAMINHO & LATÃO) ---- */
+/* ---- BASE UNIFICADA DE BOTÕES (PLACAS DE PERGAMINHO, LATÃO ENVELHECIDO E LACRE) ---- */
 html:not([data-high-contrast="true"]) .btn {
   font-family: var(--la-font-display);
   font-weight: 700;
   letter-spacing: 0.04em;
   border-radius: 5px;
-  border-width: 1.4px;
+  border-width: 1.3px;
   border-style: solid;
   box-shadow:
-    0 2px 4px rgba(34, 20, 10, 0.20),
-    inset 0 1px 0 rgba(255, 250, 236, 0.55),
-    inset 0 0 0 1px rgba(122, 88, 28, 0.18);
-  transition: transform 0.1s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    0 1.5px 3px rgba(34, 20, 10, 0.14),
+    inset 0 1px 0 rgba(255, 252, 242, 0.65);
+  transition: transform 0.12s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 html:not([data-high-contrast="true"]) .btn:hover:not(:disabled) {
-  filter: brightness(1.04);
+  border-color: var(--la-gold-dark);
   box-shadow:
-    0 3px 7px rgba(34, 20, 10, 0.26),
-    inset 0 1px 0 rgba(255, 252, 240, 0.72),
-    inset 0 0 0 1px rgba(184, 142, 61, 0.42);
+    0 2.5px 6px rgba(34, 20, 10, 0.2),
+    inset 0 1px 0 rgba(255, 253, 245, 0.8);
 }
 
 html:not([data-high-contrast="true"]) .btn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: inset 0 2px 4px rgba(34, 20, 10, 0.28);
+  box-shadow: inset 0 1.5px 3px rgba(34, 20, 10, 0.22);
 }
 
-/* Botão Pergaminho / Tinta (padrão secundário) */
+/* Botão Pergaminho / Tinta (padrão universal do livro) */
 html:not([data-high-contrast="true"]) .btn-ink {
-  background-color: #ecdfc2;
-  background-image: linear-gradient(180deg, rgba(255, 251, 240, 0.78) 0%, rgba(218, 196, 152, 0.82) 100%), var(--la-tex-parchment);
+  background-color: #f3e8d0;
+  background-image: linear-gradient(180deg, rgba(255, 252, 244, 0.85) 0%, rgba(226, 209, 174, 0.88) 100%), var(--la-tex-parchment);
   background-size: 100% 100%, 220px 220px;
-  border-color: var(--la-gold-hairline);
+  border-color: rgba(164, 130, 72, 0.66);
   color: var(--la-ink);
+  text-shadow: none;
 }
 
-/* Botão Ouro Velho / Latão Cunhado */
+/* Botão Ouro Velho / Latão Fosco (ações em destaque sem agressividade) */
 html:not([data-high-contrast="true"]) .btn-gold {
-  background-color: #c8a24e;
-  background-image: linear-gradient(180deg, rgba(235, 204, 130, 0.88) 0%, rgba(176, 132, 48, 0.92) 100%), var(--la-tex-metal);
-  background-size: 100% 100%, 180px 180px;
-  border-color: #6e4e16;
-  color: #211306;
-  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.45);
+  background-color: #e4cf9f;
+  background-image: linear-gradient(180deg, rgba(244, 229, 188, 0.94) 0%, rgba(206, 176, 114, 0.94) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 200px 200px;
+  border-color: #8c6a2b;
+  color: #251508;
+  text-shadow: 0 1px 0 rgba(255, 249, 232, 0.55);
 }
 
-/* Botão Lacre Carmesim (ação principal / conjurar / ataque) */
+/* Botão Lacre Carmesim (reservado para ação principal / confirmação / alerta crítico) */
 html:not([data-high-contrast="true"]) .btn-wax {
-  background-color: #7c1c21;
-  background-image: linear-gradient(180deg, rgba(154, 42, 46, 0.92) 0%, rgba(102, 20, 24, 0.96) 100%), var(--la-tex-leather);
+  background-color: #7c2024;
+  background-image: linear-gradient(180deg, rgba(142, 38, 42, 0.94) 0%, rgba(96, 20, 23, 0.97) 100%), var(--la-tex-leather);
   background-size: 100% 100%, 180px 180px;
-  border-color: #460b0e;
-  color: #f8ecd4;
-  text-shadow: 0 1px 2px rgba(24, 4, 5, 0.65);
+  border-color: #541215;
+  color: #f9efdc;
+  text-shadow: 0 1px 2px rgba(24, 4, 5, 0.55);
   box-shadow:
-    0 2px 5px rgba(42, 10, 10, 0.34),
-    inset 0 1px 0 rgba(255, 206, 194, 0.32),
-    inset 0 0 0 1px rgba(218, 178, 98, 0.28);
+    0 2px 5px rgba(42, 10, 10, 0.28),
+    inset 0 1px 0 rgba(255, 214, 200, 0.24),
+    inset 0 0 0 1px rgba(218, 178, 98, 0.26);
 }
 
-/* Botão Verde-Musgo / Verdigris (preparado / ativo / sucesso) */
+/* Botões antes verdes/azuis/roxos → harmonizados em Pergaminho Cunhado & Sépia-Bronze */
 html:not([data-high-contrast="true"]) .btn-emerald {
-  background-color: #2f523c;
-  background-image: linear-gradient(180deg, rgba(64, 104, 78, 0.9) 0%, rgba(37, 68, 48, 0.95) 100%), var(--la-tex-parchment);
-  background-size: 100% 100%, 200px 200px;
-  border-color: #1e3827;
-  color: #f4eedf;
-  text-shadow: 0 1px 2px rgba(10, 24, 15, 0.55);
-  box-shadow:
-    0 2px 5px rgba(20, 38, 26, 0.28),
-    inset 0 1px 0 rgba(210, 236, 216, 0.26),
-    inset 0 0 0 1px rgba(206, 176, 108, 0.22);
+  background-color: #ebe0c6;
+  background-image: linear-gradient(180deg, rgba(250, 244, 228, 0.92) 0%, rgba(221, 206, 173, 0.94) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 220px 220px;
+  border-color: #8f7748;
+  color: #2a2214;
+  text-shadow: none;
+  box-shadow: 0 1.5px 3px rgba(34, 20, 10, 0.14), inset 0 1px 0 rgba(255, 252, 242, 0.72), inset 0 -2px 0 rgba(91, 99, 71, 0.22);
 }
 
-/* Botão Aço Temperado / Lápis (no livro / informações técnicas) */
 html:not([data-high-contrast="true"]) .btn-steel {
-  background-color: #394b5c;
-  background-image: linear-gradient(180deg, rgba(78, 99, 118, 0.9) 0%, rgba(44, 60, 74, 0.96) 100%), var(--la-tex-metal);
-  background-size: 100% 100%, 180px 180px;
-  border-color: #22303d;
-  color: #f2ece0;
-  text-shadow: 0 1px 2px rgba(10, 18, 26, 0.55);
+  background-color: #ede3cc;
+  background-image: linear-gradient(180deg, rgba(252, 247, 236, 0.9) 0%, rgba(224, 211, 184, 0.92) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 220px 220px;
+  border-color: #958262;
+  color: #2d251b;
+  text-shadow: none;
 }
 
-/* Botão Púrpura Arcana Envelhecida */
 html:not([data-high-contrast="true"]) .btn-arcane {
-  background-color: #4d325b;
-  background-image: linear-gradient(180deg, rgba(96, 66, 112, 0.9) 0%, rgba(60, 38, 72, 0.96) 100%), var(--la-tex-parchment);
-  background-size: 100% 100%, 200px 200px;
-  border-color: #311d3c;
-  color: #f5ecdc;
-  text-shadow: 0 1px 2px rgba(20, 10, 28, 0.55);
+  background-color: #efe3cf;
+  background-image: linear-gradient(180deg, rgba(252, 246, 236, 0.92) 0%, rgba(226, 209, 180, 0.92) 100%), var(--la-tex-parchment);
+  background-size: 100% 100%, 220px 220px;
+  border-color: #8d6d4c;
+  color: #36221c;
+  text-shadow: none;
 }
 
-/* ---- BADGES & CARTUCHOS DE MANUSCRITO (ZERO PÍLULAS NEON) ---- */
+/* Harmonização de botões no Tema Escuro */
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .btn-ink,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .btn-emerald,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .btn-steel,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .btn-arcane {
+  background-color: #2f261e;
+  background-image: linear-gradient(180deg, rgba(58, 47, 37, 0.92) 0%, rgba(38, 30, 24, 0.96) 100%);
+  border-color: rgba(202, 168, 99, 0.42);
+  color: #f0e4cc;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 240, 208, 0.08);
+}
+
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .btn-gold {
+  background-color: #544123;
+  background-image: linear-gradient(180deg, rgba(132, 102, 48, 0.78) 0%, rgba(86, 65, 30, 0.92) 100%);
+  border-color: rgba(223, 193, 120, 0.65);
+  color: #fdf3dc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- BADGES & NOTAÇÕES DE MANUSCRITO (DISCRETOS, SEM CÁPSULAS COLORIDAS) ---- */
 html:not([data-high-contrast="true"]) .badge {
-  font-family: var(--la-font-display);
+  font-family: var(--la-font-body);
   font-weight: 700;
-  font-size: 0.7rem;
-  letter-spacing: 0.03em;
+  font-size: 0.76rem;
+  letter-spacing: 0.015em;
   border-radius: 4px;
-  padding: 0.16rem 0.48rem;
-  border: 1.2px solid var(--la-gold-hairline);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.55), 0 1px 2px rgba(34, 20, 10, 0.12);
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgba(164, 130, 72, 0.42);
+  background: rgba(247, 239, 219, 0.72);
+  color: var(--la-ink-soft);
+  box-shadow: none;
 }
 
 html:not([data-high-contrast="true"]) .badge-ink {
-  background: rgba(232, 216, 182, 0.72);
+  background: rgba(238, 224, 194, 0.64);
   color: var(--la-ink-soft);
-  border-color: var(--la-gold-hairline);
+  border-color: rgba(164, 130, 72, 0.45);
 }
 
 html:not([data-high-contrast="true"]) .badge-gold {
-  background: linear-gradient(180deg, rgba(242, 222, 170, 0.88) 0%, rgba(216, 184, 112, 0.88) 100%);
-  color: #2b1a07;
-  border-color: #8c6724;
+  background: rgba(232, 212, 162, 0.68);
+  color: #36220a;
+  border-color: rgba(140, 103, 36, 0.56);
 }
 
 html:not([data-high-contrast="true"]) .badge-wax {
-  background: linear-gradient(180deg, rgba(244, 222, 216, 0.9) 0%, rgba(228, 194, 186, 0.9) 100%);
+  background: rgba(138, 34, 38, 0.11);
   color: var(--la-wax-dark);
-  border-color: rgba(124, 28, 33, 0.58);
+  border-color: rgba(125, 33, 37, 0.42);
 }
 
-html:not([data-high-contrast="true"]) .badge-emerald {
-  background: linear-gradient(180deg, rgba(224, 235, 222, 0.9) 0%, rgba(196, 214, 194, 0.9) 100%);
-  color: var(--la-emerald-dark);
-  border-color: rgba(45, 81, 59, 0.55);
-}
-
-html:not([data-high-contrast="true"]) .badge-arcane {
-  background: linear-gradient(180deg, rgba(236, 226, 240, 0.9) 0%, rgba(216, 200, 224, 0.9) 100%);
-  color: var(--la-arcane-dark);
-  border-color: rgba(76, 50, 89, 0.55);
-}
-
+html:not([data-high-contrast="true"]) .badge-emerald,
+html:not([data-high-contrast="true"]) .badge-arcane,
 html:not([data-high-contrast="true"]) .badge-steel {
-  background: linear-gradient(180deg, rgba(226, 232, 236, 0.9) 0%, rgba(200, 210, 218, 0.9) 100%);
-  color: var(--la-steel-dark);
-  border-color: rgba(55, 74, 92, 0.55);
+  background: rgba(243, 233, 210, 0.72);
+  color: var(--la-ink-soft);
+  border-color: rgba(164, 130, 72, 0.48);
 }
 
-/* Tags e Chips discretos de pergaminho */
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge-ink,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge-gold,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge-emerald,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge-arcane,
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge-steel {
+  background: rgba(54, 44, 35, 0.78);
+  color: #e6d6b8;
+  border-color: rgba(202, 168, 99, 0.36);
+}
+
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .badge-wax {
+  background: rgba(138, 34, 38, 0.24);
+  color: #f3c4c6;
+  border-color: rgba(190, 76, 82, 0.48);
+}
+
+/* Tags, Selos de Etapa e Chips discretos de pergaminho */
+html:not([data-high-contrast="true"]) .wizard-step-pill.done,
+html:not([data-high-contrast="true"]) .grau-seal.forged {
+  background: linear-gradient(180deg, rgba(244, 229, 188, 0.94) 0%, rgba(206, 176, 114, 0.92) 100%) !important;
+  border-color: var(--la-gold-dark) !important;
+  color: #251508 !important;
+}
+
 html:not([data-high-contrast="true"]) .tag-chip,
 html:not([data-high-contrast="true"]) .check-pill {
-  background: rgba(248, 240, 222, 0.72);
-  border: 1.2px solid rgba(154, 120, 62, 0.52);
+  background: rgba(250, 243, 226, 0.72);
+  border: 1.1px solid rgba(164, 130, 72, 0.48);
   border-radius: 4px;
   color: var(--la-ink-soft);
   box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.65);
 }
 
-/* Controles Segmentados (ex.: Meu Grimório / Catálogo / Inatas) */
+/* Controles Segmentados — estilo marcador de página prensado no pergaminho */
 html:not([data-high-contrast="true"]) .segmented {
-  background: rgba(212, 190, 148, 0.52);
-  border: 1.3px solid var(--la-gold-hairline);
+  background: rgba(220, 200, 160, 0.44);
+  border: 1.2px solid rgba(164, 130, 72, 0.54);
   border-radius: 6px;
   padding: 3px;
   gap: 3px;
-  box-shadow: inset 0 1px 3px rgba(42, 26, 12, 0.16);
+  box-shadow: inset 0 1px 2px rgba(42, 26, 12, 0.12);
 }
 
 html:not([data-high-contrast="true"]) .seg-btn {
@@ -597,22 +669,33 @@ html:not([data-high-contrast="true"]) .seg-btn {
   font-weight: 700;
   font-size: 0.76rem;
   letter-spacing: 0.04em;
-  color: var(--la-ink-soft);
+  color: var(--la-ink-muted);
   border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
 }
 
 html:not([data-high-contrast="true"]) .seg-btn:hover:not(.active) {
-  background: rgba(255, 250, 236, 0.45);
+  background: rgba(255, 251, 240, 0.55);
   color: var(--la-ink);
 }
 
 html:not([data-high-contrast="true"]) .seg-btn.active {
-  background: linear-gradient(180deg, #862025 0%, #611216 100%);
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.96) 0%, rgba(235, 217, 178, 0.94) 100%);
+  border-color: var(--la-gold-dark);
+  color: var(--la-wax-dark);
+  box-shadow: 0 1.5px 4px rgba(42, 26, 12, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .segmented {
+  background: rgba(24, 19, 15, 0.65);
+  border-color: rgba(202, 168, 99, 0.34);
+}
+
+html[data-theme-mode="class-dark"]:not([data-high-contrast="true"]) .seg-btn.active {
+  background: linear-gradient(180deg, #3c3025 0%, #2c231a 100%);
   border-color: var(--la-gold-bright);
-  color: #fbf2df;
-  box-shadow: 0 2px 5px rgba(42, 10, 10, 0.28), inset 0 1px 0 rgba(255, 212, 196, 0.28);
+  color: #f6e4bc;
 }
 
 html:not([data-high-contrast="true"]) input[type="text"],
@@ -671,3 +754,385 @@ html[data-high-contrast="true"] .la-desktop-sidebar {
 }
 html[data-high-contrast="true"] .la-attr-mod,
 html[data-high-contrast="true"] .la-pip.filled { background: #ffd700 !important; color: #000000 !important; }
+
+/* ============================================================================
+   MOTOR NARRATIVO PROCEDURAL v8.3.0 — BARRA, BLOCOS LOCK & REROLL, CARTAZ
+   ============================================================================ */
+.la-nar-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.7rem;
+  border-radius: var(--la-radius-md);
+  border: 1.4px solid var(--la-gold-hairline);
+  background: var(--la-card-sub-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 380px 380px;
+  box-shadow: var(--la-shadow-card);
+}
+
+.la-nar-toolbar-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.la-nar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.la-nar-field-lbl {
+  font-family: var(--la-font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--la-ink-muted);
+}
+
+.la-nar-select,
+.la-nar-seed-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.38rem 0.5rem;
+  font-size: 0.84rem;
+}
+
+.la-nar-seed-wrap {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.la-nar-seed-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.la-nar-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  align-items: center;
+  padding-top: 0.45rem;
+  border-top: 1px dashed rgba(146, 112, 56, 0.45);
+}
+
+.la-nar-toolbar-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+/* Grade de Blocos Narrativos */
+.la-nar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.la-nar-grid-single {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.la-nar-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.68rem 0.78rem;
+  border-radius: var(--la-radius-sm);
+  border: 1.3px solid var(--la-gold-hairline);
+  background: var(--la-card-tint);
+  box-shadow: var(--la-shadow-card);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  min-width: 0;
+}
+
+.la-nar-block-player {
+  border-left: 4px solid var(--la-gold-dark);
+}
+
+.la-nar-block-gm {
+  border-left: 4px solid var(--la-wax);
+  background: linear-gradient(180deg, rgba(124, 28, 33, 0.08) 0%, rgba(124, 28, 33, 0.03) 100%), var(--la-card-tint);
+}
+
+.la-nar-block.is-locked {
+  border-color: var(--la-gold);
+  box-shadow: 0 0 0 1.5px rgba(184, 142, 61, 0.45), var(--la-shadow-card);
+}
+
+.la-nar-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(146, 112, 56, 0.32);
+}
+
+.la-nar-block-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-family: var(--la-font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--la-ink-soft);
+}
+
+.la-nar-block-body {
+  font-family: var(--la-font-body);
+  font-size: 0.96rem;
+  line-height: 1.48;
+  color: var(--la-ink);
+  word-break: break-word;
+}
+
+.la-nar-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--la-radius-xs);
+  border: 1.2px solid var(--la-gold-hairline);
+  background: rgba(252, 246, 232, 0.72);
+  color: var(--la-ink-soft);
+  font-family: var(--la-font-ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.la-nar-lock-btn:hover {
+  border-color: var(--la-gold-dark);
+  background: rgba(223, 192, 116, 0.28);
+  color: var(--la-ink);
+}
+
+.la-nar-lock-btn.locked {
+  background: linear-gradient(180deg, #b88e3d 0%, #8c6729 100%);
+  border-color: var(--la-gold-dark);
+  color: #fff9ec;
+}
+
+/* Separação Visual: Seção Jogadores vs Segredo do Mestre */
+.la-nar-section-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.36rem 0.65rem;
+  border-radius: var(--la-radius-xs);
+  font-family: var(--la-font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.la-nar-section-banner.player {
+  background: rgba(184, 142, 61, 0.16);
+  border: 1px solid rgba(140, 103, 41, 0.45);
+  color: var(--la-ink);
+}
+
+.la-nar-section-banner.gm {
+  background: rgba(124, 28, 33, 0.14);
+  border: 1px solid rgba(124, 28, 33, 0.45);
+  color: var(--la-wax-dark);
+}
+
+/* Gaveta de Favoritos */
+.la-nar-fav-drawer {
+  margin-bottom: 0.7rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--la-radius-md);
+  border: 1.4px solid var(--la-gold);
+  background: var(--la-card-sub-tint);
+  box-shadow: var(--la-shadow-card);
+}
+
+.la-nar-fav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  font-family: var(--la-font-display);
+  font-size: 0.82rem;
+}
+
+.la-nar-fav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.la-nar-fav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: var(--la-radius-xs);
+  border: 1px solid rgba(146, 112, 56, 0.42);
+  background: rgba(255, 250, 238, 0.58);
+}
+
+.la-nar-fav-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Cartaz de Missão / Impressão Limpa (apenas informações públicas) */
+.la-nar-poster {
+  position: relative;
+  padding: 1.4rem 1.3rem;
+  border-radius: 6px;
+  border: 2px solid var(--la-gold-dark);
+  background-color: #f3e6c8;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(255, 252, 242, 0.55), rgba(212, 186, 134, 0.35)),
+    var(--la-tex-parchment);
+  background-size: 100% 100%, 360px 360px;
+  color: #24150b;
+  box-shadow: inset 0 0 0 4px rgba(124, 28, 33, 0.22), 0 6px 20px rgba(34, 18, 8, 0.24);
+  font-family: var(--la-font-body);
+}
+
+.la-nar-poster-title {
+  font-family: var(--la-font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4b0d11;
+  margin: 0 0 0.65rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 2px double rgba(122, 88, 28, 0.68);
+}
+
+/* Tema Escuro & Mobile para Motor Narrativo */
+html[data-theme-mode="class-dark"] .la-nar-lock-btn {
+  background: rgba(46, 38, 30, 0.85);
+  color: var(--la-ink-soft);
+}
+
+html[data-theme-mode="class-dark"] .la-nar-fav-item {
+  background: rgba(34, 27, 21, 0.82);
+}
+
+html[data-theme-mode="class-dark"] .la-nar-section-banner.gm {
+  color: #f3b2b5;
+}
+
+html[data-layout-resolved="mobile"] .la-nar-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-layout-resolved="mobile"] .la-nar-toolbar-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-high-contrast="true"] .la-nar-toolbar,
+html[data-high-contrast="true"] .la-nar-block,
+html[data-high-contrast="true"] .la-nar-fav-drawer {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-color: #ffd700 !important;
+  box-shadow: none !important;
+}
+
+@media print {
+  body.la-printing-poster > *:not(#app-modal-backdrop) {
+    display: none !important;
+  }
+  body.la-printing-poster #app-modal-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  body.la-printing-poster .modal-header,
+  body.la-printing-poster .la-poster-no-print {
+    display: none !important;
+  }
+  body.la-printing-poster .modal-dialog {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   LAPIDAÇÃO EDITORIAL v8.3.0 — ALINHAMENTO SVG & DEFESA CONTRA OVERFLOW
+   ========================================================================== */
+.btn svg,
+.seg-btn svg,
+.badge svg,
+.la-nar-lock-btn svg {
+  flex-shrink: 0;
+  vertical-align: -0.14em;
+}
+
+.la-nar-toolbar,
+.la-nar-block,
+.la-nar-fav-drawer,
+.la-nar-poster {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.la-nar-seed-row,
+.la-nar-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.la-nar-seed-row input,
+.la-nar-toolbar select,
+.la-nar-toolbar input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-layout-resolved="mobile"] .la-nar-toolbar {
+  padding: 0.58rem 0.62rem;
+}
+
+html[data-layout-resolved="mobile"] .la-nar-block {
+  padding: 0.62rem 0.68rem;
+}
+
+html[data-layout-resolved="mobile"] .la-nar-block-head,
+html[data-layout-resolved="mobile"] .la-nar-section-banner,
+html[data-layout-resolved="mobile"] .la-nar-fav-item {
+  flex-wrap: wrap;
+}
+
+html[data-layout-resolved="mobile"] .la-nar-poster {
+  padding: 1rem 0.85rem;
+}
+
+

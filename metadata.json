@@ -1,0 +1,8 @@
+{
+  "name": "Livro da Alma v8.2 — D&D 5.5e",
+  "description": "Grimório Editorial Dual-UX de D&D 5.5e (Computador & Celular) com ficha de personagem, arsenal, relíquias, 9 bancadas, códex vivo, bestiário e hub do mestre.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

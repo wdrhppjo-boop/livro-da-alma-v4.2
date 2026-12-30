@@ -437,19 +437,19 @@
     const critOnMeleeHit = has55e("inconsciente") || has55e("paralisado");
 
     const warnings = [];
-    if (exh >= 6) warnings.push("💀 Exaustão Nv. 6: Morte (regra 5.5e).");
-    else if (exh > 0) warnings.push(`😮‍💨 Exaustão Nv. ${exh}: ${d20Penalty} em todos os testes d20 e −${speedPenaltyExhaustion} m de deslocamento.`);
-    if (incapacitated) warnings.push("⛔ Incapacitado: sem Ações, Ações Bônus ou Reações; quebra Concentração.");
-    if (autoFailStrDexSaves) warnings.push("💥 Falha automática em Salvaguardas de FOR e DES.");
-    if (critOnMeleeHit) warnings.push("☠️ Ataques corpo a corpo a 1,5 m que acertem são Críticos automáticos.");
-    if (disadvantageOnAttacks) warnings.push("▼ Desvantagem nas suas jogadas de ataque.");
-    if (disadvantageOnChecks) warnings.push("▼ Desvantagem em testes de atributo/perícia.");
-    if (disadvantageOnPhysical) warnings.push("⚖️ Sobrecarga Pesada: Desvantagem em ataques, testes e TR de FOR/DES/CON.");
-    if (has55e("invisivel")) warnings.push("▲ Invisível: Vantagem na Iniciativa e ataques; ataques contra você têm Desvantagem.");
-    if (hasHum("mudo")) warnings.push("🔇 Mudo: impedido de conjurar magias com componente Verbal (V).");
-    if (hasHum("visao prejudicada") || hasHum("visao_prejudicada")) warnings.push("👁️ Visão Prejudicada: Desvantagem em Percepção visual e ataques à distância.");
-    if (hasHum("hemorragia")) warnings.push("🩸 Hemorragia ativa: atenção ao dano contínuo no início do turno.");
-    if (hasHum("queimando")) warnings.push("🔥 Queimando: dano de Fogo contínuo até apagar as chamas.");
+    if (exh >= 6) warnings.push("Exaustão Nv. 6: Morte.");
+    else if (exh > 0) warnings.push(`Exaustão Nv. ${exh}: ${d20Penalty} em todos os testes d20 e −${speedPenaltyExhaustion} m de deslocamento.`);
+    if (incapacitated) warnings.push("Incapacitado: sem Ações, Ações Bônus ou Reações; quebra Concentração.");
+    if (autoFailStrDexSaves) warnings.push("Falha automática em Salvaguardas de FOR e DES.");
+    if (critOnMeleeHit) warnings.push("Ataques corpo a corpo a 1,5 m que acertem são Críticos automáticos.");
+    if (disadvantageOnAttacks) warnings.push("Desvantagem nas suas jogadas de ataque.");
+    if (disadvantageOnChecks) warnings.push("Desvantagem em testes de atributo/perícia.");
+    if (disadvantageOnPhysical) warnings.push("Sobrecarga Pesada: Desvantagem em ataques, testes e TR de FOR/DES/CON.");
+    if (has55e("invisivel")) warnings.push("Invisível: Vantagem na Iniciativa e ataques; ataques contra você têm Desvantagem.");
+    if (hasHum("mudo")) warnings.push("Mudo: impedido de conjurar magias com componente Verbal (V).");
+    if (hasHum("visao prejudicada") || hasHum("visao_prejudicada")) warnings.push("Visão Prejudicada: Desvantagem em Percepção visual e ataques à distância.");
+    if (hasHum("hemorragia")) warnings.push("Hemorragia ativa: atenção ao dano contínuo no início do turno.");
+    if (hasHum("queimando")) warnings.push("Queimando: dano de Fogo contínuo até apagar as chamas.");
 
     return {
       exhaustion: exh,
@@ -655,7 +655,7 @@
       ? spApi.getEffectiveUnarmedAttack(ch.speciesId, ch.subraceId)
       : null;
 
-    let unarmedName = "Ataque Desarmado (5.5e)";
+    let unarmedName = "Ataque Desarmado";
     let unarmedDmgType = "Concussão";
     if (racialNatural) {
       unarmedName = `Ataque Natural: ${racialNatural.name}`;

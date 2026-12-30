@@ -93,6 +93,11 @@
       .replace(/"/g, "&quot;");
   }
 
+  function ico(name, size) {
+    const ic = global.LIVRO_ALMA_ICONS;
+    return ic && typeof ic.render === "function" ? ic.render(name, size || 15) : "";
+  }
+
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   }
@@ -839,15 +844,15 @@
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header">
           <div>
-            <h3>🏆 Magias de Talentos &amp; Extras (${extraKeys.length})</h3>
+            <h3>Magias de Talentos &amp; Adicionais (${extraKeys.length})</h3>
             ${grantFeats.length
-              ? `<div class="tag-list" style="margin-top:0.2rem;">${grantFeats.map((gf) => `<span class="badge badge-gold">🏆 ${esc(gf.name)}</span>`).join("")}</div>`
+              ? `<div class="tag-list" style="margin-top:0.2rem;">${grantFeats.map((gf) => `<span class="badge badge-gold">${esc(gf.name)}</span>`).join("")}</div>`
               : `<div class="muted-note">Adicione truques ou magias de 1º/2º círculo concedidas por Talentos.</div>`}
           </div>
         </div>
 
         <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
-          <input type="text" id="gr-extra-search" name="grimorioExtraSpellSearch" placeholder="🔍 Buscar truque ou magia (0–2º círc.) para vincular..." value="${esc(ui.extraSearchQuery)}" style="flex:1;">
+          <input type="text" id="gr-extra-search" name="grimorioExtraSpellSearch" placeholder="Buscar truque ou magia (0–2º círc.) para vincular..." value="${esc(ui.extraSearchQuery)}" style="flex:1;">
         </div>
 
         ${extraCatalogMatches.length ? `
@@ -960,7 +965,7 @@
         <div class="parchment-box" style="margin-bottom:0.75rem;">
           <div class="box-header">
             <div>
-              <h2>🔮 Grimório — Conjuração Inata &amp; Talentos</h2>
+              <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("magic", 20)} Grimório — Conjuração Inata &amp; Talentos</h2>
               <p class="muted-note">Você acessa o Grimório através da sua Espécie, Talentos ou Títulos.</p>
             </div>
             <span class="badge badge-emerald">${innateTotalCount} magia(s)</span>
@@ -1023,7 +1028,7 @@
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header">
           <div class="inline-controls wrap">
-            <h2>🔮 Grimório — ${esc(activeCaster.name)} (Nv. ${activeCaster.level})</h2>
+            <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("magic", 20)} Grimório — ${esc(activeCaster.name)} (Nv. ${activeCaster.level})</h2>
             ${casters.length > 1 ? `
               <div class="segmented">
                 ${casters.map((c) => `<button type="button" class="seg-btn ${c.classId === activeCaster.classId ? "active" : ""}" data-gr-cls="${esc(c.classId)}">${esc(c.name)} ${c.level}</button>`).join("")}
@@ -1031,23 +1036,23 @@
           </div>
           <div class="tag-list">
             <span class="badge badge-arcane">Atributo: ${activeCaster.spellAttr} (${fmtMod(spellMod)})</span>
-            <span class="badge badge-wax">🎯 CD Magia: ${spellDC}</span>
-            <span class="badge badge-gold">⚡ Ataque Mágico: ${fmtMod(spellAtk)}</span>
+            <span class="badge badge-wax">CD Magia: ${spellDC}</span>
+            <span class="badge badge-gold">Ataque Mágico: ${fmtMod(spellAtk)}</span>
           </div>
         </div>
 
         <div class="inline-controls wrap" style="justify-content:space-between; margin-bottom:0.55rem;">
           <div class="tag-list">
-            <span class="badge ${cantripCount >= limits.maxCantrips ? "badge-gold" : "badge-emerald"}">✨ Truques: ${cantripCount} / ${titleBon.knowsAllCantrips ? "Todos" : limits.maxCantrips}</span>
-            <span class="badge ${prepCount >= limits.maxPrepared ? "badge-wax" : "badge-emerald"}">📖 Preparadas: ${prepCount} / ${limits.maxPrepared}</span>
-            ${activeCaster.usesSpellbook ? `<span class="badge badge-steel">📚 Livro: ${bucket.spellbook.length} / ${limits.maxSpellbook}+</span>` : ""}
+            <span class="badge ${cantripCount >= limits.maxCantrips ? "badge-gold" : "badge-emerald"}">Truques: ${cantripCount} / ${titleBon.knowsAllCantrips ? "Todos" : limits.maxCantrips}</span>
+            <span class="badge ${prepCount >= limits.maxPrepared ? "badge-wax" : "badge-emerald"}">Preparadas: ${prepCount} / ${limits.maxPrepared}</span>
+            ${activeCaster.usesSpellbook ? `<span class="badge badge-steel">Livro: ${bucket.spellbook.length} / ${limits.maxSpellbook}+</span>` : ""}
             <span class="badge badge-ink">Círculo Máx.: ${limits.maxCircle}º</span>
           </div>
           <div class="inline-controls wrap">
             ${spState.concentration
-              ? `<span class="badge badge-arcane">🧠 Conc.: ${esc(spState.concentration)}</span>
+              ? `<span class="badge badge-arcane">Conc.: ${esc(spState.concentration)}</span>
                  <button type="button" id="btn-gr-drop-conc" class="btn btn-ink btn-sm">✕ Encerrar</button>`
-              : `<span class="muted-note">🧠 Sem Concentração ativa</span>`}
+              : `<span class="muted-note">Sem Concentração ativa</span>`}
           </div>
         </div>
 
@@ -1072,7 +1077,7 @@
             const pAvail = pMax - pSpent;
             return `
               <div class="check-pill" style="border-color:var(--arcane); gap:0.4rem;">
-                <strong>🔮 Pacto (${slotsInfo.pact.circle}º • Curto)</strong>
+                <strong>Pacto (${slotsInfo.pact.circle}º · Curto)</strong>
                 <span class="badge ${pAvail > 0 ? "badge-gold" : "badge-ink"}">${pAvail}/${pMax}</span>
                 <button type="button" class="btn btn-wax btn-sm" id="btn-pact-spend" ${pAvail <= 0 ? "disabled" : ""}>−</button>
                 <button type="button" class="btn btn-emerald btn-sm" id="btn-pact-rec" ${pSpent <= 0 ? "disabled" : ""}>+</button>
@@ -1084,17 +1089,17 @@
       <div class="parchment-box">
         <div class="box-header">
           <div class="segmented wrap">
-            <button type="button" class="seg-btn ${ui.viewMode === "prepared" ? "active" : ""}" data-gr-mode="prepared">📖 Meu Grimório (${cantripCount + prepCount})</button>
-            <button type="button" class="seg-btn ${ui.viewMode === "catalog" ? "active" : ""}" data-gr-mode="catalog">📚 Catálogo ${esc(activeCaster.name)} (${classSpells.length})</button>
-            <button type="button" class="seg-btn ${ui.viewMode === "innate" ? "active" : ""}" data-gr-mode="innate">🧬 Inatas &amp; Talentos (${innateTotalCount + grantFeats.length})</button>
-            ${hasOptionsTab ? `<button type="button" class="seg-btn ${ui.viewMode === "options" ? "active" : ""}" data-gr-mode="options">✨ ${activeCaster.classId === "feiticeiro" ? "Metamagias" : "Invocações"}</button>` : ""}
+            <button type="button" class="seg-btn ${ui.viewMode === "prepared" ? "active" : ""}" data-gr-mode="prepared" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("book", 14)} <span>Meu Grimório (${cantripCount + prepCount})</span></button>
+            <button type="button" class="seg-btn ${ui.viewMode === "catalog" ? "active" : ""}" data-gr-mode="catalog" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("codex", 14)} <span>Catálogo ${esc(activeCaster.name)} (${classSpells.length})</span></button>
+            <button type="button" class="seg-btn ${ui.viewMode === "innate" ? "active" : ""}" data-gr-mode="innate" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("sparkle", 14)} <span>Inatas &amp; Talentos (${innateTotalCount + grantFeats.length})</span></button>
+            ${hasOptionsTab ? `<button type="button" class="seg-btn ${ui.viewMode === "options" ? "active" : ""}" data-gr-mode="options" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("magic", 14)} <span>${activeCaster.classId === "feiticeiro" ? "Metamagias" : "Invocações"}</span></button>` : ""}
           </div>
           ${ui.viewMode === "prepared" || ui.viewMode === "catalog" ? `<span class="badge badge-ink">${filteredSpells.length} exibida(s)</span>` : ""}
         </div>
 
         ${(ui.viewMode === "prepared" || ui.viewMode === "catalog") ? `
           <div class="shelf-controls-row">
-            <input type="text" id="gr-search" name="grimorioSearch" placeholder="🔍 Buscar magia por nome ou efeito..." value="${esc(ui.searchQuery)}">
+            <input type="text" id="gr-search" name="grimorioSearch" placeholder="Buscar magia por nome ou efeito..." value="${esc(ui.searchQuery)}">
             <select id="gr-circle" name="grimorioCircle" aria-label="Filtrar círculo">
               <option value="all">Todos Círculos</option>
               <option value="0" ${ui.circleFilter === "0" ? "selected" : ""}>Truques (0)</option>
@@ -1104,7 +1109,7 @@
               <option value="all">Todas Escolas</option>
               ${["Abjuração", "Adivinhação", "Conjuração", "Encantamento", "Evocação", "Ilusão", "Necromancia", "Transmutação"].map((sc) => `<option value="${sc}" ${ui.schoolFilter === sc ? "selected" : ""}>${sc}</option>`).join("")}
             </select>
-            <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">⭐ Favoritas (${favCountInPool})</button>
+            <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">${ico("star", 13)} Favoritas (${favCountInPool})</button>
             <label class="check-pill" for="gr-ritual"><input type="checkbox" id="gr-ritual" name="grimorioRitual" ${ui.ritualOnly ? "checked" : ""}><span>Ritual</span></label>
             <label class="check-pill" for="gr-conc"><input type="checkbox" id="gr-conc" name="grimorioConc" ${ui.concOnly ? "checked" : ""}><span>Conc.</span></label>
           </div>
@@ -1130,7 +1135,7 @@
       const emptyMsg = ui.favoritesOnly
         ? `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia marcada como favorita neste filtro. Toque em <strong>☆</strong> no card de qualquer magia para favoritar!</div>`
         : (ui.viewMode === "prepared"
-          ? `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia preparada ainda. Clique em <strong>📚 Catálogo ${esc(activeCaster.name)}</strong> acima para escolher!</div>`
+          ? `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia preparada ainda. Clique em <strong>Catálogo ${esc(activeCaster.name)}</strong> acima para escolher!</div>`
           : `<div class="muted-note" style="grid-column:1/-1; text-align:center; padding:1rem;">Nenhuma magia encontrada com estes filtros.</div>`);
 
       const sr = getSearch();

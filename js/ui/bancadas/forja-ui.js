@@ -10,8 +10,8 @@
      - js/core/store.js (LIVRO_ALMA_STORE)
    Mudanças v7.2:
      - Removida a árvore SVG individual e o vínculo com o antigo Relógio
-     - Substituída a rolagem digital pelo padrão presencial "✅ Êxito /
-       ★ 20 Nat. (Obra-Prima) / ❌ Fracasso" após rolar o dado físico na mesa
+     - Substituída a rolagem digital pelo padrão presencial "Êxito /
+       ★ 20 Nat. (Obra-Prima) / Fracasso" após rolar o dado físico na mesa
      - Bloqueio de reparo de campanha para itens em mochila largada no chão
    ============================================================================ */
 
@@ -42,7 +42,7 @@
     const preview = forjaApi.canPlayerForgeItem(weaponId, matId, prof);
     if (!preview || !preview.ok) {
       hub.playSfx("jam");
-      hub.toast(`⚠️ ${hub.esc((preview && preview.reasons && preview.reasons.join(" • ")) || "Requisitos não atendidos para forjar.")}`);
+      hub.toast(`${hub.esc((preview && preview.reasons && preview.reasons.join(" • ")) || "Requisitos não atendidos para forjar.")}`);
       return;
     }
 
@@ -51,7 +51,7 @@
     const m = preview.mat || (matApi && typeof matApi.getById === "function" ? matApi.getById(matId) : null) || { id: matId, name: matId, tier: "C", costMult: 1, weightMult: 1 };
     if (!w) {
       hub.playSfx("jam");
-      hub.toast("⚠️ Equipamento base não encontrado.");
+      hub.toast("Equipamento base não encontrado.");
       return;
     }
 
@@ -60,13 +60,13 @@
       const paid = hub.spendGold(costPo, prof, "bancada:forja", `Matéria-Prima Forja: ${w.name} (${m.name})`);
       if (!paid || !paid.ok) {
         hub.playSfx("jam");
-        hub.toast(`💰 ${hub.esc((paid && paid.reason) || "Moedas insuficientes para a matéria-prima.")}`);
+        hub.toast(`${hub.esc((paid && paid.reason) || "Moedas insuficientes para a matéria-prima.")}`);
         return;
       }
     }
 
     if (outcome === "fail") {
-      const msg = `❌ <strong>Fracasso na Forja:</strong> ${hub.esc(w.name)} (${hub.esc(m.name)}) não pôde ser concluído; matéria-prima perdida (${hub.fmtPo(costPo)}).`;
+      const msg = `<strong>Fracasso na Forja:</strong> ${hub.esc(w.name)} (${hub.esc(m.name)}) não pôde ser concluído; matéria-prima perdida (${hub.fmtPo(costPo)}).`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -110,7 +110,7 @@
 
     const msg = isMasterwork
       ? `★ <strong>20 Natural — Obra-Prima!</strong> Forjou <strong>${hub.esc(forgedName)}</strong> (${hub.fmtPo(costPo)}).`
-      : `✅ <strong>Forja concluída:</strong> <strong>${hub.esc(forgedName)}</strong> adicionado ao Inventário (${hub.fmtPo(costPo)}).`;
+      : `<strong>Forja concluída:</strong> <strong>${hub.esc(forgedName)}</strong> adicionado ao Inventário (${hub.fmtPo(costPo)}).`;
     hub.playSfx(isMasterwork ? "crit" : "craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -125,7 +125,7 @@
     const invApi = global.LIVRO_ALMA_INVENTARIO;
     const st = global.LIVRO_ALMA_STORE;
 
-    if (rightTitleEl) rightTitleEl.textContent = "🔧 Reparo de Campanha & Integridade";
+    if (rightTitleEl) rightTitleEl.textContent = "Reparo de Campanha & Integridade";
     if (!forjaApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor <code>data/bancadas/forja-jogador.js</code> não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -155,8 +155,8 @@
       ${hub.renderLockNotice(access)}
       <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.15rem;">
-          <strong>⚒️ Forja Pessoal (Materiais Tier D e C)</strong>
-          ${curGold != null ? `<span class="badge badge-gold">💰 Saldo: ${hub.fmtPo(curGold)}</span>` : ""}
+          <strong>Forja Pessoal (Materiais Tier D e C)</strong>
+          ${curGold != null ? `<span class="badge badge-gold">Saldo: ${hub.fmtPo(curGold)}</span>` : ""}
         </div>
         <p style="font-size:0.79rem; margin:0;">
           Forje equipamentos em materiais básicos (Tiers D–C) e faça reparos de campanha. Ligas avançadas (Tiers B–SA), modificações estruturais e encantamentos exigem encomenda com artesãos na mesa (orçados pelo Mestre).
@@ -164,7 +164,7 @@
       </div>
 
       <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-        <input type="text" id="bf-weapon-search" name="bancadaForjaWeaponSearch" placeholder="🔍 Filtrar equipamento base (${allWeapons.length})..." value="${hub.esc(weaponSearch)}">
+        <input type="text" id="bf-weapon-search" name="bancadaForjaWeaponSearch" placeholder="Filtrar equipamento base (${allWeapons.length})..." value="${hub.esc(weaponSearch)}">
       </div>
 
       <div class="field-pair">
@@ -181,21 +181,21 @@
       </div>
 
       <div class="tag-list" style="margin:0.5rem 0;">
-        <span class="badge badge-gold">💰 Matéria-Prima (50%): ${hub.fmtPo((preview && preview.rawMaterialCostPo) || 0)}</span>
-        <span class="badge badge-steel">🎯 ${hub.esc(dcInfo.summary)}</span>
-        <span class="badge badge-ink">⏱️ ${(preview && preview.craftHours) || 8}h de trabalho</span>
+        <span class="badge badge-gold">Matéria-Prima (50%): ${hub.fmtPo((preview && preview.rawMaterialCostPo) || 0)}</span>
+        <span class="badge badge-steel">${hub.esc(dcInfo.summary)}</span>
+        <span class="badge badge-ink">${(preview && preview.craftHours) || 8}h de trabalho</span>
       </div>
 
       ${!canExecute && preview && preview.reasons && preview.reasons.length ? `<div class="lock-notice" style="margin-bottom:0.45rem;">${hub.esc(preview.reasons.join(" • "))}</div>` : ""}
 
       <div class="parchment-box" style="padding:0.5rem 0.6rem; border-color:var(--steel);">
         <div class="muted-note" style="font-size:0.76rem; margin-bottom:0.4rem;">
-          🎲 Role o teste de ferramenta fisicamente na mesa contra a <strong>${hub.esc(dcInfo.summary)}</strong> e registre o resultado:
+          Role o teste de ferramenta fisicamente na mesa contra a <strong>${hub.esc(dcInfo.summary)}</strong> e registre o resultado:
         </div>
         <div class="inline-controls wrap" style="gap:0.38rem;">
-          <button type="button" id="btn-bf-forge-ok" class="btn btn-emerald btn-sm" style="flex:1;" ${!canExecute ? "disabled" : ""}>✅ Êxito (${hub.fmtPo((preview && preview.rawMaterialCostPo) || 0)})</button>
+          <button type="button" id="btn-bf-forge-ok" class="btn btn-emerald btn-sm" style="flex:1;" ${!canExecute ? "disabled" : ""}>Êxito (${hub.fmtPo((preview && preview.rawMaterialCostPo) || 0)})</button>
           <button type="button" id="btn-bf-forge-crit" class="btn btn-gold btn-sm" ${!canExecute ? "disabled" : ""} title="20 Natural no dado físico: forja como Obra-Prima (★)">★ 20 Nat.</button>
-          <button type="button" id="btn-bf-forge-fail" class="btn btn-wax btn-sm" style="flex:1;" ${!canExecute ? "disabled" : ""}>❌ Fracasso</button>
+          <button type="button" id="btn-bf-forge-fail" class="btn btn-wax btn-sm" style="flex:1;" ${!canExecute ? "disabled" : ""}>Fracasso</button>
         </div>
       </div>`;
 
@@ -223,23 +223,23 @@
         return `
           <div class="vault-item" style="${isDropped ? "opacity:0.65;" : ""}">
             <div>
-              <strong>${isDropped ? "🔒 " : ""}${hub.esc(it.name)}</strong>
+              <strong>${isDropped ? "" : ""}${hub.esc(it.name)}</strong>
               <div class="muted-note">Desgaste: <strong style="color:var(--wax);">${pen}</strong>${isDropped ? " • Inacessível (mochila largada)" : ""}</div>
             </div>
-            <button type="button" class="btn btn-emerald btn-sm" data-bf-repair="${hub.esc(it.id)}" ${!access.ok || isDropped ? "disabled" : ""}>🔧 +1 (2 po)</button>
+            <button type="button" class="btn btn-emerald btn-sm" data-bf-repair="${hub.esc(it.id)}" ${!access.ok || isDropped ? "disabled" : ""}>+1 (2 po)</button>
           </div>`;
-      }).join("") : `<div class="feature-card" style="border-left-color:var(--emerald);"><strong>✅ Todos os equipamentos intactos</strong></div>`}`;
+      }).join("") : `<div class="feature-card" style="border-left-color:var(--emerald);"><strong>Todos os equipamentos intactos</strong></div>`}`;
 
     rightEl.querySelectorAll("[data-bf-repair]").forEach((btn) => {
       btn.onclick = () => {
         const itemId = btn.dataset.bfRepair;
         if (invApi && typeof invApi.isItemInDroppedPack === "function" && invApi.isItemInDroppedPack(prof, itemId)) {
           hub.playSfx("jam");
-          hub.toast("🔒 Este equipamento está numa mochila largada no chão. Recolha a mochila antes de reparar.");
+          hub.toast("Este equipamento está numa mochila largada no chão. Recolha a mochila antes de reparar.");
           return;
         }
         const res = forjaApi.executeFieldRepair(itemId, prof);
-        if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
+        if (!res.ok) { hub.playSfx("jam"); hub.toast(`${hub.esc(res.reason)}`); return; }
         if (st && typeof st.notifyVitalsRecalc === "function") st.notifyVitalsRecalc(prof, "forja:repair");
         hub.playSfx("anvil");
         hub.appendLog(hub.esc(res.summary), "log-hit");

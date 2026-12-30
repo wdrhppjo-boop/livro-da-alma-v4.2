@@ -1,0 +1,1410 @@
+/* ============================================================================
+   LIVRO DA ALMA — REPAGINAÇÃO ESTRUTURAL (DESKTOP, TABLET UNIFICADO & CELULAR)
+   Preserva 100% do Design System Editorial (Pergaminho, Couro, Ouro e Lacre)
+   Arquivo: css/layout-reorg-v9.css
+   ============================================================================ */
+
+:root {
+  --la-topbar-h: 0px;
+  --la-sidebar-w: 224px;
+  --la-sidebar-collapsed-w: 72px;
+  --la-drawer-w: 430px;
+  --la-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ============================================================================
+   1. FAIXA DE PERGAMINHO COM BRASÃO NO TOPO (SEM BARRA SUPERIOR DUPLICADA)
+   ============================================================================ */
+html[data-layout-resolved="desktop"] .la-desktop-topbar {
+  display: none !important;
+}
+
+html[data-layout-resolved="desktop"] .la-desktop-topbar-scroll {
+  display: block;
+  margin-left: var(--la-sidebar-w);
+  padding: 0.45rem 1.3rem 0.15rem;
+  max-width: calc(1440px + var(--la-sidebar-w));
+  transition: margin-left 0.18s var(--la-ease-out);
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-topbar-scroll {
+  margin-left: var(--la-sidebar-collapsed-w);
+  max-width: calc(1440px + var(--la-sidebar-collapsed-w));
+}
+
+.la-scroll-sep {
+  opacity: 0.55;
+  margin: 0 0.22rem;
+}
+
+.la-scroll-ascend-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.42rem;
+  border-radius: 4px;
+  border: 1px solid rgba(140, 103, 36, 0.5);
+  background: rgba(232, 206, 146, 0.5);
+  color: var(--la-wax-dark);
+  font-family: var(--la-font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.la-scroll-ascend-link:hover {
+  background: rgba(212, 174, 98, 0.7);
+  border-color: var(--la-gold-dark);
+}
+
+/* Ferramentas rápidas integradas ao rodapé da barra lateral (sem barra superior duplicada) */
+html[data-layout-resolved="desktop"] .la-sb-util-row {
+  display: flex;
+  align-items: center;
+  gap: 0.24rem;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-btn.hidden {
+  display: none !important;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.24rem;
+}
+
+.la-desktop-topbar {
+  display: none;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-topbar {
+  margin-left: var(--la-sidebar-collapsed-w);
+}
+
+html[data-layout-resolved="desktop"][data-theme-mode="class-dark"] .la-desktop-topbar {
+  background-color: rgba(28, 22, 18, 0.94);
+  background-image: linear-gradient(180deg, rgba(40, 32, 25, 0.94) 0%, rgba(26, 21, 16, 0.96) 100%);
+  border-bottom-color: rgba(202, 168, 99, 0.32);
+}
+
+.la-tb-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.la-tb-menu-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  border: 1px solid rgba(164, 130, 72, 0.42);
+  background: rgba(255, 251, 242, 0.52);
+  color: var(--la-ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.la-tb-menu-btn:hover {
+  background: rgba(184, 142, 61, 0.16);
+  border-color: var(--la-gold-dark);
+  color: var(--la-ink);
+}
+
+html[data-theme-mode="class-dark"] .la-tb-menu-btn {
+  background: rgba(45, 37, 29, 0.72);
+  color: var(--la-ink-soft);
+}
+
+.la-tb-crumb {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.la-tb-section {
+  font-family: var(--la-font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--la-ink-soft);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.la-tb-sep {
+  color: var(--la-gold-dark);
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.la-tb-context {
+  font-family: var(--la-font-body);
+  font-size: 0.84rem;
+  color: var(--la-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.la-tb-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.la-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  height: 30px;
+  padding: 0 0.56rem;
+  border-radius: 4px;
+  border: 1px solid rgba(164, 130, 72, 0.44);
+  background: rgba(252, 246, 232, 0.56);
+  color: var(--la-ink-soft);
+  font-family: var(--la-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.la-tb-btn:hover:not(:disabled) {
+  background: rgba(184, 142, 61, 0.18);
+  border-color: var(--la-gold-dark);
+  color: var(--la-ink);
+}
+
+.la-tb-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.la-tb-btn-icon {
+  width: 30px;
+  padding: 0;
+}
+
+.la-tb-btn-wax {
+  background: linear-gradient(180deg, var(--la-wax-bright) 0%, var(--la-wax) 100%);
+  border-color: var(--la-wax-dark);
+  color: #f9efdc;
+}
+
+.la-tb-btn-wax:hover:not(:disabled) {
+  background: var(--la-wax-bright);
+  color: #ffffff;
+  border-color: var(--la-gold-bright);
+}
+
+.la-tb-btn-gold {
+  background: rgba(235, 217, 178, 0.72);
+  border-color: rgba(140, 103, 36, 0.58);
+  color: var(--la-ink);
+}
+
+.la-tb-btn.active {
+  background: var(--la-wax);
+  border-color: var(--la-wax-dark);
+  color: #f9efdc;
+}
+
+html[data-theme-mode="class-dark"] .la-tb-btn {
+  background: rgba(44, 36, 28, 0.8);
+  border-color: rgba(202, 168, 99, 0.35);
+  color: var(--la-ink-soft);
+}
+
+html[data-theme-mode="class-dark"] .la-tb-btn:hover:not(:disabled) {
+  background: rgba(184, 142, 61, 0.24);
+  color: #fff6e4;
+}
+
+/* Popover compacto de Descanso na Barra Superior */
+.la-tb-rest-wrap {
+  position: relative;
+}
+
+.la-tb-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 210px;
+  padding: 0.38rem;
+  border-radius: var(--la-radius-md);
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 280px 280px;
+  border: 1.5px solid var(--la-gold-hairline);
+  box-shadow: 0 12px 28px rgba(24, 14, 6, 0.28);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.la-tb-popover.hidden {
+  display: none !important;
+}
+
+.la-tb-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.52rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: var(--la-radius-sm);
+  background: transparent;
+  color: var(--la-ink);
+  font-family: var(--la-font-ui);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-tb-pop-item small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--la-ink-muted);
+}
+
+.la-tb-pop-item:hover {
+  background: rgba(184, 142, 61, 0.18);
+  border-color: rgba(168, 135, 75, 0.45);
+}
+
+/* ============================================================================
+   2. SIDEBAR EM COURO ENCADERNADO COM CANTONEIRAS DOURADAS NOS 4 CANTOS
+   ============================================================================ */
+html[data-layout-resolved="desktop"] .la-desktop-sidebar::after {
+  content: "";
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  bottom: 8px;
+  width: calc(var(--la-sidebar-w) - 18px);
+  background-image: var(--la-ui-sidebar-corner);
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: 44px 44px;
+  transform: scale(-1, -1);
+  pointer-events: none;
+  z-index: 0;
+  transition: width 0.2s ease;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-sidebar::after {
+  width: calc(var(--la-sidebar-collapsed-w) - 18px);
+  background-size: 28px 28px;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-hero {
+  padding: 0.45rem 0.2rem 0.65rem;
+  margin-bottom: 0.35rem;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-crest-link,
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-lbl {
+  display: none !important;
+}
+
+.la-sb-crest-link {
+  margin-top: 0.36rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(206, 166, 88, 0.32);
+  background: rgba(18, 10, 5, 0.4);
+  color: var(--la-leather-muted);
+  font-size: 0.71rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.la-sb-crest-link:hover {
+  border-color: var(--la-gold-bright);
+  color: #fff6e2;
+  background: rgba(217, 180, 101, 0.14);
+}
+
+html[data-layout-resolved="desktop"] .la-sb-item {
+  min-height: 38px;
+  padding: 0.46rem 0.68rem;
+  font-size: 0.86rem;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-footer-clean {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.la-sb-util-item {
+  display: flex;
+  align-items: center;
+  gap: 0.58rem;
+  width: 100%;
+  min-height: 34px;
+  padding: 0.34rem 0.64rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--la-leather-muted);
+  font-family: var(--la-font-display);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.la-sb-util-item:hover {
+  background: var(--la-leather-hover);
+  border-color: rgba(206, 166, 88, 0.3);
+  color: #fff6e2;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-item {
+  justify-content: center;
+  padding: 0.42rem 0.2rem;
+}
+
+/* Ajuste da área principal Desktop & Tablet */
+html[data-layout-resolved="desktop"] .app-main {
+  margin-left: var(--la-sidebar-w);
+  margin-right: auto;
+  max-width: 1400px;
+  padding: 0.25rem 1.3rem 2.2rem;
+  transition: margin-left 0.18s var(--la-ease-out);
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .app-main {
+  margin-left: var(--la-sidebar-collapsed-w);
+}
+
+/* Tablet compacto (700px–1080px): mantém 1 linha limpa na topbar e banner proporcional */
+@media (max-width: 1040px) {
+  html[data-layout-resolved="desktop"] .la-desktop-topbar {
+    padding: 0 0.85rem;
+    gap: 0.5rem;
+  }
+  html[data-layout-resolved="desktop"] .la-desktop-topbar-scroll {
+    padding: 0.35rem 0.85rem 0.05rem;
+  }
+  html[data-layout-resolved="desktop"] .la-scroll-banner {
+    min-height: 82px;
+    padding: 0.5rem 5.4rem 0.5rem 3.4rem;
+  }
+  html[data-layout-resolved="desktop"] .la-tb-btn .la-tb-lbl-opt {
+    display: none;
+  }
+  html[data-layout-resolved="desktop"] .app-main {
+    padding: 0.2rem 0.9rem 2rem;
+  }
+}
+
+/* ============================================================================
+   3. FAIXA FIXA DE VITAIS DA FICHA (DESKTOP & TABLET) + BARRA DE SUB-ABAS
+   ============================================================================ */
+.la-ficha-vitals-bar {
+  display: none;
+}
+
+html[data-layout-resolved="desktop"] .la-ficha-vitals-bar.has-hero {
+  position: sticky;
+  top: 0.45rem;
+  z-index: 65;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin: -0.2rem 0 0.85rem;
+  padding: 0.58rem 0.9rem;
+  border-radius: var(--la-radius-md);
+  background-color: var(--la-parch-light);
+  background-image:
+    linear-gradient(180deg, rgba(255, 252, 245, 0.72) 0%, rgba(232, 215, 179, 0.55) 100%),
+    var(--la-tex-parchment);
+  background-size: 100% 100%, 320px 320px;
+  border: 1.4px solid var(--la-gold-hairline);
+  box-shadow: 0 4px 14px rgba(38, 24, 12, 0.14);
+}
+
+html[data-layout-resolved="desktop"][data-theme-mode="class-dark"] .la-ficha-vitals-bar.has-hero {
+  background-color: #241d17;
+  background-image: linear-gradient(180deg, rgba(44, 36, 29, 0.96) 0%, rgba(30, 24, 19, 0.96) 100%);
+  border-color: rgba(202, 168, 99, 0.42);
+}
+
+.la-fvb-hp-cluster {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.la-fvb-hp-readout {
+  display: flex;
+  flex-direction: column;
+  min-width: 112px;
+}
+
+.la-fvb-hp-num {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-family: var(--la-font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--la-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.la-fvb-hp-num.bloodied {
+  color: var(--la-wax);
+}
+
+.la-fvb-hp-num small {
+  font-family: var(--la-font-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--la-ink-muted);
+}
+
+.la-fvb-hp-bar {
+  width: 100%;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(74, 52, 32, 0.18);
+  overflow: hidden;
+}
+
+.la-fvb-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8a6423 0%, #c49b49 100%);
+  transition: width 0.2s var(--la-ease-out);
+}
+
+.la-fvb-hp-fill.bloodied {
+  background: linear-gradient(90deg, var(--la-wax-dark) 0%, var(--la-wax-bright) 100%);
+}
+
+.la-fvb-hp-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+.la-fvb-step {
+  min-width: 32px;
+  height: 30px;
+  padding: 0 0.4rem;
+  border-radius: 6px;
+  border: 1px solid rgba(146, 112, 56, 0.45);
+  background: rgba(255, 250, 238, 0.76);
+  color: var(--la-ink);
+  font-family: var(--la-font-ui);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.la-fvb-step:hover {
+  background: rgba(184, 142, 61, 0.22);
+  border-color: var(--la-gold-dark);
+}
+
+.la-fvb-step.neg:hover {
+  background: var(--la-blush-bg);
+  border-color: var(--la-wax);
+  color: var(--la-wax-dark);
+}
+
+.la-fvb-step.pos:hover {
+  background: rgba(45, 81, 59, 0.16);
+  border-color: var(--la-emerald);
+  color: var(--la-emerald-dark);
+}
+
+html[data-theme-mode="class-dark"] .la-fvb-step {
+  background: rgba(52, 43, 34, 0.86);
+  color: var(--la-ink);
+}
+
+.la-fvb-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.la-fvb-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.12rem 0.25rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+button.la-fvb-stat {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 0.18rem 0.42rem;
+  transition: background 0.14s ease;
+}
+
+button.la-fvb-stat:hover {
+  background: rgba(184, 142, 61, 0.16);
+}
+
+.la-fvb-lbl {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--la-ink-muted);
+  line-height: 1.1;
+}
+
+.la-fvb-val {
+  font-family: var(--la-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--la-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.la-fvb-divider {
+  width: 1px;
+  height: 26px;
+  background: rgba(146, 112, 56, 0.35);
+}
+
+.la-fvb-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.la-fvb-cond-note {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--la-wax-dark);
+  background: var(--la-blush-bg);
+  border: 1px solid rgba(133, 24, 29, 0.34);
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+/* Barra de sub-abas da Ficha em 1 linha limpa (sem embolar nem quebrar) */
+.la-ficha-subbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.45rem;
+  border-bottom: 1.5px solid rgba(140, 103, 41, 0.42);
+  margin-bottom: 0.85rem;
+}
+
+.la-ficha-subbar .char-subtabs {
+  display: flex;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 0.06rem;
+  margin-bottom: 0 !important;
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.la-ficha-subbar .char-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-layout-resolved="desktop"] .char-subtab {
+  font-size: 0.76rem;
+  letter-spacing: 0.025em;
+  padding: 0.36rem 0.56rem;
+  gap: 0.26rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-layout-resolved="mobile"] .char-subtabs {
+  display: flex;
+  flex-wrap: nowrap !important;
+  gap: 0.08rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html[data-layout-resolved="mobile"] .char-subtab {
+  font-size: 0.73rem;
+  padding: 0.28rem 0.48rem;
+  gap: 0.22rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.la-ficha-mode-switch {
+  display: none;
+}
+
+html[data-layout-resolved="desktop"] .la-ficha-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 4px;
+  border-radius: var(--la-radius-sm);
+  background: rgba(122, 88, 28, 0.11);
+  border: 1px solid rgba(146, 112, 56, 0.36);
+  flex-shrink: 0;
+}
+
+.la-ficha-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  height: 27px;
+  padding: 0 0.48rem;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--la-ink-muted);
+  font-family: var(--la-font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.la-ficha-mode-btn.active {
+  background: var(--la-parch-light);
+  color: var(--la-wax-dark);
+  box-shadow: 0 1px 3px rgba(38, 24, 12, 0.16);
+}
+
+html[data-theme-mode="class-dark"] .la-ficha-mode-btn.active {
+  background: #31271e;
+  color: var(--la-gold-bright);
+}
+
+/* Em tablets estreitos (700px–960px), compacta ainda mais para todas as 6 sub-abas caberem em 1 linha */
+@media (max-width: 960px) {
+  html[data-layout-resolved="desktop"] .char-subtab {
+    font-size: 0.71rem;
+    padding: 0.34rem 0.42rem;
+    gap: 0.2rem;
+  }
+  html[data-layout-resolved="desktop"] .la-ficha-mode-btn > span:last-child {
+    display: none;
+  }
+  html[data-layout-resolved="desktop"] .la-ficha-mode-btn {
+    padding: 0 0.38rem;
+  }
+}
+
+/* ============================================================================
+   4. FICHA ILUMINADA EM 3 COLUNAS + ACORDEÕES COM FILIGRANA 9-SLICE
+   ============================================================================ */
+.la-sheet-3col {
+  display: grid;
+  grid-template-columns: minmax(270px, 1.02fr) minmax(300px, 1.15fr) minmax(245px, 0.93fr);
+  gap: 0.95rem;
+  align-items: start;
+}
+
+.la-sheet-3col .la-sheet-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+@media (max-width: 1120px) {
+  html[data-layout-resolved="desktop"] .la-sheet-3col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-layout-resolved="desktop"] .la-sheet-3col > .la-sheet-col:nth-child(3) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+}
+
+@media (max-width: 820px) {
+  html[data-layout-resolved="desktop"] .la-sheet-3col,
+  html[data-layout-resolved="desktop"] .la-sheet-3col > .la-sheet-col:nth-child(3) {
+    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.la-sheet-2col {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.92fr) minmax(360px, 1.38fr);
+  gap: 1.05rem;
+  align-items: start;
+}
+
+.la-sheet-2col .la-sheet-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+@media (max-width: 920px) {
+  .la-sheet-2col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+  }
+}
+
+/* Acordeão Editorial Base */
+.la-accordion {
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 380px 380px;
+  border: 1.4px solid var(--la-gold-hairline);
+  border-radius: var(--la-radius-md);
+  box-shadow: var(--la-shadow-card);
+  overflow: hidden;
+}
+
+/* Variante Iluminada com Filigrana Dourada 9-Slice (Cartões da Ficha do Livro da Alma) */
+.la-accordion.la-filigree-card {
+  position: relative;
+  border: 12px solid transparent;
+  border-image-source: var(--la-ui-frame-9slice);
+  border-image-slice: 95;
+  border-image-repeat: stretch;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(42, 26, 14, 0.16);
+  overflow: visible;
+}
+
+html[data-theme-mode="class-dark"] .la-accordion {
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-tint);
+  border-color: rgba(202, 168, 99, 0.34);
+}
+
+html[data-theme-mode="class-dark"] .la-accordion.la-filigree-card {
+  border-image-source: var(--la-ui-frame-9slice);
+  border-color: transparent;
+}
+
+html[data-high-contrast="true"] .la-accordion.la-filigree-card {
+  border: 2px solid #ffd700 !important;
+  border-image: none !important;
+}
+
+.la-accordion > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.68rem 0.88rem;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.14s ease;
+}
+
+.la-accordion.la-filigree-card > summary {
+  padding: 0.28rem 0.42rem 0.46rem;
+}
+
+.la-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.la-accordion > summary:hover {
+  background: rgba(184, 142, 61, 0.08);
+}
+
+.la-acc-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  font-family: var(--la-font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--la-ink-soft);
+}
+
+.la-acc-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.la-acc-meta {
+  font-family: var(--la-font-ui);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--la-ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.la-acc-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--la-gold-dark);
+  opacity: 0.78;
+  transition: transform 0.18s var(--la-ease-out);
+}
+
+.la-accordion[open] > summary .la-acc-chev {
+  transform: rotate(90deg);
+}
+
+.la-accordion[open] > summary {
+  border-bottom: 1px solid rgba(154, 120, 62, 0.42);
+}
+
+.la-acc-body {
+  padding: 0.75rem 0.88rem 0.85rem;
+}
+
+.la-accordion.la-filigree-card .la-acc-body {
+  padding: 0.6rem 0.36rem 0.36rem;
+}
+
+/* Divisor interno de manuscrito (ex: Atributos → Perícias dentro do mesmo cartão iluminado) */
+.la-manuscript-subhead {
+  font-family: var(--la-font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--la-ink-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.82rem 0 0.48rem;
+  padding-top: 0.62rem;
+  border-top: 1px solid rgba(154, 120, 62, 0.44);
+}
+
+/* Lista com marcador de manuscrito (Recursos, Condições & Equipamento Rápido) */
+.la-manuscript-bullet {
+  color: var(--la-gold-dark);
+  font-weight: 700;
+  margin-right: 0.34rem;
+  user-select: none;
+}
+
+/* Linhas clicáveis que abrem o Painel Lateral de Detalhes */
+.la-atk-card.is-inspectable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease, background 0.14s ease;
+}
+
+.la-atk-card.is-inspectable:hover {
+  border-color: var(--la-gold-dark);
+  transform: translateY(-1px);
+}
+
+.la-inspect-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.48rem 0.55rem;
+  margin: 0 -0.55rem;
+  border-radius: 6px;
+  border-bottom: 1px solid rgba(168, 136, 82, 0.24);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.la-inspect-row:last-child {
+  border-bottom: none;
+}
+
+.la-inspect-row:hover {
+  background: rgba(184, 142, 61, 0.12);
+}
+
+/* Metadados limpos em linha (disciplina sem pílulas excessivas) */
+.la-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  font-size: 0.78rem;
+  color: var(--la-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.la-meta-line strong {
+  color: var(--la-ink-soft);
+}
+
+.la-meta-dot {
+  opacity: 0.45;
+  user-select: none;
+}
+
+/* ============================================================================
+   5. PAINEL LATERAL DESLIZANTE (DESKTOP/TABLET) & BOTTOM SHEET (CELULAR)
+   ============================================================================ */
+.la-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  background: rgba(18, 11, 6, 0.48);
+  backdrop-filter: blur(2px);
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s var(--la-ease-out);
+}
+
+.la-drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.la-drawer-panel {
+  position: relative;
+  width: min(var(--la-drawer-w), 94vw);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-sub-tint), var(--la-tex-parchment);
+  background-size: 100% 100%, 340px 340px;
+  color: var(--la-ink);
+  border-left: 1.8px solid var(--la-gold-hairline);
+  box-shadow: -12px 0 36px rgba(18, 10, 4, 0.36);
+  transform: translateX(100%);
+  transition: transform 0.2s var(--la-ease-out);
+}
+
+.la-drawer-backdrop.open .la-drawer-panel {
+  transform: translateX(0);
+}
+
+html[data-theme-mode="class-dark"] .la-drawer-panel {
+  background-color: #201a14;
+  background-image: none;
+  border-left-color: rgba(202, 168, 99, 0.4);
+}
+
+.la-drawer-handle {
+  display: none;
+}
+
+.la-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1.1rem 0.78rem;
+  border-bottom: 1px solid rgba(168, 136, 82, 0.38);
+  flex-shrink: 0;
+}
+
+.la-drawer-kicker {
+  font-family: var(--la-font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--la-gold-dark);
+  margin-bottom: 0.12rem;
+}
+
+.la-drawer-title {
+  margin: 0;
+  font-family: var(--la-font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--la-ink);
+  line-height: 1.25;
+}
+
+.la-drawer-close {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(146, 112, 56, 0.45);
+  background: rgba(255, 250, 238, 0.6);
+  color: var(--la-ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.la-drawer-close:hover {
+  background: var(--la-blush-bg);
+  border-color: var(--la-wax);
+  color: var(--la-wax-dark);
+}
+
+.la-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.95rem 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.la-drawer-footer {
+  padding: 0.72rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(168, 136, 82, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.la-drawer-footer:empty {
+  display: none;
+}
+
+/* Celular: Painel Lateral vira Gaveta Inferior (Bottom Sheet) */
+html[data-layout-resolved="mobile"] .la-drawer-backdrop {
+  align-items: flex-end;
+  justify-content: center;
+}
+
+html[data-layout-resolved="mobile"] .la-drawer-panel {
+  width: 100%;
+  height: auto;
+  max-height: 85vh;
+  border-left: none;
+  border-top: 2px solid var(--la-gold);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 32px rgba(18, 10, 4, 0.42);
+  transform: translateY(100%);
+}
+
+html[data-layout-resolved="mobile"] .la-drawer-backdrop.open .la-drawer-panel {
+  transform: translateY(0);
+}
+
+html[data-layout-resolved="mobile"] .la-drawer-handle {
+  display: block;
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(146, 112, 56, 0.48);
+  margin: 0.55rem auto 0.15rem;
+  flex-shrink: 0;
+}
+
+html[data-layout-resolved="mobile"] .la-drawer-header {
+  padding: 0.5rem 1rem 0.7rem;
+}
+
+/* ============================================================================
+   6. CELULAR REFINADO (< 700px) — CABEÇALHO EM PERGAMINHO, BARRA INFERIOR E MENU
+   ============================================================================ */
+html[data-layout-resolved="mobile"] .la-mobile-header {
+  min-height: 60px;
+  padding: calc(0.42rem + env(safe-area-inset-top, 0px)) 0.75rem 0.46rem;
+}
+
+html[data-layout-resolved="mobile"] .la-mh-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  margin-top: 0.1rem;
+}
+
+html[data-layout-resolved="mobile"] .la-mh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 0.15rem 0.52rem;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(164, 130, 72, 0.48);
+  background: rgba(252, 246, 232, 0.82);
+  color: var(--la-ink-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.7);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+html[data-layout-resolved="mobile"] .la-mh-pill-hp {
+  background: rgba(246, 234, 224, 0.88);
+  border-color: rgba(138, 34, 38, 0.34);
+  color: var(--la-wax-dark);
+}
+
+html[data-layout-resolved="mobile"] .la-mh-pill-hp.bloodied {
+  background: rgba(138, 34, 38, 0.16);
+  border-color: var(--la-wax);
+  color: var(--la-wax-dark);
+}
+
+html[data-layout-resolved="mobile"] .la-mh-pill-ac {
+  background: rgba(244, 234, 210, 0.85);
+  border-color: rgba(146, 112, 56, 0.46);
+  color: var(--la-ink-soft);
+}
+
+html[data-layout-resolved="mobile"] .la-mh-pill-ascend {
+  background: rgba(232, 206, 146, 0.78);
+  border-color: var(--la-gold-dark);
+  color: var(--la-wax-dark);
+}
+
+html[data-layout-resolved="mobile"][data-theme-mode="class-dark"] .la-mh-pill {
+  background: rgba(46, 38, 30, 0.88);
+  border-color: rgba(202, 168, 99, 0.4);
+  color: #f0e4cc;
+}
+
+html[data-layout-resolved="mobile"] .la-mh-search-btn {
+  width: 42px;
+  height: 42px;
+}
+
+html[data-layout-resolved="mobile"] .mobile-bottom-nav {
+  min-height: 60px;
+}
+
+html[data-layout-resolved="mobile"] .mbn-btn {
+  min-height: 48px;
+}
+
+/* Na Ficha Mobile, oculta sub-abas já presentes diretamente na barra inferior (Magias e Mochila) */
+html[data-layout-resolved="mobile"] #ficha-subtabs [data-hide-on-mobile="1"] {
+  display: none !important;
+}
+
+/* Seções organizadas da Gaveta de Menu Rápido no Celular */
+.la-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.la-menu-group-title {
+  font-family: var(--la-font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--la-ink-muted);
+}
+
+.la-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.la-menu-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.5rem 0.68rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(146, 112, 56, 0.42);
+  background: rgba(255, 251, 242, 0.7);
+  color: var(--la-ink);
+  font-family: var(--la-font-ui);
+  font-size: 0.81rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.la-menu-tile:active {
+  transform: scale(0.98);
+  background: rgba(184, 142, 61, 0.2);
+}
+
+html[data-theme-mode="class-dark"] .la-menu-tile {
+  background: rgba(45, 37, 29, 0.82);
+  border-color: rgba(202, 168, 99, 0.34);
+  color: var(--la-ink);
+}
+
+/* ============================================================================
+   7. ALINHAMENTO DE INÍCIO, ARSENAL/BANCADAS, CÓDEX, GRIMÓRIO & HUB DO MESTRE
+   ============================================================================ */
+.la-home-hero,
+.home-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.2rem;
+  flex-wrap: wrap;
+}
+
+.home-hero-head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.la-home-actions,
+.home-cta-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+#home-profiles-grid.profiles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.9rem;
+}
+
+.la-profile-card-v9 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* Barras horizontais limpas em 1 linha (Bancadas, Códex, Escudo do Mestre, Grimório e Arsenal) */
+#bancada-tabs.segmented,
+#codex-root > .segmented,
+#mestre-root > .segmented,
+#sub-ficha-grimorio .segmented,
+#arsenal-subtabs.char-subtabs {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: 0.22rem;
+  max-width: 100%;
+}
+
+#bancada-tabs .seg-btn,
+#codex-root > .segmented .seg-btn,
+#mestre-root > .segmented .seg-btn,
+#sub-ficha-grimorio .segmented .seg-btn,
+#arsenal-subtabs .char-subtab {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0.3rem 0.52rem;
+  font-size: 0.73rem;
+  letter-spacing: 0.02em;
+}
+
+/* Arsenal & Bancadas: 2 colunas equilibradas no Desktop/Tablet largo, 1 coluna em Tablet estreito/Celular */
+#view-arsenal .two-col-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.92fr) minmax(360px, 1.28fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 940px) {
+  #view-arsenal .two-col-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+  }
+}
+
+/* Cabeçalhos de caixas sempre alinhados sem esmagar controles em telas compactas */
+#view-codex .box-header,
+#view-mestre .box-header,
+#view-arsenal .box-header,
+#sub-ficha-grimorio .box-header,
+#sub-ficha-inventario .box-header {
+  gap: 0.55rem 0.85rem;
+  flex-wrap: wrap;
+}
+
+/* Segurança de respiro no celular acima da barra inferior de 5 destinos */
+html[data-layout-resolved="mobile"] .app-main {
+  padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-layout-resolved="mobile"] #home-profiles-grid.profiles-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Redução de movimento acessível */
+@media (prefers-reduced-motion: reduce) {
+  .la-desktop-topbar,
+  .la-drawer-backdrop,
+  .la-drawer-panel,
+  .la-acc-chev,
+  .la-fvb-hp-fill {
+    transition: none !important;
+  }
+}

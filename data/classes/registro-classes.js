@@ -1053,15 +1053,114 @@
   }
 
   /* --------------------------------------------------------------------------
-     11. TEMAS VISUAIS DINÂMICOS POR CLASSE (ATIVO NO NÍVEL 1)
+     11. TEMAS VISUAIS REFORMULADOS (5 TEMAS DE MANUSCRITO + SINCRONIA --la-*)
      -------------------------------------------------------------------------- */
+  const ARCHIVAL_THEMES = {
+    parchment: {
+      id: "parchment",
+      name: "Pergaminho Clássico",
+      isDark: false,
+      accent: "#7d2125",
+      accentBright: "#982b30",
+      accentDark: "#541215",
+      secondary: "#b68e42",
+      secondaryBright: "#dfc178",
+      secondaryDark: "#7d5a20",
+      leatherTop: "#3c281a",
+      leatherMid: "#2b1c12",
+      leatherBot: "#1d120b",
+      leatherBorder: "#c49b4f",
+      leatherText: "#eadbc0",
+      leatherMuted: "#c4b08a",
+      parchLight: "#faf3e4",
+      parchBase: "#f0e4cc",
+      parchWarm: "#e5d5b5",
+      parchEdge: "#cfb98f",
+      parchRecess: "#d9c59d",
+      ink: "#2a1b10",
+      inkSoft: "#4a3421",
+      inkMuted: "#70583e",
+      deskGlow: "#2a1d14"
+    },
+    "night-vellum": {
+      id: "night-vellum",
+      name: "Tomo Noturno",
+      isDark: true,
+      accent: "#9e2e34",
+      accentBright: "#ba3e45",
+      accentDark: "#6a191e",
+      secondary: "#c49b4b",
+      secondaryBright: "#e4c47a",
+      secondaryDark: "#8f6c28",
+      leatherTop: "#241912",
+      leatherMid: "#19110c",
+      leatherBot: "#100a07",
+      leatherBorder: "#b58e44",
+      leatherText: "#efe2c8",
+      leatherMuted: "#bca886",
+      parchLight: "#27201a",
+      parchBase: "#1b1612",
+      parchWarm: "#221c16",
+      parchEdge: "#14100c",
+      parchRecess: "#130f0b",
+      ink: "#f2e6cf",
+      inkSoft: "#d8c6a6",
+      inkMuted: "#a89373",
+      deskGlow: "#140e0a"
+    },
+    "ivory-royal": {
+      id: "ivory-royal",
+      name: "Velo de Marfim",
+      isDark: false,
+      accent: "#7b1e28",
+      accentBright: "#992935",
+      accentDark: "#521018",
+      secondary: "#a98236",
+      secondaryBright: "#d4b064",
+      secondaryDark: "#705118",
+      leatherTop: "#442027",
+      leatherMid: "#2e1319",
+      leatherBot: "#1d0a0e",
+      leatherBorder: "#cfa85b",
+      leatherText: "#f3e6cf",
+      leatherMuted: "#cbb398",
+      parchLight: "#fdfbf6",
+      parchBase: "#f5f0e4",
+      parchWarm: "#ebe2cf",
+      parchEdge: "#d7c9ae",
+      parchRecess: "#e0d3ba",
+      ink: "#20150e",
+      inkSoft: "#422f20",
+      inkMuted: "#69543e",
+      deskGlow: "#2b161a"
+    }
+  };
+
   function resolveCharacterTheme(classEntries, mode, preferredClassId, userLockedParchment) {
+    const rawMode = String(mode || "parchment").trim().toLowerCase().replace("_", "-");
+    if (rawMode === "night-vellum") {
+      return { mode: "night-vellum", classId: null, theme: ARCHIVAL_THEMES["night-vellum"], isDark: true };
+    }
+    if (rawMode === "ivory-royal") {
+      return { mode: "ivory-royal", classId: null, theme: ARCHIVAL_THEMES["ivory-royal"], isDark: false };
+    }
+
     const valid = Array.isArray(classEntries)
       ? classEntries.filter((e) => e && e.classId && CLASS_THEMES[norm(e.classId)] && (Number(e.level) || 0) > 0)
       : [];
 
-    if (!valid.length || (mode === "parchment" && userLockedParchment)) {
-      return { mode: "parchment", classId: null, theme: DEFAULT_PARCHMENT_THEME, isDark: false };
+    if (rawMode === "parchment" || (rawMode === "parchment" && userLockedParchment)) {
+      return { mode: "parchment", classId: null, theme: ARCHIVAL_THEMES.parchment, isDark: false };
+    }
+
+    if (!valid.length) {
+      const isDarkFallback = rawMode === "class-dark";
+      return {
+        mode: isDarkFallback ? "class-dark" : "class-light",
+        classId: null,
+        theme: isDarkFallback ? ARCHIVAL_THEMES["night-vellum"] : ARCHIVAL_THEMES.parchment,
+        isDark: isDarkFallback
+      };
     }
 
     let chosenId = null;
@@ -1071,9 +1170,35 @@
       chosenId = norm(valid.slice().sort((a, b) => (Number(b.level) || 0) - (Number(a.level) || 0))[0].classId);
     }
 
-    const theme = CLASS_THEMES[chosenId] || DEFAULT_PARCHMENT_THEME;
-    const isDark = mode === "class-dark" || mode === "class_dark";
-    return { mode: isDark ? "class-dark" : "class-light", classId: chosenId, theme, isDark };
+    const ct = CLASS_THEMES[chosenId] || DEFAULT_PARCHMENT_THEME;
+    const isDark = rawMode === "class-dark";
+    const unified = {
+      id: chosenId,
+      name: ct.name || "Alma da Classe",
+      isDark,
+      accent: ct.accent || "#7d2125",
+      accentBright: ct.accent || "#982b30",
+      accentDark: ct.accentDark || "#541215",
+      secondary: ct.secondary || "#b68e42",
+      secondaryBright: ct.secondaryBright || "#dfc178",
+      secondaryDark: ct.accentDark || "#7d5a20",
+      leatherTop: ct.leatherMid || "#3c281a",
+      leatherMid: ct.leatherDark || "#2b1c12",
+      leatherBot: ct.darkBg || "#18100c",
+      leatherBorder: ct.secondaryBright || "#c49b4f",
+      leatherText: "#f2e6cf",
+      leatherMuted: "#c8b798",
+      parchLight: isDark ? (ct.darkCard || "#28211b") : (ct.lightTint || "#faf3e4"),
+      parchBase: isDark ? (ct.darkBg || "#171310") : (ct.lightBase || "#f0e4cc"),
+      parchWarm: isDark ? (ct.darkSurface || "#211b16") : (ct.lightWarm || "#e5d5b5"),
+      parchEdge: isDark ? "#110d0a" : (ct.lightWarm || "#cfb98f"),
+      parchRecess: isDark ? "#120e0b" : (ct.lightWarm || "#d9c59d"),
+      ink: isDark ? "#f2e7d3" : "#24170f",
+      inkSoft: isDark ? "#d8c8ae" : "#463120",
+      inkMuted: isDark ? "#a7957b" : "#6c543d",
+      deskGlow: ct.deskGlow || "#2a1d14"
+    };
+    return { mode: isDark ? "class-dark" : "class-light", classId: chosenId, theme: unified, isDark };
   }
 
   function applyThemeToDocument(classEntries, mode, preferredClassId, userLockedParchment) {
@@ -1082,43 +1207,78 @@
     if (!root) return resolved;
 
     const t = resolved.theme;
+    const isDark = Boolean(resolved.isDark);
     root.dataset.themeMode = resolved.mode;
+    root.dataset.themeTone = isDark ? "dark" : "light";
     root.dataset.themeClass = resolved.classId || "default";
 
+    /* Tokens v8/v9/v10 (--la-*) — Fonte única de verdade */
+    root.style.setProperty("--la-wax", t.accent);
+    root.style.setProperty("--la-wax-bright", t.accentBright || t.accent);
+    root.style.setProperty("--la-wax-dark", t.accentDark);
+    root.style.setProperty("--la-gold", t.secondary);
+    root.style.setProperty("--la-gold-bright", t.secondaryBright);
+    root.style.setProperty("--la-gold-dark", t.secondaryDark || t.accentDark);
+    root.style.setProperty("--la-gold-hairline", isDark ? "rgba(206, 172, 102, 0.44)" : "rgba(156, 122, 62, 0.56)");
+
+    root.style.setProperty("--la-leather-top", t.leatherTop);
+    root.style.setProperty("--la-leather-mid", t.leatherMid);
+    root.style.setProperty("--la-leather-bot", t.leatherBot);
+    root.style.setProperty("--la-leather-border", t.leatherBorder);
+    root.style.setProperty("--la-leather-border-dim", isDark ? "rgba(206, 168, 92, 0.36)" : "rgba(206, 166, 88, 0.44)");
+    root.style.setProperty("--la-leather-text", t.leatherText || "#eadbc0");
+    root.style.setProperty("--la-leather-muted", t.leatherMuted || "#c4b08a");
+
+    root.style.setProperty("--la-parch-light", t.parchLight);
+    root.style.setProperty("--la-parch-base", t.parchBase);
+    root.style.setProperty("--la-parch-warm", t.parchWarm);
+    root.style.setProperty("--la-parch-edge", t.parchEdge);
+    root.style.setProperty("--la-parch-recess", t.parchRecess);
+
+    root.style.setProperty("--la-ink", t.ink);
+    root.style.setProperty("--la-ink-soft", t.inkSoft);
+    root.style.setProperty("--la-ink-muted", t.inkMuted);
+
+    if (isDark) {
+      root.style.setProperty("--la-card-tint", "linear-gradient(180deg, rgba(38, 31, 25, 0.88) 0%, rgba(25, 20, 16, 0.94) 100%)");
+      root.style.setProperty("--la-card-sub-tint", "linear-gradient(180deg, rgba(46, 38, 31, 0.90) 0%, rgba(31, 25, 20, 0.95) 100%)");
+      root.style.setProperty("--la-vital-bg", "rgba(42, 34, 27, 0.82)");
+      root.style.setProperty("--la-disk-bg", "radial-gradient(circle at 34% 28%, #42362a 0%, #2b221a 68%, #1d1610 100%)");
+      root.style.setProperty("--la-blush-bg", "rgba(168, 46, 52, 0.22)");
+      root.style.setProperty("--la-shadow-card", "0 4px 14px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 240, 210, 0.06)");
+    } else {
+      root.style.setProperty("--la-card-tint", "linear-gradient(180deg, rgba(255, 252, 244, 0.42) 0%, rgba(220, 198, 154, 0.24) 100%)");
+      root.style.setProperty("--la-card-sub-tint", "linear-gradient(180deg, rgba(255, 253, 246, 0.54) 0%, rgba(226, 205, 164, 0.30) 100%)");
+      root.style.setProperty("--la-vital-bg", "rgba(255, 251, 240, 0.52)");
+      root.style.setProperty("--la-disk-bg", "radial-gradient(circle at 34% 26%, rgba(255, 253, 248, 0.94) 0%, rgba(238, 224, 192, 0.86) 58%, rgba(196, 169, 118, 0.88) 100%)");
+      root.style.setProperty("--la-blush-bg", "rgba(138, 34, 38, 0.09)");
+      root.style.setProperty("--la-shadow-card", "0 3px 10px rgba(38, 24, 12, 0.16), 0 1px 2px rgba(38, 24, 12, 0.12), inset 0 1px 0 rgba(255, 250, 236, 0.55)");
+    }
+
+    /* Tokens legados (--*) sincronizados para retrocompatibilidade total */
     root.style.setProperty("--wax", t.accent);
     root.style.setProperty("--wax-dark", t.accentDark);
     root.style.setProperty("--gold", t.secondary);
     root.style.setProperty("--gold-bright", t.secondaryBright);
-    root.style.setProperty("--leather-dark", t.leatherDark);
+    root.style.setProperty("--leather-dark", t.leatherBot);
     root.style.setProperty("--leather-mid", t.leatherMid);
-    root.style.setProperty("--leather-edge", t.leatherEdge);
+    root.style.setProperty("--leather-edge", t.leatherTop);
     root.style.setProperty("--bg-desk-glow", t.deskGlow);
+    root.style.setProperty("--bg-desk", isDark ? t.parchBase : "#16110e");
+    root.style.setProperty("--parchment-light", t.parchLight);
+    root.style.setProperty("--parchment-base", t.parchBase);
+    root.style.setProperty("--parchment-warm", t.parchWarm);
+    root.style.setProperty("--parchment-card", isDark ? "rgba(36, 30, 24, 0.88)" : "rgba(255, 252, 245, 0.82)");
+    root.style.setProperty("--parchment-card-strong", isDark ? "rgba(44, 36, 30, 0.96)" : "rgba(255, 253, 248, 0.95)");
+    root.style.setProperty("--ink", t.ink);
+    root.style.setProperty("--ink-soft", t.inkSoft);
+    root.style.setProperty("--ink-muted", t.inkMuted);
+    root.style.setProperty("--border", isDark ? "rgba(206, 172, 102, 0.3)" : "rgba(156, 122, 62, 0.54)");
+    root.style.setProperty("--border-strong", isDark ? t.secondaryBright : t.secondaryDark);
 
-    if (resolved.isDark) {
-      root.style.setProperty("--bg-desk", t.darkBg);
-      root.style.setProperty("--parchment-light", t.darkSurface);
-      root.style.setProperty("--parchment-base", t.darkBg);
-      root.style.setProperty("--parchment-warm", t.darkCard);
-      root.style.setProperty("--parchment-card", "rgba(32, 28, 34, 0.86)");
-      root.style.setProperty("--parchment-card-strong", "rgba(42, 37, 45, 0.95)");
-      root.style.setProperty("--ink", "#f2ebe0");
-      root.style.setProperty("--ink-soft", "#d4c8b8");
-      root.style.setProperty("--ink-muted", "#a6998a");
-      root.style.setProperty("--border", "rgba(255, 255, 255, 0.16)");
-      root.style.setProperty("--border-strong", t.secondary);
-    } else {
-      root.style.setProperty("--bg-desk", "#16110e");
-      root.style.setProperty("--parchment-light", t.lightTint);
-      root.style.setProperty("--parchment-base", t.lightBase);
-      root.style.setProperty("--parchment-warm", t.lightWarm);
-      root.style.setProperty("--parchment-card", "rgba(255, 252, 245, 0.8)");
-      root.style.setProperty("--parchment-card-strong", "rgba(255, 253, 248, 0.95)");
-      root.style.setProperty("--ink", "#24180e");
-      root.style.setProperty("--ink-soft", "#4c3623");
-      root.style.setProperty("--ink-muted", "#6e543b");
-      root.style.setProperty("--border", "#bfa273");
-      root.style.setProperty("--border-strong", "#8d6c40");
-    }
+    const metaTheme = global.document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", t.leatherMid);
+
     return resolved;
   }
 

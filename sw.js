@@ -1,10 +1,10 @@
 /* ============================================================================
-   LIVRO DA ALMA v8.2.0 — SERVICE WORKER PWA (OFFLINE-FIRST • FACHADA EDITORIAL)
+   LIVRO DA ALMA v8.3.0 — SERVICE WORKER PWA (OFFLINE-FIRST • MOTOR NARRATIVO)
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.2.2";
-const CACHE_NAME = "livro-da-alma-v8.2.2";
+const SW_VERSION = "8.6.0";
+const CACHE_NAME = "livro-da-alma-v8.6.0";
 
 const CORE_ASSETS = [
   "./",
@@ -14,6 +14,8 @@ const CORE_ASSETS = [
   "./css/tokens-grimoire-v8.css",
   "./css/desktop-shell-v8.css",
   "./css/mobile-shell-v8.css",
+  "./css/layout-reorg-v9.css",
+  "./css/living-book-v10.css",
   "./manifest.json",
 
   /* ==================== NÚCLEO (js/core/) ==================== */
@@ -51,6 +53,7 @@ const CORE_ASSETS = [
   "./js/core/glossary-inline.js",
   "./js/core/search-engine.js",
   "./js/core/dice-engine.js",
+  "./js/core/narrative-engine.js",
   "./js/core/audio-ambiente.js",
   "./js/core/qr-engine.js",
 
@@ -303,6 +306,12 @@ const CORE_ASSETS = [
   "./js/ui/mestre/geradores/dungeon-engine.js",
   "./js/ui/mestre/geradores/dungeon-canvas-renderer.js",
   "./js/ui/mestre/geradores/gen-dungeon-svg.js",
+  "./js/ui/mestre/geradores/gen-bounty.js",
+  "./js/ui/mestre/geradores/gen-misterios.js",
+  "./js/ui/mestre/geradores/gen-livros.js",
+  "./js/ui/mestre/geradores/gen-trinkets.js",
+  "./js/ui/mestre/geradores/gen-maldicoes.js",
+  "./js/ui/mestre/geradores/gen-npcs.js",
   "./data/mestre/extracao-criaturas.js",
   "./js/ui/mestre/mestre-bestiario.js",
   "./js/ui/mestre/mestre-itens.js"
@@ -418,7 +427,7 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const cached = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));
+    const cached = await cache.match(req);
 
     const networkPromise = fetch(req)
       .then((res) => {
@@ -433,7 +442,10 @@ self.addEventListener("fetch", (event) => {
     }
 
     const fresh = await networkPromise;
-    return fresh || new Response("", { status: 404 });
+    if (fresh) return fresh;
+
+    const fallback = await cache.match(req, { ignoreSearch: true });
+    return fallback || new Response("", { status: 404 });
   })());
 });
 

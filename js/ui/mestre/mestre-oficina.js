@@ -1673,12 +1673,12 @@
         </div>
 
         <div class="parchment-box" style="margin-top:0.5rem; padding:0.55rem;">
-          <div class="mini-label" style="margin-bottom:0.3rem;">📖 Catálogo de Receitas (${catMeta.icon} ${esc(catMeta.short)} • ${esc(wantedRarityName)} — ${matchingCatalog.length} itens)</div>
+          <div class="mini-label" style="margin-bottom:0.3rem;">Catálogo de Receitas (${esc(catMeta.short)} • ${esc(wantedRarityName)} — ${matchingCatalog.length} itens)</div>
           <div class="shelf-controls-row" style="margin-bottom:0.4rem;">
-            <input type="text" id="gm-of-enc-search" placeholder="🔍 Filtrar catálogo..." value="${esc(ui.enchantCatalogSearch)}">
+            <input type="text" id="gm-of-enc-search" placeholder="Filtrar catálogo..." value="${esc(ui.enchantCatalogSearch)}">
             <select id="gm-of-enc-recipe" style="flex:1.4;">
               <option value="">— Encantamento livre / personalizado —</option>
-              ${matchingCatalog.slice(0, 140).map((r) => `<option value="${esc(r.id)}" ${ui.selectedEnchantRecipeId === r.id ? "selected" : ""}>${esc(r.name)} (${esc(r.source || "DMG 2024")})</option>`).join("")}
+              ${matchingCatalog.slice(0, 140).map((r) => `<option value="${esc(r.id)}" ${ui.selectedEnchantRecipeId === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}
             </select>
           </div>
           <div class="field-pair">

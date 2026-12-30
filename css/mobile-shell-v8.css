@@ -245,3 +245,71 @@ html[data-high-contrast="true"][data-layout-resolved="mobile"] .la-mh-pill {
   background: #141414 !important;
   border-color: #ffd700 !important;
 }
+
+/* ==========================================================================
+   LAPIDAÇÃO MOBILE v8.3.0 — WIZARD, BANCADAS, CÓDEX & HUB DO MESTRE
+   ========================================================================== */
+html[data-layout-resolved="mobile"] .panel,
+html[data-layout-resolved="mobile"] .sub-panel,
+html[data-layout-resolved="mobile"] .feature-card,
+html[data-layout-resolved="mobile"] .vault-item,
+html[data-layout-resolved="mobile"] .gm-stat-panel,
+html[data-layout-resolved="mobile"] .gm-detail-col {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html[data-layout-resolved="mobile"] .two-col-layout,
+html[data-layout-resolved="mobile"] .three-col-layout,
+html[data-layout-resolved="mobile"] .gm-split-layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0.65rem;
+}
+
+html[data-layout-resolved="mobile"] .box-header {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+html[data-layout-resolved="mobile"] .shelf-controls-row,
+html[data-layout-resolved="mobile"] .field-pair,
+html[data-layout-resolved="mobile"] .inline-controls {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-layout-resolved="mobile"] .shelf-controls-row > *,
+html[data-layout-resolved="mobile"] .field-pair > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-layout-resolved="mobile"] .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  max-width: 100%;
+}
+
+html[data-layout-resolved="mobile"] .segmented .seg-btn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0.36rem 0.56rem;
+  font-size: 0.78rem;
+  justify-content: center;
+}
+
+html[data-layout-resolved="mobile"] .vault-item {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+html[data-layout-resolved="mobile"] input,
+html[data-layout-resolved="mobile"] select,
+html[data-layout-resolved="mobile"] textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+

@@ -1,0 +1,1106 @@
+/* ============================================================================
+   LIVRO DA ALMA — LIVING BOOK v10 (TEMAS REFORMULADOS, SIDEBAR 2×4,
+   EVOLUÇÃO FÍSICA POR PATAMAR, CADÊNCIA DE MANUSCRITO, RITUAL DE TURNO,
+   FOLHA IMPRIMÍVEL & CRÔNICA VIVA)
+   Arquivo: css/living-book-v10.css
+   ============================================================================ */
+
+/* ============================================================================
+   1. VARIÁVEIS DE PATAMAR FÍSICO DO LIVRO (CAMINHO 1)
+   ============================================================================ */
+:root {
+  --la-tier-metal: #b68452;
+  --la-tier-metal-hi: #d8ac7b;
+  --la-tier-glow: rgba(182, 132, 82, 0.22);
+  --la-tier-border-alpha: 0.42;
+}
+
+/* Patamar I (Nv. 1–4): Caderno de Viajante — Bronze envelhecido */
+html[data-book-tier-num="1"] {
+  --la-tier-metal: #b68452;
+  --la-tier-metal-hi: #d8ac7b;
+  --la-tier-glow: rgba(182, 132, 82, 0.18);
+  --la-tier-border-alpha: 0.36;
+}
+
+/* Patamar II (Nv. 5–10): Tomo de Ferro & Prata */
+html[data-book-tier-num="2"] {
+  --la-tier-metal: #aeb8c2;
+  --la-tier-metal-hi: #dce3ea;
+  --la-tier-glow: rgba(188, 200, 212, 0.22);
+  --la-tier-border-alpha: 0.48;
+}
+
+/* Patamar III (Nv. 11–16): Grimório Dourado */
+html[data-book-tier-num="3"] {
+  --la-tier-metal: #c99e44;
+  --la-tier-metal-hi: #ebd089;
+  --la-tier-glow: rgba(217, 176, 86, 0.28);
+  --la-tier-border-alpha: 0.62;
+}
+
+/* Patamar IV (Nv. 17–20): Códice Estelar */
+html[data-book-tier-num="4"] {
+  --la-tier-metal: #dfbc68;
+  --la-tier-metal-hi: #f7e6ad;
+  --la-tier-glow: rgba(242, 212, 130, 0.36);
+  --la-tier-border-alpha: 0.78;
+}
+
+/* Evolução da lombada & cantoneiras da sidebar por Patamar */
+html[data-layout-resolved="desktop"] .la-desktop-sidebar {
+  border-right-color: var(--la-tier-metal);
+  box-shadow:
+    5px 0 22px rgba(18, 10, 5, 0.54),
+    inset -4px 0 0 rgba(18, 10, 5, 0.66),
+    inset -5px 0 0 color-mix(in srgb, var(--la-tier-metal-hi) 60%, transparent);
+}
+
+html[data-layout-resolved="desktop"] .la-desktop-sidebar::before {
+  border-color: color-mix(in srgb, var(--la-tier-metal-hi) 46%, transparent);
+}
+
+html[data-book-tier-num="3"][data-layout-resolved="desktop"] .la-scroll-banner,
+html[data-book-tier-num="4"][data-layout-resolved="desktop"] .la-scroll-banner {
+  filter: drop-shadow(0 5px 14px var(--la-tier-glow));
+}
+
+/* Patina carmesim discreta quando personagem está ferido (<= 50% PV) */
+html[data-hero-bloodied="true"] .la-sb-avatar-showcase {
+  box-shadow:
+    0 0 0 2px rgba(154, 34, 40, 0.72),
+    0 0 18px rgba(154, 34, 40, 0.38),
+    0 8px 20px rgba(0, 0, 0, 0.52);
+}
+
+html[data-hero-bloodied="true"] .la-ficha-vitals-bar.has-hero {
+  border-color: rgba(154, 34, 40, 0.55);
+  box-shadow: 0 4px 16px rgba(124, 24, 30, 0.2), inset 3px 0 0 var(--la-wax);
+}
+
+/* ============================================================================
+   2. RETRATO EM DESTAQUE NA SIDEBAR EXPANDIDA (124px) & GRADE 2×4 DE ÍCONES
+   ============================================================================ */
+html[data-layout-resolved="desktop"] {
+  --la-sidebar-w: 236px;
+  --la-sidebar-collapsed-w: 74px;
+}
+
+.la-sb-avatar-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.la-sb-avatar-showcase {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 124px;
+  height: 124px;
+  padding: 5px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 246, 224, 0.16), rgba(14, 8, 4, 0.78)),
+    linear-gradient(145deg, var(--la-tier-metal-hi) 0%, var(--la-tier-metal) 52%, rgba(44, 28, 16, 0.92) 100%);
+  box-shadow:
+    0 0 0 2px rgba(18, 10, 5, 0.78),
+    0 0 0 3.5px color-mix(in srgb, var(--la-tier-metal-hi) 58%, transparent),
+    0 0 20px var(--la-tier-glow),
+    0 8px 20px rgba(0, 0, 0, 0.48);
+  cursor: pointer;
+  transition: transform 0.18s var(--la-ease-out), box-shadow 0.18s ease, width 0.18s ease, height 0.18s ease;
+}
+
+.la-sb-avatar-showcase:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow:
+    0 0 0 2px rgba(18, 10, 5, 0.78),
+    0 0 0 3.5px var(--la-tier-metal-hi),
+    0 0 26px var(--la-tier-glow),
+    0 10px 22px rgba(0, 0, 0, 0.54);
+}
+
+.la-sb-avatar-showcase > * {
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.la-sb-avatar-showcase .la-avatar-ring,
+.la-sb-avatar-showcase canvas,
+.la-sb-avatar-showcase img {
+  width: 112px !important;
+  height: 112px !important;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Na barra recolhida, o retrato fica perfeitamente proporcionado sem estourar */
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-avatar-showcase {
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+  box-shadow:
+    0 0 0 1.5px rgba(18, 10, 5, 0.8),
+    0 0 0 2.5px color-mix(in srgb, var(--la-tier-metal-hi) 55%, transparent),
+    0 4px 10px rgba(0, 0, 0, 0.42);
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-avatar-showcase .la-avatar-ring,
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-avatar-showcase canvas,
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-avatar-showcase img {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+.la-sb-tier-label {
+  margin-top: 0.2rem;
+  font-family: var(--la-font-ui);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--la-tier-metal-hi);
+  opacity: 0.88;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.la-sb-tier-label:empty {
+  display: none;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-tier-label {
+  display: none !important;
+}
+
+/* Rodapé da Sidebar: EXATAMENTE 8 ícones compactos em grade 2×4 (expandida) e 4×2 (recolhida) */
+html[data-layout-resolved="desktop"] .la-sb-footer-clean {
+  padding-top: 0.52rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--la-leather-border-dim);
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-grid .la-sb-util-btn {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--la-tier-metal-hi) 30%, transparent);
+  background: rgba(14, 8, 4, 0.48);
+  color: var(--la-gold-bright);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-grid .la-sb-util-btn:hover {
+  background: var(--la-leather-hover);
+  border-color: var(--la-tier-metal-hi);
+  color: #fff9ec;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-grid .la-sb-util-btn:active {
+  transform: scale(0.95);
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-grid .la-sb-util-btn.active {
+  background: var(--la-wax);
+  border-color: var(--la-gold-bright);
+  color: #fff9ec;
+}
+
+html[data-layout-resolved="desktop"] .la-sb-util-grid .la-sb-util-btn.is-muted {
+  opacity: 0.62;
+  color: var(--la-leather-muted);
+}
+
+/* Barra recolhida: 4 linhas de 2 ícones perfeitamente contidos nos 74px (zero overflow) */
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-desktop-sidebar {
+  padding: 0.68rem 0.36rem;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.22rem;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-grid .la-sb-util-btn {
+  height: 28px;
+  border-radius: 5px;
+}
+
+html[data-layout-resolved="desktop"][data-sidebar-collapsed="true"] .la-sb-util-grid .la-sb-util-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ============================================================================
+   3. REFORMULAÇÃO UNIFICADA DE TEMAS (data-theme-tone="dark" | "light")
+   ============================================================================ */
+/* Todos os temas escuros (Tomo Noturno & Alma da Classe Noturno) */
+html[data-theme-tone="dark"] body {
+  background-color: var(--la-parch-base);
+  background-image:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0px, rgba(0, 0, 0, 0) 48px),
+    radial-gradient(ellipse at 56% 18%, rgba(56, 44, 34, 0.38) 0%, rgba(16, 12, 9, 0.94) 82%);
+  background-size: 100% 100%, 100% 100%;
+  background-position: 0 0, 0 0;
+  color: var(--la-ink);
+}
+
+html[data-theme-tone="dark"] .la-scroll-banner {
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(212, 174, 98, 0.14) 0%, rgba(26, 20, 15, 0) 68%),
+    linear-gradient(180deg, rgba(44, 35, 28, 0.96) 0%, rgba(28, 22, 17, 0.98) 100%);
+  border: 1.5px solid color-mix(in srgb, var(--la-gold) 52%, transparent);
+  border-radius: var(--la-radius-md);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 0 0 4px rgba(14, 10, 7, 0.45);
+}
+
+html[data-theme-tone="dark"] .la-scroll-title {
+  color: #f6e7c8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme-tone="dark"] .la-scroll-sub {
+  color: var(--la-ink-muted);
+}
+
+html[data-theme-tone="dark"] .la-scroll-ascend-link {
+  background: rgba(196, 155, 75, 0.22);
+  border-color: var(--la-gold);
+  color: var(--la-gold-bright);
+}
+
+html[data-theme-tone="dark"] .parchment-box,
+html[data-theme-tone="dark"] .la-grimoire-card,
+html[data-theme-tone="dark"] .la-accordion,
+html[data-theme-tone="dark"] .service-card,
+html[data-theme-tone="dark"] .feature-card,
+html[data-theme-tone="dark"] .vault-item,
+html[data-theme-tone="dark"] .la-nar-toolbar,
+html[data-theme-tone="dark"] .la-nar-block,
+html[data-theme-tone="dark"] .la-nar-fav-drawer {
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-tint);
+  border-color: rgba(206, 172, 102, 0.34);
+  color: var(--la-ink);
+  box-shadow: var(--la-shadow-card);
+}
+
+html[data-theme-tone="dark"] .la-accordion.la-filigree-card {
+  border-image-source: var(--la-ui-frame-9slice);
+  border-color: transparent;
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-tint);
+}
+
+html[data-theme-tone="dark"] .la-ficha-vitals-bar.has-hero {
+  background-color: var(--la-parch-light);
+  background-image: linear-gradient(180deg, rgba(44, 36, 29, 0.96) 0%, rgba(28, 22, 17, 0.98) 100%);
+  border-color: rgba(206, 172, 102, 0.42);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme-tone="dark"] .la-fvb-step,
+html[data-theme-tone="dark"] .la-vital-cell,
+html[data-theme-tone="dark"] .la-atk-card,
+html[data-theme-tone="dark"] .check-pill,
+html[data-theme-tone="dark"] .la-menu-tile,
+html[data-theme-tone="dark"] .la-nar-lock-btn,
+html[data-theme-tone="dark"] .la-nar-fav-item,
+html[data-theme-tone="dark"] .la-tb-pop-item {
+  background: rgba(46, 38, 30, 0.84);
+  border-color: rgba(206, 172, 102, 0.34);
+  color: var(--la-ink);
+}
+
+html[data-theme-tone="dark"] .la-vital-lbl,
+html[data-theme-tone="dark"] .muted-note,
+html[data-theme-tone="dark"] .la-meta-line {
+  color: var(--la-ink-muted);
+}
+
+html[data-theme-tone="dark"] .la-vital-val,
+html[data-theme-tone="dark"] .la-fvb-val,
+html[data-theme-tone="dark"] .la-fvb-hp-num,
+html[data-theme-tone="dark"] h1,
+html[data-theme-tone="dark"] h2,
+html[data-theme-tone="dark"] h3,
+html[data-theme-tone="dark"] h4 {
+  color: var(--la-ink);
+}
+
+html[data-theme-tone="dark"] .la-fvb-hp-bar {
+  background: rgba(255, 240, 210, 0.14);
+}
+
+html[data-theme-tone="dark"] .la-fvb-cond-note {
+  background: rgba(168, 46, 52, 0.24);
+  border-color: rgba(214, 92, 98, 0.45);
+  color: #f6c2c4;
+}
+
+html[data-theme-tone="dark"] .la-drawer-panel,
+html[data-theme-tone="dark"] .modal-dialog,
+html[data-theme-tone="dark"] .la-tb-popover {
+  background-color: #211b15;
+  background-image: linear-gradient(180deg, rgba(40, 32, 25, 0.98) 0%, rgba(25, 20, 16, 0.99) 100%);
+  border-color: rgba(206, 172, 102, 0.42);
+  color: var(--la-ink);
+}
+
+html[data-theme-tone="dark"] .la-drawer-close {
+  background: rgba(48, 39, 31, 0.88);
+  border-color: rgba(206, 172, 102, 0.36);
+  color: var(--la-ink-soft);
+}
+
+html[data-theme-tone="dark"] .modal-header {
+  background: rgba(30, 23, 17, 0.94);
+  border-bottom-color: rgba(206, 172, 102, 0.32);
+  color: var(--la-ink);
+}
+
+html[data-theme-tone="dark"] .la-mobile-header {
+  background-color: #211a14;
+  background-image: linear-gradient(180deg, rgba(38, 30, 23, 0.98) 0%, rgba(24, 19, 14, 0.98) 100%);
+  border-bottom-color: rgba(206, 172, 102, 0.36);
+  color: var(--la-ink);
+}
+
+html[data-theme-tone="dark"] .la-mh-name {
+  color: #f6e7c8;
+}
+
+html[data-theme-tone="dark"] .la-mh-pill {
+  background: rgba(46, 38, 30, 0.92);
+  border-color: rgba(206, 172, 102, 0.38);
+  color: var(--la-ink);
+  box-shadow: none;
+}
+
+html[data-theme-tone="dark"] .la-mh-pill-hp {
+  background: rgba(138, 34, 38, 0.28);
+  border-color: rgba(208, 88, 94, 0.46);
+  color: #f7c7c9;
+}
+
+html[data-theme-tone="dark"] .la-mh-search-btn {
+  background: rgba(46, 38, 30, 0.92);
+  border-color: rgba(206, 172, 102, 0.38);
+  color: var(--la-gold-bright);
+}
+
+html[data-theme-tone="dark"] .mobile-bottom-nav {
+  background: linear-gradient(180deg, #221912 0%, #150f0b 100%);
+  border-top-color: rgba(206, 172, 102, 0.42);
+}
+
+html[data-theme-tone="dark"] .char-subtab {
+  color: var(--la-ink-muted);
+}
+
+html[data-theme-tone="dark"] .char-subtab:hover {
+  color: var(--la-ink);
+  background: rgba(206, 172, 102, 0.12);
+}
+
+html[data-theme-tone="dark"] .char-subtab.active {
+  background: rgba(206, 172, 102, 0.16);
+  border-bottom-color: var(--la-gold-bright);
+  color: var(--la-gold-bright);
+}
+
+html[data-theme-tone="dark"] .la-ficha-mode-switch {
+  background: rgba(255, 240, 210, 0.06);
+  border-color: rgba(206, 172, 102, 0.3);
+}
+
+html[data-theme-tone="dark"] .la-ficha-mode-btn.active {
+  background: #332920;
+  color: var(--la-gold-bright);
+}
+
+html[data-theme-tone="dark"] .segmented {
+  background: rgba(16, 12, 9, 0.65);
+  border-color: rgba(206, 172, 102, 0.3);
+}
+
+html[data-theme-tone="dark"] .seg-btn {
+  color: var(--la-ink-muted);
+  background: transparent;
+}
+
+html[data-theme-tone="dark"] .seg-btn:hover {
+  color: var(--la-ink);
+  background: rgba(206, 172, 102, 0.14);
+}
+
+html[data-theme-tone="dark"] .seg-btn.active {
+  background: linear-gradient(180deg, rgba(196, 155, 75, 0.32) 0%, rgba(140, 103, 36, 0.38) 100%);
+  color: #fff6e2;
+  border-color: rgba(223, 192, 116, 0.56);
+}
+
+html[data-theme-tone="dark"] .btn-ink {
+  background: linear-gradient(180deg, #3c3127 0%, #2b221b 100%);
+  border-color: rgba(206, 172, 102, 0.42);
+  color: #f4e7cd;
+}
+
+html[data-theme-tone="dark"] .btn-ink:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4b3d30 0%, #372c22 100%);
+  border-color: var(--la-gold-bright);
+  color: #ffffff;
+}
+
+html[data-theme-tone="dark"] .btn-gold {
+  background: linear-gradient(180deg, #b89143 0%, #8f6b29 100%);
+  border-color: var(--la-gold-bright);
+  color: #fff9ec;
+}
+
+html[data-theme-tone="dark"] .btn-emerald {
+  background: linear-gradient(180deg, #35694b 0%, #244b35 100%);
+  border-color: #5ca178;
+  color: #f0f9f3;
+}
+
+html[data-theme-tone="dark"] .badge-ink {
+  background: rgba(206, 172, 102, 0.14);
+  border-color: rgba(206, 172, 102, 0.34);
+  color: var(--la-ink-soft);
+}
+
+html[data-theme-tone="dark"] .badge-gold {
+  background: rgba(196, 155, 75, 0.22);
+  border-color: rgba(223, 192, 116, 0.48);
+  color: var(--la-gold-bright);
+}
+
+html[data-theme-tone="dark"] .badge-wax {
+  background: rgba(168, 46, 52, 0.26);
+  border-color: rgba(214, 92, 98, 0.48);
+  color: #f7c7c9;
+}
+
+html[data-theme-tone="dark"] .badge-emerald {
+  background: rgba(54, 112, 78, 0.26);
+  border-color: rgba(102, 172, 130, 0.44);
+  color: #c2ebd1;
+}
+
+html[data-theme-tone="dark"] .badge-arcane {
+  background: rgba(124, 78, 158, 0.26);
+  border-color: rgba(182, 140, 214, 0.44);
+  color: #e4ccf8;
+}
+
+html[data-theme-tone="dark"] input[type="text"],
+html[data-theme-tone="dark"] input[type="number"],
+html[data-theme-tone="dark"] input[type="search"],
+html[data-theme-tone="dark"] input[type="password"],
+html[data-theme-tone="dark"] input[type="date"],
+html[data-theme-tone="dark"] select,
+html[data-theme-tone="dark"] textarea {
+  background: #17120e;
+  border-color: rgba(206, 172, 102, 0.36);
+  color: #f4e7cd;
+}
+
+html[data-theme-tone="dark"] input::placeholder,
+html[data-theme-tone="dark"] textarea::placeholder {
+  color: rgba(184, 165, 136, 0.62);
+}
+
+html[data-theme-tone="dark"] .la-hp-disk,
+html[data-theme-tone="dark"] .la-attr-mod {
+  background: var(--la-disk-bg);
+  color: var(--la-ink);
+  border-color: rgba(206, 172, 102, 0.48);
+}
+
+html[data-theme-tone="dark"] .combat-log {
+  background: rgba(18, 14, 10, 0.78);
+  border-color: rgba(206, 172, 102, 0.28);
+  color: var(--la-ink-soft);
+}
+
+html[data-theme-tone="dark"] .la-nar-section-banner.gm {
+  background: rgba(158, 46, 52, 0.24);
+  color: #f7c2c4;
+}
+
+html[data-theme-tone="dark"] .la-nar-section-banner.player {
+  background: rgba(196, 155, 75, 0.18);
+  color: var(--la-gold-bright);
+}
+
+/* Tema Velo de Marfim (Claro Luminoso) */
+html[data-theme-mode="ivory-royal"][data-layout-resolved="desktop"] body {
+  background-color: var(--la-parch-base);
+  background-image:
+    linear-gradient(90deg, rgba(46, 19, 25, 0.18) 0px, rgba(46, 19, 25, 0.05) 20px, rgba(46, 19, 25, 0) 48px),
+    radial-gradient(ellipse at 56% 18%, rgba(255, 254, 250, 0.72) 0%, rgba(235, 226, 207, 0.35) 72%, rgba(188, 168, 134, 0.28) 100%),
+    var(--la-tex-parchment);
+}
+
+/* Tema Alma da Classe (Claro): lavagem sutil de cor da classe sobre pergaminho */
+html[data-theme-mode="class-light"][data-layout-resolved="desktop"] body {
+  background-color: var(--la-parch-base);
+  background-image:
+    linear-gradient(90deg, rgba(32, 20, 12, 0.2) 0px, rgba(32, 20, 12, 0.06) 20px, rgba(32, 20, 12, 0) 48px),
+    radial-gradient(ellipse at 60% 18%, color-mix(in srgb, var(--la-gold) 12%, transparent) 0%, rgba(128, 94, 48, 0.16) 100%),
+    var(--la-tex-parchment);
+}
+
+/* Galeria Visual do Seletor de Temas */
+.la-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.6rem;
+}
+
+.la-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border-radius: var(--la-radius-md);
+  border: 1.5px solid rgba(156, 122, 62, 0.42);
+  background: var(--la-parch-light);
+  color: var(--la-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.la-theme-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--la-gold-dark);
+}
+
+.la-theme-card.active {
+  border-color: var(--la-wax);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--la-wax) 28%, transparent);
+}
+
+.la-theme-book-swatch {
+  display: flex;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.la-theme-swatch-spine {
+  width: 28%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 2px solid;
+}
+
+.la-theme-swatch-page {
+  flex: 1;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.la-theme-swatch-line {
+  height: 4px;
+  border-radius: 99px;
+  opacity: 0.72;
+}
+
+.la-theme-swatch-line.short {
+  width: 62%;
+  opacity: 0.42;
+}
+
+.la-theme-card-title {
+  font-family: var(--la-font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.la-theme-card-desc {
+  font-size: 0.74rem;
+  color: var(--la-ink-muted);
+  line-height: 1.3;
+}
+
+/* ============================================================================
+   4. CADÊNCIA DE MANUSCRITO REAL & FOLHEAR DE PÁGINA (CAMINHO 2)
+   ============================================================================ */
+@keyframes laPageTurnIn {
+  from {
+    opacity: 0.01;
+    transform: translate3d(8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.la-page-turn-in {
+  animation: laPageTurnIn 0.21s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.la-manuscript-textarea {
+  font-family: var(--la-font-body);
+  font-size: 1.02rem;
+  line-height: 1.72rem;
+  padding: 0.55rem 0.85rem 0.75rem 1.15rem !important;
+  background-image:
+    linear-gradient(90deg, rgba(133, 24, 29, 0.16) 0, rgba(133, 24, 29, 0.16) 1px, transparent 1px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.72rem - 1px), rgba(146, 112, 56, 0.22) calc(1.72rem - 1px), rgba(146, 112, 56, 0.22) 1.72rem);
+  background-position: 0.72rem 0, 0 0.52rem;
+  background-repeat: no-repeat, repeat;
+}
+
+html[data-theme-tone="dark"] .la-manuscript-textarea {
+  background-image:
+    linear-gradient(90deg, rgba(206, 172, 102, 0.22) 0, rgba(206, 172, 102, 0.22) 1px, transparent 1px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.72rem - 1px), rgba(206, 172, 102, 0.14) calc(1.72rem - 1px), rgba(206, 172, 102, 0.14) 1.72rem);
+}
+
+.la-pull-quote {
+  position: relative;
+  margin: 0.35rem 0 0.7rem;
+  padding: 0.65rem 0.95rem 0.65rem 1.15rem;
+  border-left: 3px solid var(--la-wax);
+  background: color-mix(in srgb, var(--la-gold) 10%, transparent);
+  border-radius: 0 var(--la-radius-sm) var(--la-radius-sm) 0;
+  font-family: var(--la-font-body);
+  font-size: 1.08rem;
+  font-style: italic;
+  color: var(--la-ink);
+  line-height: 1.45;
+}
+
+/* ============================================================================
+   5. RITUAL DE TURNO EM COMBATE & FOLHA IMPRIMÍVEL (CAMINHO 3)
+   ============================================================================ */
+.la-turn-ritual-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.8rem;
+  padding: 0.62rem 0.78rem;
+  margin-bottom: 0.72rem;
+  border-radius: var(--la-radius-md);
+  border: 1.4px solid var(--la-gold-hairline);
+  background-color: var(--la-parch-light);
+  background-image: var(--la-card-sub-tint);
+  box-shadow: var(--la-shadow-card);
+}
+
+.la-turn-ritual-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-family: var(--la-font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--la-ink-soft);
+}
+
+.la-turn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.34rem;
+}
+
+.la-turn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 6px;
+  border: 1.2px solid rgba(146, 112, 56, 0.52);
+  background: rgba(255, 251, 240, 0.76);
+  color: var(--la-ink);
+  font-family: var(--la-font-ui);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-theme-tone="dark"] .la-turn-chip {
+  background: rgba(48, 39, 31, 0.88);
+  border-color: rgba(206, 172, 102, 0.38);
+  color: var(--la-ink);
+}
+
+.la-turn-chip.spent {
+  opacity: 0.46;
+  text-decoration: line-through;
+  background: rgba(120, 96, 62, 0.12);
+}
+
+.la-turn-chip.is-conc {
+  border-color: var(--la-wax);
+  background: var(--la-blush-bg);
+  color: var(--la-wax-dark);
+}
+
+html[data-theme-tone="dark"] .la-turn-chip.is-conc {
+  color: #f7c2c4;
+}
+
+.la-conc-reminder-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.72rem;
+  border-radius: var(--la-radius-sm);
+  border: 1.4px solid var(--la-wax);
+  background: var(--la-blush-bg);
+  color: var(--la-ink);
+  font-size: 0.82rem;
+}
+
+/* Folha de Pergaminho Imprimível */
+.la-print-sheet {
+  background: #fbf5e6;
+  color: #1f140c;
+  border: 2px solid #8a6423;
+  border-radius: 6px;
+  padding: 1.25rem 1.35rem;
+  font-family: var(--la-font-body);
+  box-shadow: inset 0 0 0 4px rgba(138, 100, 35, 0.18);
+}
+
+.la-print-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 2px double #8a6423;
+  margin-bottom: 0.85rem;
+}
+
+.la-print-title {
+  font-family: var(--la-font-display);
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #4f1215;
+  margin: 0;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.la-print-sub {
+  font-size: 0.92rem;
+  color: #4d3826;
+  margin: 0.12rem 0 0;
+}
+
+.la-print-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.la-print-attr {
+  border: 1.2px solid #a88649;
+  border-radius: 6px;
+  padding: 0.4rem 0.3rem;
+  text-align: center;
+  background: rgba(255, 252, 245, 0.85);
+}
+
+.la-print-attr strong {
+  display: block;
+  font-family: var(--la-font-display);
+  font-size: 1.15rem;
+  color: #20130a;
+}
+
+.la-print-attr span {
+  display: block;
+  font-size: 0.72rem;
+  color: #5e4730;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.la-print-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.la-print-box {
+  border: 1px solid #bca06b;
+  border-radius: 6px;
+  padding: 0.58rem 0.7rem;
+  background: rgba(255, 253, 248, 0.72);
+  font-size: 0.86rem;
+}
+
+.la-print-box h4 {
+  font-family: var(--la-font-display);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5d181c;
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.22rem;
+  border-bottom: 1px solid rgba(156, 122, 62, 0.4);
+}
+
+@media (max-width: 640px) {
+  .la-print-grid-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .la-print-2col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  body.la-printing-sheet > *:not(#app-modal-backdrop) {
+    display: none !important;
+  }
+  body.la-printing-sheet #app-modal-backdrop {
+    position: static !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  body.la-printing-sheet .modal-header,
+  body.la-printing-sheet .la-sheet-no-print {
+    display: none !important;
+  }
+  body.la-printing-sheet .modal-dialog {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  body.la-printing-sheet .modal-body {
+    padding: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  body.la-printing-sheet .la-print-sheet {
+    border-width: 1.5px;
+    box-shadow: none;
+    page-break-inside: avoid;
+  }
+}
+
+/* ============================================================================
+   6. CRÔNICA VIVA, HONRARIAS DO BRASÃO & LINHA DO TEMPO (CAMINHO 4)
+   ============================================================================ */
+.la-crest-honors-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+
+.la-honor-emblem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.52rem;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--la-tier-metal) 58%, transparent);
+  background: color-mix(in srgb, var(--la-gold) 12%, transparent);
+  color: var(--la-ink-soft);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.la-timeline-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-left: 1.25rem;
+  margin-top: 0.55rem;
+}
+
+.la-timeline-rail::before {
+  content: "";
+  position: absolute;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  left: 0.42rem;
+  width: 2px;
+  background: linear-gradient(180deg, var(--la-gold) 0%, rgba(156, 122, 62, 0.22) 100%);
+}
+
+.la-timeline-node {
+  position: relative;
+  padding: 0.52rem 0.7rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(156, 122, 62, 0.36);
+  background: var(--la-vital-bg);
+}
+
+.la-timeline-node::before {
+  content: "";
+  position: absolute;
+  top: 0.76rem;
+  left: -1.07rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--la-gold-bright);
+  border: 2px solid var(--la-wax);
+  box-shadow: 0 0 0 2px var(--la-parch-light);
+}
+
+.la-timeline-node.cat-scar::before {
+  background: var(--la-wax-bright);
+}
+
+.la-timeline-node.cat-vow::before {
+  background: var(--la-emerald);
+}
+
+.la-vow-card,
+.la-scar-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.52rem 0.65rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(156, 122, 62, 0.36);
+  background: var(--la-vital-bg);
+}
+
+.la-vow-card.is-fulfilled {
+  border-left: 3px solid var(--la-emerald);
+}
+
+.la-vow-card.is-broken {
+  border-left: 3px solid var(--la-wax);
+  opacity: 0.78;
+}
+
+.la-scar-card {
+  border-left: 3px solid var(--la-wax);
+}
+
+.la-phase-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+}
+
+.la-phase-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(156, 122, 62, 0.38);
+  background: var(--la-vital-bg);
+}
+
+.la-phase-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--la-tier-metal);
+  background: rgba(20, 12, 6, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* ============================================================================
+   7. CAPÍTULOS PROGRESSIVOS CONFIGURÁVEIS (CAMINHO 5)
+   ============================================================================ */
+.la-chapter-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0.42rem;
+  margin-top: 0.45rem;
+}
+
+.la-chapter-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.44rem 0.62rem;
+  border-radius: var(--la-radius-sm);
+  border: 1px solid rgba(156, 122, 62, 0.36);
+  background: var(--la-vital-bg);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Redução de movimento acessível */
+@media (prefers-reduced-motion: reduce) {
+  .la-page-turn-in {
+    animation: none !important;
+  }
+  .la-sb-avatar-showcase,
+  .la-theme-card,
+  .la-sb-util-grid .la-sb-util-btn {
+    transition: none !important;
+  }
+}

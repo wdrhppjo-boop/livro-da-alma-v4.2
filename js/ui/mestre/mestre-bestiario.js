@@ -587,8 +587,8 @@
             </div>` : ""}
 
           <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.25rem; border-top:1px dashed var(--border);">
-            <button type="button" class="btn btn-ink btn-sm" data-mb-ext-qr="1">📷 QR Colheita (LA4:LOOT)</button>
-            ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-all="1">🎁 Entregar Tudo${yieldMult > 1 ? " (2×)" : ""} a ${hub.esc(prof.character.name)}</button>` : ""}
+            <button type="button" class="btn btn-ink btn-sm" data-mb-ext-qr="1">QR Colheita</button>
+            ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-all="1">Entregar Tudo${yieldMult > 1 ? " (2×)" : ""} a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>
       </details>`;
@@ -639,12 +639,12 @@
         <div class="box-header" style="margin-bottom:0.25rem;">
           <div class="inline-controls" style="gap:0.55rem; align-items:flex-start;">
             ${portraitHtml ? `
-              <button type="button" class="no-glossary" data-mb-zoom-art="1" title="Ampliar retrato HiDPI 256×256 para mostrar aos jogadores${archMeta ? ` • Arquétipo: ${hub.esc(archMeta.label)}` : ""}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
+              <button type="button" class="no-glossary" data-mb-zoom-art="1" title="Ampliar retrato para mostrar aos jogadores${archMeta ? ` • ${hub.esc(archMeta.label)}` : ""}" style="padding:0; border:none; background:transparent; cursor:zoom-in; border-radius:8px; flex-shrink:0;">
                 ${portraitHtml}
               </button>` : ""}
-            <button type="button" class="btn btn-ink btn-sm no-glossary" style="padding:0.12rem 0.38rem; min-height:30px;" data-mb-fav="${hub.esc(mon.id)}" title="${isFav ? "Remover dos Favoritos do Bestiário" : "Favoritar criatura"}">${isFav ? "⭐" : "☆"}</button>
+            <button type="button" class="btn btn-ink btn-sm no-glossary" style="padding:0.12rem 0.38rem; min-height:30px;" data-mb-fav="${hub.esc(mon.id)}" title="${isFav ? "Remover dos Favoritos do Bestiário" : "Favoritar criatura"}">${isFav ? "★" : "☆"}</button>
             <div>
-              <h3 style="font-size:1.15rem; margin:0;">🐉 ${hub.esc(mon.name)}</h3>
+              <h3 style="font-size:1.15rem; margin:0;">${hub.esc(mon.name)}</h3>
               <div class="muted-note" style="font-size:0.79rem;">
                 ${mon.en ? `<em>${hub.esc(mon.en)}</em> • ` : ""}
                 ${hub.esc(mon.size)} ${hub.esc(mon.type)}${mon.tag ? ` (${hub.esc(mon.tag)})` : ""}, ${hub.esc(mon.alignment)}
@@ -1190,8 +1190,8 @@
         <div class="feature-card" style="border-left-color:var(--wax); display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
           <canvas id="mb-ed-art-preview" width="256" height="256" style="width:92px; height:92px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.34); background:#18100c;"></canvas>
           <div style="flex:1; min-width:190px;">
-            <div class="mini-label">🎨 Retrato Semântico Procedural v7.4 (Ao Vivo)</div>
-            <div id="mb-ed-art-info" class="muted-note" style="font-size:0.76rem; margin-top:0.15rem;">O retrato seleciona entre 180 arquétipos anatômicos e adapta pelagem/escamas, asas, coroa e aura elemental conforme Nome, Tipo, ND, CA, Deslocamento e Habilidades.</div>
+            <div class="mini-label">Retrato Ilustrado (Prévia)</div>
+            <div id="mb-ed-art-info" class="muted-note" style="font-size:0.76rem; margin-top:0.15rem;">Adapta automaticamente traços, pelagem, escamas, asas e aura elemental conforme nome, tipo, ND, CA e habilidades.</div>
           </div>
         </div>
 
@@ -1436,18 +1436,18 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.3rem;">
           <div>
-            <strong>🐉 Bestiário Completo do Mestre v7.4 (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Retratos semânticos HiDPI 256×256 (${archCount || 180} arquétipos — clique no retrato para ampliar aos jogadores), rolagens via CSPRNG, <strong>🔪 Extração &amp; Colheita</strong> e envio direto ao <strong>Gerador de Loot</strong>.</div>
+            <strong>Bestiário do Mestre (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
+            <div class="muted-note" style="font-size:0.76rem;">Clique no retrato para ampliar aos jogadores, faça rolagens rápidas, realize <strong>Extração &amp; Colheita</strong> ou envie direto ao <strong>Gerador de Loot</strong>.</div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-mb-dice" class="btn btn-emerald btn-sm" title="Abrir Central de Rolagens & Histórico">🎲 Dados</button>
+            <button type="button" id="btn-mb-dice" class="btn btn-emerald btn-sm" title="Abrir Central de Rolagens & Histórico">Dados</button>
             <button type="button" id="btn-mb-new" class="btn btn-gold btn-sm">+ Nova Criatura</button>
             <button type="button" id="btn-mb-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
           </div>
         </div>
 
         <div class="shelf-controls-row" style="margin-bottom:0.4rem;">
-          <input type="text" id="mb-q" placeholder="🔍 Buscar PT/EN, traço ou ação..." value="${hub.esc(ui.query)}">
+          <input type="text" id="mb-q" placeholder="Buscar por nome, traço ou ação..." value="${hub.esc(ui.query)}">
           <select id="mb-mincr" title="ND Mínimo">
             <option value="all">ND Mín.</option>
             ${monApi.CR_ORDER.map((c) => `<option value="${c}" ${ui.minCr === c ? "selected" : ""}>ND ${c}+</option>`).join("")}

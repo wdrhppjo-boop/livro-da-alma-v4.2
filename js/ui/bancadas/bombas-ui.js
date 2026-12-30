@@ -12,8 +12,8 @@
      - Removida a árvore SVG individual e todas as rolagens digitais
      - Especializada no novo kit "Suplementos de Detonação"
      - Nova aba de produção de Munição para Armas de Fogo & Cartuchos de Pólvora
-     - Padrão presencial "✅ Êxito / ❌ Fracasso" (com 💥 1 Nat. para bombas e
-       🌟 20 Nat. +50% rendimento para munições)
+     - Padrão presencial "Êxito / Fracasso" (com 1 Nat. para bombas e
+       20 Nat. +50% rendimento para munições)
    ============================================================================ */
 
 (function (global) {
@@ -26,7 +26,7 @@
     {
       id: "mun_bala_comum",
       name: "Balas de Pistola / Mosquete",
-      icon: "🔫",
+      icon: "",
       qty: 10,
       critQty: 15,
       craftDC: 10,
@@ -40,7 +40,7 @@
     {
       id: "mun_chumbo_bacamarte",
       name: "Cargas de Chumbo (Bacamarte / Escopeta)",
-      icon: "💥",
+      icon: "",
       qty: 10,
       critQty: 15,
       craftDC: 11,
@@ -54,7 +54,7 @@
     {
       id: "mun_bala_precisao",
       name: "Balas Raiadas de Precisão (Arcabuz / Rifle)",
-      icon: "🎯",
+      icon: "",
       qty: 10,
       critQty: 15,
       craftDC: 13,
@@ -68,7 +68,7 @@
     {
       id: "mun_bala_pesada",
       name: "Projéteis Pesados (Canhão Portátil / Colossal)",
-      icon: "🪨",
+      icon: "",
       qty: 5,
       critQty: 8,
       craftDC: 14,
@@ -82,7 +82,7 @@
     {
       id: "mun_cartucho_polvora",
       name: "Cartuchos de Pólvora",
-      icon: "🔥",
+      icon: "",
       qty: 10,
       critQty: 15,
       craftDC: 12,
@@ -97,7 +97,7 @@
     {
       id: "mun_projetil_especial",
       name: "Munição Carregada (Projétil + Pólvora Especial)",
-      icon: "⚡",
+      icon: "",
       qty: 5,
       critQty: 8,
       craftDC: 14,
@@ -174,7 +174,7 @@
     if (!target) return;
 
     if (outcome === "fail") {
-      const msg = `❌ <strong>Estudo sem êxito:</strong> projeto de <strong>${hub.esc(target.name)}</strong> (CD ${target.craftDC}) não foi concluído.`;
+      const msg = `<strong>Estudo sem êxito:</strong> projeto de <strong>${hub.esc(target.name)}</strong> (CD ${target.craftDC}) não foi concluído.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -187,7 +187,7 @@
       hubData.learnRecipe("bombas", target.id, "Estudo (Êxito)", prof);
     }
 
-    const msg = `✅ <strong>Projeto decifrado!</strong> <strong>${hub.esc(target.name)}</strong> adicionado à sua bancada.`;
+    const msg = `<strong>Projeto decifrado!</strong> <strong>${hub.esc(target.name)}</strong> adicionado à sua bancada.`;
     hub.playSfx("unlock");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -209,7 +209,7 @@
       const herbChk = hubData.checkHerbStockForRecipe(herbsBag, b.herbs, prof, { useBrownWildcard: allowBrown });
       if (!herbChk.ok) {
         hub.playSfx("jam");
-        hub.toast(`⚠️ Faltam ramos: ${hub.esc(herbChk.missing.join(", "))}`);
+        hub.toast(`Faltam ramos: ${hub.esc(herbChk.missing.join(", "))}`);
         return;
       }
     }
@@ -217,7 +217,7 @@
     const paid = hub.spendGold(costPo, prof, "bancada:bombas", `Insumos ${isBombinha ? "Bombinha" : "Bomba"}: ${b.name}`);
     if (!paid || !paid.ok) {
       hub.playSfx("jam");
-      hub.toast(`💰 ${hub.esc((paid && paid.reason) || "Saldo insuficiente.")}`);
+      hub.toast(`${hub.esc((paid && paid.reason) || "Saldo insuficiente.")}`);
       return;
     }
 
@@ -225,7 +225,7 @@
 
     if (outcome === "fail") {
       if (st) st.save("bombas:craft-fail");
-      const msg = `❌ <strong>Fracasso na montagem:</strong> insumos de <strong>${hub.esc(b.name)}</strong> (${hub.fmtPo(costPo)}) perdidos.`;
+      const msg = `<strong>Fracasso na montagem:</strong> insumos de <strong>${hub.esc(b.name)}</strong> (${hub.fmtPo(costPo)}) perdidos.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -235,7 +235,7 @@
 
     if (outcome === "fumble") {
       if (st) st.save("bombas:craft-fumble");
-      const msg = `💥 <strong>1 Natural — Detonação Acidental!</strong> A montagem de <strong>${hub.esc(b.name)}</strong> explodiu na bancada (insumos perdidos: ${hub.fmtPo(costPo)}; resolva o dano na mesa).`;
+      const msg = `<strong>1 Natural — Detonação Acidental!</strong> A montagem de <strong>${hub.esc(b.name)}</strong> explodiu na bancada (insumos perdidos: ${hub.fmtPo(costPo)}; resolva o dano na mesa).`;
       hub.playSfx("bomb");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg, 4800);
@@ -260,7 +260,7 @@
     }, prof);
 
     if (st) st.save("bombas:craft-ok");
-    const msg = `✅ <strong>Montagem concluída:</strong> <strong>${hub.esc(itemName)}</strong> adicionado ao Inventário (${hub.fmtPo(costPo)})!`;
+    const msg = `<strong>Montagem concluída:</strong> <strong>${hub.esc(itemName)}</strong> adicionado ao Inventário (${hub.fmtPo(costPo)})!`;
     hub.playSfx("craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -280,13 +280,13 @@
     const paid = hub.spendGold(finalCostPo, prof, "bancada:municao_fogo", `Suplementos de Detonação: ${rec.name}`);
     if (!paid || !paid.ok) {
       hub.playSfx("jam");
-      hub.toast(`💰 ${hub.esc((paid && paid.reason) || "Saldo insuficiente para os insumos.")}`);
+      hub.toast(`${hub.esc((paid && paid.reason) || "Saldo insuficiente para os insumos.")}`);
       return;
     }
 
     if (outcome === "fail") {
       if (st) st.save("bombas:ammo-fail");
-      const msg = `❌ <strong>Fracasso na munição:</strong> insumos de <strong>${hub.esc(rec.name)}</strong> (${hub.fmtPo(finalCostPo)}) perdidos.`;
+      const msg = `<strong>Fracasso na munição:</strong> insumos de <strong>${hub.esc(rec.name)}</strong> (${hub.fmtPo(finalCostPo)}) perdidos.`;
       hub.playSfx("craft_fail");
       hub.appendLog(msg, "log-warn");
       hub.toast(msg);
@@ -315,8 +315,8 @@
 
     if (st) st.save("bombas:ammo-ok");
     const msg = isCrit
-      ? `🌟 <strong>20 Natural (+50% rendimento)!</strong> Produziu <strong>${qtyProduced}× ${hub.esc(itemName)}</strong> (${hub.fmtPo(finalCostPo)}).`
-      : `✅ <strong>Munição pronta:</strong> <strong>${qtyProduced}× ${hub.esc(itemName)}</strong> adicionado ao Inventário (${hub.fmtPo(finalCostPo)}).`;
+      ? `<strong>20 Natural (+50% rendimento)!</strong> Produziu <strong>${qtyProduced}× ${hub.esc(itemName)}</strong> (${hub.fmtPo(finalCostPo)}).`
+      : `<strong>Munição pronta:</strong> <strong>${qtyProduced}× ${hub.esc(itemName)}</strong> adicionado ao Inventário (${hub.fmtPo(finalCostPo)}).`;
     hub.playSfx(isCrit ? "crit" : "craft_success");
     hub.appendLog(msg, "log-hit");
     hub.toast(msg);
@@ -331,8 +331,8 @@
 
     if (rightTitleEl) {
       rightTitleEl.textContent = rightTab === "municao"
-        ? "🔫 Produção de Munição de Armas de Fogo & Cartuchos"
-        : "💣 Projetos de Bombas & Bombinhas Conhecidos";
+        ? "Produção de Munição de Armas de Fogo & Cartuchos"
+        : "Projetos de Bombas & Bombinhas Conhecidos";
     }
     if (!hubData || !bombApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor de Bombas não carregado.</div>`;
@@ -363,29 +363,29 @@
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
-        <span class="mini-label">💣 Bancada de Detonação &amp; Munição</span>
+        <span class="mini-label">Bancada de Detonação &amp; Munição</span>
         <div class="tag-list">
           <span class="badge badge-gold">${knownList.length} / ${bombApi.BOMBS_DB.length} Bombas</span>
-          <span class="badge badge-wax">🎯 CD Arremesso: ${effectiveThrowDC}</span>
-          ${extraRangeM > 0 ? `<span class="badge badge-steel">📏 +${extraRangeM} m</span>` : ""}
-          ${curGold != null ? `<span class="badge badge-ink">💰 ${hub.fmtPo(curGold)}</span>` : ""}
+          <span class="badge badge-wax">CD Arremesso: ${effectiveThrowDC}</span>
+          ${extraRangeM > 0 ? `<span class="badge badge-steel">+${extraRangeM} m</span>` : ""}
+          ${curGold != null ? `<span class="badge badge-ink">${hub.fmtPo(curGold)}</span>` : ""}
         </div>
       </div>
 
       <div class="muted-note" style="font-size:0.75rem; margin-bottom:0.45rem;">
-        🧰 Ferramenta especializada: <strong>Suplementos de Detonação</strong> (bombas, bombinhas, pólvoras e munição para armas de fogo).
+        Ferramenta especializada: <strong>Suplementos de Detonação</strong> (bombas, bombinhas, pólvoras e munição para armas de fogo).
       </div>
 
       ${(hasManuseio || hasMestreBombas || hasEspPolvora) ? `
         <div class="tag-list" style="margin-bottom:0.45rem;">
-          ${hasManuseio ? `<span class="badge badge-emerald">💣 Manuseio de Pólvora</span>` : ""}
-          ${hasMestreBombas ? `<span class="badge badge-gold">💥 Mestre em Bombas</span>` : ""}
-          ${hasEspPolvora ? `<span class="badge badge-arcane">🔥 Especialista em Pólvora</span>` : ""}
+          ${hasManuseio ? `<span class="badge badge-emerald">Manuseio de Pólvora</span>` : ""}
+          ${hasMestreBombas ? `<span class="badge badge-gold">Mestre em Bombas</span>` : ""}
+          ${hasEspPolvora ? `<span class="badge badge-arcane">Especialista em Pólvora</span>` : ""}
         </div>` : ""}
 
       <div class="segmented" style="margin-bottom:0.5rem;">
-        <button type="button" class="seg-btn ${!isBombinha ? "active" : ""}" id="btn-bmb-std">💣 Bomba Padrão (50%)</button>
-        <button type="button" class="seg-btn ${isBombinha ? "active" : ""}" id="btn-bmb-mini">💥 Bombinha (25%)</button>
+        <button type="button" class="seg-btn ${!isBombinha ? "active" : ""}" id="btn-bmb-std">Bomba Padrão (50%)</button>
+        <button type="button" class="seg-btn ${isBombinha ? "active" : ""}" id="btn-bmb-mini">Bombinha (25%)</button>
       </div>
 
       <div class="feature-card" style="border-left-color:var(--amber-warn); margin-bottom:0.55rem;">
@@ -397,11 +397,11 @@
         <p style="font-size:0.79rem; margin-top:0.25rem; margin-bottom:0;"><strong>Efeito:</strong> ${hub.esc(activePowder.effect)}</p>
       </div>
 
-      ${canBrown ? `<label class="check-pill" for="bmb-brown-wild" style="margin-bottom:0.5rem;"><input type="checkbox" id="bmb-brown-wild" name="bombaUseBrownWildcard" ${useBrownWildcard ? "checked" : ""}><span>🌟 Ramo Marrom Coringa</span></label>` : ""}
+      ${canBrown ? `<label class="check-pill" for="bmb-brown-wild" style="margin-bottom:0.5rem;"><input type="checkbox" id="bmb-brown-wild" name="bombaUseBrownWildcard" ${useBrownWildcard ? "checked" : ""}><span>Ramo Marrom Coringa</span></label>` : ""}
 
       ${unknownList.length ? `
         <div class="feature-card" style="border-left-color:var(--gold);">
-          <div class="box-header" style="margin-bottom:0.2rem;"><strong>📖 Aprender / Estudar Projeto de Bomba</strong><span class="badge badge-emerald">Livres: ${allowance.remainingFreePicks}</span></div>
+          <div class="box-header" style="margin-bottom:0.2rem;"><strong>Aprender / Estudar Projeto de Bomba</strong><span class="badge badge-emerald">Livres: ${allowance.remainingFreePicks}</span></div>
           <select id="bmb-learn-sel" name="bombaLearnSelect" style="width:100%; margin-top:0.2rem;">
             ${unknownList.map((b) => `<option value="${hub.esc(b.id)}" ${b.id === selectedLearnId ? "selected" : ""}>${hub.esc(b.name)} (CD ${b.craftDC})</option>`).join("")}
           </select>
@@ -426,8 +426,8 @@
     const btnFree = leftEl.querySelector("#btn-bmb-learn-free");
     if (btnFree) btnFree.onclick = () => {
       const res = hubData.learnRecipe("bombas", selectedLearnId, "Escolha na Bancada de Bombas", prof);
-      if (!res.ok) { hub.playSfx("jam"); hub.toast(`⚠️ ${hub.esc(res.reason)}`); return; }
-      hub.playSfx("unlock"); hub.appendLog(`📖 Projeto aprendido: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
+      if (!res.ok) { hub.playSfx("jam"); hub.toast(`${hub.esc(res.reason)}`); return; }
+      hub.playSfx("unlock"); hub.appendLog(`Projeto aprendido: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
     };
     const btnStOk = leftEl.querySelector("#btn-bmb-study-ok");
     if (btnStOk) btnStOk.onclick = () => handleStudyBombOutcome("success", selectedLearnId, prof, hubData, bombApi, hub);
@@ -436,8 +436,8 @@
 
     const switcherHtml = `
       <div class="segmented" style="margin-bottom:0.5rem;">
-        <button type="button" class="seg-btn ${rightTab === "bombas" ? "active" : ""}" data-bmb-rtab="bombas">💣 Bombas &amp; Bombinhas (${knownList.length})</button>
-        <button type="button" class="seg-btn ${rightTab === "municao" ? "active" : ""}" data-bmb-rtab="municao">🔫 Munição de Fogo &amp; Pólvora (${FIREARM_AMMO_RECIPES.length})</button>
+        <button type="button" class="seg-btn ${rightTab === "bombas" ? "active" : ""}" data-bmb-rtab="bombas">Bombas &amp; Bombinhas (${knownList.length})</button>
+        <button type="button" class="seg-btn ${rightTab === "municao" ? "active" : ""}" data-bmb-rtab="municao">Munição de Fogo &amp; Pólvora (${FIREARM_AMMO_RECIPES.length})</button>
       </div>`;
 
     if (rightTab === "municao") {
@@ -456,20 +456,20 @@
             return `
               <div class="feature-card" style="border-left-color:${canMake ? "var(--gold)" : "var(--border-strong)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${rec.icon} ${hub.esc(rec.name)}${rec.usesPowder ? ` <small class="muted-note">(${hub.esc(activePowder.name)})</small>` : ""}</strong>
-                  <span class="badge badge-steel">🎯 CD ${rec.craftDC}</span>
+                  <strong>${hub.esc(rec.name)}${rec.usesPowder ? ` <small class="muted-note">(${hub.esc(activePowder.name)})</small>` : ""}</strong>
+                  <span class="badge badge-steel">CD ${rec.craftDC}</span>
                 </div>
                 <div class="tag-list">
                   <span class="badge badge-emerald">Lote: ${rec.qty} unid. (20 Nat: ${rec.critQty})</span>
-                  <span class="badge badge-gold">💰 Insumos: ${hub.fmtPo(finalCostPo)}</span>
-                  <span class="badge badge-ink">⏱️ ${hub.esc(rec.timeLabel)}</span>
+                  <span class="badge badge-gold">Insumos: ${hub.fmtPo(finalCostPo)}</span>
+                  <span class="badge badge-ink">${hub.esc(rec.timeLabel)}</span>
                 </div>
                 <p style="font-size:0.79rem; margin:0.2rem 0;">${hub.esc(rec.desc)}</p>
                 ${!canAfford ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">Saldo insuficiente (precisa de ${hub.fmtPo(finalCostPo)}).</div>` : ""}
                 <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-ammo-ok="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>✅ Êxito (+${rec.qty})</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-ammo-crit="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>🌟 20 Nat. (+${rec.critQty})</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-ammo-fail="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>❌ Fracasso</button>
+                  <button type="button" class="btn btn-emerald btn-sm" data-ammo-ok="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>Êxito (+${rec.qty})</button>
+                  <button type="button" class="btn btn-gold btn-sm" data-ammo-crit="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>20 Nat. (+${rec.critQty})</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-ammo-fail="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>Fracasso</button>
                 </div>
               </div>`;
           }).join("")}
@@ -500,7 +500,7 @@
     rightEl.innerHTML = `
       ${switcherHtml}
       <div class="shelf-controls-row">
-        <input type="text" id="bmb-search-inp" name="bombaSearch" placeholder="🔍 Filtrar bombas conhecidas..." value="${hub.esc(searchQuery)}">
+        <input type="text" id="bmb-search-inp" name="bombaSearch" placeholder="Filtrar bombas conhecidas..." value="${hub.esc(searchQuery)}">
         <label class="check-pill" for="bmb-only-craft"><input type="checkbox" id="bmb-only-craft" name="bombaOnlyCraftable" ${onlyCraftable ? "checked" : ""}><span>Montáveis</span></label>
       </div>
       ${filtered.length ? `
@@ -514,11 +514,11 @@
             return `
               <div class="feature-card" style="border-left-color:${canBuild ? "var(--amber-warn)" : "var(--border-strong)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${isBombinha ? "💥 Bombinha: " : "💣 "}${hub.esc(b.name)}</strong>
-                  <span class="badge badge-steel">🎯 CD ${b.craftDC}</span>
+                  <strong>${isBombinha ? "Bombinha: " : ""}${hub.esc(b.name)}</strong>
+                  <span class="badge badge-steel">CD ${b.craftDC}</span>
                 </div>
                 <div class="tag-list">
-                  <span class="badge badge-gold">💰 ${hub.fmtPo(costPo)}</span>
+                  <span class="badge badge-gold">${hub.fmtPo(costPo)}</span>
                   <span class="badge badge-ink">Raio: ${isBombinha ? "1,5 m" : `${b.radiusM} m`}</span>
                   <span class="badge badge-steel">TR: ${hub.esc(b.save)} (CD ${effectiveThrowDC})</span>
                   ${b.dmgDice ? `<span class="badge badge-wax">${hub.esc(b.dmgDice)} ${hub.esc(b.dmgType || "")}</span>` : ""}
@@ -528,9 +528,9 @@
                 ${!herbChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax);">Faltam ramos: ${hub.esc(herbChk.missing.join(", "))}</div>` : ""}
                 ${!canAfford ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax);">Saldo insuficiente (${hub.fmtPo(costPo)}).</div>` : ""}
                 <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-bmb-ok="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""}>✅ Êxito</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-bmb-fail="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""}>❌ Fracasso</button>
-                  <button type="button" class="btn btn-ink btn-sm" data-bmb-fumble="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""} title="1 Natural no dado físico: detonação acidental">💥 1 Nat.</button>
+                  <button type="button" class="btn btn-emerald btn-sm" data-bmb-ok="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""}>Êxito</button>
+                  <button type="button" class="btn btn-wax btn-sm" data-bmb-fail="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""}>Fracasso</button>
+                  <button type="button" class="btn btn-ink btn-sm" data-bmb-fumble="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""} title="1 Natural no dado físico: detonação acidental">1 Nat.</button>
                 </div>
               </div>`;
           }).join("")}

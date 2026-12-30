@@ -29,6 +29,7 @@
     searchTitles: "",
     searchQuests: "",
     searchTimeline: "",
+    timelineCat: "all",   // all | marcos | titulos | votos | diario
     questFilter: "all"    // all | active | done
   };
 
@@ -58,6 +59,14 @@
       .replace(/[\u0300-\u036f]/g, "")
       .trim()
       .toLowerCase();
+  }
+
+  function ico(name, size, tone) {
+    const api = global.LIVRO_ALMA_ICONS;
+    if (api && typeof api.get === "function") {
+      return api.get(name, { size: size || 15, tone: tone || "current" });
+    }
+    return "";
   }
 
   function playSfx(name) {
@@ -144,24 +153,53 @@
     }, { frame: "wax_seal", size: sizePx || 42 });
   }
 
+  function computeCrestHonors(prof, chr, activeTitles, tier) {
+    const honors = [];
+    if (tier && tier.name) {
+      honors.push({ icon: "book", label: tier.name, tip: "Patamar físico atual do Livro da Alma" });
+    }
+    if (Array.isArray(activeTitles) && activeTitles.length > 0) {
+      honors.push({ icon: "crown", label: `Coroa de Louros (${activeTitles.length})`, tip: "Concedida ao conquistar Títulos de campanha" });
+    }
+    const fulfilledVows = (chr && Array.isArray(chr.vows)) ? chr.vows.filter((v) => v && v.status === "fulfilled").length : 0;
+    const activeVows = (chr && Array.isArray(chr.vows)) ? chr.vows.filter((v) => v && v.status === "active").length : 0;
+    if (fulfilledVows > 0) {
+      honors.push({ icon: "bookmark", label: `Selo de Juramento (${fulfilledVows})`, tip: "Juramentos solenes cumpridos em campanha" });
+    } else if (activeVows > 0) {
+      honors.push({ icon: "bookmark", label: `${activeVows} Juramento(s) Ativo(s)`, tip: "Promessas juradas aguardando cumprimento" });
+    }
+    const scarsCount = (chr && Array.isArray(chr.scars)) ? chr.scars.length : 0;
+    if (scarsCount > 0) {
+      honors.push({ icon: "bandage", label: `Marcas de Batalha (${scarsCount})`, tip: "Cicatrizes sobrevividas registradas na Crônica" });
+    }
+    if (prof && prof.appearance && String(prof.appearance.motto || "").trim()) {
+      honors.push({ icon: "quill", label: "Lema Gravado", tip: "Lema inscrito na fita heráldica do brasão" });
+    }
+    return honors;
+  }
+
   function openChronicleCrestModal(prof, activeTitles) {
     const sh = getShell();
+    const st = getStore();
     const emb = getEmblemArt();
     if (!sh || !emb || typeof emb.renderToCanvas !== "function" || !prof) return;
     const ch = prof.character || {};
+    const chr = ensureChronicle(prof);
+    const tier = st && typeof st.getBookTier === "function" ? st.getBookTier(prof) : { name: "Caderno de Viajante" };
+    const honors = computeCrestHonors(prof, chr, activeTitles, tier);
     const spec = buildChronicleCrestSpec(prof, activeTitles);
     const motto = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
 
-    const body = sh.openDialog(`🛡️ Brasão da Crônica — ${ch.name || "Herói"}`, `
+    const body = sh.openDialog(`Brasão da Crônica — ${ch.name || "Herói"}`, `
       <div class="no-glossary" style="display:flex; flex-direction:column; align-items:center; gap:0.6rem; text-align:center; padding:0.25rem 0;">
         <canvas id="cr-crest-zoom-cv" width="256" height="256" style="width:220px; height:220px; filter:drop-shadow(0 6px 16px rgba(0,0,0,0.42));"></canvas>
         <div>
           <h3 style="margin:0;">${esc(ch.name || "Herói")}</h3>
           ${motto ? `<div class="muted-note" style="font-style:italic; margin-top:0.2rem;">“${esc(motto)}”</div>` : `<div class="muted-note" style="font-size:0.78rem; margin-top:0.15rem;">Defina um Lema na aba Diário para gravá-lo na fita do brasão.</div>`}
         </div>
-        ${activeTitles && activeTitles.length ? `
-          <div class="tag-list" style="justify-content:center;">
-            <span class="badge badge-gold">👑 ${activeTitles.length} Título(s) • Coroa de Louros Ativa</span>
+        ${honors.length ? `
+          <div class="la-crest-honors-row" style="justify-content:center;">
+            ${honors.map((h) => `<span class="la-honor-emblem" title="${esc(h.tip)}">${ico(h.icon, 13, "gold")} ${esc(h.label)}</span>`).join("")}
           </div>` : ""}
       </div>
     `, "modal-sm");
@@ -175,7 +213,7 @@
     const emb = getEmblemArt();
     if (!sh || !emb || typeof emb.renderToCanvas !== "function" || !doc) return;
 
-    const body = sh.openDialog(`🕯️ Selo de Cera — ${doc.title || "Pergaminho"}`, `
+    const body = sh.openDialog(`Selo de Cera — ${doc.title || "Pergaminho"}`, `
       <div class="no-glossary" style="display:flex; flex-direction:column; align-items:center; gap:0.55rem; text-align:center; padding:0.25rem 0;">
         <canvas id="cr-seal-zoom-cv" width="256" height="256" style="width:200px; height:200px; filter:drop-shadow(0 6px 14px rgba(0,0,0,0.42));"></canvas>
         <div>
@@ -199,11 +237,14 @@
 
   function ensureChronicle(prof) {
     if (!prof.chronicle || typeof prof.chronicle !== "object") {
-      prof.chronicle = { bio: "", appearance: "", allies: "", notes: "", quests: [], documents: [], timeline: [] };
+      prof.chronicle = { bio: "", appearance: "", allies: "", notes: "", quests: [], documents: [], timeline: [], scars: [], vows: [], portraitPhases: [] };
     }
     if (!Array.isArray(prof.chronicle.quests)) prof.chronicle.quests = [];
     if (!Array.isArray(prof.chronicle.documents)) prof.chronicle.documents = [];
     if (!Array.isArray(prof.chronicle.timeline)) prof.chronicle.timeline = [];
+    if (!Array.isArray(prof.chronicle.scars)) prof.chronicle.scars = [];
+    if (!Array.isArray(prof.chronicle.vows)) prof.chronicle.vows = [];
+    if (!Array.isArray(prof.chronicle.portraitPhases)) prof.chronicle.portraitPhases = [];
     if (!prof.appearance || typeof prof.appearance !== "object") prof.appearance = { motto: "" };
 
     prof.chronicle.quests.forEach((q, i) => {
@@ -214,6 +255,15 @@
     });
     prof.chronicle.timeline.forEach((ev, i) => {
       if (ev && !ev.id) ev.id = `ev_${i}_${Date.now().toString(36)}`;
+    });
+    prof.chronicle.scars.forEach((sc, i) => {
+      if (sc && !sc.id) sc.id = `scar_${i}_${Date.now().toString(36)}`;
+    });
+    prof.chronicle.vows.forEach((vw, i) => {
+      if (vw && !vw.id) vw.id = `vow_${i}_${Date.now().toString(36)}`;
+    });
+    prof.chronicle.portraitPhases.forEach((ph, i) => {
+      if (ph && !ph.id) ph.id = `phase_${i}_${Date.now().toString(36)}`;
     });
 
     return prof.chronicle;
@@ -275,7 +325,7 @@
       playSfx("click");
       qr.openScannerModal();
     } else {
-      toast("⚠️ Motor QR não carregado.");
+      toast("Motor QR não carregado.");
     }
   }
 
@@ -285,14 +335,14 @@
     const titApi = getTitles();
     if (!sh) return;
 
-    const body = sh.openDialog("🧪 Colar Pergaminho de Fórmula / Código LA4", `
+    const body = sh.openDialog("Colar Pergaminho ou Código de Mesa", `
       <div class="no-glossary">
-        <p class="muted-note">Use o botão <strong>📷 Ler QR</strong> para escanear com a câmera ou cole abaixo um código <code>LA4:</code> ou pergaminho JSON de fórmula/Título.</p>
-        <label for="cr-legacy-paste" class="mini-label" style="display:block; margin-top:0.45rem;">Conteúdo do Código / JSON:
-          <textarea id="cr-legacy-paste" name="chronicleLegacyPaste" rows="4" style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.8rem;" placeholder='LA4:... ou {"kind":"receita_veneno","poisonId":"..."}'></textarea>
+        <p class="muted-note">Use o botão <strong>Ler QR</strong> para escanear com a câmera ou cole abaixo um código enviado pelo Mestre ou pergaminho de fórmula/Título.</p>
+        <label for="cr-legacy-paste" class="mini-label" style="display:block; margin-top:0.45rem;">Conteúdo do Código:
+          <textarea id="cr-legacy-paste" name="chronicleLegacyPaste" rows="4" style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.8rem;" placeholder="Cole aqui o código enviado pelo Mestre..."></textarea>
         </label>
         <div style="text-align:right; margin-top:0.65rem;">
-          <button type="button" id="btn-cr-legacy-apply" class="btn btn-gold">✅ Registrar</button>
+          <button type="button" id="btn-cr-legacy-apply" class="btn btn-gold">Registrar</button>
         </div>
       </div>
     `, "modal-sm");
@@ -352,29 +402,29 @@
     const spName = sh && typeof sh.getProfileSpeciesName === "function" ? sh.getProfileSpeciesName(prof) : "";
 
     const lines = [
-      `📜 *CRÔNICA — ${ch.name || "Herói"}*`,
+      `CRÔNICA — ${ch.name || "Herói"}`,
       `${spName}${clsSummary ? ` • ${clsSummary}` : ""}`,
-      `📅 Dia ${dayNum} da Campanha`
+      `Dia ${dayNum} da Campanha`
     ];
 
     if (prof.appearance && prof.appearance.motto) {
-      lines.push(`💬 _"${prof.appearance.motto}"_`);
+      lines.push(`"${prof.appearance.motto}"`);
     }
 
     if (activeTitles.length) {
-      lines.push("", `👑 *Títulos Ativos (${activeTitles.length}):* ${activeTitles.map((t) => t.name).join(", ")}`);
+      lines.push("", `Títulos Ativos (${activeTitles.length}): ${activeTitles.map((t) => t.name).join(", ")}`);
     }
 
     if (activeQuests.length) {
-      lines.push("", `🗺️ *Missões Ativas (${activeQuests.length}):*`);
+      lines.push("", `Missões Ativas (${activeQuests.length}):`);
       activeQuests.slice(0, 8).forEach((q) => {
-        const star = q.pinned ? "⭐ " : "• ";
-        lines.push(`${star}${q.title || q.text}${q.reward ? ` (Recompensa: ${q.reward})` : ""}`);
+        const mark = q.pinned ? "[Destaque] " : "• ";
+        lines.push(`${mark}${q.title || q.text}${q.reward ? ` (Recompensa: ${q.reward})` : ""}`);
       });
     }
 
     if (recentTimeline.length) {
-      lines.push("", "📖 *Últimos Registros da Linha do Tempo:*");
+      lines.push("", "Últimos Registros da Linha do Tempo:");
       recentTimeline.forEach((ev) => {
         lines.push(`• [Dia ${ev.day || 1}] ${ev.title || "Registro"}: ${ev.text || ""}`);
       });
@@ -391,13 +441,13 @@
       if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
         await global.navigator.clipboard.writeText(text);
         playSfx("coin");
-        toast("📋 <strong>Resumo da sessão copiado!</strong> Pronto para colar no grupo da mesa.");
+        toast("<strong>Resumo da sessão copiado.</strong> Pronto para colar no grupo da mesa.");
         return;
       }
     } catch (_) {}
 
     if (sh && typeof sh.openDialog === "function") {
-      const mBody = sh.openDialog("📋 Resumo da Sessão (Copiar)", `
+      const mBody = sh.openDialog("Resumo da Sessão (Copiar)", `
         <div class="no-glossary">
           <p class="muted-note" style="margin-bottom:0.45rem;">Selecione e copie o texto abaixo para compartilhar com a mesa:</p>
           <textarea id="cr-copy-fallback" name="chronicleCopyFallback" rows="10" style="width:100%; font-size:0.82rem;">${esc(text)}</textarea>
@@ -415,7 +465,7 @@
     const st = getStore();
     if (!sh || !st || !questObj) return;
 
-    const mBody = sh.openDialog("✏️ Editar Missão / Contrato", `
+    const mBody = sh.openDialog("Editar Missão / Contrato", `
       <div class="no-glossary">
         <label for="eq-title" class="mini-label" style="display:block;">Título *
           <input type="text" id="eq-title" name="editQuestTitle" value="${esc(questObj.title || questObj.text || "")}" style="width:100%; margin-top:0.2rem;">
@@ -429,9 +479,9 @@
         <div class="inline-controls wrap" style="margin-top:0.5rem; justify-content:space-between;">
           <label class="check-pill" for="eq-pinned">
             <input type="checkbox" id="eq-pinned" name="editQuestPinned" ${questObj.pinned ? "checked" : ""}>
-            <span>⭐ Fixar no topo</span>
+            <span>${ico("star", 13, "gold")} Fixar no topo</span>
           </label>
-          <button type="button" id="btn-eq-save" class="btn btn-gold btn-sm">💾 Salvar Alterações</button>
+          <button type="button" id="btn-eq-save" class="btn btn-gold btn-sm">${ico("save", 13)} Salvar Alterações</button>
         </div>
       </div>
     `, "modal-sm");
@@ -439,17 +489,17 @@
 
     mBody.querySelector("#btn-eq-save").onclick = () => {
       const nextTitle = mBody.querySelector("#eq-title").value.trim();
-      if (!nextTitle) { toast("⚠️ Informe o título da missão."); return; }
+      if (!nextTitle) { toast("Informe o título da missão."); return; }
       questObj.title = nextTitle;
       questObj.text = nextTitle;
       questObj.reward = mBody.querySelector("#eq-reward").value.trim();
       questObj.notes = mBody.querySelector("#eq-notes").value.trim();
       questObj.pinned = Boolean(mBody.querySelector("#eq-pinned").checked);
       st.save("chronicle:quest-edit");
-      playSfx("click");
+      playSfx("quill");
       sh.closeDialog();
       render(prof, rootContainer);
-      toast("✅ Missão atualizada!");
+      toast("Missão atualizada.");
     };
   }
 
@@ -458,7 +508,7 @@
     const st = getStore();
     if (!sh || !st || !docObj) return;
 
-    const mBody = sh.openDialog("✏️ Editar Carta / Pista", `
+    const mBody = sh.openDialog("Editar Carta / Pista", `
       <div class="no-glossary">
         <div class="field-pair">
           <label for="ed-title">Título *<input type="text" id="ed-title" name="editDocTitle" value="${esc(docObj.title || "")}"></label>
@@ -473,9 +523,9 @@
         <div class="inline-controls wrap" style="margin-top:0.55rem; justify-content:space-between;">
           <label class="check-pill" for="ed-pinned">
             <input type="checkbox" id="ed-pinned" name="editDocPinned" ${docObj.pinned ? "checked" : ""}>
-            <span>⭐ Fixar no topo</span>
+            <span>${ico("star", 13, "gold")} Fixar no topo</span>
           </label>
-          <button type="button" id="btn-ed-save" class="btn btn-gold btn-sm">💾 Salvar</button>
+          <button type="button" id="btn-ed-save" class="btn btn-gold btn-sm">${ico("save", 13)} Salvar</button>
         </div>
       </div>
     `, "modal-sm");
@@ -488,10 +538,10 @@
       docObj.body = mBody.querySelector("#ed-body").value.trim();
       docObj.pinned = Boolean(mBody.querySelector("#ed-pinned").checked);
       st.save("chronicle:doc-edit");
-      playSfx("page");
+      playSfx("quill");
       sh.closeDialog();
       render(prof, rootContainer);
-      toast("✅ Documento atualizado!");
+      toast("Documento atualizado.");
     };
   }
 
@@ -511,42 +561,49 @@
     const chr = ensureChronicle(prof);
     const activeTitles = (titApi && typeof titApi.getActiveTitles === "function") ? titApi.getActiveTitles(prof) : [];
     const awakenings = collectAwakeningHistory(prof);
-    const tier = typeof st.getBookTier === "function" ? st.getBookTier(prof) : { icon: "📓", name: "Caderno de Viajante" };
+    const tier = typeof st.getBookTier === "function" ? st.getBookTier(prof) : { name: "Caderno de Viajante" };
     const isGm = Boolean(typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
     const openQuestsCount = chr.quests.filter((q) => q && !(q.done || q.status === "concluida")).length;
     const crestHtml = renderChronicleCrest(prof, activeTitles, 56);
+    const honors = computeCrestHonors(prof, chr, activeTitles, tier);
 
     container.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="box-header" style="align-items:center;">
-          <div style="display:flex; align-items:center; gap:0.6rem; min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:0.65rem; min-width:0; flex:1;">
             ${crestHtml ? `
-              <button type="button" id="cr-crest-slot" class="no-glossary" data-cr-crest-zoom="1" title="Ampliar Brasão da Crônica em 256×256" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
+              <button type="button" id="cr-crest-slot" class="no-glossary" data-cr-crest-zoom="1" title="Ampliar Brasão e Honrarias da Crônica" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
                 ${crestHtml}
               </button>` : ""}
             <div style="min-width:0; flex:1;">
-              <h2>📜 Crônica, Títulos &amp; Despertares</h2>
-              <div class="tag-list" style="margin-top:0.2rem;">
-                <span class="badge badge-arcane">${esc(tier.icon)} ${esc(tier.name)}</span>
-                <span class="badge badge-gold">👑 ${activeTitles.length} Título(s)</span>
-                <span class="badge badge-emerald">🌸 ${awakenings.length} Despertar(es)</span>
-                <span class="badge badge-steel">🗺️ ${openQuestsCount} Missão(ões) Ativa(s)</span>
-                <span class="badge badge-ink">📅 Dia ${getCurrentDay()}</span>
+              <h2>${ico("scroll", 18, "gold")} Crônica, Identidade &amp; Despertares</h2>
+              <div class="la-meta-line" style="margin-top:0.2rem;">
+                <span>${ico("crown", 13, "gold")} <strong>${activeTitles.length}</strong> Título(s)</span>
+                <span class="la-meta-dot">·</span>
+                <span>${ico("sparkle", 13, "gold")} <strong>${awakenings.length}</strong> Despertar(es)</span>
+                <span class="la-meta-dot">·</span>
+                <span>${ico("map", 13, "gold")} <strong>${openQuestsCount}</strong> Missão(ões)</span>
+                <span class="la-meta-dot">·</span>
+                <span>${ico("calendar", 13, "gold")} Dia <strong>${getCurrentDay()}</strong></span>
               </div>
+              ${honors.length ? `
+                <div class="la-crest-honors-row">
+                  ${honors.map((h) => `<span class="la-honor-emblem" title="${esc(h.tip)}">${ico(h.icon, 12, "gold")} ${esc(h.label)}</span>`).join("")}
+                </div>` : ""}
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">📷 Ler QR (LA4)</button>
-            <button type="button" id="btn-cr-copy-summary" class="btn btn-ink btn-sm" title="Copiar resumo pronto para colar no grupo da mesa">📋 Resumo</button>
-            <button type="button" id="btn-cr-legacy-json" class="btn btn-ink btn-sm" title="Colar código LA4 ou fórmula de veneno">🧪 Colar Código</button>
-            ${isGm ? `<button type="button" id="btn-cr-goto-gm" class="btn btn-wax btn-sm">👑 Hub do Mestre</button>` : ""}
+            <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">${ico("qr", 13)} Ler QR</button>
+            <button type="button" id="btn-cr-copy-summary" class="btn btn-ink btn-sm" title="Copiar resumo pronto para colar no grupo da mesa">${ico("copy", 13)} Resumo</button>
+            <button type="button" id="btn-cr-legacy-json" class="btn btn-ink btn-sm" title="Colar código enviado pelo Mestre ou fórmula">Colar Código</button>
+            ${isGm ? `<button type="button" id="btn-cr-goto-gm" class="btn btn-wax btn-sm">${ico("crown", 13)} Hub do Mestre</button>` : ""}
           </div>
         </div>
 
-        <div class="segmented wrap">
-          <button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">👑 Títulos (${activeTitles.length}) &amp; Despertares</button>
-          <button type="button" class="seg-btn ${ui.activeTab === "missoes" ? "active" : ""}" data-cr-tab="missoes">🗺️ Missões (${chr.quests.length}) &amp; Cartas (${chr.documents.length})</button>
-          <button type="button" class="seg-btn ${ui.activeTab === "diario" ? "active" : ""}" data-cr-tab="diario">✒️ Diário, Lema &amp; Linha do Tempo</button>
+        <div class="segmented wrap" style="margin-top:0.5rem;">
+          <button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">Títulos (${activeTitles.length}) &amp; Despertares</button>
+          <button type="button" class="seg-btn ${ui.activeTab === "missoes" ? "active" : ""}" data-cr-tab="missoes">Missões (${chr.quests.length}) &amp; Cartas (${chr.documents.length})</button>
+          <button type="button" class="seg-btn ${ui.activeTab === "diario" ? "active" : ""}" data-cr-tab="diario">Diário, Juramentos &amp; Linha do Tempo</button>
         </div>
       </div>
 
@@ -593,20 +650,20 @@
 
     body.innerHTML = `
       <div class="shelf-controls-row" style="margin-bottom:0.65rem;">
-        <input type="text" id="cr-search-titles" name="chronicleSearchTitles" placeholder="🔍 Filtrar Títulos conquistados ou Histórico de Despertares..." value="${esc(ui.searchTitles)}">
+        <input type="text" id="cr-search-titles" name="chronicleSearchTitles" placeholder="Filtrar Títulos conquistados ou Histórico de Despertares..." value="${esc(ui.searchTitles)}">
       </div>
 
       <div class="two-col-layout">
         <div class="parchment-box">
           <div class="box-header">
-            <h3>👑 Títulos Conquistados (${filteredTitles.length}${q ? `/${activeTitles.length}` : ""})</h3>
+            <h3>${ico("crown", 16, "gold")} Títulos Conquistados (${filteredTitles.length}${q ? `/${activeTitles.length}` : ""})</h3>
             <span class="badge badge-ink">Harpia → Marut</span>
           </div>
           ${filteredTitles.length ? `
             <div style="display:flex; flex-direction:column; gap:0.45rem;">
               ${filteredTitles.map((tObj) => {
-                const tierMeta = (titApi && titApi.TIERS && titApi.TIERS[tObj.tier]) || { name: "Título", icon: "👑", badgeClass: "badge-gold" };
-                const natMeta = (titApi && titApi.NATURES && titApi.NATURES[tObj.nature]) || { label: "Recompensa", icon: "🟢", badgeClass: "badge-emerald" };
+                const tierMeta = (titApi && titApi.TIERS && titApi.TIERS[tObj.tier]) || { name: "Título", badgeClass: "badge-gold" };
+                const natMeta = (titApi && titApi.NATURES && titApi.NATURES[tObj.nature]) || { label: "Recompensa", badgeClass: "badge-emerald" };
                 const hasTableRoll = Boolean(tObj.mechanical && tObj.mechanical.roller);
                 const medalHtml = renderTitleMedal(tObj, tierMeta);
                 return `
@@ -615,10 +672,10 @@
                       ${medalHtml ? `<div class="no-glossary" style="flex-shrink:0;">${medalHtml}</div>` : ""}
                       <div style="min-width:0; flex:1;">
                         <div class="spell-card-head">
-                          <strong>${tierMeta.icon} ${esc(tObj.name)}</strong>
+                          <strong>${ico("medal", 14, "gold")} ${esc(tObj.name)}</strong>
                           <div class="inline-controls">
                             <span class="badge ${tierMeta.badgeClass}">${esc(tierMeta.name)}</span>
-                            <span class="badge ${natMeta.badgeClass}">${natMeta.icon} ${esc(natMeta.label)}</span>
+                            <span class="badge ${natMeta.badgeClass}">${esc(natMeta.label)}</span>
                           </div>
                         </div>
                         <p style="font-size:0.8rem; margin:0.2rem 0;">${esc(tObj.effect || tObj.summary || "")}</p>
@@ -629,27 +686,27 @@
                             <input type="text" id="tit-choice-${esc(tObj.id)}" name="titleChoice_${esc(tObj.id)}" placeholder="${esc(tObj.choicePrompt)}" style="flex:1; font-size:0.78rem;">
                             <button type="button" class="btn btn-emerald btn-sm" data-save-tit-choice="${esc(tObj.id)}">Salvar</button>
                           </div>` : ""}
-                        ${hasTableRoll ? `<div style="margin-top:0.25rem;"><span class="badge badge-ink">🎲 Efeito resolvido no dado físico da mesa</span></div>` : ""}
+                        ${hasTableRoll ? `<div style="margin-top:0.25rem;"><span class="badge badge-ink">${ico("dice", 12)} Efeito resolvido no dado físico da mesa</span></div>` : ""}
                       </div>
                     </div>
                   </article>`;
               }).join("")}
             </div>` : `
-            <p class="muted-note">${q ? "Nenhum Título corresponde à busca." : "Nenhum Título conquistado ainda. À medida que seus feitos marcarem o mundo, o Mestre concederá Títulos (ou enviará um QR <code>LA4:TITL</code>) que aparecerão automaticamente aqui!"}</p>`}
+            <p class="muted-note">${q ? "Nenhum Título corresponde à busca." : "Nenhum Título conquistado ainda. À medida que seus feitos marcarem o mundo, o Mestre concederá Títulos que aparecerão automaticamente aqui."}</p>`}
         </div>
 
         <div class="parchment-box">
           <div class="box-header">
-            <h3>🌸 Histórico de Despertares do Livro Vivo</h3>
-            <span class="badge badge-arcane">${filteredAwakenings.length} registro(s)</span>
+            <h3>${ico("sparkle", 16, "gold")} Histórico de Despertares do Livro</h3>
+            <span class="badge badge-ink">${filteredAwakenings.length} registro(s)</span>
           </div>
-          <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.5rem;">Cada aba, bancada, patamar físico do livro e marco heroico que desabrochou durante a jornada fica eternizado abaixo.</p>
+          <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.5rem;">Cada capítulo, bancada, patamar físico do livro e marco heroico desbloqueado na jornada fica eternizado abaixo.</p>
           ${filteredAwakenings.length ? `
             <div style="display:flex; flex-direction:column; gap:0.38rem; max-height:460px; overflow-y:auto;">
               ${filteredAwakenings.map((aw) => `
-                <div class="feature-card" style="border-left-color:var(--arcane);">
+                <div class="feature-card" style="border-left-color:var(--gold);">
                   <div class="box-header" style="margin-bottom:0.1rem;">
-                    <strong>${esc(aw.icon)} ${esc(aw.title)}</strong>
+                    <strong>${ico("sparkle", 13, "gold")} ${esc(aw.title)}</strong>
                     ${aw.meta ? `<small class="muted-note">${esc(aw.meta)}</small>` : ""}
                   </div>
                   ${aw.desc ? `<p style="font-size:0.79rem; margin:0;">${esc(aw.desc)}</p>` : ""}
@@ -729,7 +786,7 @@
 
     body.innerHTML = `
       <div class="shelf-controls-row" style="margin-bottom:0.65rem;">
-        <input type="text" id="cr-search-quests" name="chronicleSearchQuests" placeholder="🔍 Filtrar missões, contratos, remetentes ou pistas..." value="${esc(ui.searchQuests)}">
+        <input type="text" id="cr-search-quests" name="chronicleSearchQuests" placeholder="Filtrar missões, contratos, remetentes ou pistas..." value="${esc(ui.searchQuests)}">
         <div class="segmented">
           <button type="button" class="seg-btn ${ui.questFilter === "all" ? "active" : ""}" data-qf="all">Todas (${chr.quests.length})</button>
           <button type="button" class="seg-btn ${ui.questFilter === "active" ? "active" : ""}" data-qf="active">Ativas (${activeCount})</button>
@@ -740,7 +797,7 @@
       <div class="two-col-layout">
         <div class="parchment-box">
           <div class="box-header">
-            <h3>🗺️ Missões, Contratos &amp; Rumores (${visibleQuests.length})</h3>
+            <h3>${ico("map", 16, "gold")} Missões, Contratos &amp; Rumores (${visibleQuests.length})</h3>
           </div>
           <div class="inline-controls wrap no-glossary" style="margin-bottom:0.55rem;">
             <input type="text" id="cr-quest-inp" name="chronicleNewQuest" placeholder="Nova missão, contrato ou objetivo..." style="flex:1;">
@@ -754,14 +811,14 @@
               <div class="vault-item" style="align-items:flex-start; ${item.pinned ? "border-color:var(--gold); background:rgba(184,138,53,0.09);" : ""}">
                 <label for="cr-q-${esc(item.id)}" style="flex:1; cursor:pointer; ${qDone ? "text-decoration:line-through; opacity:0.65;" : ""}">
                   <input type="checkbox" id="cr-q-${esc(item.id)}" name="chronicleQuest_${esc(item.id)}" data-toggle-quest="${esc(item.id)}" ${qDone ? "checked" : ""}>
-                  ${item.pinned ? "⭐ " : ""}<strong>${esc(qTitle)}</strong>
-                  ${item.reward ? ` <span class="badge badge-gold" style="font-size:0.68rem;">💰 ${esc(item.reward)}</span>` : ""}
+                  ${item.pinned ? ico("star", 13, "gold") + " " : ""}<strong>${esc(qTitle)}</strong>
+                  ${item.reward ? ` <span class="badge badge-gold" style="font-size:0.68rem;">${ico("coins", 11)} ${esc(item.reward)}</span>` : ""}
                   ${qNotes ? `<div class="muted-note" style="font-size:0.76rem; margin-left:1.3rem;">${esc(qNotes)}</div>` : ""}
                 </label>
                 <div class="inline-controls">
-                  <button type="button" class="btn btn-ink btn-sm" data-pin-quest="${esc(item.id)}" title="${item.pinned ? "Desafixar" : "Fixar no topo"}">${item.pinned ? "⭐" : "☆"}</button>
-                  <button type="button" class="btn btn-ink btn-sm" data-edit-quest="${esc(item.id)}" title="Editar missão">✏️</button>
-                  <button type="button" class="btn btn-ink btn-sm" data-del-quest="${esc(item.id)}" title="Remover">✕</button>
+                  <button type="button" class="btn btn-ink btn-sm" data-pin-quest="${esc(item.id)}" title="${item.pinned ? "Desafixar" : "Fixar no topo"}">${ico(item.pinned ? "star" : "starOutline", 13, "gold")}</button>
+                  <button type="button" class="btn btn-ink btn-sm" data-edit-quest="${esc(item.id)}" title="Editar missão">${ico("quill", 13)}</button>
+                  <button type="button" class="btn btn-ink btn-sm" data-del-quest="${esc(item.id)}" title="Remover">${ico("close", 13)}</button>
                 </div>
               </div>`;
           }).join("") : `<div class="muted-note">${q || ui.questFilter !== "all" ? "Nenhuma missão corresponde aos filtros atuais." : "Nenhuma missão ou contrato anotado ainda."}</div>`}
@@ -769,10 +826,10 @@
 
         <div class="parchment-box">
           <div class="box-header">
-            <h3>📜 Cartas, Pergaminhos &amp; Pistas (${visibleDocs.length})</h3>
+            <h3>${ico("scroll", 16, "gold")} Cartas, Pergaminhos &amp; Pistas (${visibleDocs.length})</h3>
             <button type="button" id="btn-cr-new-doc" class="btn btn-ink btn-sm">+ Carta Manual</button>
           </div>
-          <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.5rem;">Documentos enviados pelo Mestre via QR (<code>LA4:NOTE</code> e <code>LA4:CONT</code>) recebem selo de cera procedural e ficam arquivados automaticamente aqui.</p>
+          <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.5rem;">Documentos enviados pelo Mestre via QR recebem selo de cera e ficam arquivados automaticamente aqui.</p>
 
           ${visibleDocs.length ? `
             <div style="display:flex; flex-direction:column; gap:0.42rem; max-height:440px; overflow-y:auto;">
@@ -787,17 +844,17 @@
                         </button>` : ""}
                       <div style="min-width:0; flex:1;">
                         <div class="box-header" style="margin-bottom:0.12rem;">
-                          <strong>${doc.pinned ? "⭐ " : ""}${doc.kind === "contrato" ? "📌" : "📜"} ${esc(doc.title || "Pergaminho")}</strong>
+                          <strong>${doc.pinned ? ico("star", 13, "gold") + " " : ""}${ico(doc.kind === "contrato" ? "pin" : "scroll", 13, "gold")} ${esc(doc.title || "Pergaminho")}</strong>
                           <div class="inline-controls">
                             <span class="badge badge-ink">Dia ${doc.day || 1}</span>
-                            <button type="button" class="btn btn-ink btn-sm" data-pin-doc="${esc(doc.id)}" title="${doc.pinned ? "Desafixar" : "Fixar no topo"}">${doc.pinned ? "⭐" : "☆"}</button>
-                            <button type="button" class="btn btn-ink btn-sm" data-edit-doc="${esc(doc.id)}" title="Editar">✏️</button>
-                            <button type="button" class="btn btn-ink btn-sm" data-del-doc="${esc(doc.id)}" title="Apagar documento">✕</button>
+                            <button type="button" class="btn btn-ink btn-sm" data-pin-doc="${esc(doc.id)}" title="${doc.pinned ? "Desafixar" : "Fixar no topo"}">${ico(doc.pinned ? "star" : "starOutline", 13, "gold")}</button>
+                            <button type="button" class="btn btn-ink btn-sm" data-edit-doc="${esc(doc.id)}" title="Editar">${ico("quill", 13)}</button>
+                            <button type="button" class="btn btn-ink btn-sm" data-del-doc="${esc(doc.id)}" title="Apagar documento">${ico("close", 13)}</button>
                           </div>
                         </div>
                         ${doc.author ? `<div class="muted-note" style="font-size:0.74rem;">Remetente: <strong>${esc(doc.author)}</strong>${doc.receivedAt ? ` • ${esc(doc.receivedAt)}` : ""}</div>` : ""}
                         <p style="font-size:0.81rem; margin:0.25rem 0; white-space:pre-line;">${esc(doc.body || "")}</p>
-                        ${doc.reward ? `<div class="badge badge-gold">💰 Recompensa: ${esc(doc.reward)}</div>` : ""}
+                        ${doc.reward ? `<div class="badge badge-gold">${ico("coins", 11)} Recompensa: ${esc(doc.reward)}</div>` : ""}
                       </div>
                     </div>
                   </article>`;
@@ -915,17 +972,17 @@
 
     body.querySelector("#btn-cr-new-doc").onclick = () => {
       if (!sh) return;
-      const mBody = sh.openDialog("📜 Arquivar Carta ou Pista", `
+      const mBody = sh.openDialog("Arquivar Carta ou Pista", `
         <div class="no-glossary">
           <div class="field-pair">
             <label for="nd-title">Título *<input type="text" id="nd-title" name="newDocTitle" placeholder="Ex.: Bilhete da Taverna"></label>
             <label for="nd-author">Autor / Fonte<input type="text" id="nd-author" name="newDocAuthor" placeholder="Ex.: Mensageiro encapuzado"></label>
           </div>
           <label for="nd-body" class="mini-label" style="display:block; margin-top:0.45rem;">Texto da Carta / Pista
-            <textarea id="nd-body" name="newDocBody" rows="4" style="width:100%; margin-top:0.2rem;" placeholder="Transcreva a pista, mapa ou bilhete..."></textarea>
+            <textarea id="nd-body" name="newDocBody" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Transcreva a pista, mapa ou bilhete..."></textarea>
           </label>
           <div style="text-align:right; margin-top:0.65rem;">
-            <button type="button" id="btn-nd-save" class="btn btn-gold">💾 Arquivar</button>
+            <button type="button" id="btn-nd-save" class="btn btn-gold">${ico("save", 13)} Arquivar</button>
           </div>
         </div>
       `, "modal-sm");
@@ -933,7 +990,7 @@
       mBody.querySelector("#btn-nd-save").onclick = () => {
         const title = mBody.querySelector("#nd-title").value.trim();
         const text = mBody.querySelector("#nd-body").value.trim();
-        if (!title && !text) { toast("⚠️ Escreva um título ou conteúdo."); return; }
+        if (!title && !text) { toast("Escreva um título ou conteúdo."); return; }
         chr.documents.unshift({
           id: genLocalId("doc"),
           kind: "carta",
@@ -945,7 +1002,7 @@
           day: getCurrentDay()
         });
         st.save("chronicle:doc-add");
-        playSfx("page");
+        playSfx("seal");
         sh.closeDialog();
         render(prof, rootContainer);
       };
@@ -955,39 +1012,137 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. ABA 3: BIOGRAFIA, LEMA, RESUMO DE SESSÃO & LINHA DO TEMPO
+     6. ABA 3: IDENTIDADE, JURAMENTOS, CICATRIZES, FASES DO RETRATO & TIMELINE
      -------------------------------------------------------------------------- */
+  function classifyTimelineEvent(ev) {
+    const k = String((ev && ev.kind) || "diary").toLowerCase();
+    if (k === "title") return "titulos";
+    if (k === "scar" || k === "vow") return "votos";
+    if (["bloom", "ascension", "level_up", "levelup", "unlock", "tier", "relic"].includes(k)) return "marcos";
+    return "diario";
+  }
+
   function renderDiarioTab(prof, chr, body, rootContainer, activeTitles) {
     const st = getStore();
+    const sh = getShell();
     const q = norm(ui.searchTimeline);
-    const visibleTimeline = chr.timeline.filter((ev) =>
-      !q || norm(`${ev.title || ""} ${ev.text || ""} dia ${ev.day || 1}`).includes(q)
-    );
+    const mottoVal = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
+
+    const visibleTimeline = chr.timeline.filter((ev) => {
+      if (!ev) return false;
+      if (ui.timelineCat !== "all" && classifyTimelineEvent(ev) !== ui.timelineCat) return false;
+      if (q && !norm(`${ev.title || ""} ${ev.text || ""} dia ${ev.day || 1}`).includes(q)) return false;
+      return true;
+    });
+
+    const vowStatusLabel = { active: "Ativo", fulfilled: "Cumprido", broken: "Quebrado" };
+    const vowStatusBadge = { active: "badge-gold", fulfilled: "badge-emerald", broken: "badge-wax" };
+    const totalLvl = (prof && prof.character && Array.isArray(prof.character.classes))
+      ? Math.max(1, prof.character.classes.reduce((acc, c) => acc + (Number(c && c.level) || 0), 0))
+      : 1;
 
     body.innerHTML = `
       <div class="two-col-layout">
-        <div class="parchment-box no-glossary">
-          <div class="box-header">
-            <h3>✒️ Lema, Biografia &amp; Notas</h3>
-            <button type="button" id="btn-cr-diario-copy" class="btn btn-gold btn-sm">📋 Copiar Resumo</button>
+        <!-- COLUNA ESQUERDA: MANUSCRITO PESSOAL, JURAMENTOS, CICATRIZES & FASES -->
+        <div style="display:flex; flex-direction:column; gap:0.75rem;">
+          <div class="parchment-box no-glossary">
+            <div class="box-header">
+              <h3>${ico("quill", 16, "gold")} Lema, Biografia &amp; Notas</h3>
+              <button type="button" id="btn-cr-diario-copy" class="btn btn-gold btn-sm">${ico("copy", 13)} Resumo</button>
+            </div>
+            ${mottoVal ? `<blockquote class="la-pull-quote">“${esc(mottoVal)}”</blockquote>` : ""}
+            <label for="cr-motto" class="mini-label" style="display:block;">Lema / Frase Marcante (gravado na fita do Brasão)
+              <input type="text" id="cr-motto" name="chronicleMotto" value="${esc(mottoVal)}" placeholder="Ex.: Nenhuma melodia sobrevive ao silêncio eterno." style="width:100%; margin-top:0.2rem;">
+            </label>
+            <label for="cr-bio" class="mini-label" style="display:block; margin-top:0.5rem;">História &amp; Personalidade
+              <textarea id="cr-bio" name="chronicleBio" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Passado, motivações, vínculos e defeitos...">${esc(chr.bio || "")}</textarea>
+            </label>
+            <label for="cr-allies" class="mini-label" style="display:block; margin-top:0.5rem;">Contatos, Facções &amp; Inimigos
+              <textarea id="cr-allies" name="chronicleAllies" rows="3" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="NPCs importantes, guildas, dívidas...">${esc(chr.allies || "")}</textarea>
+            </label>
+            <label for="cr-notes" class="mini-label" style="display:block; margin-top:0.5rem;">Anotações Livres de Sessão
+              <textarea id="cr-notes" name="chronicleNotes" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Pistas, enigmas, códigos...">${esc(chr.notes || "")}</textarea>
+            </label>
           </div>
-          <label for="cr-motto" class="mini-label" style="display:block;">💬 Lema / Frase Marcante (gravado na fita do Brasão)
-            <input type="text" id="cr-motto" name="chronicleMotto" value="${esc((prof.appearance && prof.appearance.motto) || "")}" placeholder="Ex.: Nenhuma melodia sobrevive ao silêncio eterno." style="width:100%; margin-top:0.2rem;">
-          </label>
-          <label for="cr-bio" class="mini-label" style="display:block; margin-top:0.45rem;">História &amp; Personalidade
-            <textarea id="cr-bio" name="chronicleBio" rows="3" style="width:100%; margin-top:0.2rem;" placeholder="Passado, motivações, vínculos e defeitos...">${esc(chr.bio || "")}</textarea>
-          </label>
-          <label for="cr-allies" class="mini-label" style="display:block; margin-top:0.45rem;">Contatos, Facções &amp; Inimigos
-            <textarea id="cr-allies" name="chronicleAllies" rows="2" style="width:100%; margin-top:0.2rem;" placeholder="NPCs importantes, guildas, dívidas...">${esc(chr.allies || "")}</textarea>
-          </label>
-          <label for="cr-notes" class="mini-label" style="display:block; margin-top:0.45rem;">Anotações Livres de Sessão
-            <textarea id="cr-notes" name="chronicleNotes" rows="3" style="width:100%; margin-top:0.2rem;" placeholder="Pistas, enigmas, códigos...">${esc(chr.notes || "")}</textarea>
-          </label>
+
+          <div class="parchment-box no-glossary">
+            <div class="box-header">
+              <h3>${ico("bookmark", 16, "gold")} Juramentos &amp; Promessas (${chr.vows.length})</h3>
+            </div>
+            <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
+              <input type="text" id="cr-vow-inp" placeholder="Ex.: Proteger o santuário de Valen até o amanhecer..." style="flex:1;">
+              <button type="button" id="btn-cr-add-vow" class="btn btn-gold btn-sm">+ Jurar</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:0.38rem;">
+              ${chr.vows.length ? chr.vows.map((vw) => {
+                const stKey = vw.status || "active";
+                return `
+                  <div class="la-vow-card ${stKey === "fulfilled" ? "is-fulfilled" : (stKey === "broken" ? "is-broken" : "")}">
+                    <div style="min-width:0; flex:1;">
+                      <strong>${esc(vw.title || "Juramento")}</strong>
+                      <div class="muted-note" style="font-size:0.74rem;">Dia ${vw.day || 1} · <span class="badge ${vowStatusBadge[stKey] || "badge-gold"}" style="font-size:0.68rem;">${vowStatusLabel[stKey] || "Ativo"}</span></div>
+                    </div>
+                    <div class="inline-controls">
+                      <button type="button" class="btn btn-ink btn-sm" data-cycle-vow="${esc(vw.id)}" title="Alternar estado (Ativo / Cumprido / Quebrado)">${ico("check", 13)}</button>
+                      <button type="button" class="btn btn-ink btn-sm" data-del-vow="${esc(vw.id)}" title="Remover">${ico("close", 13)}</button>
+                    </div>
+                  </div>`;
+              }).join("") : `<div class="muted-note" style="font-size:0.8rem;">Registre juramentos solenes — cumprir promessas concede o Selo de Juramento no Brasão.</div>`}
+            </div>
+          </div>
+
+          <div class="parchment-box no-glossary">
+            <div class="box-header">
+              <h3>${ico("bandage", 16, "wax")} Cicatrizes &amp; Marcas de Batalha (${chr.scars.length})</h3>
+            </div>
+            <div class="field-pair" style="margin-bottom:0.5rem;">
+              <input type="text" id="cr-scar-title" placeholder="Marca ou cicatriz (ex.: Corte no supercílio)">
+              <div class="inline-controls">
+                <input type="text" id="cr-scar-where" placeholder="Origem / Batalha..." style="flex:1;">
+                <button type="button" id="btn-cr-add-scar" class="btn btn-wax btn-sm">+ Marcar</button>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:0.38rem;">
+              ${chr.scars.length ? chr.scars.map((sc) => `
+                <div class="la-scar-card">
+                  <div style="min-width:0; flex:1;">
+                    <strong>${esc(sc.title || "Cicatriz")}</strong>
+                    <div class="muted-note" style="font-size:0.74rem;">Dia ${sc.day || 1}${sc.where ? ` · ${esc(sc.where)}` : ""}</div>
+                  </div>
+                  <button type="button" class="btn btn-ink btn-sm" data-del-scar="${esc(sc.id)}" title="Remover">${ico("close", 13)}</button>
+                </div>`).join("") : `<div class="muted-note" style="font-size:0.8rem;">Registre cicatrizes memoráveis para eternizar os combates que moldaram o herói.</div>`}
+            </div>
+          </div>
+
+          <div class="parchment-box no-glossary">
+            <div class="box-header">
+              <h3>${ico("camera", 16, "gold")} Galeria de Fases do Retrato (${chr.portraitPhases.length})</h3>
+            </div>
+            <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
+              <input type="text" id="cr-phase-label" placeholder="Marco visual (ex.: Início, Nv. ${totalLvl}, Após o Cerco)..." style="flex:1;">
+              <button type="button" id="btn-cr-add-phase" class="btn btn-gold btn-sm">+ Registrar Fase</button>
+            </div>
+            ${chr.portraitPhases.length ? `
+              <div class="la-phase-gallery">
+                ${chr.portraitPhases.map((ph) => `
+                  <div class="la-phase-card">
+                    <div class="la-phase-thumb">
+                      ${ph.dataUrl
+                        ? `<img src="${esc(ph.dataUrl)}" alt="${esc(ph.label || "Fase")}" style="width:100%; height:100%; object-fit:cover;">`
+                        : ico("shield", 28, "gold")}
+                    </div>
+                    <strong style="font-size:0.78rem; line-height:1.2;">${esc(ph.label || `Nível ${ph.level || 1}`)}</strong>
+                    <span class="muted-note" style="font-size:0.7rem;">Nv. ${ph.level || 1} · Dia ${ph.day || 1}</span>
+                    <button type="button" class="btn btn-ink btn-sm" data-del-phase="${esc(ph.id)}" style="padding:0.1rem 0.42rem; font-size:0.68rem;">Remover</button>
+                  </div>`).join("")}
+              </div>` : `<div class="muted-note" style="font-size:0.8rem;">Salve retratos de diferentes momentos e níveis da campanha para acompanhar a evolução do personagem.</div>`}
+          </div>
         </div>
 
+        <!-- COLUNA DIREITA: LINHA DO TEMPO ILUMINADA -->
         <div class="parchment-box">
           <div class="box-header">
-            <h3>📖 Linha do Tempo (${visibleTimeline.length}${q ? `/${chr.timeline.length}` : ""})</h3>
+            <h3>${ico("book", 16, "gold")} Linha do Tempo Iluminada (${visibleTimeline.length}${q || ui.timelineCat !== "all" ? `/${chr.timeline.length}` : ""})</h3>
           </div>
           <div class="field-pair no-glossary" style="margin-bottom:0.45rem;">
             <input type="text" id="cr-ev-title" name="chronicleEventTitle" placeholder="Título do registro (ex.: Sessão 12)...">
@@ -998,21 +1153,35 @@
           </div>
 
           <div class="shelf-controls-row no-glossary" style="margin-bottom:0.45rem;">
-            <input type="text" id="cr-search-timeline" name="chronicleSearchTimeline" placeholder="🔍 Filtrar linha do tempo por sessão, NPC ou dia..." value="${esc(ui.searchTimeline)}">
+            <input type="text" id="cr-search-timeline" name="chronicleSearchTimeline" placeholder="Filtrar linha do tempo por sessão, NPC ou dia..." value="${esc(ui.searchTimeline)}">
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:0.4rem; max-height:430px; overflow-y:auto;">
-            ${visibleTimeline.length ? visibleTimeline.map((ev) => `
-              <div class="feature-card" style="border-left-color:var(--gold);">
-                <div class="box-header" style="margin-bottom:0.1rem;">
-                  <strong>Dia ${ev.day || 1} — ${esc(ev.title || "Registro")}</strong>
-                  <div class="inline-controls">
-                    ${ev.dateBr ? `<small class="muted-note">${esc(ev.dateBr)}</small>` : ""}
-                    <button type="button" class="btn btn-ink btn-sm" data-del-ev="${esc(ev.id)}" title="Remover registro">✕</button>
-                  </div>
-                </div>
-                <p style="font-size:0.8rem; margin:0;">${esc(ev.text || "")}</p>
-              </div>`).join("") : `<p class="muted-note">${q ? "Nenhum registro encontrado para esta busca." : "Os marcos de ascensão, fórmulas aprendidas, títulos conquistados e suas notas de sessão aparecerão aqui."}</p>`}
+          <div class="segmented wrap no-glossary" style="margin-bottom:0.55rem;">
+            <button type="button" class="seg-btn ${ui.timelineCat === "all" ? "active" : ""}" data-tl-cat="all">Todos</button>
+            <button type="button" class="seg-btn ${ui.timelineCat === "marcos" ? "active" : ""}" data-tl-cat="marcos">Marcos</button>
+            <button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>
+            <button type="button" class="seg-btn ${ui.timelineCat === "votos" ? "active" : ""}" data-tl-cat="votos">Juramentos &amp; Cicatrizes</button>
+            <button type="button" class="seg-btn ${ui.timelineCat === "diario" ? "active" : ""}" data-tl-cat="diario">Diário</button>
+          </div>
+
+          <div style="max-height:680px; overflow-y:auto; padding-right:0.2rem;">
+            ${visibleTimeline.length ? `
+              <div class="la-timeline-rail">
+                ${visibleTimeline.map((ev) => {
+                  const catCls = ev.kind === "scar" ? "cat-scar" : (ev.kind === "vow" ? "cat-vow" : "");
+                  return `
+                    <article class="la-timeline-node ${catCls}">
+                      <div class="box-header" style="margin-bottom:0.12rem;">
+                        <strong>Dia ${ev.day || 1} — ${esc(ev.title || "Registro")}</strong>
+                        <div class="inline-controls">
+                          ${ev.dateBr ? `<small class="muted-note">${esc(ev.dateBr)}</small>` : ""}
+                          <button type="button" class="btn btn-ink btn-sm" data-del-ev="${esc(ev.id)}" title="Remover registro">${ico("close", 12)}</button>
+                        </div>
+                      </div>
+                      <p style="font-size:0.82rem; margin:0;">${esc(ev.text || "")}</p>
+                    </article>`;
+                }).join("")}
+              </div>` : `<p class="muted-note">${q || ui.timelineCat !== "all" ? "Nenhum registro encontrado para este filtro." : "Os marcos de ascensão, juramentos, cicatrizes, títulos conquistados e suas notas de sessão aparecerão aqui."}</p>`}
           </div>
         </div>
       </div>
@@ -1026,18 +1195,133 @@
         if (!prof.appearance) prof.appearance = {};
         prof.appearance.motto = mottoEl.value.trim();
         st.save("chronicle:motto");
-        const crestSlot = rootContainer.querySelector("#cr-crest-slot");
-        if (crestSlot) crestSlot.innerHTML = renderChronicleCrest(prof, activeTitles, 56);
+        playSfx("quill");
+        render(prof, rootContainer);
       };
     }
 
     const bindField = (id, key) => {
       const el = body.querySelector(id);
-      if (el) el.onchange = () => { chr[key] = el.value; st.save(`chronicle:${key}`); };
+      if (el) el.onchange = () => { chr[key] = el.value; st.save(`chronicle:${key}`); playSfx("quill"); };
     };
     bindField("#cr-bio", "bio");
     bindField("#cr-allies", "allies");
     bindField("#cr-notes", "notes");
+
+    /* Juramentos */
+    const addVowFn = () => {
+      const inp = body.querySelector("#cr-vow-inp");
+      const title = inp ? inp.value.trim() : "";
+      if (!title) return;
+      const day = getCurrentDay();
+      chr.vows.unshift({ id: genLocalId("vow"), title, status: "active", day });
+      chr.timeline.unshift({
+        id: genLocalId("ev"),
+        day,
+        dateBr: typeof st.nowShortBr === "function" ? st.nowShortBr() : "",
+        kind: "vow",
+        title: "Juramento Solene",
+        text: title
+      });
+      st.save("chronicle:vow-add");
+      playSfx("seal");
+      render(prof, rootContainer);
+    };
+    body.querySelector("#btn-cr-add-vow").onclick = addVowFn;
+    const vowInp = body.querySelector("#cr-vow-inp");
+    if (vowInp) vowInp.onkeydown = (e) => { if (e.key === "Enter") addVowFn(); };
+
+    body.querySelectorAll("[data-cycle-vow]").forEach((b) => {
+      b.onclick = () => {
+        const vw = chr.vows.find((x) => x && x.id === b.dataset.cycleVow);
+        if (!vw) return;
+        const order = ["active", "fulfilled", "broken"];
+        vw.status = order[(order.indexOf(vw.status || "active") + 1) % order.length];
+        st.save("chronicle:vow-status");
+        playSfx(vw.status === "fulfilled" ? "seal" : "click");
+        render(prof, rootContainer);
+      };
+    });
+    body.querySelectorAll("[data-del-vow]").forEach((b) => {
+      b.onclick = () => {
+        chr.vows = chr.vows.filter((x) => x && x.id !== b.dataset.delVow);
+        st.save("chronicle:vow-del");
+        render(prof, rootContainer);
+      };
+    });
+
+    /* Cicatrizes */
+    const addScarFn = () => {
+      const tInp = body.querySelector("#cr-scar-title");
+      const wInp = body.querySelector("#cr-scar-where");
+      const title = tInp ? tInp.value.trim() : "";
+      const where = wInp ? wInp.value.trim() : "";
+      if (!title) return;
+      const day = getCurrentDay();
+      chr.scars.unshift({ id: genLocalId("scar"), title, where, day });
+      chr.timeline.unshift({
+        id: genLocalId("ev"),
+        day,
+        dateBr: typeof st.nowShortBr === "function" ? st.nowShortBr() : "",
+        kind: "scar",
+        title: `Marca de Batalha: ${title}`,
+        text: where || "Sobreviveu ao combate e carregou a marca em sua história."
+      });
+      st.save("chronicle:scar-add");
+      playSfx("quill");
+      render(prof, rootContainer);
+    };
+    body.querySelector("#btn-cr-add-scar").onclick = addScarFn;
+    const scarWhere = body.querySelector("#cr-scar-where");
+    if (scarWhere) scarWhere.onkeydown = (e) => { if (e.key === "Enter") addScarFn(); };
+
+    body.querySelectorAll("[data-del-scar]").forEach((b) => {
+      b.onclick = () => {
+        chr.scars = chr.scars.filter((x) => x && x.id !== b.dataset.delScar);
+        st.save("chronicle:scar-del");
+        render(prof, rootContainer);
+      };
+    });
+
+    /* Galeria de Fases do Retrato */
+    const addPhaseBtn = body.querySelector("#btn-cr-add-phase");
+    if (addPhaseBtn) {
+      addPhaseBtn.onclick = () => {
+        const lblInp = body.querySelector("#cr-phase-label");
+        const label = (lblInp && lblInp.value.trim()) || `Fase — Nível ${totalLvl}`;
+        const photoData = (prof.appearance && (prof.appearance.photoDataUrl || prof.appearance.portraitDataUrl))
+          || (prof.character && prof.character.portraitPhoto)
+          || "";
+        chr.portraitPhases.unshift({
+          id: genLocalId("phase"),
+          label,
+          level: totalLvl,
+          day: getCurrentDay(),
+          dataUrl: typeof photoData === "string" ? photoData : ""
+        });
+        if (chr.portraitPhases.length > 8) chr.portraitPhases = chr.portraitPhases.slice(0, 8);
+        st.save("chronicle:phase-add");
+        playSfx("seal");
+        toast(`Fase <strong>${esc(label)}</strong> registrada na galeria.`);
+        render(prof, rootContainer);
+      };
+    }
+    body.querySelectorAll("[data-del-phase]").forEach((b) => {
+      b.onclick = () => {
+        chr.portraitPhases = chr.portraitPhases.filter((x) => x && x.id !== b.dataset.delPhase);
+        st.save("chronicle:phase-del");
+        render(prof, rootContainer);
+      };
+    });
+
+    /* Filtros & Eventos da Linha do Tempo */
+    body.querySelectorAll("[data-tl-cat]").forEach((btn) => {
+      btn.onclick = () => {
+        ui.timelineCat = btn.dataset.tlCat;
+        playSfx("click");
+        renderDiarioTab(prof, chr, body, rootContainer, activeTitles);
+      };
+    });
 
     const sTime = body.querySelector("#cr-search-timeline");
     if (sTime) {
@@ -1063,7 +1347,7 @@
         text: text || title
       });
       st.save("chronicle:ev-add");
-      playSfx("page");
+      playSfx("quill");
       render(prof, rootContainer);
     };
 

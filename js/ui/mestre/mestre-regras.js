@@ -34,29 +34,29 @@
   const SPELLS_BATCH_SIZE = 60;
 
   const SUB_TABS = [
-    { id: "regras",     label: "📘 Regras & Prioridade" },
-    { id: "condicoes",  label: "🩸 Condições (15+11)" },
-    { id: "magias",     label: "🔮 Magias p/ Classe" },
-    { id: "talentos",   label: "🏆 Talentos & Dádivas" },
-    { id: "classes",    label: "⚔️ Classes (19)" },
-    { id: "especies",   label: "🧬 Espécies & Origens" },
-    { id: "roladores",  label: "🎲 Roladores de Mesa" }
+    { id: "regras",     label: "Regras & Prioridade" },
+    { id: "condicoes",  label: "Condições" },
+    { id: "magias",     label: "Magias p/ Classe" },
+    { id: "talentos",   label: "Talentos & Dádivas" },
+    { id: "classes",    label: "Classes" },
+    { id: "especies",   label: "Espécies & Origens" },
+    { id: "roladores",  label: "Roladores de Mesa" }
   ];
 
   const CRIT_DAMAGE_TYPES = [
-    { id: "cortante",   label: "⚔️ Cortante" },
-    { id: "perfurante", label: "🗡️ Perfurante" },
-    { id: "concussao",  label: "🔨 Concussão" },
-    { id: "fogo",       label: "🔥 Fogo" },
-    { id: "frio",       label: "❄️ Frio" },
-    { id: "eletrico",   label: "⚡ Elétrico" },
-    { id: "acido",      label: "🧪 Ácido" },
-    { id: "veneno",     label: "☠️ Veneno" },
-    { id: "trovejante", label: "🌩️ Trovejante" },
-    { id: "necrotico",  label: "💀 Necrótico" },
-    { id: "radiante",   label: "☀️ Radiante" },
-    { id: "psiquico",   label: "🧠 Psíquico" },
-    { id: "energia",    label: "✨ Energia" }
+    { id: "cortante",   label: "Cortante" },
+    { id: "perfurante", label: "Perfurante" },
+    { id: "concussao",  label: "Concussão" },
+    { id: "fogo",       label: "Fogo" },
+    { id: "frio",       label: "Frio" },
+    { id: "eletrico",   label: "Elétrico" },
+    { id: "acido",      label: "Ácido" },
+    { id: "veneno",     label: "Veneno" },
+    { id: "trovejante", label: "Trovejante" },
+    { id: "necrotico",  label: "Necrótico" },
+    { id: "radiante",   label: "Radiante" },
+    { id: "psiquico",   label: "Psíquico" },
+    { id: "energia",    label: "Energia" }
   ];
 
   const DEFAULT_ON_RULE_KEYS = new Set([
@@ -236,30 +236,34 @@
     }
     const sel = topics.find((t) => t.id === ui.selectedRuleId) || null;
 
+    const svgIco = (nameOrEmoji, size) => {
+      const api = global.LIVRO_ALMA_ICONS;
+      return api && typeof api.fromEmoji === "function" ? api.fromEmoji(nameOrEmoji, { size: size || 15 }) : "";
+    };
+
     const buildTopicHtml = (t, hideExpand) => {
       const flagActive = isRuleFlagActive(t.ruleFlagKey);
       return `
         <div class="gm-stat-panel ${t.priorityOverride ? "gm-rule-priority" : ""}">
           <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
-              <h3>${t.priorityOverride ? "⚡ " : "📘 "}${hub.esc(t.title)}</h3>
+              <h3 style="display:inline-flex; align-items:center; gap:0.35rem;">${svgIco(t.priorityOverride ? "bolt" : "book", 17)} ${hub.esc(t.title)}</h3>
               <div class="muted-note" style="font-size:0.78rem;">${hub.esc(t.summary)}</div>
             </div>
             <div class="inline-controls wrap">
-              <span class="badge ${t.priorityOverride ? "badge-wax" : "badge-steel"}">${hub.esc(t.badge || "PHB 5.5e")}</span>
-              ${t.ruleFlagKey ? `<span class="badge ${flagActive ? "badge-emerald" : "badge-ink"}">${flagActive ? "Ativa na Mesa" : "Desativada em Mesa"}</span>` : ""}
-              ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-rule="1">⛶ Expandir</button>` : ""}
+              ${t.ruleFlagKey ? `<span class="badge ${flagActive ? "badge-emerald" : "badge-ink"}">${flagActive ? "Ativa na Mesa" : "Desativada"}</span>` : ""}
+              ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-rule="1">${svgIco("expand", 13)} Expandir</button>` : ""}
             </div>
           </div>
 
           ${t.priorityOverride && t.campaignText ? `
             <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.55rem; background:rgba(143,29,36,0.07);">
-              <strong style="color:var(--wax-dark);">⚡ Regra Vigente da Campanha (Sobrescreve o PHB 5.5e)</strong>
+              <strong style="color:var(--wax-dark);">Regra Vigente da Mesa</strong>
               <p style="font-size:0.86rem; line-height:1.5; margin:0.3rem 0 0;">${hub.esc(t.campaignText)}</p>
             </div>
             ${t.phbText ? `
               <details class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.5rem;">
-                <summary style="cursor:pointer; font-weight:700; font-size:0.8rem;">📘 Ver Regra Base do PHB 5.5e (substituída acima)</summary>
+                <summary style="cursor:pointer; font-weight:700; font-size:0.8rem;">Ver Regra Padrão Alternativa</summary>
                 <p style="font-size:0.81rem; margin:0.35rem 0 0;">${hub.esc(t.phbText)}</p>
               </details>` : ""}
           ` : `
@@ -275,14 +279,14 @@
 
     bodyEl.innerHTML = `
       <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
-        <input type="text" id="gm-reg-q" placeholder="🔍 Buscar regra (ações, combate, viagem, carga, comércio, críticos...)" value="${hub.esc(ui.ruleQuery)}">
+        <input type="text" id="gm-reg-q" placeholder="Buscar regra (ações, combate, viagem, carga, comércio, críticos...)" value="${hub.esc(ui.ruleQuery)}">
         <select id="gm-reg-cat">
           <option value="all">Todas Seções (${(data.TOPICS || []).length})</option>
-          ${(data.CATEGORIES || []).map((c) => `<option value="${c.id}" ${ui.ruleCat === c.id ? "selected" : ""}>${c.icon} ${hub.esc(c.label)}</option>`).join("")}
+          ${(data.CATEGORIES || []).map((c) => `<option value="${c.id}" ${ui.ruleCat === c.id ? "selected" : ""}>${hub.esc(c.label)}</option>`).join("")}
         </select>
         <label class="check-pill" for="gm-reg-ovr">
           <input type="checkbox" id="gm-reg-ovr" ${ui.onlyOverrides ? "checked" : ""}>
-          <span>⚡ Só Regras da Campanha (${data.getPriorityOverrides().length})</span>
+          <span>Regras Especiais (${data.getPriorityOverrides().length})</span>
         </label>
       </div>
 
@@ -292,10 +296,9 @@
             ${topics.map((t) => `
               <button type="button" class="gm-list-item ${sel && sel.id === t.id ? "active" : ""}" data-mr-pick="${hub.esc(t.id)}">
                 <span style="min-width:0;">
-                  <strong>${t.priorityOverride ? "⚡ " : "📘 "}${hub.esc(t.title)}</strong><br>
+                  <strong style="display:inline-flex; align-items:center; gap:0.28rem;">${svgIco(t.priorityOverride ? "bolt" : "book", 14)} ${hub.esc(t.title)}</strong><br>
                   <small class="muted-note">${hub.esc(t.summary.slice(0, 68))}${t.summary.length > 68 ? "…" : ""}</small>
                 </span>
-                <span class="badge ${t.priorityOverride ? "badge-wax" : "badge-ink"}">${t.priorityOverride ? "Campanha" : "5.5e"}</span>
               </button>`).join("") || `<div class="muted-note">Nenhuma regra encontrada.</div>`}
           </div>
         </div>
@@ -317,49 +320,57 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. SUB-ABA 2: CONDIÇÕES UNIFICADAS (15 PHB 5.5e + 11 HUMANOIDES DA MESA)
+     3. SUB-ABA 2: CONDIÇÕES UNIFICADAS
      -------------------------------------------------------------------------- */
   function renderCondicoesSub(bodyEl, rootRender, hub) {
     const data = getData();
     const addApi = getAddApi();
-    const phbList = ((data && data.STANDARD_CONDITIONS) || []).map((c) => Object.assign({}, c, { source: "phb", badge: "PHB 5.5e" }));
+    const svgIco = (nameOrEmoji, size) => {
+      const api = global.LIVRO_ALMA_ICONS;
+      return api && typeof api.fromEmoji === "function" ? api.fromEmoji(nameOrEmoji, { size: size || 15 }) : "";
+    };
 
-    const rawHum = (addApi && (addApi.HUMANOID_CONDITIONS || addApi.CONDICOES_HUMANOIDES)) || FALLBACK_HUMANOID_CONDITIONS;
-    const campList = (Array.isArray(rawHum) ? rawHum : Object.values(rawHum)).map((c) => ({
+    const stdList = ((data && data.STANDARD_CONDITIONS) || []).map((c) => ({
       id: c.id || norm(c.name),
-      icon: c.icon || "🩸",
-      name: c.name || c.label || "Condição",
-      effect: c.effect || c.desc || c.summary || "",
-      cure: c.cure || c.tratamento || "",
-      source: "campaign",
-      badge: "⚡ Campanha"
+      icon: c.icon || "warning",
+      name: c.name || "Condição",
+      effect: c.effect || c.desc || "",
+      cure: c.cure || ""
     }));
 
-    const humActive = isRuleFlagActive("optCondicoesHumanoides");
-    const q = norm(ui.condQuery);
-    const all = campList.concat(phbList).filter((c) => {
-      if (ui.condSource !== "all" && c.source !== ui.condSource) return false;
-      if (q && !norm(`${c.name} ${c.effect} ${c.cure || ""}`).includes(q)) return false;
-      return true;
+    const rawHum = (addApi && (addApi.HUMANOID_CONDITIONS || addApi.CONDICOES_HUMANOIDES)) || FALLBACK_HUMANOID_CONDITIONS;
+    const humList = (Array.isArray(rawHum) ? rawHum : Object.values(rawHum)).map((c) => ({
+      id: c.id || norm(c.name),
+      icon: c.icon || "blood",
+      name: c.name || c.label || "Condição",
+      effect: c.effect || c.desc || c.summary || "",
+      cure: c.cure || c.tratamento || ""
+    }));
+
+    const seen = new Set();
+    const unified = [];
+    stdList.concat(humList).forEach((c) => {
+      const key = norm(c.name);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      unified.push(c);
     });
+    unified.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+
+    const q = norm(ui.condQuery);
+    const all = unified.filter((c) => !q || norm(`${c.name} ${c.effect} ${c.cure || ""}`).includes(q));
 
     bodyEl.innerHTML = `
       <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
-        <input type="text" id="gm-cnd-q" placeholder="🔍 Filtrar condições (hemorragia, paralisado, exaustão, invisível...)" value="${hub.esc(ui.condQuery)}">
-        <div class="segmented">
-          <button type="button" class="seg-btn ${ui.condSource === "all" ? "active" : ""}" data-cnd-src="all">Todas (${phbList.length + campList.length})</button>
-          <button type="button" class="seg-btn ${ui.condSource === "campaign" ? "active" : ""}" data-cnd-src="campaign">⚡ Campanha (${campList.length})</button>
-          <button type="button" class="seg-btn ${ui.condSource === "phb" ? "active" : ""}" data-cnd-src="phb">📘 PHB 5.5e (${phbList.length})</button>
-        </div>
-        <span class="badge ${humActive ? "badge-emerald" : "badge-ink"}">11 Condições: ${humActive ? "ATIVAS (Padrão)" : "Desativadas"}</span>
+        <input type="text" id="gm-cnd-q" placeholder="Filtrar condições (hemorragia, paralisado, exaustão, invisível...)" value="${hub.esc(ui.condQuery)}">
+        <span class="badge badge-ink">${all.length} condições</span>
       </div>
 
       <div id="mr-cond-grid" class="card-grid" style="max-height:540px; overflow-y:auto;">
         ${all.map((c) => `
-          <article class="feature-card ${c.source === "campaign" ? "gm-rule-priority" : ""}" style="border-left-color:${c.source === "campaign" ? "var(--wax)" : "var(--steel)"};">
+          <article class="feature-card" style="border-left-color:var(--wax);">
             <div class="spell-card-head" style="margin-bottom:0.2rem;">
-              <strong>${hub.esc(c.icon)} ${hub.esc(c.name)}</strong>
-              <span class="badge ${c.source === "campaign" ? "badge-wax" : "badge-steel"}">${hub.esc(c.badge)}</span>
+              <strong style="display:inline-flex; align-items:center; gap:0.32rem;">${svgIco(c.icon, 15)} ${hub.esc(c.name)}</strong>
             </div>
             <p style="font-size:0.81rem; margin:0; line-height:1.45;">${hub.esc(c.effect)}</p>
             ${c.cure ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.25rem;"><strong>Tratamento:</strong> ${hub.esc(c.cure)}</div>` : ""}
@@ -367,9 +378,6 @@
       </div>`;
 
     hub.bindSearchKeepFocus("#gm-cnd-q", (v) => { ui.condQuery = v; }, rootRender);
-    bodyEl.querySelectorAll("[data-cnd-src]").forEach((b) => {
-      b.onclick = () => { ui.condSource = b.dataset.cndSrc; hub.playSfx("click"); rootRender(); };
-    });
     enhanceScope(bodyEl.querySelector("#mr-cond-grid"));
   }
 
@@ -544,17 +552,17 @@
     }
     const sel = filtered.find((f) => f.id === ui.selectedFeatId) || null;
 
-    const catLabels = { origem: "Origem", estilo: "Estilo de Luta", geral: "Talento Geral", guia: "Guia da Campanha", epica: "👑 Dádiva Épica" };
+    const catLabels = { origem: "Origem", estilo: "Estilo de Luta", geral: "Talento Geral", guia: "Talento Especial", epica: "Dádiva Épica" };
     const buildFeatHtml = (ft, hideExpand) => {
       const prereqStr = getFeatPrereqLabel(ft);
       return `
         <div class="gm-stat-panel">
           <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
-              <h3>${ft.category === "epica" ? "👑 " : "🏆 "}${hub.esc(ft.name)}</h3>
-              <div class="muted-note" style="font-size:0.77rem;">${hub.esc(catLabels[ft.category] || ft.category || "Talento")} • ${hub.esc(ft.source || "PHB 2024")}</div>
+              <h3>${hub.esc(ft.name)}</h3>
+              <div class="muted-note" style="font-size:0.77rem;">${hub.esc(catLabels[ft.category] || ft.category || "Talento")}</div>
             </div>
-            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-ft="1">⛶ Expandir</button>` : ""}
+            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-ft="1">Expandir</button>` : ""}
           </div>
           <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
             ${prereqStr ? `<span class="badge badge-wax">Prérreq.: ${hub.esc(prereqStr)}</span>` : `<span class="badge badge-emerald">Sem pré-requisito</span>`}
@@ -572,7 +580,7 @@
 
     bodyEl.innerHTML = `
       <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
-        <input type="text" id="gm-ft-q" placeholder="🔍 Filtrar talentos e dádivas (${all.length})..." value="${hub.esc(ui.featQuery)}">
+        <input type="text" id="gm-ft-q" placeholder="Filtrar talentos e dádivas (${all.length})..." value="${hub.esc(ui.featQuery)}">
         <select id="gm-ft-cat">
           <option value="all">Todas Categorias (${all.length})</option>
           ${Object.keys(catLabels).map((k) => `<option value="${k}" ${ui.featCat === k ? "selected" : ""}>${catLabels[k]}</option>`).join("")}
@@ -585,7 +593,7 @@
           <div class="gm-list-scroll">
             ${filtered.map((ft) => `
               <button type="button" class="gm-list-item ${sel && sel.id === ft.id ? "active" : ""}" data-mr-ft="${hub.esc(ft.id)}">
-                <span><strong>${hub.esc(ft.name)}</strong><br><small class="muted-note">${hub.esc(ft.source || "PHB 2024")}</small></span>
+                <span><strong>${hub.esc(ft.name)}</strong></span>
                 <span class="badge ${ft.category === "epica" ? "badge-gold" : "badge-ink"}">${hub.esc(catLabels[ft.category] || ft.category)}</span>
               </button>`).join("") || `<div class="muted-note">Nenhum talento encontrado.</div>`}
           </div>
@@ -599,7 +607,7 @@
     bodyEl.querySelector("#gm-ft-cat").onchange = (e) => { ui.featCat = e.target.value; rootRender(); };
     bodyEl.querySelectorAll("[data-mr-ft]").forEach((b) => { b.onclick = () => { ui.selectedFeatId = b.dataset.mrFt; hub.playSfx("click"); rootRender(); }; });
     const bExp = bodyEl.querySelector("[data-mr-exp-ft]");
-    if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(`🏆 ${sel.name}`, buildFeatHtml(sel, true));
+    if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(sel.name, buildFeatHtml(sel, true));
 
     enhanceScope(bodyEl.querySelector("#mr-feat-detail"));
   }
@@ -635,10 +643,10 @@
         <div class="gm-stat-panel">
           <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
-              <h3>⚔️ ${hub.esc(c.name)}</h3>
+              <h3>${hub.esc(c.name)}</h3>
               <div class="muted-note" style="font-size:0.78rem;">Dado de Vida: d${c.hitDie || 8} • Conjuração: ${hub.esc(c.casterType || "none")}${c.spellAttr ? ` (${c.spellAttr})` : ""}</div>
             </div>
-            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-cls="1">⛶ Expandir</button>` : ""}
+            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-cls="1">Expandir</button>` : ""}
           </div>
           <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
             ${c.saves ? `<span class="badge badge-steel">TR: ${hub.esc(Array.isArray(c.saves) ? c.saves.join(", ") : c.saves)}</span>` : ""}
@@ -650,7 +658,7 @@
           ${subList.length ? `
             <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
               <div class="inline-controls wrap no-glossary" style="justify-content:space-between; margin-bottom:0.3rem;">
-                <strong>🔱 Subclasses (${subList.length})</strong>
+                <strong>Subclasses (${subList.length})</strong>
                 <select id="gm-cls-sub-sel" style="max-width:260px;">
                   ${subList.map((sc) => `<option value="${hub.esc(sc.name)}" ${ui.selectedSubclass === sc.name ? "selected" : ""}>${hub.esc(sc.name)}</option>`).join("")}
                 </select>
@@ -658,7 +666,7 @@
               ${subDetails.length ? subDetails.map((sf) => `<div style="font-size:0.79rem; margin-top:0.2rem;"><strong>Nv. ${sf.lvl} — ${hub.esc(sf.name)}:</strong> ${hub.esc(sf.desc || "")}</div>`).join("") : `<div class="muted-note" style="font-size:0.78rem;">${hub.esc((subList.find((x) => x.name === ui.selectedSubclass) || {}).summary || "Subclasse disponível no marco de classe.")}</div>`}
             </div>` : ""}
 
-          <div class="mini-label no-glossary" style="margin-bottom:0.25rem;">📈 Progressão Completa (Níveis 1–20)</div>
+          <div class="mini-label no-glossary" style="margin-bottom:0.25rem;">Progressão Completa (Níveis 1–20)</div>
           <div style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:0.25rem;">
             ${Object.keys(byLvl).sort((a, b) => Number(a) - Number(b)).map((lvl) => `
               <div style="padding:0.35rem 0.45rem; border-radius:6px; border:1px solid var(--border); font-size:0.79rem;">
@@ -671,7 +679,7 @@
 
     bodyEl.innerHTML = `
       <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
-        <input type="text" id="gm-cls-q" placeholder="🔍 Filtrar as ${all.length} classes ou subclasses..." value="${hub.esc(ui.classQuery)}">
+        <input type="text" id="gm-cls-q" placeholder="Filtrar classes ou subclasses (${all.length})..." value="${hub.esc(ui.classQuery)}">
       </div>
       <div class="gm-split-layout">
         <div class="gm-list-col no-glossary">
@@ -691,20 +699,20 @@
     const subSel = bodyEl.querySelector("#gm-cls-sub-sel");
     if (subSel) subSel.onchange = (e) => { ui.selectedSubclass = e.target.value; rootRender(); };
     const bExp = bodyEl.querySelector("[data-mr-exp-cls]");
-    if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(`⚔️ ${sel.name}`, buildClassHtml(sel, true));
+    if (bExp && sel) bExp.onclick = () => hub.openExpandedModal(sel.name, buildClassHtml(sel, true));
 
     enhanceScope(bodyEl.querySelector("#mr-class-detail"));
   }
 
   /* --------------------------------------------------------------------------
-     7. SUB-ABA 6: 40 ESPÉCIES & 40 ORIGENS (ANTECEDENTES)
+     7. SUB-ABA 6: ESPÉCIES & ORIGENS (ANTECEDENTES)
      -------------------------------------------------------------------------- */
   function renderEspeciesOrigensSub(bodyEl, rootRender, hub) {
     const spApi = getSpecies();
     const isSp = ui.eoMode === "especies";
-    const list = isSp
-      ? (spApi ? (typeof spApi.getAll === "function" ? spApi.getAll() : (spApi.LIST || [])) : [])
-      : getAllOriginsNormalized();
+    const spList = spApi ? (typeof spApi.getAll === "function" ? spApi.getAll() : (spApi.LIST || [])) : [];
+    const bgList = getAllOriginsNormalized();
+    const list = isSp ? spList : bgList;
 
     const q = norm(ui.eoQuery);
     const filtered = list.filter((x) => !q || norm(`${x.name} ${x.summary || ""} ${x.flavor || ""} ${x.desc || ""} ${x.source || ""}`).includes(q))
@@ -723,16 +731,16 @@
           <div class="gm-stat-panel">
             <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
               <div>
-                <h3>🧬 ${hub.esc(x.name)}</h3>
-                <div class="muted-note" style="font-size:0.78rem;">${hub.esc(x.creatureType || "Humanoide")} • Porte ${hub.esc(x.size || "Médio")} • Desl. ${x.speedMeters || x.speed || 9} m • ${hub.esc(x.source || "PHB 2024")}</div>
+                <h3>${hub.esc(x.name)}</h3>
+                <div class="muted-note" style="font-size:0.78rem;">${hub.esc(x.creatureType || "Humanoide")} • Porte ${hub.esc(x.size || "Médio")} • Desl. ${x.speedMeters || x.speed || 9} m</div>
               </div>
-              ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-eo="1">⛶ Expandir</button>` : ""}
+              ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-eo="1">Expandir</button>` : ""}
             </div>
             ${x.summary || x.desc ? `<p style="font-size:0.84rem; margin:0 0 0.45rem;">${hub.esc(x.summary || x.desc)}</p>` : ""}
             ${traits.map((tr) => `<div style="font-size:0.81rem; margin-bottom:0.28rem;"><strong>• ${hub.esc(tr.name || "Traço")}:</strong> ${hub.esc(tr.desc || tr.text || "")}</div>`).join("")}
             ${subs.length ? `
               <div class="feature-card" style="border-left-color:var(--emerald); margin-top:0.45rem;">
-                <strong>🌿 Linhagens / Subespécies (${subs.length})</strong>
+                <strong>Linhagens / Subespécies (${subs.length})</strong>
                 ${subs.map((sr) => `<div style="font-size:0.79rem; margin-top:0.2rem;"><strong>${hub.esc(sr.name)}:</strong> ${hub.esc(sr.desc || sr.summary || "")}</div>`).join("")}
               </div>` : ""}
           </div>`;
@@ -742,16 +750,16 @@
         <div class="gm-stat-panel">
           <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
             <div>
-              <h3>📜 ${hub.esc(x.name)}</h3>
-              <div class="muted-note" style="font-size:0.78rem;">Origem / Antecedente • ${hub.esc(x.source || "PHB 2024")}</div>
+              <h3>${hub.esc(x.name)}</h3>
+              <div class="muted-note" style="font-size:0.78rem;">Origem / Antecedente</div>
             </div>
-            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-eo="1">⛶ Expandir</button>` : ""}
+            ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mr-exp-eo="1">Expandir</button>` : ""}
           </div>
           <div class="tag-list no-glossary" style="margin-bottom:0.45rem;">
-            ${x.originFeat ? `<span class="badge badge-gold">🏆 Talento: ${hub.esc(x.originFeat)}</span>` : ""}
+            ${x.originFeat ? `<span class="badge badge-gold">Talento: ${hub.esc(x.originFeat)}</span>` : ""}
             ${Array.isArray(x.attrs || x.asiChoices) ? `<span class="badge badge-steel">Atributos: ${(x.attrs || x.asiChoices).join(", ")}</span>` : ""}
             ${Array.isArray(x.skills) ? `<span class="badge badge-emerald">Perícias: ${x.skills.join(", ")}</span>` : ""}
-            ${toolLabel ? `<span class="badge badge-ink">🛠️ ${hub.esc(toolLabel)}</span>` : ""}
+            ${toolLabel ? `<span class="badge badge-ink">${hub.esc(toolLabel)}</span>` : ""}
           </div>
           ${x.summary || x.flavor || x.desc ? `<p style="font-size:0.84rem; line-height:1.5;">${hub.esc(x.summary || x.flavor || x.desc)}</p>` : ""}
           ${x.equipment ? `<div class="muted-note" style="font-size:0.79rem; margin-top:0.35rem;"><strong>Equipamento Inicial:</strong> ${hub.esc(typeof x.equipment === "string" ? x.equipment : JSON.stringify(x.equipment))}</div>` : ""}
@@ -761,10 +769,10 @@
     bodyEl.innerHTML = `
       <div class="shelf-controls-row no-glossary" style="margin-bottom:0.55rem;">
         <div class="segmented">
-          <button type="button" class="seg-btn ${isSp ? "active" : ""}" data-eo-m="especies">🧬 40 Espécies</button>
-          <button type="button" class="seg-btn ${!isSp ? "active" : ""}" data-eo-m="origens">📜 40 Origens</button>
+          <button type="button" class="seg-btn ${isSp ? "active" : ""}" data-eo-m="especies">Espécies (${spList.length})</button>
+          <button type="button" class="seg-btn ${!isSp ? "active" : ""}" data-eo-m="origens">Origens (${bgList.length})</button>
         </div>
-        <input type="text" id="gm-eo-q" placeholder="🔍 Filtrar ${isSp ? "espécies" : "origens"} (${list.length})..." value="${hub.esc(ui.eoQuery)}">
+        <input type="text" id="gm-eo-q" placeholder="Filtrar ${isSp ? "espécies" : "origens"} (${list.length})..." value="${hub.esc(ui.eoQuery)}">
         <span class="badge badge-ink">${filtered.length}</span>
       </div>
 
@@ -774,7 +782,6 @@
             ${filtered.map((x) => `
               <button type="button" class="gm-list-item ${sel && sel.id === x.id ? "active" : ""}" data-mr-eo="${hub.esc(x.id)}">
                 <span><strong>${hub.esc(x.name)}</strong><br><small class="muted-note">${hub.esc(isSp ? `${x.size || "Médio"} • ${x.speedMeters || x.speed || 9} m` : (x.originFeat || "Origem"))}</small></span>
-                <span class="badge badge-ink">${hub.esc(x.source || "5.5e")}</span>
               </button>`).join("")}
           </div>
         </div>
@@ -843,18 +850,18 @@
         <!-- 1. ROLADOR DE CRÍTICOS BRUTAIS (1d100 × 13 TIPOS + 5 NEUTROS) -->
         <div class="gm-stat-panel">
           <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
-            <h3>💥 Rolador de Críticos Brutais (1d100)</h3>
-            <span class="badge ${critsActive ? "badge-emerald" : "badge-ink"}">${critsActive ? "ATIVO (Padrão)" : "Desativado"}</span>
+            <h3>Rolador de Críticos Brutais (1d100)</h3>
+            <span class="badge ${critsActive ? "badge-emerald" : "badge-ink"}">${critsActive ? "Ativo" : "Desativado"}</span>
           </div>
           <div class="inline-controls wrap no-glossary" style="margin:0.45rem 0;">
             <select id="gm-rl-crit-type" style="flex:1;">
               ${CRIT_DAMAGE_TYPES.map((t) => `<option value="${t.id}" ${ui.critDmgType === t.id ? "selected" : ""}>${t.label}</option>`).join("")}
             </select>
-            <button type="button" id="btn-gm-roll-crit" class="btn btn-wax btn-sm">🎲 Rolar 1d100</button>
+            <button type="button" id="btn-gm-roll-crit" class="btn btn-wax btn-sm">Rolar 1d100</button>
           </div>
           ${ui.lastCritResult ? `
             <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.45rem;">
-              <strong>🎲 d100 = ${ui.lastCritResult.roll} — ${hub.esc(ui.lastCritResult.title)}</strong>
+              <strong>d100 = ${ui.lastCritResult.roll} — ${hub.esc(ui.lastCritResult.title)}</strong>
               <p style="font-size:0.82rem; margin:0.2rem 0 0;">${hub.esc(ui.lastCritResult.effect)}</p>
             </div>` : ""}
           <details style="margin-top:0.35rem;">
@@ -867,7 +874,7 @@
 
         <!-- 2. TESTE DE DUREZA DE MATERIAL -->
         <div class="gm-stat-panel">
-          <h3>⚒️ Teste de Dureza &amp; Desgaste</h3>
+          <h3>Teste de Dureza &amp; Desgaste</h3>
           <p class="muted-note" style="font-size:0.77rem;">Tirar <strong>1 ou 2</strong> no Dado de Dureza causa <strong>−1 de Desgaste</strong> no equipamento (quebra em −5).</p>
           <div class="inline-controls wrap no-glossary" style="margin:0.45rem 0;">
             ${matsList.length ? `
@@ -878,19 +885,19 @@
             <select id="gm-rl-dur-die" style="width:92px;">
               ${["d4", "d6", "d8", "d10", "d12", "inf"].map((d) => `<option value="${d}" ${ui.durabilityDie === d ? "selected" : ""}>${d === "inf" ? "∞ Indestr." : d}</option>`).join("")}
             </select>
-            <button type="button" id="btn-gm-roll-dur" class="btn btn-gold btn-sm">🎲 Testar Dureza</button>
+            <button type="button" id="btn-gm-roll-dur" class="btn btn-gold btn-sm">Testar Dureza</button>
           </div>
           ${ui.lastDurabilityResult ? `
             <div class="feature-card" style="border-left-color:${ui.lastDurabilityResult.worn ? "var(--wax)" : "var(--emerald)"};">
-              <strong>${ui.lastDurabilityResult.worn ? "💥 DESGASTE (−1)!" : "✅ RESISTIU INTACTO!"}</strong>
+              <strong>${ui.lastDurabilityResult.worn ? "DESGASTE (−1)!" : "RESISTIU INTACTO!"}</strong>
               <div style="font-size:0.81rem; margin-top:0.15rem;">${hub.esc(ui.lastDurabilityResult.msg)}</div>
             </div>` : ""}
         </div>
 
-                <!-- 3. CALCULADORA DE MULTA 10× (DINÂMICA — TODOS OS VENENOS ILEGAIS) -->
+        <!-- 3. CALCULADORA DE MULTA 10× (DINÂMICA — TODOS OS VENENOS ILEGAIS) -->
         <div class="gm-stat-panel no-glossary">
           <div class="box-header" style="margin-bottom:0.25rem;">
-            <h3>⚖️ Calculadora de Multa 10×</h3>
+            <h3>Calculadora de Multa 10×</h3>
             <span class="badge badge-wax">${illegalPoisons.length} Ilegais</span>
           </div>
           <div class="field-pair" style="margin:0.45rem 0;">
@@ -911,24 +918,23 @@
           </div>
           ${global.LIVRO_ALMA_CERVEJEIRO ? `
             <details style="margin-top:0.45rem;">
-              <summary style="cursor:pointer; font-size:0.78rem; font-weight:700;">🍺 Escala de Embriaguez &amp; Graus Etílicos (I–V)</summary>
+              <summary style="cursor:pointer; font-size:0.78rem; font-weight:700;">Escala de Embriaguez &amp; Graus Etílicos (I–V)</summary>
               <div style="margin-top:0.3rem; font-size:0.75rem; line-height:1.42;">
                 <div style="margin-bottom:0.25rem;"><strong>CD TR CON:</strong> I (10) • II (12) • III (14) • IV (16) • V (18) — <em>Anões e resist. a veneno têm Vantagem</em>.</div>
-                ${(global.LIVRO_ALMA_CERVEJEIRO.INTOXICATION_STAGES || []).map((st) => `<div><strong>${st.level}. ${st.icon} ${hub.esc(st.name)}:</strong> ${hub.esc(st.effect)}</div>`).join("")}
+                ${(global.LIVRO_ALMA_CERVEJEIRO.INTOXICATION_STAGES || []).map((st) => `<div><strong>${st.level}. ${hub.esc(st.name)}:</strong> ${hub.esc(st.effect)}</div>`).join("")}
               </div>
             </details>` : ""}
         </div>
 
-
         <!-- 4. SORTEADOR DE TIPO SANGUÍNEO (1d8 • CURANDEIRO) -->
         <div class="gm-stat-panel no-glossary">
           <div class="box-header" style="margin-bottom:0.35rem;">
-            <h3>🩸 Tipo Sanguíneo (1d8 • Hematologia)</h3>
-            <button type="button" id="btn-gm-roll-blood" class="btn btn-wax btn-sm">🎲 Rolar 1d8</button>
+            <h3>Tipo Sanguíneo (1d8 • Hematologia)</h3>
+            <button type="button" id="btn-gm-roll-blood" class="btn btn-wax btn-sm">Rolar 1d8</button>
           </div>
           ${ui.lastBloodResult ? `
             <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.4rem;">
-              <strong>🎲 d8 = ${ui.lastBloodResult.d8} → Tipo ${hub.esc(ui.lastBloodResult.type)}</strong>
+              <strong>d8 = ${ui.lastBloodResult.d8} → Tipo ${hub.esc(ui.lastBloodResult.type)}</strong>
               <div style="font-size:0.79rem; margin-top:0.15rem;">Doa p/: ${hub.esc((ui.lastBloodResult.donatesTo || []).join(", "))} • Recebe de: ${hub.esc((ui.lastBloodResult.receivesFrom || []).join(", "))}</div>
             </div>` : ""}
           ${bloodTable.length ? `

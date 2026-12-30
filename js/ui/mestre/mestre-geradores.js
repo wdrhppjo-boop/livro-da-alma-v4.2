@@ -16,22 +16,38 @@
 (function (global) {
   "use strict";
 
+  const GEN_CATEGORIES = [
+    { id: "aventura",  icon: "swords",  label: "Aventura" },
+    { id: "mundo",     icon: "compass", label: "Mundo" },
+    { id: "improviso", icon: "sparkle", label: "Improviso" }
+  ];
+
   const GEN_TABS = [
-    { id: "encontros",  icon: "⚔️", label: "Encontros (d100)",  pendingNote: "Módulo js/ui/mestre/geradores/gen-encontros.js não carregado." },
-    { id: "loot",       icon: "💰", label: "Loot & Tesouros",   pendingNote: "Módulo js/ui/mestre/geradores/gen-loot.js não carregado." },
-    { id: "lojas",      icon: "🏪", label: "Lojas & Estoque",   pendingNote: "Módulo js/ui/mestre/geradores/gen-lojas.js não carregado." },
-    { id: "tavernas",   icon: "🍺", label: "Tavernas & Menus",  pendingNote: "Módulo js/ui/mestre/geradores/gen-tavernas.js não carregado." },
-    { id: "dungeon",    icon: "🗺️", label: "Masmorras HiDPI",   pendingNote: "Módulo js/ui/mestre/geradores/gen-dungeon-svg.js não carregado." },
-    { id: "armadilhas", icon: "🪤", label: "400+ Armadilhas",   pendingNote: "Módulo js/ui/mestre/geradores/gen-armadilhas.js não carregado." },
-    { id: "puzzles",    icon: "🧩", label: "Puzzles & Enigmas", pendingNote: "Módulo js/ui/mestre/geradores/gen-puzzles.js não carregado." }
+    // Aventura
+    { id: "encontros",  category: "aventura",  icon: "swords",  label: "Encontros (d100)",  pendingNote: "Módulo gen-encontros.js não carregado." },
+    { id: "dungeon",    category: "aventura",  icon: "map",     label: "Masmorras",         pendingNote: "Módulo gen-dungeon-svg.js não carregado." },
+    { id: "armadilhas", category: "aventura",  icon: "trap",    label: "Armadilhas",        pendingNote: "Módulo gen-armadilhas.js não carregado." },
+    { id: "puzzles",    category: "aventura",  icon: "puzzle",  label: "Puzzles & Enigmas", pendingNote: "Módulo gen-puzzles.js não carregado." },
+    { id: "bounty",     category: "aventura",  icon: "poster",  label: "Quadro de Missões", pendingNote: "Módulo gen-bounty.js não carregado." },
+    // Mundo
+    { id: "lojas",      category: "mundo",     icon: "store",   label: "Lojas & Estoque",   pendingNote: "Módulo gen-lojas.js não carregado." },
+    { id: "tavernas",   category: "mundo",     icon: "mug",     label: "Tavernas & Menus",  pendingNote: "Módulo gen-tavernas.js não carregado." },
+    { id: "loot",       category: "mundo",     icon: "coins",   label: "Loot & Tesouros",   pendingNote: "Módulo gen-loot.js não carregado." },
+    { id: "livros",     category: "mundo",     icon: "book",    label: "Livros & Grimórios", pendingNote: "Módulo gen-livros.js não carregado." },
+    // Improviso
+    { id: "misterios",  category: "improviso", icon: "clue",    label: "Crime & Mistérios",  pendingNote: "Módulo gen-misterios.js não carregado." },
+    { id: "npcs",       category: "improviso", icon: "npc",     label: "NPCs Instantâneos",  pendingNote: "Módulo gen-npcs.js não carregado." },
+    { id: "trinkets",   category: "improviso", icon: "trinket", label: "Bugigangas",         pendingNote: "Módulo gen-trinkets.js não carregado." },
+    { id: "maldicoes",  category: "improviso", icon: "curse",   label: "Maldições & Cicatrizes", pendingNote: "Módulo gen-maldicoes.js não carregado." }
   ];
 
   const registry = {};
   const ui = {
+    activeCategory: "aventura",
     activeGen: "encontros"
   };
 
-  // Contexto compartilhado de sessão entre geradores (Lote 7 — Integração Cruzada)
+  // Contexto compartilhado de sessão entre geradores (Integração Cruzada)
   const sharedCtx = {
     terrainId: "floresta",
     tierNum: 1,
@@ -39,12 +55,23 @@
     lastEncounter: null
   };
 
+  function ico(name, size) {
+    if (global.LIVRO_ALMA_ICONS && typeof global.LIVRO_ALMA_ICONS.get === "function") {
+      return global.LIVRO_ALMA_ICONS.get(name, { size: size || 15 });
+    }
+    return "";
+  }
+
   /* --------------------------------------------------------------------------
      1. REGISTRO, RESOLUÇÃO & CONTEXTO COMPARTILHADO
      -------------------------------------------------------------------------- */
-  function registerGenerator(genId, modObj) {
+  function registerGenerator(genId, modObj, tabMeta) {
     if (!genId || !modObj) return;
-    registry[String(genId).trim().toLowerCase()] = modObj;
+    const key = String(genId).trim().toLowerCase();
+    registry[key] = modObj;
+    if (tabMeta && !GEN_TABS.some((t) => t.id === key)) {
+      GEN_TABS.push(Object.assign({ id: key, category: "improviso", icon: "sparkle", label: key, pendingNote: "" }, tabMeta));
+    }
   }
 
   function resolveGenerator(genId) {
@@ -57,11 +84,21 @@
     if (key === "dungeon"    && global.LIVRO_ALMA_GEN_DUNGEON)    return global.LIVRO_ALMA_GEN_DUNGEON;
     if (key === "armadilhas" && global.LIVRO_ALMA_GEN_ARMADILHAS) return global.LIVRO_ALMA_GEN_ARMADILHAS;
     if (key === "puzzles"    && global.LIVRO_ALMA_GEN_PUZZLES)    return global.LIVRO_ALMA_GEN_PUZZLES;
+    if (key === "bounty"     && global.LIVRO_ALMA_GEN_BOUNTY)     return global.LIVRO_ALMA_GEN_BOUNTY;
+    if (key === "misterios"  && global.LIVRO_ALMA_GEN_MISTERIOS)  return global.LIVRO_ALMA_GEN_MISTERIOS;
+    if (key === "livros"     && global.LIVRO_ALMA_GEN_LIVROS)     return global.LIVRO_ALMA_GEN_LIVROS;
+    if (key === "trinkets"   && global.LIVRO_ALMA_GEN_TRINKETS)   return global.LIVRO_ALMA_GEN_TRINKETS;
+    if (key === "maldicoes"  && global.LIVRO_ALMA_GEN_MALDICOES)  return global.LIVRO_ALMA_GEN_MALDICOES;
+    if (key === "npcs"       && global.LIVRO_ALMA_GEN_NPCS)       return global.LIVRO_ALMA_GEN_NPCS;
     return null;
   }
 
   function switchGenerator(genId) {
-    if (GEN_TABS.some((t) => t.id === genId)) ui.activeGen = genId;
+    const tab = GEN_TABS.find((t) => t.id === genId);
+    if (tab) {
+      ui.activeGen = tab.id;
+      ui.activeCategory = tab.category || "aventura";
+    }
   }
 
   function applyFocus(opts) {
@@ -82,13 +119,13 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. BARRAMENTO DE INTEGRAÇÃO CRUZADA ENTRE OS 7 GERADORES & COMPÊNDIO
+     2. BARRAMENTO DE INTEGRAÇÃO CRUZADA ENTRE OS GERADORES & COMPÊNDIO
      -------------------------------------------------------------------------- */
   function sendToLoot(payload, hubOverride) {
     const hub = getHub(hubOverride);
     const lootMod = resolveGenerator("loot");
     if (!lootMod) {
-      if (hub) hub.toast("⚠️ Gerador de Loot não carregado.");
+      if (hub) hub.toast("Gerador de Loot não carregado.");
       return false;
     }
 
@@ -105,7 +142,7 @@
 
     if (hub) {
       hub.playSfx("coin");
-      hub.toast(p.toastMsg || `💰 ${p.note ? hub.esc(p.note) : "Espólio enviado ao Gerador de Loot!"}`);
+      hub.toast(p.toastMsg || `${p.note ? hub.esc(p.note) : "Espólio enviado ao Gerador de Loot!"}`);
     }
 
     if (p.openTab !== false) {
@@ -121,7 +158,7 @@
     const hub = getHub(hubOverride);
     const lootMod = resolveGenerator("loot");
     if (!lootMod) {
-      if (hub) hub.toast("⚠️ Gerador de Loot não carregado.");
+      if (hub) hub.toast("Gerador de Loot não carregado.");
       return false;
     }
 
@@ -141,7 +178,7 @@
 
     if (hub) {
       hub.playSfx("coin");
-      hub.toast(`💰 Loot gerado para <strong>${hub.esc(p.title || "Encontro")}</strong>!`);
+      hub.toast(`Loot gerado para <strong>${hub.esc(p.title || "Encontro")}</strong>.`);
     }
 
     switchGenerator("loot");
@@ -155,20 +192,20 @@
     const hub = getHub(hubOverride);
     const shopMod = resolveGenerator("lojas");
     if (!shopMod || typeof shopMod.addExternalItemToStore !== "function") {
-      if (hub) hub.toast("ℹ️ Abra ou gere uma Loja em Geradores → Lojas & Estoque para receber itens.");
+      if (hub) hub.toast("Abra ou gere uma Loja em Geradores → Lojas & Estoque para receber itens.");
       return false;
     }
 
     const p = payload || {};
     const ok = shopMod.addExternalItemToStore(p.item || p);
     if (!ok) {
-      if (hub) hub.toast("⚠️ Gere ou carregue uma Loja primeiro para adicionar este item ao estoque.");
+      if (hub) hub.toast("Gere ou carregue uma Loja primeiro para adicionar este item ao estoque.");
       return false;
     }
 
     if (hub) {
       hub.playSfx("coin");
-      hub.toast(`🏪 <strong>${hub.esc((p.item && p.item.name) || "Item")}</strong> adicionado ao estoque da Loja ativa!`);
+      hub.toast(`<strong>${hub.esc((p.item && p.item.name) || "Item")}</strong> adicionado ao estoque da Loja ativa.`);
     }
 
     if (p.openTab !== false) {
@@ -189,7 +226,7 @@
     const extApi = global.LIVRO_ALMA_EXTRACAO || null;
     if (!hub) return false;
     if (!extApi || typeof extApi.getExtractionProfileForMonster !== "function") {
-      hub.toast("⚠️ Módulo de Extração de Criaturas (extracao-criaturas.js) não carregado.");
+      hub.toast("Módulo de Extração de Criaturas (extracao-criaturas.js) não carregado.");
       return false;
     }
 
@@ -198,7 +235,7 @@
       .filter((x) => x && x.monster);
 
     if (!list.length) {
-      hub.toast("⚠️ Nenhuma criatura válida para extração.");
+      hub.toast("Nenhuma criatura válida para extração.");
       return false;
     }
 
@@ -219,9 +256,9 @@
           return `
             <div class="feature-card" style="border-left-color:var(--emerald);">
               <div class="box-header" style="margin-bottom:0.25rem;">
-                <div>
-                  <strong>🧪 ${qty}× ${hub.esc(monster.name)}</strong>
-                  <span class="badge badge-ink" style="margin-left:0.25rem;">ND ${hub.esc(monster.cr)}</span>
+                <div style="display:inline-flex; align-items:center; gap:0.3rem; flex-wrap:wrap;">
+                  <strong>${ico("sparkle", 14)} ${qty}× ${hub.esc(monster.name)}</strong>
+                  <span class="badge badge-ink">ND ${hub.esc(monster.cr)}</span>
                 </div>
                 <span class="badge badge-emerald">${hub.esc((profile && profile.skill) || "Sobrevivência")} CD ${(profile && profile.dc) || 12}</span>
               </div>
@@ -234,14 +271,14 @@
                         ${ex.valuePo ? `<span class="badge badge-gold" style="margin-left:0.25rem;">${hub.fmtPo(ex.valuePo)}</span>` : ""}
                         <div class="muted-note" style="font-size:0.74rem;">${hub.esc(ex.desc || ex.use || "")}</div>
                       </div>
-                      <button type="button" class="btn btn-gold btn-sm" data-ext-send-loot="${idx}:${eIdx}" title="Adicionar este material ao Gerador de Loot">💰 + Loot</button>
+                      <button type="button" class="btn btn-gold btn-sm" data-ext-send-loot="${idx}:${eIdx}" title="Adicionar este material ao Gerador de Loot">${ico("coins", 13)} + Loot</button>
                     </div>`).join("")}
                 </div>` : `<div class="muted-note" style="font-size:0.77rem;">Nenhum componente especial catalogado para esta criatura.</div>`}
             </div>`;
         }).join("")}
 
         <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.35rem; border-top:1px dashed var(--border);">
-          <button type="button" id="btn-ext-all-loot" class="btn btn-gold btn-sm">💰 Enviar Tudo para o Gerador de Loot</button>
+          <button type="button" id="btn-ext-all-loot" class="btn btn-gold btn-sm">${ico("coins", 14)} Enviar Tudo para o Gerador de Loot</button>
         </div>
       </div>`;
 
@@ -253,7 +290,7 @@
       subtitle: `Extraído de ${monster.name} (ND ${monster.cr})${ex.valuePo ? ` • ${hub.fmtPo(ex.valuePo)}` : ""}`,
       desc: ex.desc || ex.use || "Material extraído de criatura.",
       qty: 1,
-      badge: "🧪 Extração",
+      badge: "Extração",
       badgeCls: "badge-emerald",
       payload: {
         name: ex.name,
@@ -266,7 +303,7 @@
       }
     });
 
-    hub.openExpandedModal("🧪 Extração Pós-Combate do Encontro", html, (mBody) => {
+    hub.openExpandedModal("Extração Pós-Combate do Encontro", html, (mBody) => {
       mBody.querySelectorAll("[data-ext-send-loot]").forEach((btn) => {
         btn.onclick = () => {
           const [pIdx, eIdx] = btn.dataset.extSendLoot.split(":").map((n) => parseInt(n, 10));
@@ -291,7 +328,7 @@
             });
           });
           if (!allEntries.length) {
-            hub.toast("⚠️ Nenhum componente disponível para enviar.");
+            hub.toast("Nenhum componente disponível para enviar.");
             return;
           }
           if (global.LIVRO_ALMA_SHELL) global.LIVRO_ALMA_SHELL.closeDialog();
@@ -307,7 +344,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RENDER PRINCIPAL DA ABA GERADORES DO MESTRE
+     3. RENDER PRINCIPAL DA ABA GERADORES DO MESTRE (3 CATEGORIAS v8.3)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, bodyEl, rootRender, hub } = ctx;
@@ -325,21 +362,58 @@
       if (id === "tavernas" && savedTavernsCount > 0) return ` (${savedTavernsCount})`;
       if (id === "dungeon" && savedDungeonsCount > 0) return ` (${savedDungeonsCount})`;
       if (id === "puzzles" && savedPuzzlesCount > 0) return ` (+${savedPuzzlesCount})`;
+      const mod = resolveGenerator(id);
+      if (mod && typeof mod.getSavedCount === "function") {
+        const cnt = mod.getSavedCount();
+        if (cnt > 0) return ` (${cnt})`;
+      }
       return "";
     };
 
+    const currentTab = GEN_TABS.find((t) => t.id === ui.activeGen) || GEN_TABS[0];
+    if (currentTab && currentTab.category !== ui.activeCategory) {
+      ui.activeCategory = currentTab.category;
+    }
+
+    const visibleTabs = GEN_TABS.filter((t) => t.category === ui.activeCategory);
+
     bodyEl.innerHTML = `
-      <div class="segmented wrap no-glossary" style="margin-bottom:0.65rem;">
-        ${GEN_TABS.map((t) => {
-          const loaded = Boolean(resolveGenerator(t.id));
-          return `
-            <button type="button" class="seg-btn ${ui.activeGen === t.id ? "active" : ""}" data-gm-gen="${t.id}" style="${!loaded ? "opacity:0.72;" : ""}">
-              ${t.icon} ${hub.esc(t.label)}${getTabSuffix(t.id)}
-            </button>`;
-        }).join("")}
+      <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.42rem; margin-bottom:0.65rem;">
+        <div class="segmented wrap" role="tablist" aria-label="Categorias de Geradores">
+          ${GEN_CATEGORIES.map((cat) => {
+            const count = GEN_TABS.filter((t) => t.category === cat.id).length;
+            return `
+              <button type="button" class="seg-btn ${ui.activeCategory === cat.id ? "active" : ""}" data-gm-cat="${cat.id}" style="display:inline-flex; align-items:center; gap:0.32rem;">
+                ${ico(cat.icon, 14)} <span>${hub.esc(cat.label)}</span>
+                <span class="tabular-nums" style="opacity:0.78; font-size:0.7rem;">(${count})</span>
+              </button>`;
+          }).join("")}
+        </div>
+
+        <div class="segmented wrap" role="tablist" aria-label="Geradores da Categoria">
+          ${visibleTabs.map((t) => {
+            const loaded = Boolean(resolveGenerator(t.id));
+            return `
+              <button type="button" class="seg-btn ${ui.activeGen === t.id ? "active" : ""}" data-gm-gen="${t.id}" style="display:inline-flex; align-items:center; gap:0.32rem; ${!loaded ? "opacity:0.72;" : ""}">
+                ${ico(t.icon, 14)} <span>${hub.esc(t.label)}${getTabSuffix(t.id)}</span>
+              </button>`;
+          }).join("")}
+        </div>
       </div>
       <div id="mestre-gerador-host"></div>
     `;
+
+    bodyEl.querySelectorAll("[data-gm-cat]").forEach((b) => {
+      b.onclick = () => {
+        const nextCat = b.dataset.gmCat;
+        if (nextCat === ui.activeCategory) return;
+        ui.activeCategory = nextCat;
+        const firstInCat = GEN_TABS.find((t) => t.category === nextCat);
+        if (firstInCat) ui.activeGen = firstInCat.id;
+        hub.playSfx("click");
+        rootRender();
+      };
+    });
 
     bodyEl.querySelectorAll("[data-gm-gen]").forEach((b) => {
       b.onclick = () => {
@@ -360,13 +434,14 @@
     const meta = GEN_TABS.find((t) => t.id === ui.activeGen) || GEN_TABS[0];
     hostEl.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); text-align:center; padding:1.25rem;">
-        <h3>${meta.icon} ${hub.esc(meta.label)}</h3>
+        <h3 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico(meta.icon, 18)} ${hub.esc(meta.label)}</h3>
         <p class="muted-note" style="margin-top:0.35rem;">${hub.esc(meta.pendingNote)}</p>
       </div>`;
   }
 
   const API = {
-    VERSION: "7.2.0",
+    VERSION: "8.3.0",
+    GEN_CATEGORIES,
     GEN_TABS,
     registerGenerator,
     getGenerator: resolveGenerator,

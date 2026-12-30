@@ -21,6 +21,7 @@
 (function (global) {
   "use strict";
 
+  const GEN_ID = "puzzles";
   const PROGRESSIVE_BATCH = 50;
 
   let activeListRenderer = null;
@@ -36,11 +37,13 @@
     selectedId: "puz_001",
     showGmSolution: false,
     liveStateById: {},
-    log: []
+    log: [],
+    seed: "",
+    narContext: null
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS, SINCRONIZAÇÃO & ESTADO AO VIVO POR PUZZLE
+     1. ACESSORES SEGUROS, SINCRONIZAÇÃO, MOTOR NARRATIVO v8.3 & ESTADO AO VIVO
      -------------------------------------------------------------------------- */
   function getDb()        { return global.LIVRO_ALMA_PUZZLES || null; }
   function getSearch()    { return global.LIVRO_ALMA_SEARCH || null; }
@@ -49,6 +52,118 @@
   function getGlossary()  { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getTraps()     { return global.LIVRO_ALMA_ARMADILHAS || global.LIVRO_ALMA_ARMADILHAS_100 || null; }
   function getGeradores() { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+  function getNar()       { return global.LIVRO_ALMA_NARRATIVE || null; }
+
+  const PUZ_THEME_TAG_MAP = {
+    cripta: ["sombrio", "sagrado"],
+    ruina_arcana: ["arcano", "antigo"],
+    templo: ["sagrado", "nobre"],
+    caverna: ["selvagem", "subterraneo"],
+    fortaleza: ["militar", "urbano"],
+    torre: ["arcano", "nobre"],
+    esgoto: ["submundo", "urbano"],
+    navio: ["maritimo"],
+    floresta: ["selvagem"],
+    palacio: ["nobre", "urbano"],
+    mina: ["subterraneo", "militar"],
+    planar: ["arcano", "sombrio"]
+  };
+
+  const PUZ_SETTING_TEMPLATES = [
+    { text: "A luz #luz# destaca riscos antigos no chão de pedra ao redor do mecanismo, junto a um leve cheiro de #cheiro#.", tags: ["antigo", "sombrio", "subterraneo"], weight: 1.2 },
+    { text: "Poeira fina suspensa no ar dança sob o brilho #luz#; ao tocar a superfície, sente-se uma textura #textura# e um zumbido quase inaudível.", tags: ["arcano", "nobre"], weight: 1.2 },
+    { text: "Marcas de tentativas anteriores permanecem gravadas na parede próxima — giz gasto, fuligem e um odor de #cheiro# denunciam quem passou aqui.", tags: ["urbano", "submundo", "militar"], weight: 1.1 },
+    { text: "Um eco abafado acompanha cada movimento próximo ao enigma; o ar traz aroma de #cheiro# e a superfície está fria e #textura#.", tags: ["sagrado", "maritimo", "selvagem"], weight: 1.1 }
+  ];
+
+  const PUZ_EXTRA_CLUES = [
+    { text: "Se um personagem examinar o mecanismo de perto sem tocá-lo, percebe desgaste acentuado justamente na peça correta da sequência.", tags: ["antigo", "militar", "urbano"], weight: 1.2 },
+    { text: "Magia de detecção revela pulsos rúnicos que aceleram levemente quando o grupo se aproxima da resposta correta.", tags: ["arcano", "sagrado"], weight: 1.2 },
+    { text: "Um diário rasgado a 3 m de distância contém um rabisco incompleto feito por um explorador anterior que errou apenas o último passo.", tags: ["sombrio", "submundo", "subterraneo"], weight: 1.1 },
+    { text: "O som das engrenagens internas muda de tom agudo para grave quando uma escolha parcial está alinhada corretamente.", tags: ["nobre", "maritimo", "selvagem"], weight: 1.1 }
+  ];
+
+  function collectPuzzleTags(puzzle) {
+    const tags = [];
+    if (puzzle && Array.isArray(puzzle.themes)) {
+      puzzle.themes.forEach((tid) => {
+        const mapped = PUZ_THEME_TAG_MAP[tid];
+        if (mapped) mapped.forEach((t) => { if (!tags.includes(t)) tags.push(t); });
+      });
+    }
+    if (!tags.length) tags.push("arcano", "antigo");
+    return tags;
+  }
+
+  function buildPuzzleNarrativeContext(puzzle, seed, tierNum) {
+    const nar = getNar();
+    if (!nar || !puzzle) return null;
+    const rng = nar.createRng(seed).fork("context");
+    const tags = collectPuzzleTags(puzzle);
+    const scale = nar.LEXICON && typeof nar.LEXICON.getTierScale === "function"
+      ? nar.LEXICON.getTierScale(tierNum || ui.tierNum || 1)
+      : { dcMed: 13 };
+    const settingTpl = nar.pickWeighted(PUZ_SETTING_TEMPLATES, rng, tags) || PUZ_SETTING_TEMPLATES[0];
+    const extraTpl = nar.pickWeighted(PUZ_EXTRA_CLUES, rng, tags) || PUZ_EXTRA_CLUES[0];
+    const grammar = {
+      luz: ["trêmula de tochas", "fria de cristais velados", "dourada que entra por frestas", "esverdeada de musgo luminescente", "pálida refletida em metal"],
+      cheiro: ["ozônio seco", "cera antiga e incenso", "ferrugem e óleo de engrenagem", "pedra úmida e mofo", "salitre e resina"],
+      textura: ["polida pelo toque de décadas", "áspera com runas gastas", "coberta de pó mineral", "levemente vibrante ao tato"]
+    };
+    return {
+      seed,
+      puzzleId: puzzle.id,
+      setting: nar.expand(settingTpl.text, grammar, rng, tags),
+      extraClue: extraTpl.text,
+      extraDc: scale.dcMed || 13
+    };
+  }
+
+  function rollSeededPuzzle(pool, opts) {
+    const o = opts || {};
+    const nar = getNar();
+    const list = Array.isArray(pool) ? pool : [];
+    if (!list.length) return null;
+
+    if (!nar) {
+      const hit = list[Math.floor(Math.random() * list.length)] || list[0];
+      ui.selectedId = hit.id;
+      return { puzzle: hit, seed: "", narContext: null };
+    }
+
+    const locker = nar.getLocker(GEN_ID);
+    const keepLocked = Boolean(o.keepLocked);
+    if (!keepLocked) locker.clear();
+
+    const seed = o.seed ? nar.normalizeSeed(o.seed, "PUZZ") : nar.makeSeed("PUZZ");
+    ui.seed = seed;
+    const rng = nar.createRng(seed);
+
+    const prevPuzzle = list.find((p) => p.id === ui.selectedId) || null;
+    const prevState = { puzzle: prevPuzzle, context: ui.narContext };
+    const chosen = locker.resolveBlock("puzzle", prevState, () => {
+      const rPuz = rng.fork("puzzle");
+      return rPuz.pick(list) || list[0];
+    });
+
+    if (chosen) ui.selectedId = chosen.id;
+
+    ui.narContext = locker.resolveBlock("context", prevState, () => {
+      return buildPuzzleNarrativeContext(chosen, seed, o.tierNum || ui.tierNum);
+    });
+
+    return { puzzle: chosen, seed, narContext: ui.narContext };
+  }
+
+  function ensurePuzzleNarrativeState(puzzle) {
+    const nar = getNar();
+    if (!nar || !puzzle) return null;
+    if (!ui.seed) ui.seed = nar.makeSeed("PUZZ");
+    if (!ui.narContext) {
+      ui.narContext = buildPuzzleNarrativeContext(puzzle, ui.seed, ui.tierNum);
+    }
+    return ui.narContext;
+  }
 
   function tierNumToLootTierId(tierNum) {
     const n = Math.max(1, Math.min(4, parseInt(tierNum, 10) || 1));
@@ -298,47 +413,69 @@
   function buildPuzzleDetailHtml(p, scaled, db, hub, opts) {
     const o = opts || {};
     const live = getLiveState(p);
+    const nar = getNar();
+    const locker = nar ? nar.getLocker(GEN_ID) : null;
+    const nCtx = ensurePuzzleNarrativeState(p);
     const tMeta = db.TYPES[p.type] || { icon: "🧩", label: p.type, badge: "badge-gold" };
     const dMeta = db.DIFFICULTIES[p.difficulty] || { icon: "🟡", label: p.difficulty, badge: "badge-gold" };
     const boardMeta = p.interactiveBoard && db.BOARD_TYPES[p.interactiveBoard.kind];
     const limitReached = live.errors >= p.maxAttempts;
+    const puzLocked = locker ? locker.isLocked("puzzle") : false;
+    const ctxLocked = locker ? locker.isLocked("context") : false;
 
     return `
       <div class="gm-stat-panel">
         <!-- CABEÇALHO -->
         <div class="box-header no-glossary" style="margin-bottom:0.35rem;">
           <div>
-            <h3>#${String(p.num).padStart(3, "0")} ${tMeta.icon} ${hub.esc(p.name)}</h3>
+            <h3>#${String(p.num).padStart(3, "0")} ${hub.esc(p.name)}</h3>
             <div class="muted-note" style="font-size:0.77rem;">
-              ${hub.esc(tMeta.label)} • ${hub.esc(scaled.tierLabel)} • ${hub.esc(p.source)}
+              ${hub.esc(tMeta.label)} • ${hub.esc(scaled.tierLabel)} • ${hub.esc(p.source)}${ui.seed ? ` • Semente ${hub.esc(ui.seed)}` : ""}
             </div>
           </div>
           <div class="inline-controls wrap">
-            <span class="badge ${dMeta.badge}">${dMeta.icon} ${hub.esc(dMeta.label)}</span>
-            ${boardMeta ? `<span class="badge badge-arcane">${boardMeta.icon} Interativo SVG</span>` : ""}
-            ${p.isCustom ? `<span class="badge badge-gold">⭐ Homebrew</span>` : ""}
-            ${!o.hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-puz-exp="1">⛶ Expandir</button>` : ""}
+            <span class="badge ${dMeta.badge}">${hub.esc(dMeta.label)}</span>
+            ${boardMeta ? `<span class="badge badge-arcane">Interativo SVG</span>` : ""}
+            ${p.isCustom ? `<span class="badge badge-gold">Homebrew</span>` : ""}
+            ${nar ? `<button type="button" class="la-nar-lock-btn ${puzLocked ? "is-locked" : ""}" data-la-lock="puzzle" title="${puzLocked ? "Enigma travado ao rerrolar" : "Travar este enigma e rerrolar apenas a ambientação"}">${nar.icon(puzLocked ? "lock" : "unlock", 13)} <span>${puzLocked ? "Enigma Travado" : "Travar Enigma"}</span></button>` : ""}
+            ${!o.hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-puz-exp="1">Expandir</button>` : ""}
           </div>
         </div>
 
         <!-- TEMAS COMPATÍVEIS & PARÂMETROS ESCALADOS -->
         <div class="tag-list no-glossary" style="margin-bottom:0.5rem;">
-          <span class="badge badge-steel">🎯 CD Base: ${scaled.baseDC}</span>
-          <span class="badge badge-wax">💥 Erro: ${hub.esc(p.failSave)} CD ${scaled.saveDC} • ${hub.esc(scaled.dmgExpr)} (méd. ${scaled.avgDmg}) ${hub.esc(p.failDmgType)}</span>
+          <span class="badge badge-steel">CD Base: ${scaled.baseDC}</span>
+          <span class="badge badge-wax">Erro: ${hub.esc(p.failSave)} CD ${scaled.saveDC} • ${hub.esc(scaled.dmgExpr)} (méd. ${scaled.avgDmg}) ${hub.esc(p.failDmgType)}</span>
           ${(p.themes || []).map((tid) => {
             const tm = db.THEMES[tid];
-            return tm ? `<span class="tag-chip">${tm.icon} ${hub.esc(tm.label)}</span>` : "";
+            return tm ? `<span class="tag-chip">${hub.esc(tm.label)}</span>` : "";
           }).join("")}
         </div>
+
+        ${nar && nCtx ? `
+          <div style="margin-bottom:0.5rem;">
+            ${nar.renderBlockCard({
+              blockKey: "context",
+              locked: ctxLocked,
+              audience: "player",
+              iconName: "sparkle",
+              title: "Ambientação Sensorial & Pista Adicional",
+              bodyHtml: `
+                <div style="font-size:0.84rem; line-height:1.45;"><strong>Para Jogadores:</strong> ${hub.esc(nCtx.setting)}</div>
+                <div class="muted-note" style="font-size:0.8rem; margin-top:0.3rem; padding-top:0.28rem; border-top:1px dashed var(--border);">
+                  <strong>Pista Ambiental Extra (Mestre • Investigação/Percepção CD ${nCtx.extraDc}):</strong> ${hub.esc(nCtx.extraClue)}
+                </div>`
+            })}
+          </div>` : ""}
 
         <!-- ENUNCIADO PARA LER EM VOZ ALTA (SEM SPOILER) -->
         <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.5rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.2rem;">
-            <strong>📖 Texto para Ler em Voz Alta (Jogadores)</strong>
+            <strong>Texto para Ler em Voz Alta (Jogadores)</strong>
             <div class="inline-controls wrap">
-              <button type="button" class="btn btn-arcane btn-sm" data-puz-project="1" title="Abre tela limpa sem spoiler para os jogadores verem e testarem">👁️ Projetar Puzzle</button>
-              <button type="button" class="btn btn-ink btn-sm" data-puz-copy="1">📋 Copiar</button>
-              <button type="button" class="btn btn-ink btn-sm" data-puz-qr="1" title="Envia apenas o enunciado (sem solução) para o Diário dos jogadores">📷 QR Pista</button>
+              <button type="button" class="btn btn-arcane btn-sm" data-puz-project="1" title="Abre tela limpa sem spoiler para os jogadores verem e testarem">Projetar Puzzle</button>
+              <button type="button" class="btn btn-ink btn-sm" data-puz-copy="1">Copiar</button>
+              <button type="button" class="btn btn-ink btn-sm" data-puz-qr="1" title="Envia apenas o enunciado (sem solução) para o Diário dos jogadores">QR Pista</button>
             </div>
           </div>
           <div style="font-size:0.86rem; line-height:1.5; font-style:italic;">“${hub.esc(p.readAloud)}”</div>
@@ -428,12 +565,12 @@
         <!-- BARRA DE AÇÕES HOMEBREW -->
         <div class="inline-controls wrap no-glossary" style="justify-content:space-between; padding-top:0.4rem; border-top:1px dashed var(--border);">
           <div class="inline-controls wrap">
-            <button type="button" class="btn btn-ink btn-sm" data-puz-clone="1">📄 Clonar p/ Homebrew</button>
+            <button type="button" class="btn btn-ink btn-sm" data-puz-clone="1">Clonar Enigma</button>
             ${p.isCustom ? `
-              <button type="button" class="btn btn-gold btn-sm" data-puz-edit="1">✏️ Editar</button>
-              <button type="button" class="btn btn-wax btn-sm" data-puz-del="1">🗑️ Apagar</button>` : ""}
+              <button type="button" class="btn btn-gold btn-sm" data-puz-edit="1">Editar</button>
+              <button type="button" class="btn btn-wax btn-sm" data-puz-del="1">Apagar</button>` : ""}
           </div>
-          <span class="muted-note" style="font-size:0.74rem;">Integrado às Masmorras HiDPI &amp; Gerador de Loot</span>
+          <span class="muted-note" style="font-size:0.74rem;">Integrado às Masmorras &amp; Gerador de Loot</span>
         </div>
       </div>`;
   }
@@ -441,6 +578,15 @@
   function bindPuzzleDetailEvents(scope, p, scaled, db, hub, refreshDetail, rootRender) {
     if (!scope || !p) return;
     const live = getLiveState(p);
+    const nar = getNar();
+    if (nar) {
+      const locker = nar.getLocker(GEN_ID);
+      nar.bindLockButtons(scope, locker, () => {
+        if (hub) hub.playSfx("click");
+        if (typeof rootRender === "function") rootRender();
+        else refreshDetail();
+      });
+    }
 
     const solBox = scope.querySelector("[data-puz-sol-box]");
     if (solBox) solBox.ontoggle = () => { ui.showGmSolution = Boolean(solBox.open); };
@@ -749,25 +895,39 @@
 
     const byId = new Map(filtered.map((p) => [p.id, p]));
     const sr = getSearch();
+    const nar = getNar();
+    const locker = nar ? nar.getLocker(GEN_ID) : null;
+    const lockCount = locker ? locker.count() : 0;
+    const curSel = byId.get(ui.selectedId) || filtered[0] || null;
+    if (curSel) ensurePuzzleNarrativeState(curSel);
 
     container.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--arcane); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🧩 Gerador de Puzzles &amp; Enigmas v7.2 (${allPuzzles.length} enigmas • ${interCount} Interativos SVG)</h3>
+            <h3>${nar ? nar.icon("puzzle", 18, "gold") : ""} Gerador de Puzzles &amp; Enigmas (${allPuzzles.length} enigmas • ${interCount} Interativos)</h3>
             <div class="muted-note" style="font-size:0.77rem;">
-              Enunciados prontos, 3 dicas com CDs escaláveis, projeção limpa sem spoiler, QR <code>LA4:NOTE</code> e integração direta com Masmorras HiDPI, 400+ Armadilhas e Loot.
+              Enunciados prontos, ambientação sensorial por semente, 3 dicas escaláveis, projeção limpa sem spoiler e integração com Masmorras, Armadilhas e Loot.
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-puz-random" class="btn btn-arcane btn-sm">🎲 Sortear (${filtered.length})</button>
+            <button type="button" id="btn-puz-random" class="btn btn-arcane btn-sm">${nar ? nar.icon("dice", 14) : ""} Sortear (${filtered.length})</button>
+            ${nar ? `<button type="button" id="btn-puz-reroll" class="btn btn-ink btn-sm" title="Rerrolar blocos destravados mantendo os travados">${nar.icon("refresh", 14)} Rerrolar${lockCount ? ` (${lockCount} trav.)` : ""}</button>` : ""}
+            ${lockCount ? `<button type="button" id="btn-puz-unlock" class="btn btn-ink btn-sm" title="Destravar todos os blocos">${nar.icon("unlock", 14)} Destravar</button>` : ""}
             <button type="button" id="btn-puz-new" class="btn btn-gold btn-sm">+ Novo Homebrew</button>
-            <button type="button" id="btn-puz-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺</button>
+            <button type="button" id="btn-puz-reset" class="btn btn-ink btn-sm" title="Limpar filtros">Limpar</button>
           </div>
         </div>
 
+        ${nar ? `
+          <div class="la-nar-seed-row" style="margin-bottom:0.42rem;">
+            <span class="la-nar-seed-label">${nar.icon("key", 13, "gold")} Semente:</span>
+            <input type="text" id="puz-seed-input" class="la-nar-seed-input tabular-nums" value="${hub.esc(ui.seed || "")}" placeholder="PUZZ-XXXX" maxlength="20">
+            <button type="button" id="btn-puz-seed-apply" class="btn btn-ink btn-sm">Aplicar</button>
+          </div>` : ""}
+
         <div class="shelf-controls-row" style="margin-bottom:0.38rem;">
-          <input type="text" id="puz-search" placeholder="🔍 Buscar #número, nome, enunciado, solução ou dano..." value="${hub.esc(ui.query)}">
+          <input type="text" id="puz-search" placeholder="Buscar #número, nome, enunciado, solução ou dano..." value="${hub.esc(ui.query)}">
           <select id="puz-tier">
             ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
           </select>
@@ -880,31 +1040,52 @@
       rootRender();
     };
 
-    container.querySelector("#btn-puz-random").onclick = () => {
+    const doPuzzleRoll = (opts) => {
       const pool = filtered.length ? filtered : allPuzzles;
       if (!pool.length) return;
-      const hit = pool[hub.rollDie(pool.length) - 1] || pool[0];
-      ui.selectedId = hit.id;
+      const res = rollSeededPuzzle(pool, Object.assign({ tierNum: ui.tierNum }, opts || {}));
+      const hit = res && res.puzzle ? res.puzzle : pool[0];
       recordInDice({
         label: "Sorteio de Puzzle",
         source: "Puzzles & Enigmas",
-        expression: `1d${pool.length}`,
+        expression: `1d${pool.length}${res && res.seed ? ` (${res.seed})` : ""}`,
         total: `#${String(hit.num).padStart(3, "0")}`,
         breakdown: `${hit.name} (${db.TYPES[hit.type].label} • ${db.DIFFICULTIES[hit.difficulty].label})`
       });
       hub.playSfx("dice");
-      hub.toast(`🧩 Sorteado: <strong>#${String(hit.num).padStart(3, "0")} ${hub.esc(hit.name)}</strong>!`);
+      hub.toast(`Sorteado: <strong>#${String(hit.num).padStart(3, "0")} ${hub.esc(hit.name)}</strong>${res && res.seed ? ` (${hub.esc(res.seed)})` : ""}`);
       rootRender();
     };
+
+    container.querySelector("#btn-puz-random").onclick = () => doPuzzleRoll({ keepLocked: false });
+
+    const bReroll = container.querySelector("#btn-puz-reroll");
+    if (bReroll) bReroll.onclick = () => doPuzzleRoll({ keepLocked: true });
+
+    const bUnlock = container.querySelector("#btn-puz-unlock");
+    if (bUnlock && locker) {
+      bUnlock.onclick = () => { locker.clear(); hub.playSfx("click"); rootRender(); };
+    }
+
+    const bSeedApply = container.querySelector("#btn-puz-seed-apply");
+    const inpSeed = container.querySelector("#puz-seed-input");
+    if (bSeedApply && inpSeed) {
+      bSeedApply.onclick = () => {
+        const raw = inpSeed.value.trim();
+        if (!raw) return;
+        doPuzzleRoll({ seed: raw, keepLocked: false });
+      };
+    }
 
     renderDetailCol();
   }
 
   const API = {
-    VERSION: "7.2.0",
+    VERSION: "8.3.0",
     applyFocus,
     emitPuzzleRiddleQr,
     openPlayerProjectionModal,
+    rollSeededPuzzle,
     render
   };
 

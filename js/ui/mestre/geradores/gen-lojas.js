@@ -25,14 +25,14 @@
   "use strict";
 
   const SHOP_TYPES = [
-    { id: "ferreiro",  icon: "⚒️", name: "Ferreiro & Forja",         defaultCats: ["arma", "material", "ferramenta", "defesa", "orbe"], namesA: ["A Bigorna", "O Malho", "A Forja", "O Aço"],       namesB: ["Rubro", "do Anão", "Temperado", "da Montanha", "de Cinzas"] },
-    { id: "armeiro",   icon: "🛡️", name: "Armeiro & Arsenal",        defaultCats: ["arma", "defesa", "bomba", "orbe"],          namesA: ["O Baluarte", "O Escudo", "A Lâmina", "O Quartel"], namesB: ["de Ferro", "da Guarda", "Real", "do Campeão", "Imbatível"] },
-    { id: "boticario", icon: "🌿", name: "Boticário & Alquimista",   defaultCats: ["herbalismo", "veneno", "aventura", "orbe"], namesA: ["O Caldeirão", "O Frasco", "A Essência", "O Ramo"], namesB: ["Esmeralda", "da Coruja", "Dourada", "Fumegante", "de Prata"] },
-    { id: "arcano",    icon: "🔮", name: "Empório Arcano",           defaultCats: ["magico", "orbe", "roupa", "defesa"],        namesA: ["O Grimório", "A Torre", "O Orbe", "O Véu"],       namesB: ["Estelar", "do Arquimago", "Cintilante", "de Safira", "das Runas"] },
-    { id: "geral",     icon: "🎒", name: "Comerciante Geral",        defaultCats: ["aventura", "roupa", "ferramenta", "herbalismo", "cervejeiro"], namesA: ["Empório", "Bazar", "Armazém", "Cantina"],   namesB: ["do Viajante", "da Encruzilhada", "do Norte", "dos Mercadores", "do Trevo"] },
-    { id: "joalheiro", icon: "💎", name: "Joalheiro & Antiguidades", defaultCats: ["tesouro", "roupa", "magico", "orbe"],       namesA: ["A Coroa", "O Rubi", "A Filigrana", "O Cofre"],    namesB: ["Imperial", "Lapidado", "de Platina", "da Aurora", "Antigo"] },
-    { id: "negro",     icon: "🕶️", name: "Mercado Negro",            defaultCats: ["veneno", "bomba", "magico", "orbe", "tesouro"], namesA: ["O Beco", "A Sombra", "O Corvo", "A Fenda"], namesB: ["Silencioso", "Sem Lei", "do Contrabandista", "da Meia-Noite", "Oculto"] },
-    { id: "taverna",   icon: "🍺", name: "Taverna & Estalagem",      defaultCats: ["cervejeiro", "aventura", "herbalismo"],     namesA: ["O Javali", "A Caneca", "O Grifo", "A Estrela"],   namesB: ["Bêbado", "Dourada", "Cansado", "da Estrada", "do Alvorecer"] }
+    { id: "ferreiro",  icon: "⚒️", name: "Ferreiro & Forja",         tags: ["fronteira", "urbano"],  defaultCats: ["arma", "material", "ferramenta", "defesa", "orbe"], namesA: ["A Bigorna", "O Malho", "A Forja", "O Aço"],       namesB: ["Rubro", "do Anão", "Temperado", "da Montanha", "de Cinzas"] },
+    { id: "armeiro",   icon: "🛡️", name: "Armeiro & Arsenal",        tags: ["fronteira", "nobre"],   defaultCats: ["arma", "defesa", "bomba", "orbe"],          namesA: ["O Baluarte", "O Escudo", "A Lâmina", "O Quartel"], namesB: ["de Ferro", "da Guarda", "Real", "do Campeão", "Imbatível"] },
+    { id: "boticario", icon: "🌿", name: "Boticário & Alquimista",   tags: ["selvagem", "arcano"],   defaultCats: ["herbalismo", "veneno", "aventura", "orbe"], namesA: ["O Caldeirão", "O Frasco", "A Essência", "O Ramo"], namesB: ["Esmeralda", "da Coruja", "Dourada", "Fumegante", "de Prata"] },
+    { id: "arcano",    icon: "🔮", name: "Empório Arcano",           tags: ["arcano", "nobre"],      defaultCats: ["magico", "orbe", "roupa", "defesa"],        namesA: ["O Grimório", "A Torre", "O Orbe", "O Véu"],       namesB: ["Estelar", "do Arquimago", "Cintilante", "de Safira", "das Runas"] },
+    { id: "geral",     icon: "🎒", name: "Comerciante Geral",        tags: ["urbano", "fronteira"],  defaultCats: ["aventura", "roupa", "ferramenta", "herbalismo", "cervejeiro"], namesA: ["Empório", "Bazar", "Armazém", "Cantina"],   namesB: ["do Viajante", "da Encruzilhada", "do Norte", "dos Mercadores", "do Trevo"] },
+    { id: "joalheiro", icon: "💎", name: "Joalheiro & Antiguidades", tags: ["nobre", "urbano"],      defaultCats: ["tesouro", "roupa", "magico", "orbe"],       namesA: ["A Coroa", "O Rubi", "A Filigrana", "O Cofre"],    namesB: ["Imperial", "Lapidado", "de Platina", "da Aurora", "Antigo"] },
+    { id: "negro",     icon: "🕶️", name: "Mercado Negro",            tags: ["submundo", "sombrio"],  defaultCats: ["veneno", "bomba", "magico", "orbe", "tesouro"], namesA: ["O Beco", "A Sombra", "O Corvo", "A Fenda"], namesB: ["Silencioso", "Sem Lei", "do Contrabandista", "da Meia-Noite", "Oculto"] },
+    { id: "taverna",   icon: "🍺", name: "Taverna & Estalagem",      tags: ["urbano", "maritimo"],   defaultCats: ["cervejeiro", "aventura", "herbalismo"],     namesA: ["O Javali", "A Caneca", "O Grifo", "A Estrela"],   namesB: ["Bêbado", "Dourada", "Cansado", "da Estrada", "do Alvorecer"] }
   ];
 
   const SHOP_KEEPER_ROLES = {
@@ -47,9 +47,9 @@
   };
 
   const SHOP_SIZES = [
-    { id: "vila",      icon: "🏘️", name: "Vila Pequena",       minItems: 8,  maxItems: 12, maxRarityOrder: 2, cashMin: 150,  cashMax: 450 },
-    { id: "cidade",    icon: "🏙️", name: "Cidade Comercial",   minItems: 14, maxItems: 20, maxRarityOrder: 3, cashMin: 800,  cashMax: 2500 },
-    { id: "metropole", icon: "🏰", name: "Metrópole / Capital",minItems: 22, maxItems: 30, maxRarityOrder: 5, cashMin: 4000, cashMax: 15000 }
+    { id: "vila",      icon: "🏘️", name: "Vila Pequena",       tags: ["fronteira", "selvagem"], minItems: 8,  maxItems: 12, maxRarityOrder: 2, cashMin: 150,  cashMax: 450 },
+    { id: "cidade",    icon: "🏙️", name: "Cidade Comercial",   tags: ["urbano"],                minItems: 14, maxItems: 20, maxRarityOrder: 3, cashMin: 800,  cashMax: 2500 },
+    { id: "metropole", icon: "🏰", name: "Metrópole / Capital",tags: ["nobre", "urbano"],       minItems: 22, maxItems: 30, maxRarityOrder: 5, cashMin: 4000, cashMax: 15000 }
   ];
 
   const INFLUENCE_CATS = [
@@ -74,18 +74,42 @@
   const NPC_FIRST = ["Borin", "Lyra", "Thalen", "Mira", "Garrick", "Sera", "Dorn", "Nyx", "Vesper", "Orin", "Kael", "Talia", "Bram", "Isolde", "Zara", "Fenris", "Milo", "Hilda"];
   const NPC_LAST  = ["Pedraferro", "Folhaverde", "Ourofino", "Sombravale", "Cobrevelho", "Lumeclaro", "Fioforte", "Bravamar", "Gemaalta", "Cinzaquente", "Ventoáureo", "Ferrovia"];
   const NPC_TRAITS = [
-    "Fala rápido e mede o peso da bolsa dos clientes com o olhar.",
-    "Trata cada item como obra de arte e detesta pechinchas agressivas.",
-    "Adora fofocas de aventureiros e dá descontos em troca de histórias reais.",
-    "Sempre acompanhado por um gato ou corvo que observa os bolsos alheios.",
-    "Ex-aventureiro aposentado que reconhece cicatrizes e armas raras de longe.",
-    "Metódico, anota todas as vendas em um livro-caixa trancado a cadeado."
+    { text: "Fala rápido e mede o peso da bolsa dos clientes com o olhar.", tags: ["urbano", "submundo"] },
+    { text: "Trata cada item como obra de arte e detesta pechinchas agressivas.", tags: ["nobre", "arcano"] },
+    { text: "Adora fofocas de aventureiros e dá descontos em troca de histórias reais.", tags: ["fronteira", "urbano"] },
+    { text: "Sempre acompanhado por um gato ou corvo que observa os bolsos alheios.", tags: ["submundo", "sombrio", "arcano"] },
+    { text: "Ex-aventureiro aposentado que reconhece cicatrizes e armas raras de longe.", tags: ["fronteira", "selvagem"] },
+    { text: "Metódico, anota todas as vendas em um livro-caixa trancado a cadeado.", tags: ["urbano", "nobre"] },
+    { text: "Cheira mercadorias raras antes de dar preço e reconhece falsificações em segundos.", tags: ["arcano", "nobre", "submundo"] },
+    { text: "Mantém uma balança de latão impecável e recusa moedas gastas sem hesitar.", tags: ["urbano", "maritimo"] }
   ];
-  const NPC_ATTITUDES = ["Amigável (Vantagem p/ barganhar)", "Pragmático (Justo)", "Ganancioso (CD 16 p/ desconto)", "Desconfiado (Observa furtos)", "Excêntrico (Aceita trocas curiosas)"];
+  const NPC_ATTITUDES = [
+    { text: "Amigável (Vantagem p/ barganhar)", tags: ["urbano", "fronteira"] },
+    { text: "Pragmático (Justo)", tags: ["urbano", "fronteira", "nobre"] },
+    { text: "Ganancioso (CD 16 p/ desconto)", tags: ["nobre", "submundo"] },
+    { text: "Desconfiado (Observa furtos)", tags: ["submundo", "sombrio"] },
+    { text: "Excêntrico (Aceita trocas curiosas)", tags: ["arcano", "selvagem"] }
+  ];
+
+  const SHOP_BACKROOM_RUMORS = [
+    { text: "Nos fundos há uma encomenda atrasada da #faccao# — o lojista paga 15% a mais por entregas discretas.", tags: ["urbano", "nobre", "fronteira"] },
+    { text: "Um fornecedor do #bairro# sumiu com uma remessa de #material#; quem trouxer notícias ganha desconto permanente.", tags: ["fronteira", "urbano", "maritimo"] },
+    { text: "Sob o balcão existe uma peça marcada com #marca# que o lojista só mostra a compradores confiáveis.", tags: ["submundo", "sombrio", "nobre"] },
+    { text: "Um rival local espalhou boatos sobre mercadoria adulterada — o lojista suspeita de sabotagem da #faccao#.", tags: ["urbano", "submundo"] },
+    { text: "Uma caixa recém-chegada exala #cheiro# e precisa ser identificada antes que o cliente venha buscá-la.", tags: ["arcano", "selvagem", "sombrio"] },
+    { text: "O lojista compra informações frescas sobre ruínas e rotas seguras fora do #bairro#.", tags: ["fronteira", "selvagem"] }
+  ];
+
+  const SHOP_SENSORY_TEMPLATES = [
+    "Prateleiras sob #luz#, cheiro característico de #cheiro# e, vindo dos fundos, #som#.",
+    "O balcão de #material# brilha sob #luz# enquanto o ambiente exala #cheiro# e ecoa #som#.",
+    "A loja combina #luz#, aroma persistente de #cheiro# e o ruído constante de #som#."
+  ];
 
   const ui = {
     shopType: "geral",
     shopSize: "cidade",
+    seed: "",
     pricePreset: "normal",
     pricePct: 100,
     influenceCats: ["aventura", "roupa", "ferramenta", "herbalismo", "cervejeiro"],
@@ -94,9 +118,13 @@
     stockSearch: ""
   };
 
+  let activeRng = null;
+
   /* --------------------------------------------------------------------------
-     1. ACESSORES, SUÍTE DE ARTE PROCEDURAL v7.4.0, MIGRAÇÃO & GERAÇÃO DINÂMICA
+     1. ACESSORES, MOTOR NARRATIVO v8.3.0, SUÍTE DE ARTE, MIGRAÇÃO & GERAÇÃO
      -------------------------------------------------------------------------- */
+  function getNar()         { return global.LIVRO_ALMA_NARRATIVE || null; }
+  function getLocker()      { const n = getNar(); return n ? n.getLocker("lojas") : null; }
   function getDice()        { return global.LIVRO_ALMA_DICE || null; }
   function getArt()         { return global.LIVRO_ALMA_ART || null; }
   function getCreatureArt() { return global.LIVRO_ALMA_CREATURE_ART || null; }
@@ -104,6 +132,21 @@
   function getGlossary()    { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
   function getEconomy()     { return global.LIVRO_ALMA_ECONOMY || null; }
   function getGeradores()   { return global.LIVRO_ALMA_MESTRE_GERADORES || null; }
+
+  function ico(name, size, tone) {
+    const n = getNar();
+    return n ? n.icon(name, size || 14, tone) : "";
+  }
+
+  function withSeededRng(rng, fn) {
+    const prev = activeRng;
+    activeRng = rng;
+    try {
+      return fn();
+    } finally {
+      activeRng = prev;
+    }
+  }
 
   function enhanceScope(el, hub) {
     if (hub && typeof hub.enhanceScope === "function") {
@@ -124,11 +167,43 @@
   }
 
   function d(sides, hub) {
+    if (activeRng && typeof activeRng.int === "function") return activeRng.int(1, Math.max(1, sides));
     return hub && typeof hub.rollDie === "function" ? hub.rollDie(sides) : Math.floor(Math.random() * sides) + 1;
   }
   function pick(arr, hub) {
     if (!Array.isArray(arr) || !arr.length) return null;
     return arr[d(arr.length, hub) - 1] || arr[0];
+  }
+
+  function buildShopTags(typeMeta, sizeMeta) {
+    const nar = getNar();
+    const raw = (typeMeta && typeMeta.tags ? typeMeta.tags : []).concat(sizeMeta && sizeMeta.tags ? sizeMeta.tags : []);
+    return nar ? nar.collectTags(raw) : raw;
+  }
+
+  function pickTaggedText(list, rng, tags, hub) {
+    const nar = getNar();
+    if (nar && rng) {
+      const hit = nar.pickWeighted(list, rng, tags);
+      return hit ? hit.text : (list[0] ? list[0].text : "");
+    }
+    const raw = pick(list, hub);
+    return raw ? (raw.text || raw) : "";
+  }
+
+  function buildShopAmbient(rng, tags) {
+    const nar = getNar();
+    if (!nar || !rng) {
+      return {
+        atmosphere: "Prateleiras organizadas sob luz de velas, cheiro de madeira encerada e tilintar de moedas.",
+        backroomRumor: "O lojista procura aventureiros confiáveis para uma entrega discreta."
+      };
+    }
+    const tpl = rng.pick(SHOP_SENSORY_TEMPLATES) || SHOP_SENSORY_TEMPLATES[0];
+    const atmosphere = nar.expand(tpl, null, rng.fork("atm"), tags);
+    const rum = nar.pickWeighted(SHOP_BACKROOM_RUMORS, rng.fork("rum"), tags);
+    const backroomRumor = rum ? nar.expand(rum.text, null, rng.fork("rum_exp"), tags) : "";
+    return { atmosphere, backroomRumor };
   }
   function norm(str) {
     return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -308,6 +383,10 @@
 
   function generateNewShop(hub, overrides) {
     const o = overrides || {};
+    const nar = getNar();
+    const locker = getLocker();
+    const prev = o.keepLocked ? (o.prev || ui.activeShop) : null;
+
     if (o.shopType && SHOP_TYPES.some((t) => t.id === o.shopType)) {
       ui.shopType = o.shopType;
       const m = SHOP_TYPES.find((t) => t.id === o.shopType);
@@ -317,38 +396,75 @@
 
     const typeMeta = SHOP_TYPES.find((t) => t.id === ui.shopType) || SHOP_TYPES[4];
     const sizeMeta = SHOP_SIZES.find((s) => s.id === ui.shopSize) || SHOP_SIZES[1];
-    const pool = getFilteredCandidatePool(typeMeta.id, sizeMeta, ui.influenceCats, ui.allowMagic);
+    const seed = nar
+      ? nar.normalizeSeed(o.seed || nar.makeSeed("LOJA"), "LOJA")
+      : `LOJA-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+    const rng = nar ? nar.createRng(seed) : null;
+    const tags = buildShopTags(typeMeta, sizeMeta);
 
-    const targetCount = sizeMeta.minItems + d(Math.max(1, sizeMeta.maxItems - sizeMeta.minItems + 1), hub) - 1;
-    const pickedUids = new Set();
-    const stock = [];
-
-    ui.influenceCats.forEach((cid) => {
-      const subPool = pool.filter((x) => x.category === cid && !pickedUids.has(x.uid));
-      const one = pick(subPool, hub);
-      if (one) {
-        pickedUids.add(one.uid);
-        stock.push(buildStockEntryFromCatalogItem(one, hub));
+    const resolveBlock = (key, fn) => {
+      if (o.keepLocked && locker && prev) {
+        return locker.resolveBlock(key, prev, fn);
       }
-    });
+      return fn();
+    };
 
-    let guard = 0;
-    while (stock.length < targetCount && guard < 250) {
-      guard++;
-      const cand = pick(pool, hub);
-      if (!cand || pickedUids.has(cand.uid)) continue;
-      pickedUids.add(cand.uid);
-      stock.push(buildStockEntryFromCatalogItem(cand, hub));
-    }
+    const shopName = resolveBlock("name", () =>
+      o.name || withSeededRng(rng ? rng.fork("name") : null, () => `${pick(typeMeta.namesA, hub)} ${pick(typeMeta.namesB, hub)}`)
+    );
 
-    stock.sort((a, b) => (RARITY_ORDER[norm(a.rarity)] || 1) - (RARITY_ORDER[norm(b.rarity)] || 1) || a.name.localeCompare(b.name, "pt-BR"));
+    const keeper = resolveBlock("keeper", () =>
+      withSeededRng(rng ? rng.fork("keeper") : null, () => {
+        const kRng = rng ? rng.fork("k_name") : null;
+        const built = nar && kRng ? nar.LEXICON.buildName(kRng, tags) : null;
+        return {
+          name: built ? built.full : `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`,
+          species: pickSpeciesName(hub),
+          trait: pickTaggedText(NPC_TRAITS, rng ? rng.fork("k_trait") : null, tags, hub),
+          attitude: pickTaggedText(NPC_ATTITUDES, rng ? rng.fork("k_att") : null, tags, hub)
+        };
+      })
+    );
 
-    const cashPo = sizeMeta.cashMin + Math.floor((d(100, hub) / 100) * (sizeMeta.cashMax - sizeMeta.cashMin));
-    const shopName = o.name || `${pick(typeMeta.namesA, hub)} ${pick(typeMeta.namesB, hub)}`;
-    const npcName = `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`;
+    const ambient = resolveBlock("ambient", () => buildShopAmbient(rng ? rng.fork("amb") : null, tags));
+
+    const stockPack = resolveBlock("stockPack", () =>
+      withSeededRng(rng ? rng.fork("stock") : null, () => {
+        const pool = getFilteredCandidatePool(typeMeta.id, sizeMeta, ui.influenceCats, ui.allowMagic);
+        const targetCount = sizeMeta.minItems + d(Math.max(1, sizeMeta.maxItems - sizeMeta.minItems + 1), hub) - 1;
+        const pickedUids = new Set();
+        const stock = [];
+
+        ui.influenceCats.forEach((cid) => {
+          const subPool = pool.filter((x) => x.category === cid && !pickedUids.has(x.uid));
+          const one = pick(subPool, hub);
+          if (one) {
+            pickedUids.add(one.uid);
+            stock.push(buildStockEntryFromCatalogItem(one, hub));
+          }
+        });
+
+        let guard = 0;
+        while (stock.length < targetCount && guard < 250) {
+          guard++;
+          const cand = pick(pool, hub);
+          if (!cand || pickedUids.has(cand.uid)) continue;
+          pickedUids.add(cand.uid);
+          stock.push(buildStockEntryFromCatalogItem(cand, hub));
+        }
+
+        stock.sort((a, b) => (RARITY_ORDER[norm(a.rarity)] || 1) - (RARITY_ORDER[norm(b.rarity)] || 1) || a.name.localeCompare(b.name, "pt-BR"));
+        const cashPo = sizeMeta.cashMin + Math.floor((d(100, hub) / 100) * (sizeMeta.cashMax - sizeMeta.cashMin));
+        return { stock, cashPo };
+      })
+    );
+
+    ui.seed = seed;
 
     return {
-      id: `shop_${Date.now().toString(36)}`,
+      id: `shop_${seed.toLowerCase().replace(/[^a-z0-9]/g, "")}_${Date.now().toString(36).slice(-3)}`,
+      seed,
+      tags,
       name: shopName,
       typeId: typeMeta.id,
       typeLabel: `${typeMeta.icon} ${typeMeta.name}`,
@@ -356,15 +472,14 @@
       sizeLabel: `${sizeMeta.icon} ${sizeMeta.name}`,
       pricePct: ui.pricePct,
       influenceCats: ui.influenceCats.slice(),
-      cashPo,
-      keeper: {
-        name: npcName,
-        species: pickSpeciesName(hub),
-        trait: pick(NPC_TRAITS, hub),
-        attitude: pick(NPC_ATTITUDES, hub)
-      },
+      cashPo: stockPack.cashPo,
+      keeper,
+      ambient,
+      atmosphere: ambient.atmosphere,
+      backroomRumor: ambient.backroomRumor,
       notes: "",
-      stock
+      stockPack,
+      stock: stockPack.stock
     };
   }
 
@@ -374,8 +489,11 @@
   function ensureActiveShopForExternal() {
     if (ui.activeShop) return ui.activeShop;
     const hub = global.LIVRO_ALMA_MESTRE_HUB || null;
+    const ambient = buildShopAmbient(null, ["urbano"]);
     ui.activeShop = {
       id: `shop_custom_${Date.now().toString(36)}`,
+      seed: "",
+      tags: ["urbano"],
       name: "Empório Personalizado do Mestre",
       typeId: "geral",
       typeLabel: "🎒 Comerciante Geral",
@@ -387,10 +505,14 @@
       keeper: {
         name: `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`,
         species: pickSpeciesName(hub),
-        trait: pick(NPC_TRAITS, hub),
+        trait: pickTaggedText(NPC_TRAITS, null, ["urbano"], hub),
         attitude: "Pragmático (Justo)"
       },
+      ambient,
+      atmosphere: ambient.atmosphere,
+      backroomRumor: ambient.backroomRumor,
       notes: "",
+      stockPack: { stock: [], cashPo: 1500 },
       stock: []
     };
     return ui.activeShop;
@@ -534,14 +656,28 @@
     }
   }
 
+  function renderLockBtn(key) {
+    const locker = getLocker();
+    const locked = locker ? locker.isLocked(key) : false;
+    return `
+      <button type="button" class="la-nar-lock-btn ${locked ? "locked" : ""}" data-nar-lock="${key}" title="${locked ? "Destravar bloco para rerrolar" : "Travar bloco durante rerrolagens"}">
+        ${ico(locked ? "lock" : "unlock", 13)}
+        <span>${locked ? "Travado" : "Travar"}</span>
+      </button>`;
+  }
+
   /* --------------------------------------------------------------------------
-     4. RENDER PRINCIPAL DO GERADOR DE LOJAS (v7.4.0 — PLACA, RETRATO & ITENS)
+     4. RENDER PRINCIPAL DO GERADOR DE LOJAS (v8.3.0 — SEMENTES, TAGS & LOCK)
      -------------------------------------------------------------------------- */
   function render(ctx) {
     const { prof, container, rootRender, hub } = ctx;
+    const nar = getNar();
+    const locker = getLocker();
+    const lockCount = locker ? locker.count() : 0;
     const savedStores = hub.getSavedStores();
     const shop = ui.activeShop;
     const q = norm(ui.stockSearch);
+    const currentSeed = (shop && shop.seed) || ui.seed || "";
 
     const visibleStock = shop
       ? (shop.stock || []).filter((it) => !q || norm(`${it.name} ${it.subType} ${it.rarity} ${it.desc}`).includes(q))
@@ -551,49 +687,70 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🏪 Gerador de Lojas &amp; Inventário Dinâmico v7.4</h3>
-            <div class="muted-note" style="font-size:0.77rem;">Integrado ao Compêndio (800+ Mágicos &amp; <strong>65 Orbes 12+1</strong>), Loot e Tavernas — com placa procedural, retrato do lojista e miniaturas HiDPI.</div>
+            <h3>${ico("store", 18, "gold")} Gerador de Lojas &amp; Inventário Dinâmico</h3>
+            <div class="muted-note" style="font-size:0.77rem;">Integrado ao Compêndio (800+ Mágicos &amp; <strong>65 Orbes 12+1</strong>), Loot e Tavernas — com sementes reproduzíveis, coerência narrativa e travamento por bloco.</div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-sh-open-tavern" class="btn btn-ink btn-sm" title="Abrir Gerador de Tavernas no padrão deste assentamento">🍺 Taverna Local</button>
-            <button type="button" id="btn-sh-gen" class="btn btn-gold">🎲 Gerar Nova Loja</button>
+            <button type="button" id="btn-sh-open-tavern" class="btn btn-ink btn-sm" title="Abrir Gerador de Tavernas no padrão deste assentamento">${ico("mug", 14)} Taverna Local</button>
+            <button type="button" id="btn-sh-gen" class="btn btn-wax btn-sm">${ico("sparkle", 14)} Gerar Nova Loja</button>
           </div>
         </div>
 
         <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
           <select id="sh-type">
-            ${SHOP_TYPES.map((t) => `<option value="${t.id}" ${ui.shopType === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.name)}</option>`).join("")}
+            ${SHOP_TYPES.map((t) => `<option value="${t.id}" ${ui.shopType === t.id ? "selected" : ""}>${hub.esc(t.name)}</option>`).join("")}
           </select>
           <select id="sh-size">
-            ${SHOP_SIZES.map((s) => `<option value="${s.id}" ${ui.shopSize === s.id ? "selected" : ""}>${s.icon} ${hub.esc(s.name)} (${s.minItems}–${s.maxItems} itens)</option>`).join("")}
+            ${SHOP_SIZES.map((s) => `<option value="${s.id}" ${ui.shopSize === s.id ? "selected" : ""}>${hub.esc(s.name)} (${s.minItems}–${s.maxItems} itens)</option>`).join("")}
           </select>
           <div class="segmented">
-            <button type="button" class="seg-btn ${ui.pricePct === 80 ? "active" : ""}" data-sh-pr="80">📉 Desconto (−20%)</button>
-            <button type="button" class="seg-btn ${ui.pricePct === 100 ? "active" : ""}" data-sh-pr="100">⚖️ Normal (100%)</button>
-            <button type="button" class="seg-btn ${ui.pricePct === 130 ? "active" : ""}" data-sh-pr="130">📈 Caro (+30%)</button>
+            <button type="button" class="seg-btn ${ui.pricePct === 80 ? "active" : ""}" data-sh-pr="80">Desconto (−20%)</button>
+            <button type="button" class="seg-btn ${ui.pricePct === 100 ? "active" : ""}" data-sh-pr="100">Normal (100%)</button>
+            <button type="button" class="seg-btn ${ui.pricePct === 130 ? "active" : ""}" data-sh-pr="130">Caro (+30%)</button>
           </div>
           <label for="sh-pct" class="inline-field">Ajuste (%):
             <input type="number" id="sh-pct" min="25" max="300" step="5" value="${ui.pricePct}" style="width:70px;">
           </label>
-          <label class="check-pill" for="sh-allow-mag"><input type="checkbox" id="sh-allow-mag" ${ui.allowMagic ? "checked" : ""}><span>✨ Incluir Mágicos</span></label>
+          <label class="check-pill" for="sh-allow-mag"><input type="checkbox" id="sh-allow-mag" ${ui.allowMagic ? "checked" : ""}><span>Incluir Mágicos</span></label>
         </div>
 
-        <div class="mini-label" style="margin-bottom:0.25rem;">🎯 Influenciar Estoque por Categorias (marque o que deseja ver nesta loja):</div>
+        <div class="la-nar-toolbar" style="margin-bottom:0.45rem; padding:0.45rem 0.6rem;">
+          <div class="la-nar-toolbar-row" style="align-items:center;">
+            <label class="la-nar-field la-nar-seed-field" style="flex:0 1 220px;">
+              <span class="la-nar-field-lbl">Semente Reprodutível</span>
+              <div class="la-nar-seed-wrap">
+                <input type="text" id="sh-seed-input" class="la-nar-seed-input tabular-nums" value="${hub.esc(currentSeed)}" maxlength="24" placeholder="EX: LOJA-4B9P" aria-label="Código de semente da loja">
+                <button type="button" id="btn-sh-apply-seed" class="btn btn-ink btn-sm" title="Carregar esta semente">${ico("check", 14)}</button>
+              </div>
+            </label>
+            <div class="inline-controls wrap" style="margin-top:0.85rem;">
+              <button type="button" id="btn-sh-reroll-unlocked" class="btn btn-gold btn-sm" title="Mantém os blocos travados e rerrola apenas os destravados">
+                ${ico("refresh", 14)} Rerrolar Destravados${lockCount > 0 ? ` (${lockCount} trav.)` : ""}
+              </button>
+              ${lockCount > 0 ? `
+                <button type="button" id="btn-sh-clear-locks" class="btn btn-ink btn-sm" title="Destravar todos os blocos">
+                  ${ico("unlock", 14)} Destravar
+                </button>` : ""}
+            </div>
+          </div>
+        </div>
+
+        <div class="mini-label" style="margin-bottom:0.25rem;">Influenciar Estoque por Categorias (marque o que deseja ver nesta loja):</div>
         <div class="tactical-checks">
           ${INFLUENCE_CATS.map((c) => `
             <label class="check-pill" for="sh-cat-${c.id}">
               <input type="checkbox" id="sh-cat-${c.id}" data-sh-cat="${c.id}" ${ui.influenceCats.includes(c.id) ? "checked" : ""}>
-              <span>${c.icon} ${hub.esc(c.label)}</span>
+              <span>${hub.esc(c.label)}</span>
             </label>`).join("")}
         </div>
 
         ${savedStores.length ? `
           <div class="inline-controls wrap" style="margin-top:0.5rem; padding-top:0.45rem; border-top:1px dashed var(--border);">
-            <span class="mini-label">💾 Lojas Salvas (${savedStores.length}):</span>
+            <span class="mini-label">${ico("bookmark", 13, "gold")} Lojas Salvas (${savedStores.length}):</span>
             ${savedStores.map((s) => `
               <span class="inline-controls" style="gap:0.15rem;">
                 <button type="button" class="btn btn-sm ${shop && shop.id === s.id ? "btn-gold" : "btn-ink"}" data-sh-load="${hub.esc(s.id)}">${hub.esc(s.name)}</button>
-                <button type="button" class="btn btn-wax btn-sm" data-sh-del-saved="${hub.esc(s.id)}" title="Apagar loja salva">✕</button>
+                <button type="button" class="btn btn-wax btn-sm" data-sh-del-saved="${hub.esc(s.id)}" title="Apagar loja salva">${ico("trash", 13)}</button>
               </span>`).join("")}
           </div>` : ""}
       </div>
@@ -604,35 +761,48 @@
             <div style="display:flex; align-items:center; gap:0.65rem; flex:1; min-width:220px;">
               <div id="sh-sign-slot" style="flex-shrink:0;">${renderShopSign(shop, 68)}</div>
               <div style="flex:1; min-width:160px;">
-                <input type="text" id="sh-edit-name" value="${hub.esc(shop.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:360px;">
+                <div class="inline-controls wrap" style="gap:0.35rem; align-items:center;">
+                  <input type="text" id="sh-edit-name" value="${hub.esc(shop.name)}" style="font-size:1.05rem; font-weight:800; width:100%; max-width:320px;">
+                  ${renderLockBtn("name")}
+                </div>
                 <div class="tag-list" style="margin-top:0.25rem;">
+                  ${shop.seed ? `<span class="badge badge-steel tabular-nums">${hub.esc(shop.seed)}</span>` : ""}
                   <span class="badge badge-gold">${hub.esc(shop.typeLabel)}</span>
                   <span class="badge badge-ink">${hub.esc(shop.sizeLabel)}</span>
                   <span class="badge ${shop.pricePct < 100 ? "badge-emerald" : (shop.pricePct > 100 ? "badge-wax" : "badge-steel")}">Preços: ${shop.pricePct}%</span>
-                  <span class="badge badge-gold">💰 Caixa p/ Compra: ${hub.fmtPo(shop.cashPo)}</span>
+                  <span class="badge badge-gold">Caixa p/ Compra: ${hub.fmtPo(shop.cashPo)}</span>
                 </div>
               </div>
             </div>
             <div class="inline-controls wrap">
-              <button type="button" id="btn-sh-copy" class="btn btn-ink btn-sm" title="Copiar vitrine para colar no chat do grupo">📋 Vitrine</button>
-              <button type="button" id="btn-sh-save" class="btn btn-emerald btn-sm">💾 Salvar Loja</button>
-              <button type="button" id="btn-sh-reroll-npc" class="btn btn-ink btn-sm">🎲 Outro Lojista</button>
+              <button type="button" id="btn-sh-copy" class="btn btn-ink btn-sm" title="Copiar vitrine para colar no chat do grupo">${ico("copy", 14)} Vitrine</button>
+              <button type="button" id="btn-sh-save" class="btn btn-emerald btn-sm">${ico("bookmark", 14)} Salvar Loja</button>
+              <button type="button" id="btn-sh-reroll-npc" class="btn btn-ink btn-sm">${ico("refresh", 14)} Outro Lojista</button>
             </div>
           </div>
 
           <div class="feature-card no-glossary" style="border-left-color:var(--steel); margin-bottom:0.55rem; font-size:0.81rem;">
-            <div style="display:flex; align-items:center; gap:0.6rem;">
+            <div style="display:flex; align-items:flex-start; gap:0.6rem;">
               ${renderKeeperPortrait(shop)}
               <div style="min-width:0; flex:1;">
-                <strong>🧙 Lojista: ${hub.esc(shop.keeper.name)}</strong> (${hub.esc(shop.keeper.species)}) • <em>${hub.esc(shop.keeper.attitude)}</em>
+                <div class="box-header" style="margin-bottom:0.15rem;">
+                  <span><strong>${ico("npc", 14, "gold")} Lojista: ${hub.esc(shop.keeper.name)}</strong> (${hub.esc(shop.keeper.species)}) • <em>${hub.esc(shop.keeper.attitude)}</em></span>
+                  <div class="inline-controls wrap">
+                    ${renderLockBtn("keeper")}
+                    ${renderLockBtn("ambient")}
+                  </div>
+                </div>
                 <div class="muted-note" style="margin-top:0.15rem;">${hub.esc(shop.keeper.trait)}</div>
+                ${shop.atmosphere ? `<div class="la-nar-player-banner" style="margin-top:0.35rem; padding:0.4rem 0.55rem;"><strong>Ambiente da Loja (Jogadores):</strong> ${hub.esc(shop.atmosphere)}</div>` : ""}
+                ${shop.backroomRumor ? `<div class="la-nar-gm-banner" style="margin-top:0.3rem; padding:0.4rem 0.55rem;"><strong>Bastidor &amp; Gancho (Mestre):</strong> ${hub.esc(shop.backroomRumor)}</div>` : ""}
               </div>
             </div>
           </div>
 
           <div class="shelf-controls-row no-glossary" style="margin-bottom:0.45rem;">
-            <input type="text" id="sh-stock-q" placeholder="🔍 Filtrar estoque da loja (${shop.stock.length} itens)..." value="${hub.esc(ui.stockSearch)}">
+            <input type="text" id="sh-stock-q" placeholder="Filtrar estoque da loja (${shop.stock.length} itens)..." value="${hub.esc(ui.stockSearch)}">
             <span class="badge badge-ink">${visibleStock.length} exibido(s)</span>
+            ${renderLockBtn("stockPack")}
           </div>
 
           <div id="sh-stock-list" style="max-height:430px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;">
@@ -715,13 +885,13 @@
       rootRender();
     };
 
-    container.querySelector("#btn-sh-gen").onclick = () => {
-      ui.activeShop = generateNewShop(hub);
+    const triggerGen = (genOpts) => {
+      ui.activeShop = generateNewShop(hub, genOpts);
       ui.stockSearch = "";
       recordInDice({
         label: `Loja Gerada: ${ui.activeShop.name}`,
         source: "Gerador de Lojas",
-        expression: ui.activeShop.sizeLabel,
+        expression: `${ui.activeShop.seed || ""} • ${ui.activeShop.sizeLabel}`,
         total: `${ui.activeShop.stock.length} itens`,
         breakdown: `${ui.activeShop.typeLabel} • Lojista: ${ui.activeShop.keeper.name} (${ui.activeShop.keeper.species}) • Caixa ${hub.fmtPo(ui.activeShop.cashPo)}`
       });
@@ -729,12 +899,53 @@
       rootRender();
     };
 
+    container.querySelector("#btn-sh-gen").onclick = () => {
+      if (locker) locker.clear();
+      triggerGen({ keepLocked: false });
+    };
+
+    const seedInput = container.querySelector("#sh-seed-input");
+    const applySeedBtn = container.querySelector("#btn-sh-apply-seed");
+    const runSeedLoad = () => {
+      if (!seedInput) return;
+      if (locker) locker.clear();
+      triggerGen({ seed: seedInput.value, keepLocked: false });
+    };
+    if (applySeedBtn) applySeedBtn.onclick = runSeedLoad;
+    if (seedInput) {
+      seedInput.onkeydown = (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); runSeedLoad(); }
+      };
+    }
+
+    const rerollUnlockedBtn = container.querySelector("#btn-sh-reroll-unlocked");
+    if (rerollUnlockedBtn) {
+      rerollUnlockedBtn.onclick = () => triggerGen({ keepLocked: true, prev: ui.activeShop });
+    }
+
+    const clearLocksBtn = container.querySelector("#btn-sh-clear-locks");
+    if (clearLocksBtn && locker) {
+      clearLocksBtn.onclick = () => {
+        locker.clear();
+        hub.playSfx("click");
+        rootRender();
+      };
+    }
+
+    if (nar && locker) {
+      nar.bindLockButtons(container, locker, () => {
+        hub.playSfx("click");
+        rootRender();
+      });
+    }
+
     container.querySelectorAll("[data-sh-load]").forEach((b) => {
       b.onclick = () => {
         const found = savedStores.find((s) => s.id === b.dataset.shLoad);
         if (found) {
           ui.activeShop = migrateShopStockOrbs(JSON.parse(JSON.stringify(found)));
           ui.pricePct = ui.activeShop.pricePct || 100;
+          if (ui.activeShop.seed) ui.seed = ui.activeShop.seed;
           hub.playSfx("page");
           rootRender();
         }
@@ -746,7 +957,7 @@
         hub.deleteStore(sid);
         if (ui.activeShop && ui.activeShop.id === sid) ui.activeShop = null;
         hub.playSfx("click");
-        hub.toast("🗑️ Loja removida do acervo salvo.");
+        hub.toast("Loja removida do acervo salvo.");
         rootRender();
       };
     });
@@ -769,17 +980,20 @@
         if (saved) {
           ui.activeShop.id = saved.id;
           hub.playSfx("unlock");
-          hub.toast(`💾 Loja <strong>${hub.esc(shop.name)}</strong> salva na campanha (incluída no Backup .json)!`);
+          hub.toast(`Loja <strong>${hub.esc(shop.name)}</strong> salva na campanha (incluída no Backup .json)!`);
           rootRender();
         }
       };
 
       container.querySelector("#btn-sh-reroll-npc").onclick = () => {
+        const r = nar ? nar.createRng(nar.makeSeed("NPC")) : null;
+        const tags = shop.tags || ["urbano"];
+        const built = nar && r ? nar.LEXICON.buildName(r, tags) : null;
         shop.keeper = {
-          name: `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`,
+          name: built ? built.full : `${pick(NPC_FIRST, hub)} ${pick(NPC_LAST, hub)}`,
           species: pickSpeciesName(hub),
-          trait: pick(NPC_TRAITS, hub),
-          attitude: pick(NPC_ATTITUDES, hub)
+          trait: pickTaggedText(NPC_TRAITS, r ? r.fork("tr") : null, tags, hub),
+          attitude: pickTaggedText(NPC_ATTITUDES, r ? r.fork("at") : null, tags, hub)
         };
         hub.playSfx("dice");
         rootRender();
@@ -834,11 +1048,15 @@
   }
 
   const API = {
-    VERSION: "7.4.0",
+    VERSION: "8.3.0",
     SHOP_TYPES,
     SHOP_SIZES,
     generateNewShop,
     addExternalItemToStore,
+    getSavedCount: () => {
+      const h = global.LIVRO_ALMA_MESTRE_HUB;
+      return h && typeof h.getSavedStores === "function" ? h.getSavedStores().length : 0;
+    },
     render
   };
 

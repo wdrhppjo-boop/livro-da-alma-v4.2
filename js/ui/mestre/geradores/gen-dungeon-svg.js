@@ -83,8 +83,10 @@
   };
 
   /* --------------------------------------------------------------------------
-     1. ACESSORES SEGUROS & UTILITÁRIOS
+     1. ACESSORES SEGUROS, MOTOR NARRATIVO v8.3.0 & GRAMÁTICA SENSORIAL
      -------------------------------------------------------------------------- */
+  function getNar()      { return global.LIVRO_ALMA_NARRATIVE || null; }
+  function getLocker()   { const n = getNar(); return n ? n.getLocker("dungeon") : null; }
   function getTemas()    { return global.LIVRO_ALMA_DUNGEON_TEMAS || null; }
   function getEngine()   { return global.LIVRO_ALMA_DUNGEON_ENGINE || null; }
   function getRenderer() { return global.LIVRO_ALMA_DUNGEON_CANVAS || global.LIVRO_ALMA_DUNGEON_RENDERER || null; }
@@ -94,6 +96,97 @@
   function getDice()     { return global.LIVRO_ALMA_DICE || null; }
   function getQr()       { return global.LIVRO_ALMA_QR || null; }
   function getGlossary() { return global.LIVRO_ALMA_GLOSSARY_INLINE || null; }
+
+  function ico(name, size, tone) {
+    const n = getNar();
+    return n ? n.icon(name, size || 14, tone) : "";
+  }
+
+  function renderLockBtn(key) {
+    const locker = getLocker();
+    const locked = locker ? locker.isLocked(key) : false;
+    return `
+      <button type="button" class="la-nar-lock-btn ${locked ? "locked" : ""}" data-nar-lock="${key}" title="${locked ? "Destravar bloco para rerrolar" : "Travar bloco durante rerrolagens da sala"}">
+        ${ico(locked ? "lock" : "unlock", 13)}
+        <span>${locked ? "Travado" : "Travar"}</span>
+      </button>`;
+  }
+
+  const ROOM_INVESTIGATION_CLUES = [
+    { skill: "Investigação", text: "Há marcas de arrasto recentes sob a poeira levando a uma junta solta de #material# com #marca#.", tags: ["sombrio", "urbano", "nobre"] },
+    { skill: "Percepção",    text: "Uma corrente de ar trazendo #cheiro# escapa por uma fresta oculta de 15 cm atrás de uma laje gasta.", tags: ["sombrio", "fronteira", "submundo"] },
+    { skill: "Arcanismo",    text: "Resíduos luminosos de conjuração antiga delineiam um círculo partido — quem cruzar o centro sente vibração na pele.", tags: ["arcano", "sombrio"] },
+    { skill: "História",     text: "As inscrições nas molduras pertencem à #faccao# e alertam sobre uma câmara selada dois corredores adiante.", tags: ["nobre", "religioso", "urbano"] },
+    { skill: "Sobrevivência",text: "Pegadas frescas indicam que patrulheiros passam por aqui em intervalos regulares deixando #marca# como aviso.", tags: ["fronteira", "selvagem", "submundo"] },
+    { skill: "Religião",     text: "Restos de cera e cinzas sugerem um rito apressado para manter algo aprisionado nesta ala.", tags: ["religioso", "sombrio"] },
+    { skill: "Natureza",     text: "O musgo e a umidade se concentram numa só parede, denunciando infiltração ou passagem para águas próximas.", tags: ["selvagem", "maritimo"] },
+    { skill: "Investigação", text: "Um compartimento raso no rodapé guarda restos de pergaminho rasgado citando o chefe ou líder deste andar.", tags: ["submundo", "nobre", "arcano"] }
+  ];
+
+  const ROOM_VIGNETTE_TEMPLATES = [
+    "A câmara é banhada por #luz#; no ar paira #cheiro#, enquanto o silêncio é quebrado por #som#.",
+    "Sob #luz#, as superfícies revelam toque #textura#, acompanhadas pelo cheiro de #cheiro# e por #som#.",
+    "Ao avançar, nota-se #luz# refletindo sobre detalhes de #material#, cheiro de #cheiro# e #som# ao longe."
+  ];
+
+  function getDungeonTags(dng) {
+    const nar = getNar();
+    const tid = String((dng && dng.typeId) || "").toLowerCase();
+    const raw = [];
+    if (tid.includes("cripta") || tid.includes("catacumb") || tid.includes("necro")) raw.push("sombrio", "religioso");
+    else if (tid.includes("torre") || tid.includes("arcan") || tid.includes("biblio") || tid.includes("laborat")) raw.push("arcano", "nobre");
+    else if (tid.includes("esgoto") || tid.includes("submund") || tid.includes("guilda") || tid.includes("prisao")) raw.push("submundo", "urbano");
+    else if (tid.includes("templo") || tid.includes("santuario") || tid.includes("abadia")) raw.push("religioso", "nobre");
+    else if (tid.includes("caverna") || tid.includes("mina") || tid.includes("fortaleza") || tid.includes("covil")) raw.push("fronteira", "sombrio");
+    else if (tid.includes("mar") || tid.includes("gruta") || tid.includes("navio") || tid.includes("porto")) raw.push("maritimo", "sombrio");
+    else if (tid.includes("bosque") || tid.includes("ruina") || tid.includes("selva")) raw.push("selvagem", "fronteira");
+    else raw.push("sombrio", "fronteira");
+    return nar ? nar.collectTags(raw) : raw;
+  }
+
+  function enrichRoomSensory(dng, floorIdx, rm, salt) {
+    const nar = getNar();
+    if (!nar || !dng || !rm) return;
+    const tags = getDungeonTags(dng);
+    const tierScale = nar.LEXICON.getTierScale(dng.tierNum || 1);
+    const seedStr = `${dng.seed || "DUNG"}-F${floorIdx + 1}-R${rm.num}${salt ? `-${salt}` : ""}`;
+    const rng = nar.createRng(seedStr);
+
+    const light = nar.expand("#luz.cap#", null, rng.fork("l"), tags);
+    const smell = nar.expand("#cheiro.cap#", null, rng.fork("s"), tags);
+    const sound = nar.expand("#som.cap#", null, rng.fork("a"), tags);
+    const curio = nar.expand("Detalhe de #material# (#textura#) com #marca#.", null, rng.fork("c"), tags);
+    const vignetteTpl = rng.pick(ROOM_VIGNETTE_TEMPLATES) || ROOM_VIGNETTE_TEMPLATES[0];
+    const vignette = nar.expand(vignetteTpl, null, rng.fork("v"), tags);
+    const clueObj = nar.pickWeighted(ROOM_INVESTIGATION_CLUES, rng.fork("cl"), tags) || ROOM_INVESTIGATION_CLUES[0];
+    const clueText = nar.expand(clueObj.text, null, rng.fork("cl_t"), tags);
+    const clueDc = rng.chance(40) ? tierScale.dcHard : tierScale.dcMed;
+
+    rm.sensory = Object.assign({}, rm.sensory || {}, {
+      light,
+      smell,
+      sound,
+      curio,
+      vignette,
+      narSeed: seedStr,
+      investigation: {
+        skill: clueObj.skill || "Investigação",
+        dc: clueDc,
+        text: clueText
+      }
+    });
+  }
+
+  function enrichAllDungeonRooms(dng) {
+    if (!dng || !Array.isArray(dng.floors)) return;
+    dng.floors.forEach((fl, fIdx) => {
+      (fl.rooms || []).forEach((rm) => {
+        if (!rm.sensory || !rm.sensory.vignette) {
+          enrichRoomSensory(dng, fIdx, rm);
+        }
+      });
+    });
+  }
 
   function enhanceScope(el, hub) {
     if (hub && typeof hub.enhanceScope === "function") { hub.enhanceScope(el); return; }
@@ -350,22 +443,22 @@
 
     let fsCam = null;
 
-    hub.openExpandedModal(`🗺️ ${dng.name} — ${fl.label} (Projeção Canvas 2D HiDPI)`, `
+    hub.openExpandedModal(`${dng.name} — ${fl.label}`, `
       <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.45rem;">
         <div class="inline-controls wrap" style="justify-content:space-between;">
           <div class="inline-controls wrap" style="gap:0.25rem;">
-            <button type="button" id="fs-toggle-mode" class="btn btn-sm ${ui.playerMode ? "btn-emerald" : "btn-wax"}">${ui.playerMode ? "👁️ Modo Jogador" : "👑 Modo Mestre"}</button>
-            <button type="button" id="fs-tool-party" class="btn btn-sm ${ui.tool === "party" ? "btn-gold" : "btn-ink"}">🧭 Mover Grupo</button>
-            <button type="button" id="fs-tool-fog" class="btn btn-sm ${ui.tool === "fog" ? "btn-gold" : "btn-ink"}">🌫️ Pincel Névoa</button>
-            <button type="button" id="fs-tool-ruler" class="btn btn-sm ${ui.tool === "ruler" ? "btn-gold" : "btn-ink"}">📏 Régua</button>
+            <button type="button" id="fs-toggle-mode" class="btn btn-sm ${ui.playerMode ? "btn-emerald" : "btn-wax"}">${ui.playerMode ? "Modo Jogador" : "Modo Mestre"}</button>
+            <button type="button" id="fs-tool-party" class="btn btn-sm ${ui.tool === "party" ? "btn-gold" : "btn-ink"}">Mover Grupo</button>
+            <button type="button" id="fs-tool-fog" class="btn btn-sm ${ui.tool === "fog" ? "btn-gold" : "btn-ink"}">Pincel Névoa</button>
+            <button type="button" id="fs-tool-ruler" class="btn btn-sm ${ui.tool === "ruler" ? "btn-gold" : "btn-ink"}">Régua</button>
             <select id="fs-style-sel" style="font-size:0.75rem; padding:0.18rem 0.35rem;">
-              ${VISUAL_STYLE_UI.map((st) => `<option value="${st.id}" ${ui.visualStyle === st.id ? "selected" : ""}>${st.icon} ${hub.esc(st.label)}</option>`).join("")}
+              ${VISUAL_STYLE_UI.map((st) => `<option value="${st.id}" ${ui.visualStyle === st.id ? "selected" : ""}>${hub.esc(st.label)}</option>`).join("")}
             </select>
           </div>
           <div class="inline-controls wrap" style="gap:0.25rem;">
-            <button type="button" id="fs-png-gm" class="btn btn-ink btn-sm" title="Baixar PNG HiDPI do Mestre">🖼️ PNG Mestre</button>
-            <button type="button" id="fs-png-pl" class="btn btn-emerald btn-sm" title="Baixar PNG HiDPI para Jogadores (com Fog-of-War)">🖼️ PNG Jogadores</button>
-            <button type="button" id="fs-fit" class="btn btn-gold btn-sm">⌖ Ajustar</button>
+            <button type="button" id="fs-png-gm" class="btn btn-ink btn-sm" title="Baixar mapa PNG do Mestre">PNG Mestre</button>
+            <button type="button" id="fs-png-pl" class="btn btn-emerald btn-sm" title="Baixar mapa PNG para Jogadores (com Névoa de Guerra)">PNG Jogadores</button>
+            <button type="button" id="fs-fit" class="btn btn-gold btn-sm">Ajustar</button>
           </div>
         </div>
         <div id="fs-map-host" style="width:100%; border-radius:8px; overflow:hidden; border:1.5px solid var(--border-strong);"></div>
@@ -467,14 +560,14 @@
             <h3 style="margin:0;">Sala #${rm.num} — ${hub.esc(rm.role)}</h3>
             <div class="muted-note" style="font-size:0.75rem;">
               ${fl.code} • ${dimsM} • Forma: ${hub.esc(shapeLabels[rm.shape] || rm.shape)}
-              ${rm.isBossRoom ? " • 👑 Câmara Principal" : (rm.isEntrance ? " • 🚪 Entrada" : "")}
+              ${rm.isBossRoom ? " • Câmara Principal" : (rm.isEntrance ? " • Entrada" : "")}
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-rm-party-here" class="btn btn-gold btn-sm" title="Mover o Pino do Grupo para esta sala (revela Névoa)">🧭 Grupo</button>
-            <button type="button" id="btn-rm-fog" class="btn btn-sm ${rm.revealed ? "btn-emerald" : "btn-ink"}" title="Alternar visibilidade no Modo Jogador (Fog-of-War)">${rm.revealed ? "☀️ Visível" : "🌫️ Oculta"}</button>
-            <button type="button" id="btn-rm-edit" class="btn btn-ink btn-sm" title="Editar texto, sentidos e notas desta sala">✏️</button>
-            <button type="button" id="btn-rm-reroll-all" class="btn btn-ink btn-sm" title="Rerrolar todo o conteúdo desta sala">🎲</button>
+            <button type="button" id="btn-rm-party-here" class="btn btn-gold btn-sm" title="Mover o Pino do Grupo para esta sala (revela Névoa)">Grupo</button>
+            <button type="button" id="btn-rm-fog" class="btn btn-sm ${rm.revealed ? "btn-emerald" : "btn-ink"}" title="Alternar visibilidade no Modo Jogador (Fog-of-War)">${rm.revealed ? "Visível" : "Oculta"}</button>
+            <button type="button" id="btn-rm-edit" class="btn btn-ink btn-sm" title="Editar texto, sentidos e notas desta sala">Editar</button>
+            <button type="button" id="btn-rm-reroll-all" class="btn btn-gold btn-sm" title="Rerrola apenas os blocos destravados desta sala">${ico("refresh", 13)} Rerrolar Sala</button>
           </div>
         </div>
 
@@ -493,19 +586,24 @@
             ${rm.transitionDown ? `<button type="button" class="btn btn-steel btn-sm" data-rm-jump-floor="${rm.transitionDown.targetFloorIdx}:${rm.transitionDown.targetRoomId}">${rm.transitionDown.icon} ${hub.esc(rm.transitionDown.dirLabel)}: ${hub.esc(rm.transitionDown.label)} (Sala #${rm.transitionDown.targetRoomId})</button>` : ""}
           </div>` : ""}
 
-        <!-- DESCRIÇÃO & DETALHES SENSORIAIS COM CD -->
+        <!-- DESCRIÇÃO & DETALHES SENSORIAIS COM CD (GRAMÁTICA v8.3.0) -->
         <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
-            <strong>📖 Descrição &amp; Sentidos</strong>
-            <button type="button" id="btn-rm-qr-desc" class="btn btn-ink btn-sm" title="Enviar descrição sensorial sem spoilers via QR (LA4:NOTE)">📷 QR Voz Alta</button>
+            <strong>${ico("eye", 14, "gold")} Descrição &amp; Sentidos</strong>
+            <div class="inline-controls wrap">
+              ${renderLockBtn("sensory")}
+              <button type="button" id="btn-rm-reroll-sensory" class="btn btn-ink btn-sm" title="Gerar nova leitura sensorial coerente com o bioma">${ico("refresh", 13)}</button>
+              <button type="button" id="btn-rm-qr-desc" class="btn btn-ink btn-sm" title="Enviar descrição sensorial sem spoilers via QR">QR Voz Alta</button>
+            </div>
           </div>
           <div style="font-style:italic; margin-bottom:0.25rem;">“${hub.esc(rm.desc)}”</div>
+          ${s.vignette ? `<div class="la-nar-player-banner" style="margin:0.25rem 0 0.35rem; padding:0.35rem 0.5rem; font-size:0.76rem;">${hub.esc(s.vignette)}</div>` : ""}
           <div style="font-size:0.75rem; display:flex; flex-direction:column; gap:0.12rem;">
-            ${s.light ? `<div><strong>💡 Luz:</strong> ${hub.esc(s.light)}</div>` : ""}
-            ${s.smell ? `<div><strong>👃 Cheiro:</strong> ${hub.esc(s.smell)}</div>` : ""}
-            ${s.sound ? `<div><strong>👂 Som:</strong> ${hub.esc(s.sound)}</div>` : ""}
-            ${s.curio ? `<div><strong>🔎 Detalhe:</strong> ${hub.esc(s.curio)}</div>` : ""}
-            ${s.investigation && s.investigation.text ? `<div style="margin-top:0.12rem;"><span class="badge badge-steel">${hub.esc(s.investigation.skill)} CD ${s.investigation.dc}</span> ${hub.esc(s.investigation.text)}</div>` : ""}
+            ${s.light ? `<div><strong>Luz:</strong> ${hub.esc(s.light)}</div>` : ""}
+            ${s.smell ? `<div><strong>Cheiro:</strong> ${hub.esc(s.smell)}</div>` : ""}
+            ${s.sound ? `<div><strong>Som:</strong> ${hub.esc(s.sound)}</div>` : ""}
+            ${s.curio ? `<div><strong>Detalhe:</strong> ${hub.esc(s.curio)}</div>` : ""}
+            ${s.investigation && s.investigation.text ? `<div style="margin-top:0.16rem;"><span class="badge badge-steel">${hub.esc(s.investigation.skill)} CD ${s.investigation.dc}</span> ${hub.esc(s.investigation.text)}</div>` : ""}
           </div>
         </div>
 
@@ -513,17 +611,20 @@
         ${(rm.hazard || (rm.props && rm.props.length)) ? `
           <div class="feature-card" style="border-left-color:var(--emerald); margin-bottom:0.45rem; font-size:0.78rem;">
             <div class="box-header no-glossary" style="margin-bottom:0.15rem;">
-              <strong>🪑 Adereços, Cobertura &amp; Terreno</strong>
-              <button type="button" id="btn-rm-reroll-props" class="btn btn-ink btn-sm" title="Sortear outros props/perigo">🎲</button>
+              <strong>Adereços, Cobertura &amp; Terreno</strong>
+              <div class="inline-controls">
+                ${renderLockBtn("props")}
+                <button type="button" id="btn-rm-reroll-props" class="btn btn-ink btn-sm" title="Sortear outros props/perigo">${ico("refresh", 13)}</button>
+              </div>
             </div>
-            ${rm.hazard ? `<div style="margin-bottom:0.2rem; color:var(--wax-dark);"><strong>⚠️ ${hub.esc(rm.hazard.label)}:</strong> ${hub.esc(rm.hazard.tactical)}</div>` : ""}
+            ${rm.hazard ? `<div style="margin-bottom:0.2rem; color:var(--wax-dark);"><strong>${hub.esc(rm.hazard.label)}:</strong> ${hub.esc(rm.hazard.tactical)}</div>` : ""}
             ${(rm.props || []).map((pr) => `<div style="font-size:0.74rem;">• <strong>${hub.esc(pr.label)}:</strong> ${hub.esc(pr.tactical)}</div>`).join("")}
           </div>` : ""}
 
         <!-- PORTAS & PASSAGENS CONECTADAS -->
         ${connectedDoors.length ? `
           <div class="feature-card no-glossary" style="border-left-color:var(--border-strong); margin-bottom:0.45rem; font-size:0.77rem;">
-            <div class="mini-label" style="margin-bottom:0.2rem;">🚪 Passagens Conectadas (${connectedDoors.length})</div>
+            <div class="mini-label" style="margin-bottom:0.2rem;">Passagens Conectadas (${connectedDoors.length})</div>
             ${connectedDoors.map((dr) => {
               const otherId = dr.roomA === rm.id ? dr.roomB : dr.roomA;
               const dm = temas.DOOR_TYPES[dr.kind] || temas.DOOR_TYPES.common;
@@ -535,7 +636,7 @@
                     ${dr.opened ? `<span class="badge badge-emerald">Destravada</span>` : ""}
                   </span>
                   ${dr.kind === "secret"
-                    ? `<button type="button" class="btn btn-sm ${dr.discovered ? "btn-emerald" : "btn-arcane"}" data-rm-secret="${hub.esc(dr.id)}">${dr.discovered ? "👁️ Descoberta" : "🔒 Oculta"}</button>`
+                    ? `<button type="button" class="btn btn-sm ${dr.discovered ? "btn-emerald" : "btn-steel"}" data-rm-secret="${hub.esc(dr.id)}">${dr.discovered ? "Descoberta" : "Oculta"}</button>`
                     : ""}
                 </div>`;
             }).join("")}
@@ -544,10 +645,11 @@
         <!-- ENCONTRO (STATBLOCK DIRETO DO BESTIÁRIO) -->
         <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
-            <strong>⚔️ Encontro</strong>
+            <strong>${ico("swords", 14, "wax")} Encontro</strong>
             <div class="inline-controls">
-              <button type="button" id="btn-rm-reroll-enc" class="btn btn-ink btn-sm" title="Sortear encontro">🎲</button>
-              ${rm.encounter ? `<button type="button" id="btn-rm-clr-enc" class="btn btn-wax btn-sm" title="Remover encontro">✕</button>` : ""}
+              ${renderLockBtn("encounter")}
+              <button type="button" id="btn-rm-reroll-enc" class="btn btn-ink btn-sm" title="Sortear encontro">${ico("refresh", 13)}</button>
+              ${rm.encounter ? `<button type="button" id="btn-rm-clr-enc" class="btn btn-wax btn-sm" title="Remover encontro">${ico("trash", 13)}</button>` : ""}
             </div>
           </div>
           ${rm.encounter ? `
@@ -556,20 +658,21 @@
               <div class="inline-controls wrap no-glossary" style="margin-top:0.25rem; gap:0.25rem;">
                 ${rm.encounter.members.map((m) => `
                   <button type="button" class="btn btn-ink btn-sm" data-rm-stat-mon="${hub.esc(m.id || "")}" data-rm-stat-name="${hub.esc(m.name || "")}" title="Abrir ficha completa de ${hub.esc(m.name)} no Bestiário">
-                    🐉 ${m.qty}× ${hub.esc(m.name)} (ND ${hub.esc(m.cr)})
+                    ${m.qty}× ${hub.esc(m.name)} (ND ${hub.esc(m.cr)})
                   </button>`).join("")}
               </div>` : ""}
-          ` : `<div class="muted-note">Nenhum combate ativo — clique em 🎲 para popular.</div>`}
+          ` : `<div class="muted-note">Nenhum combate ativo — clique no botão de rerrolar para popular.</div>`}
         </div>
 
         <!-- ARMADILHA (400+ SIMPLES & COMPLEXAS) -->
         <div class="feature-card" style="border-left-color:${rm.trap && rm.trap.isComplex ? "var(--arcane)" : "var(--gold)"}; margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
-            <strong>${rm.trap && rm.trap.isComplex ? "⏱️ Armadilha Complexa" : "🪤 Armadilha"}</strong>
+            <strong>${ico("trap", 14, "gold")} ${rm.trap && rm.trap.isComplex ? "Armadilha Complexa" : "Armadilha"}</strong>
             <div class="inline-controls">
-              ${rm.trap ? `<button type="button" id="btn-rm-roll-trap" class="btn btn-wax btn-sm">💥 Rolar</button>` : ""}
-              <button type="button" id="btn-rm-reroll-trap" class="btn btn-ink btn-sm" title="Sortear armadilha temática">🎲</button>
-              ${rm.trap ? `<button type="button" id="btn-rm-clr-trap" class="btn btn-wax btn-sm" title="Remover armadilha">✕</button>` : ""}
+              ${renderLockBtn("trap")}
+              ${rm.trap ? `<button type="button" id="btn-rm-roll-trap" class="btn btn-wax btn-sm">Rolar</button>` : ""}
+              <button type="button" id="btn-rm-reroll-trap" class="btn btn-ink btn-sm" title="Sortear armadilha temática">${ico("refresh", 13)}</button>
+              ${rm.trap ? `<button type="button" id="btn-rm-clr-trap" class="btn btn-wax btn-sm" title="Remover armadilha">${ico("trash", 13)}</button>` : ""}
             </div>
           </div>
           ${rm.trap ? `
@@ -585,63 +688,65 @@
             <div style="font-size:0.76rem;"><strong>Efeito:</strong> ${hub.esc(rm.trap.effect)}</div>
             ${rm.trap.isComplex ? `
               <details style="margin-top:0.25rem; font-size:0.74rem;">
-                <summary class="no-glossary" style="cursor:pointer; font-weight:700; color:var(--arcane);">⏱️ Rodadas, Escalonamento &amp; Contramedidas</summary>
+                <summary class="no-glossary" style="cursor:pointer; font-weight:700; color:var(--arcane);">Rodadas, Escalonamento &amp; Contramedidas</summary>
                 <div style="margin-top:0.2rem; display:flex; flex-direction:column; gap:0.12rem;">
-                  ${(rm.trap.activeElements || []).map((x) => `<div>⚡ ${hub.esc(x)}</div>`).join("")}
-                  ${(rm.trap.dynamicElements || []).map((x) => `<div>📈 ${hub.esc(x)}</div>`).join("")}
-                  ${(rm.trap.countermeasures || []).map((x) => `<div>🛡️ ${hub.esc(x)}</div>`).join("")}
+                  ${(rm.trap.activeElements || []).map((x) => `<div>• ${hub.esc(x)}</div>`).join("")}
+                  ${(rm.trap.dynamicElements || []).map((x) => `<div>• ${hub.esc(x)}</div>`).join("")}
+                  ${(rm.trap.countermeasures || []).map((x) => `<div>• ${hub.esc(x)}</div>`).join("")}
                 </div>
               </details>` : ""}
-          ` : `<div class="muted-note">Nenhuma armadilha — clique em 🎲 para inserir.</div>`}
+          ` : `<div class="muted-note">Nenhuma armadilha — clique no botão de rerrolar para inserir.</div>`}
         </div>
 
         <!-- PUZZLE & ENIGMA DA SALA -->
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
-            <strong>🧩 Puzzle / Enigma</strong>
+            <strong>${ico("puzzle", 14, "gold")} Puzzle / Enigma</strong>
             <div class="inline-controls wrap">
-              ${rm.puzzle ? `<button type="button" id="btn-rm-proj-puz" class="btn btn-arcane btn-sm" title="Abrir tela limpa sem spoiler para os jogadores">👁️ Projetar</button>` : ""}
-              ${rm.puzzle ? `<button type="button" id="btn-rm-qr-puz" class="btn btn-ink btn-sm" title="Enviar enunciado sem spoiler via QR">📷</button>` : ""}
-              <button type="button" id="btn-rm-reroll-puz" class="btn btn-ink btn-sm" title="Sortear puzzle temático">🎲</button>
-              ${rm.puzzle ? `<button type="button" id="btn-rm-clr-puz" class="btn btn-wax btn-sm" title="Remover puzzle">✕</button>` : ""}
+              ${renderLockBtn("puzzle")}
+              ${rm.puzzle ? `<button type="button" id="btn-rm-proj-puz" class="btn btn-steel btn-sm" title="Abrir tela limpa sem spoiler para os jogadores">Projetar</button>` : ""}
+              ${rm.puzzle ? `<button type="button" id="btn-rm-qr-puz" class="btn btn-ink btn-sm" title="Enviar enunciado sem spoiler via QR">${ico("send", 13)}</button>` : ""}
+              <button type="button" id="btn-rm-reroll-puz" class="btn btn-ink btn-sm" title="Sortear puzzle temático">${ico("refresh", 13)}</button>
+              ${rm.puzzle ? `<button type="button" id="btn-rm-clr-puz" class="btn btn-wax btn-sm" title="Remover puzzle">${ico("trash", 13)}</button>` : ""}
             </div>
           </div>
           ${rm.puzzle ? `
             <div>
               <strong>#${String(rm.puzzle.num).padStart(3, "0")} ${hub.esc(rm.puzzle.name)}</strong>
-              ${rm.puzzle.hasBoard ? `<span class="badge badge-arcane">🎮 Tabuleiro</span>` : ""}
-              <span class="badge ${rm.puzzle.solved ? "badge-emerald" : "badge-gold"}">${rm.puzzle.solved ? "✅ Resolvido" : `Erros: ${rm.puzzle.errors || 0}/${rm.puzzle.maxAttempts || 3}`}</span>
+              ${rm.puzzle.hasBoard ? `<span class="badge badge-steel">Tabuleiro</span>` : ""}
+              <span class="badge ${rm.puzzle.solved ? "badge-emerald" : "badge-gold"}">${rm.puzzle.solved ? "Resolvido" : `Erros: ${rm.puzzle.errors || 0}/${rm.puzzle.maxAttempts || 3}`}</span>
             </div>
             <div style="font-size:0.76rem; font-style:italic; margin:0.18rem 0;">“${hub.esc(rm.puzzle.readAloud)}”</div>
             <div class="inline-controls wrap no-glossary" style="margin-bottom:0.2rem;">
-              <button type="button" id="btn-rm-puz-solve" class="btn btn-sm ${rm.puzzle.solved ? "btn-emerald" : "btn-ink"}">${rm.puzzle.solved ? "✅ Resolvido" : "✓ Resolver & Destrancar"}</button>
-              <button type="button" id="btn-rm-puz-fail" class="btn btn-wax btn-sm">💥 Erro (${hub.esc(rm.puzzle.dmgExpr)})</button>
+              <button type="button" id="btn-rm-puz-solve" class="btn btn-sm ${rm.puzzle.solved ? "btn-emerald" : "btn-ink"}">${rm.puzzle.solved ? "Resolvido" : "Resolver & Destrancar"}</button>
+              <button type="button" id="btn-rm-puz-fail" class="btn btn-wax btn-sm">Erro (${hub.esc(rm.puzzle.dmgExpr)})</button>
             </div>
             <details style="font-size:0.75rem;">
-              <summary class="no-glossary" style="cursor:pointer; font-weight:700; color:var(--wax-dark);">🔑 Solução &amp; Dicas do Mestre</summary>
+              <summary class="no-glossary" style="cursor:pointer; font-weight:700; color:var(--wax-dark);">Solução &amp; Dicas do Mestre</summary>
               <div style="margin-top:0.2rem;"><strong>Solução:</strong> ${hub.esc(rm.puzzle.solution)}</div>
               <div><strong>Alternativa:</strong> ${hub.esc(rm.puzzle.altSolution)}</div>
               ${(rm.puzzle.hintDCs || []).map((h, i) => `<div><strong>Dica ${i + 1} (${hub.esc(h.skill)} CD ${h.dc}):</strong> ${hub.esc(h.text)}</div>`).join("")}
             </details>
-          ` : `<div class="muted-note">Nenhum puzzle nesta sala — clique em 🎲 para sortear um enigma.</div>`}
+          ` : `<div class="muted-note">Nenhum puzzle nesta sala — clique no botão de rerrolar para sortear um enigma.</div>`}
         </div>
 
         <!-- TESOURO -->
         <div class="feature-card" style="border-left-color:var(--gold); margin-bottom:0.45rem; font-size:0.8rem;">
           <div class="box-header no-glossary" style="margin-bottom:0.18rem;">
-            <strong>💰 Tesouro</strong>
+            <strong>${ico("coins", 14, "gold")} Tesouro</strong>
             <div class="inline-controls">
-              ${rm.treasure ? `<button type="button" id="btn-rm-loot-qr" class="btn btn-arcane btn-sm" title="Emitir QR de Loot">📷</button>` : ""}
-              ${rm.treasure && prof ? `<button type="button" id="btn-rm-loot-deliver" class="btn btn-emerald btn-sm" title="Entregar a ${hub.esc(prof.character.name)}">🎁</button>` : ""}
-              <button type="button" id="btn-rm-reroll-loot" class="btn btn-ink btn-sm" title="Sortear tesouro">🎲</button>
-              ${rm.treasure ? `<button type="button" id="btn-rm-clr-loot" class="btn btn-wax btn-sm" title="Remover tesouro">✕</button>` : ""}
+              ${renderLockBtn("treasure")}
+              ${rm.treasure ? `<button type="button" id="btn-rm-loot-qr" class="btn btn-steel btn-sm" title="Emitir QR de Loot">${ico("send", 13)}</button>` : ""}
+              ${rm.treasure && prof ? `<button type="button" id="btn-rm-loot-deliver" class="btn btn-emerald btn-sm" title="Entregar a ${hub.esc(prof.character.name)}">Entregar</button>` : ""}
+              <button type="button" id="btn-rm-reroll-loot" class="btn btn-ink btn-sm" title="Sortear tesouro">${ico("refresh", 13)}</button>
+              ${rm.treasure ? `<button type="button" id="btn-rm-clr-loot" class="btn btn-wax btn-sm" title="Remover tesouro">${ico("trash", 13)}</button>` : ""}
             </div>
           </div>
-          ${rm.treasure ? `<div>${hub.esc(rm.treasure.summary)}</div>` : `<div class="muted-note">Nenhum tesouro — clique em 🎲 para gerar saque.</div>`}
+          ${rm.treasure ? `<div>${hub.esc(rm.treasure.summary)}</div>` : `<div class="muted-note">Nenhum tesouro — clique no botão de rerrolar para gerar saque.</div>`}
         </div>
 
         <!-- NOTAS DO MESTRE -->
-        <label class="no-glossary" style="display:block; font-size:0.76rem; font-weight:700;">📝 Notas Rápidas da Sala #${rm.num}:
+        <label class="no-glossary" style="display:block; font-size:0.76rem; font-weight:700;">Notas Rápidas da Sala #${rm.num}:
           <textarea id="rm-notes-live" rows="2" style="width:100%; margin-top:0.18rem;" placeholder="Segredos, mudanças após combate ou pistas deixadas pelo grupo...">${hub.esc(rm.notes || "")}</textarea>
         </label>
       </div>`;
@@ -658,7 +763,7 @@
     const rend = getRenderer();
 
     if (!temas || !engine || !rend) {
-      container.innerHTML = `<div class="muted-note">Módulos da Masmorra HiDPI não carregados (temas-dungeon.js / dungeon-engine.js / dungeon-canvas-renderer.js).</div>`;
+      container.innerHTML = `<div class="muted-note">Módulos do Gerador de Masmorras não carregados.</div>`;
       return;
     }
 
@@ -675,13 +780,13 @@
       <div class="feature-card no-glossary" style="border-left-color:var(--arcane); margin-bottom:0.6rem;">
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
-            <h3>🗺️ Gerador Cartográfico de Masmorras HiDPI (&lt;canvas&gt; 2D • 12 Biomas • 1–5 Andares)</h3>
+            <h3>Gerador Cartográfico de Masmorras</h3>
             <div class="muted-note" style="font-size:0.76rem;">
-              Battlemap Iluminado + Cartografia Hachurada a bico-de-pena, Fog-of-War clicável, Pinch-to-Zoom multi-toque, Régua 60 fps, Puzzles e Exportação PNG (Mestre &amp; Jogadores).
+              Mapas táteis e hachurados, Névoa de Guerra clicável, zoom multi-toque, régua, puzzles e exportação PNG para Mestre e Jogadores.
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-dng-gen" class="btn btn-arcane">🎲 Gerar Masmorra</button>
+            <button type="button" id="btn-dng-gen" class="btn btn-arcane">Gerar Masmorra</button>
           </div>
         </div>
 
@@ -745,13 +850,13 @@
               </div>
             </div>
             <div class="inline-controls wrap">
-              <button type="button" id="btn-dng-turn" class="btn btn-gold btn-sm" title="Avança +10 min no Relógio e rola 1d6 Tensão (Turno #${dng.turnCount || 0})">⏳ Turno #${(dng.turnCount || 0) + 1} (+10m)</button>
-              <button type="button" id="btn-dng-save" class="btn btn-emerald btn-sm">💾 Salvar</button>
-              <button type="button" id="btn-dng-copy-md" class="btn btn-ink btn-sm" title="Copiar Chave Completa em Markdown">📋 MD</button>
-              <button type="button" id="btn-dng-print" class="btn btn-ink btn-sm" title="Abrir Dossiê A4 pronto para imprimir / salvar PDF">🖨️ PDF A4</button>
-              <button type="button" id="btn-dng-png-gm" class="btn btn-wax btn-sm" title="Baixar PNG HiDPI do Mestre (com segredos, números e ícones)">🖼️ PNG Mestre</button>
-              <button type="button" id="btn-dng-png-pl" class="btn btn-emerald btn-sm" title="Baixar PNG HiDPI dos Jogadores (com Fog-of-War opaco e sem spoilers)">🖼️ PNG Jogadores</button>
-              ${dng.floors.length > 1 ? `<button type="button" id="btn-dng-png-all" class="btn btn-ink btn-sm" title="Baixar PNG de todos os ${dng.floors.length} andares no modo atual (${ui.playerMode ? "Jogadores" : "Mestre"})">🖼️ Todos (${dng.floors.length})</button>` : ""}
+              <button type="button" id="btn-dng-turn" class="btn btn-gold btn-sm" title="Avança +10 min no Relógio e rola 1d6 Tensão (Turno #${dng.turnCount || 0})">Turno #${(dng.turnCount || 0) + 1} (+10m)</button>
+              <button type="button" id="btn-dng-save" class="btn btn-emerald btn-sm">Salvar</button>
+              <button type="button" id="btn-dng-copy-md" class="btn btn-ink btn-sm" title="Copiar Chave Completa em Markdown">MD</button>
+              <button type="button" id="btn-dng-print" class="btn btn-ink btn-sm" title="Abrir Dossiê A4 pronto para imprimir / salvar PDF">PDF A4</button>
+              <button type="button" id="btn-dng-png-gm" class="btn btn-wax btn-sm" title="Baixar mapa PNG do Mestre (com segredos, números e ícones)">PNG Mestre</button>
+              <button type="button" id="btn-dng-png-pl" class="btn btn-emerald btn-sm" title="Baixar mapa PNG dos Jogadores (com Névoa de Guerra opaca e sem spoilers)">PNG Jogadores</button>
+              ${dng.floors.length > 1 ? `<button type="button" id="btn-dng-png-all" class="btn btn-ink btn-sm" title="Baixar PNG de todos os ${dng.floors.length} andares no modo atual (${ui.playerMode ? "Jogadores" : "Mestre"})">Todos (${dng.floors.length})</button>` : ""}
             </div>
           </div>
 
@@ -889,6 +994,8 @@
     container.querySelector("#dng-f-conflict").onchange = (e) => { ui.enableFactionConflict = e.target.checked; };
 
     container.querySelector("#btn-dng-gen").onclick = () => {
+      const nar = getNar();
+      const seedToUse = ui.seedInput.trim() || (nar ? nar.makeSeed("DUNG") : undefined);
       const next = engine.generateDungeon({
         sizeId: ui.sizeId,
         typeId: ui.typeId,
@@ -900,9 +1007,11 @@
         locationId: ui.locationId,
         visualStyle: ui.visualStyle,
         enableFactionConflict: ui.enableFactionConflict,
-        seed: ui.seedInput.trim() || undefined
+        seed: seedToUse
       });
       if (!next) return;
+      enrichAllDungeonRooms(next);
+      ui.seedInput = next.seed || seedToUse || "";
       ui.activeDungeon = next;
       ui.activeFloorIdx = 0;
       ui.selectedRoomId = 1;
@@ -911,10 +1020,10 @@
       ui.ruler = null;
       ui.savedCam = null;
       ui.needsFit = true;
-      pushLog(`🗺️ Nova masmorra gerada: <strong>${hub.esc(next.name)}</strong> (${next.floors.length} andar(es) • Seed <code>${hub.esc(next.seed)}</code>).`, "log-hit");
+      pushLog(`Nova masmorra gerada: <strong>${hub.esc(next.name)}</strong> (${next.floors.length} andar(es) • Seed <code>${hub.esc(next.seed)}</code>).`, "log-hit");
       recordInDice({
         label: `Masmorra Gerada: ${next.name}`,
-        source: "Masmorras HiDPI",
+        source: "Masmorras",
         expression: `Seed ${next.seed}`,
         total: `${next.floors.length} andar(es)`,
         breakdown: `${next.typeLabel} • ${next.tierLabel} • ${next.densityLabel}`
@@ -1064,7 +1173,7 @@
         const ev = tbl[r - 1] || tbl[0];
         const msg = `🎲 <strong>Tabela Errante (1d${tbl.length}=${r}):</strong> ${hub.esc(ev.text)}`;
         pushLog(msg, "log-warn");
-        recordInDice({ label: `Evento Errante (${dng.name})`, source: "Masmorras HiDPI", expression: `1d${tbl.length}`, total: r, breakdown: ev.text });
+        recordInDice({ label: `Evento Errante (${dng.name})`, source: "Masmorras", expression: `1d${tbl.length}`, total: r, breakdown: ev.text });
         hub.playSfx("dice");
         hub.toast(msg, 4800);
         rootRender();
@@ -1157,21 +1266,46 @@
     if (bClrLog) bClrLog.onclick = () => { ui.log = []; rootRender(); };
 
     /* ==================== EVENTOS DA CHAVE DA SALA SELECIONADA ==================== */
+    const nar = getNar();
+    const locker = getLocker();
+    if (nar && locker) {
+      nar.bindLockButtons(container, locker, () => {
+        hub.playSfx("click");
+        rootRender();
+      });
+    }
+
     if (selRoom) {
       container.querySelector("#btn-rm-party-here").onclick = () => {
         engine.movePartyToRoom(dng, ui.activeFloorIdx, selRoom.id);
         hub.playSfx("page");
-        hub.toast(`🧭 Grupo movido para a <strong>Sala #${selRoom.num}</strong> (Névoa revelada)!`);
+        hub.toast(`Grupo movido para a <strong>Sala #${selRoom.num}</strong> (Névoa revelada)!`);
         rootRender();
       };
       container.querySelector("#btn-rm-fog").onclick = () => { selRoom.revealed = !selRoom.revealed; hub.playSfx("click"); rootRender(); };
       container.querySelector("#btn-rm-edit").onclick = () => openRoomEditorModal(dng, fl, selRoom, hub, rootRender);
       container.querySelector("#btn-rm-reroll-all").onclick = () => {
-        engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "all");
+        if (!locker || !locker.isLocked("props")) engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "props");
+        if (!locker || !locker.isLocked("encounter")) engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "encounter");
+        if (!locker || !locker.isLocked("trap")) engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "trap");
+        if (!locker || !locker.isLocked("puzzle")) engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "puzzle");
+        if (!locker || !locker.isLocked("treasure")) engine.rerollRoomContent(dng, ui.activeFloorIdx, selRoom.id, "treasure");
+        if (!locker || !locker.isLocked("sensory")) {
+          enrichRoomSensory(dng, ui.activeFloorIdx, selRoom, nar ? nar.makeSeed("RM") : Date.now().toString(36));
+        }
         hub.playSfx("dice");
-        hub.toast(`🎲 Sala #${selRoom.num} totalmente rerrolada!`);
+        hub.toast(`Sala #${selRoom.num} rerrolada (blocos travados preservados).`);
         rootRender();
       };
+
+      const bReSens = container.querySelector("#btn-rm-reroll-sensory");
+      if (bReSens) {
+        bReSens.onclick = () => {
+          enrichRoomSensory(dng, ui.activeFloorIdx, selRoom, nar ? nar.makeSeed("SN") : Date.now().toString(36));
+          hub.playSfx("dice");
+          rootRender();
+        };
+      }
 
       container.querySelectorAll("[data-rm-status]").forEach((b) => {
         b.onclick = () => { selRoom.status = b.dataset.rmStatus; hub.playSfx("click"); rootRender(); };
@@ -1231,14 +1365,14 @@
             const dr = hub.rollFormula(tr.dmgExpr || "2d6", isCrit);
             const msg = `⚔️ <strong>${hub.esc(tr.name)}</strong> (Sala #${selRoom.num}) — Atk <strong>${total}</strong> (d20=${d20}+${tr.atkBonus || 6}${isCrit ? " 🌟CRIT" : ""}) → <strong>${dr.total} ${hub.esc(tr.dmgType || "")}</strong> [${dr.text}]`;
             pushLog(msg, "log-warn");
-            recordInDice({ label: `Masmorra #${selRoom.num}: ${tr.name}`, source: "Masmorras HiDPI", expression: `1d20+${tr.atkBonus || 6}`, total, breakdown: `[${d20}] • Dano ${dr.total} ${tr.dmgType || ""}`, isCrit, damageType: tr.dmgType });
+            recordInDice({ label: `Masmorra #${selRoom.num}: ${tr.name}`, source: "Masmorras", expression: `1d20+${tr.atkBonus || 6}`, total, breakdown: `[${d20}] • Dano ${dr.total} ${tr.dmgType || ""}`, isCrit, damageType: tr.dmgType });
             hub.playSfx(isCrit ? "crit" : "bomb");
             hub.toast(msg, 4800);
           } else {
             const dr = hub.rollFormula(tr.dmgExpr || "2d6", false);
-            const msg = `💥 <strong>${hub.esc(tr.name)}</strong> (Sala #${selRoom.num} • ${hub.esc(tr.mode)} CD ${tr.saveDC}) → <strong>${dr.total} ${hub.esc(tr.dmgType || "")}</strong> [${dr.text}]`;
+            const msg = `<strong>${hub.esc(tr.name)}</strong> (Sala #${selRoom.num} • ${hub.esc(tr.mode)} CD ${tr.saveDC}) → <strong>${dr.total} ${hub.esc(tr.dmgType || "")}</strong> [${dr.text}]`;
             pushLog(msg, "log-warn");
-            recordInDice({ label: `Masmorra #${selRoom.num}: ${tr.name}`, source: "Masmorras HiDPI", expression: tr.dmgExpr || "2d6", total: dr.total, breakdown: `${dr.text} ${tr.dmgType || ""} (${tr.mode} CD ${tr.saveDC})`, damageType: tr.dmgType });
+            recordInDice({ label: `Masmorra #${selRoom.num}: ${tr.name}`, source: "Masmorras", expression: tr.dmgExpr || "2d6", total: dr.total, breakdown: `${dr.text} ${tr.dmgType || ""} (${tr.mode} CD ${tr.saveDC})`, damageType: tr.dmgType });
             hub.playSfx("bomb");
             hub.toast(msg, 4800);
           }
@@ -1308,7 +1442,7 @@
           const dr = hub.rollFormula(selRoom.puzzle.dmgExpr || "2d8", false);
           const msg = `💥 Erro #${selRoom.puzzle.errors} no Puzzle <strong>${hub.esc(selRoom.puzzle.name)}</strong> (${hub.esc(selRoom.puzzle.failSave)} CD ${selRoom.puzzle.saveDC}): <strong>${dr.total} ${hub.esc(selRoom.puzzle.failDmgType)}</strong> [${dr.text}]`;
           pushLog(msg, "log-warn");
-          recordInDice({ label: `Erro Puzzle Sala #${selRoom.num}: ${selRoom.puzzle.name}`, source: "Masmorras HiDPI", expression: selRoom.puzzle.dmgExpr || "2d8", total: dr.total, breakdown: `${dr.text} ${selRoom.puzzle.failDmgType}`, damageType: selRoom.puzzle.failDmgType });
+          recordInDice({ label: `Erro Puzzle Sala #${selRoom.num}: ${selRoom.puzzle.name}`, source: "Masmorras", expression: selRoom.puzzle.dmgExpr || "2d8", total: dr.total, breakdown: `${dr.text} ${selRoom.puzzle.failDmgType}`, damageType: selRoom.puzzle.failDmgType });
           hub.playSfx("bomb");
           hub.toast(msg, 4800);
           rootRender();
@@ -1348,10 +1482,20 @@
      6. EXPORTAÇÃO PÚBLICA RETROCOMPATÍVEL (`LIVRO_ALMA_GEN_DUNGEON`)
      -------------------------------------------------------------------------- */
   const API = {
-    VERSION: "7.2.0",
+    VERSION: "8.3.0",
     get SIZES()         { const t = getTemas(); return t ? t.SIZES : {}; },
     get DUNGEON_TYPES() { const t = getTemas(); return t ? t.THEMES : {}; },
-    generateDungeon: (cfg) => { const e = getEngine(); return e ? e.generateDungeon(cfg) : null; },
+    generateDungeon: (cfg) => {
+      const e = getEngine();
+      const dng = e ? e.generateDungeon(cfg) : null;
+      if (dng) enrichAllDungeonRooms(dng);
+      return dng;
+    },
+    enrichRoomSensory,
+    getSavedCount: () => {
+      const h = global.LIVRO_ALMA_MESTRE_HUB;
+      return h && typeof h.getSavedDungeons === "function" ? h.getSavedDungeons().length : 0;
+    },
     buildDungeonSvgString: (dng, opts) => {
       const r = getRenderer();
       const e = getEngine();
