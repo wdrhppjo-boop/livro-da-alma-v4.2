@@ -754,6 +754,8 @@
       items: [],
       relics: [],
       spells: [],
+      feats: [],
+      subclasses: [],
       recipes: [],
       titles: []
     };
@@ -773,7 +775,7 @@
     return {
       name: "Crônica do Livro da Alma",
       v6DefaultCombatRulesApplied: true,
-      time: { day: 1 },
+      time: { day: 1, totalMinutes: 480 },
       restHistory: [],
       rules: Object.assign({}, DEFAULT_CAMPAIGN_RULES),
       customTitles: [],
@@ -788,6 +790,7 @@
       savedQuests: [],
       lootHistory: [],
       sessionNotes: [],
+      sealedLetters: [],
       homebrew: createDefaultHomebrew(),
       audioPresets: [],
       travelState: { terrain: "estrada", pace: "normal" },
@@ -1173,6 +1176,7 @@
     if (Array.isArray(raw.companions)) base.companions = deepClone(raw.companions);
     if (Array.isArray(raw.titles)) base.titles = deepClone(raw.titles);
     if (raw.chronicle && typeof raw.chronicle === "object") Object.assign(base.chronicle, raw.chronicle);
+    base.sealedLetters = Array.isArray(raw.sealedLetters) ? deepClone(raw.sealedLetters) : [];
 
     syncCharacterCompatibility(base);
     unpackPendingPackItems(base);
@@ -1218,9 +1222,16 @@
       delete root.campaign.workshopLog;
       delete root.campaign.partyRoster;
 
-      // Mantém contador de dias simplificado para compatibilidade com a Crônica
+      // Preserva dia e minutos acumulados do Relógio Vivo (padrão Dia 1, 08:00 = 480 min)
       const rawDay = Math.max(1, parseInt(raw.campaign.time && raw.campaign.time.day, 10) || 1);
-      root.campaign.time = { day: rawDay };
+      const rawTotalMin = raw.campaign.time && Number.isFinite(Number(raw.campaign.time.totalMinutes))
+        ? Math.max(0, Math.floor(Number(raw.campaign.time.totalMinutes)))
+        : ((rawDay - 1) * 1440 + 480);
+      const derivedDay = Math.floor(rawTotalMin / 1440) + 1;
+      root.campaign.time = {
+        day: Math.max(1, derivedDay),
+        totalMinutes: rawTotalMin
+      };
 
       root.campaign.rules = Object.assign({}, DEFAULT_CAMPAIGN_RULES, raw.campaign.rules || {});
       delete root.campaign.rules.workshopDiscoveryMode;
@@ -1234,13 +1245,13 @@
       [
         "restHistory", "customTitles", "customCreatures", "savedStores", "savedDungeons",
         "savedEncounters", "savedNpcs", "savedSettlements", "savedTraps",
-        "savedFactions", "savedQuests", "lootHistory", "sessionNotes", "audioPresets"
+        "savedFactions", "savedQuests", "lootHistory", "sessionNotes", "sealedLetters", "audioPresets"
       ].forEach((k) => {
         if (!Array.isArray(root.campaign[k])) root.campaign[k] = [];
       });
 
       root.campaign.homebrew = Object.assign(createDefaultHomebrew(), root.campaign.homebrew || {});
-      ["items", "relics", "spells", "recipes", "titles"].forEach((k) => {
+      ["items", "relics", "spells", "feats", "subclasses", "recipes", "titles"].forEach((k) => {
         if (!Array.isArray(root.campaign.homebrew[k])) root.campaign.homebrew[k] = [];
       });
 

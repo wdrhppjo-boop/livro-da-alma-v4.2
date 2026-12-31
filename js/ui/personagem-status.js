@@ -398,7 +398,16 @@
       } else if (concSpell && rawDmg > 0) {
         const concDc = Math.min(30, Math.max(10, Math.floor(rawDmg / 2)));
         trState.pendingConcCheck = { dc: concDc, spell: concSpell };
-        toast(`<strong>Concentração (${esc(concSpell)}):</strong> role TR de CON <strong>CD ${concDc}</strong> na mesa!`, 4800);
+        const rolls = global.LIVRO_ALMA_ROLLS;
+        if (rolls && typeof rolls.openConcentrationCheckModal === "function") {
+          setTimeout(() => {
+            rolls.openConcentrationCheckModal(prof, rawDmg, {
+              onResolve: () => { trState.pendingConcCheck = null; }
+            });
+          }, 40);
+        } else {
+          toast(`<strong>Concentração (${esc(concSpell)}):</strong> role TR de CON <strong>CD ${concDc}</strong> na mesa!`, 4800);
+        }
       }
       playSfx(ch.hpCurrent === 0 ? "jam" : "hit");
     } else if (delta > 0) {
@@ -585,7 +594,10 @@
             ${!isMobile && atk.notes && atk.notes.length ? `<div class="la-atk-sub" style="color:var(--la-gold-dark);">${esc(atk.notes.join(" · "))}</div>` : ""}
           </div>
         </div>
-        <div class="la-atk-bonus" title="Bônus total para somar ao d20 físico (${atk.attrKey})">${fmtMod(atk.atkBonus)}</div>
+        <div style="display:flex; align-items:center; gap:0.4rem; flex-shrink:0;">
+          <button type="button" class="btn btn-ink btn-sm la-atk-roll-btn" data-st-atk-roll="${idx}" title="Rolar ataque e dano (opcional)" style="min-height:26px; padding:0.12rem 0.45rem; font-size:0.72rem;">${ico("dice", 12)} Rolar</button>
+          <div class="la-atk-bonus" title="Bônus total para somar ao d20 (${atk.attrKey})">${fmtMod(atk.atkBonus)}</div>
+        </div>
       </div>`;
   }
 
@@ -617,8 +629,9 @@
       : "";
 
     const footerBtns = [];
+    footerBtns.push(`<button type="button" id="dr-atk-roll" class="btn btn-gold btn-sm">Rolar Ataque / Dano</button>`);
     if (snap.rules && snap.rules.optCriticosBrutais) {
-      footerBtns.push(`<button type="button" id="dr-atk-crit" class="btn btn-gold btn-sm">Críticos Brutais</button>`);
+      footerBtns.push(`<button type="button" id="dr-atk-crit" class="btn btn-ink btn-sm">Críticos Brutais</button>`);
     }
     footerBtns.push(`<button type="button" id="dr-atk-inv" class="btn btn-ink btn-sm">Abrir Mochila</button>`);
 
@@ -657,6 +670,27 @@
       `,
       footerHtml: footerBtns.join(""),
       onBind: (_, footer) => {
+        const bRoll = footer && footer.querySelector("#dr-atk-roll");
+        if (bRoll) {
+          bRoll.onclick = () => {
+            sh.closeDrawer();
+            const rolls = global.LIVRO_ALMA_ROLLS;
+            if (rolls && typeof rolls.openWeaponAttackRollModal === "function") {
+              const st = getStore();
+              const activeProf = st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
+              rolls.openWeaponAttackRollModal(activeProf, {
+                name: atk.name,
+                attackBonus: atk.atkBonus,
+                damage: `${atk.dmgDie}${fmtMod(atk.dmgBonus)}`,
+                damageType: atk.dmgType,
+                mastery: (atk.masteries || []).join(", "),
+                critMin: atk.critMin,
+                isRanged: Boolean(atk.isRanged),
+                notProficient: Boolean(atk.notProficient)
+              });
+            }
+          };
+        }
         const bCrit = footer && footer.querySelector("#dr-atk-crit");
         if (bCrit) {
           bCrit.onclick = () => {
@@ -699,9 +733,28 @@
             <div class="mini-label" style="margin-bottom:0.3rem;">Descrição</div>
             <p style="margin:0; font-size:0.88rem; line-height:1.5;">${esc(rp.desc)}</p>
           </div>` : ""}
+        ${(() => {
+          const rolls = global.LIVRO_ALMA_ROLLS;
+          const fInfo = rolls && typeof rolls.analyzeFeatureRollability === "function"
+            ? rolls.analyzeFeatureRollability({ name: rp.name, desc: rp.desc || "", formula: rp.die || "" })
+            : null;
+          return fInfo && fInfo.isRollable
+            ? `<div style="margin-top:0.45rem;"><button type="button" id="dr-res-roll" class="btn btn-gold btn-sm full-width">Rolar ${esc(fInfo.primaryFormula)}</button></div>`
+            : "";
+        })()}
       `;
       const bSpend = body.querySelector("#dr-res-spend");
       const bRec = body.querySelector("#dr-res-rec");
+      const bRoll = body.querySelector("#dr-res-roll");
+      if (bRoll) {
+        bRoll.onclick = () => {
+          sh.closeDrawer();
+          const rolls = global.LIVRO_ALMA_ROLLS;
+          if (rolls && typeof rolls.rollFeatureQuick === "function") {
+            rolls.rollFeatureQuick(prof, { name: rp.name, desc: rp.desc || "", formula: rp.die || "" });
+          }
+        };
+      }
       if (bSpend) {
         bSpend.onclick = () => {
           ch.resourceSpent[rp.id] = Math.min(rp.max, (Number(ch.resourceSpent[rp.id]) || 0) + 1);
@@ -1159,8 +1212,13 @@
         ${snap.speed.climb > 0 ? `<span class="la-meta-dot">·</span><span>Escalada <strong>${snap.speed.climb} m</strong></span>` : ""}
       </div>` : "";
 
+    const smartCondBanner = global.LIVRO_ALMA_ROLLS && typeof global.LIVRO_ALMA_ROLLS.getActiveConditionSummaryBanner === "function"
+      ? global.LIVRO_ALMA_ROLLS.getActiveConditionSummaryBanner(prof)
+      : "";
+
     container.innerHTML = `
       ${renderConditionWarningsHtml(snap)}
+      ${smartCondBanner}
       ${renderQuickStatesHtml(ch, flags)}
       ${sensesStripHtml}
 
@@ -1184,12 +1242,12 @@
                   const saveMark = sv.autoFail ? " ✕" : (sv.disadvantage ? " ▼" : "");
                   return `
                     <div style="width:100%; min-width:0; display:flex; flex-direction:column; align-items:center;">
-                      <div class="la-attr-shield" title="${esc(sheet.ATTR_LABELS[k])}: Valor ${sc} • Mod ${fmtMod(mod)}">
+                      <div class="la-attr-shield la-rollable-trigger" data-roll-attr="${k}" role="button" tabindex="0" title="${esc(sheet.ATTR_LABELS[k])}: Valor ${sc} • Mod ${fmtMod(mod)} — Clique para rolar (opcional)">
                         <span class="la-attr-label">${k}</span>
                         <span class="la-attr-score">${sc}</span>
                         <span class="la-attr-mod">${fmtMod(mod)}</span>
                       </div>
-                      <div class="la-attr-pips" title="Salvaguarda de ${esc(sheet.ATTR_LABELS[k])}: ${fmtMod(sv.bonus)}${sv.proficient ? " (Proficiente)" : ""}">
+                      <div class="la-attr-pips la-rollable-trigger" data-roll-save="${k}" role="button" tabindex="0" title="Salvaguarda de ${esc(sheet.ATTR_LABELS[k])}: ${fmtMod(sv.bonus)}${sv.proficient ? " (Proficiente)" : ""} — Clique para rolar TR (opcional)">
                         <span class="la-pip${sv.proficient ? " filled" : ""}" style="width:8px; height:8px; cursor:default;"></span>
                         <span style="font-size:0.71rem; font-weight:${sv.proficient ? "800" : "600"}; color:${sv.autoFail ? "var(--la-wax)" : "var(--la-ink-muted)"};">TR ${fmtMod(sv.bonus)}${saveMark}</span>
                       </div>
@@ -1210,7 +1268,7 @@
 
               <div>
                 ${visibleSkills.length ? visibleSkills.map((sk) => `
-                  <div class="la-skill-row">
+                  <div class="la-skill-row la-rollable-trigger" data-roll-skill="${esc(sk.id)}" role="button" tabindex="0" title="Clique para rolar ${esc(sk.name)} (opcional)">
                     <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                       <span style="color:${sk.isExpertise ? "var(--la-gold-dark)" : (sk.isProficient ? "var(--la-ink)" : "var(--la-ink-muted)")}; margin-right:0.26rem;">${sk.isExpertise ? "◆" : (sk.isProficient ? "●" : "○")}</span>
                       <span style="font-weight:${sk.isProficient || sk.isExpertise ? "700" : "400"};">${esc(sk.name)}</span>
@@ -1264,7 +1322,7 @@
                     <span class="la-vital-val">${snap.speed.total} m</span>
                   </div>
                 </div>
-                <div class="la-vital-cell" title="${esc(snap.initiative.breakdown)}">
+                <div class="la-vital-cell la-rollable-trigger" data-roll-init="1" role="button" tabindex="0" title="${esc(snap.initiative.breakdown)} — Clique para rolar Iniciativa (opcional)">
                   <span class="la-vital-ico">${ico("bolt", 18, "gold")}</span>
                   <div style="min-width:0; flex:1;">
                     <span class="la-vital-lbl">Iniciativa</span>
@@ -1764,9 +1822,58 @@
         const idx = parseInt(card.dataset.stAtkIdx, 10);
         if (Number.isFinite(idx) && accessibleAtks[idx]) openAttackDetailDrawer(accessibleAtks[idx], snap, ctx);
       };
-      card.onclick = openAtk;
+      card.onclick = (e) => {
+        if (e.target && e.target.closest && e.target.closest("[data-st-atk-roll]")) return;
+        openAtk();
+      };
       card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAtk(); } };
     });
+
+    /* Rolagens Opcionais da Ficha (Atributos, TR, Perícias, Iniciativa e Armas) */
+    const rollsApi = global.LIVRO_ALMA_ROLLS || null;
+    if (rollsApi) {
+      container.querySelectorAll("[data-roll-attr]").forEach((el) => {
+        const trigger = () => rollsApi.openAttributeRollModal(prof, el.dataset.rollAttr, false);
+        el.onclick = trigger;
+        el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } };
+      });
+      container.querySelectorAll("[data-roll-save]").forEach((el) => {
+        const trigger = () => rollsApi.openAttributeRollModal(prof, el.dataset.rollSave, true);
+        el.onclick = trigger;
+        el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } };
+      });
+      container.querySelectorAll("[data-roll-skill]").forEach((el) => {
+        const trigger = () => {
+          const skObj = (snap.skills || []).find((s) => s && s.id === el.dataset.rollSkill);
+          if (skObj) rollsApi.openSkillRollModal(prof, Object.assign({}, skObj, { bonus: skObj.total }));
+        };
+        el.onclick = trigger;
+        el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } };
+      });
+      container.querySelectorAll("[data-roll-init]").forEach((el) => {
+        const trigger = () => rollsApi.openInitiativeRollModal(prof, snap.initiative.total);
+        el.onclick = trigger;
+        el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } };
+      });
+      container.querySelectorAll("[data-st-atk-roll]").forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.stAtkRoll, 10);
+          const atk = Number.isFinite(idx) ? accessibleAtks[idx] : null;
+          if (!atk) return;
+          rollsApi.openWeaponAttackRollModal(prof, {
+            name: atk.name,
+            attackBonus: atk.atkBonus,
+            damage: `${atk.dmgDie}${fmtMod(atk.dmgBonus)}`,
+            damageType: atk.dmgType,
+            mastery: (atk.masteries || []).join(", "),
+            critMin: atk.critMin,
+            isRanged: Boolean(atk.isRanged),
+            notProficient: Boolean(atk.notProficient)
+          });
+        };
+      });
+    }
 
     container.querySelectorAll("[data-st-res-id]").forEach((row) => {
       const openRes = () => openResourceDetailDrawer(row.dataset.stResId, prof, ctx);

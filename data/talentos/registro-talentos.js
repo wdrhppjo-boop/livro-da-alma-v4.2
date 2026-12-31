@@ -138,27 +138,49 @@
   /* --------------------------------------------------------------------------
      2. BUSCA, LISTAGEM POR CATEGORIA & POSSE NO PERFIL
      -------------------------------------------------------------------------- */
+  function getHomebrewFeatsNormalized() {
+    const hb = global.LIVRO_ALMA_HOMEBREW;
+    if (!hb || typeof hb.getFeats !== "function") return [];
+    const list = hb.getFeats();
+    if (!Array.isArray(list) || !list.length) return [];
+    return list.map((raw) => normalizeFeat({
+      id: raw.id,
+      name: raw.name,
+      category: raw.category || "geral",
+      source: "Homebrew",
+      prereqText: raw.prereq || "Nenhum",
+      prereq: { ruleId: `feat_${raw.id}` },
+      summary: raw.summary || "",
+      benefits: Array.isArray(raw.benefits) ? raw.benefits : []
+    }, "homebrew"));
+  }
+
   function getAll() {
-    return FEATS_LIST.slice();
+    return FEATS_LIST.concat(getHomebrewFeatsNormalized());
   }
 
   function getByCategory(category) {
-    if (!category || category === "all") return FEATS_LIST.slice();
+    const all = getAll();
+    if (!category || category === "all") return all;
     const key = norm(category);
-    return FEATS_LIST.filter((f) => f && norm(f.category) === key);
+    return all.filter((f) => f && norm(f.category) === key);
   }
 
   function getById(id) {
     if (!id) return null;
     if (FEATS_BY_ID[id]) return FEATS_BY_ID[id];
     const n = norm(id);
-    return FEATS_BY_ID[n] || FEATS_BY_ALIAS[n] || FEATS_BY_NORM_NAME[n] || null;
+    const hit = FEATS_BY_ID[n] || FEATS_BY_ALIAS[n] || FEATS_BY_NORM_NAME[n];
+    if (hit) return hit;
+    return getHomebrewFeatsNormalized().find((f) => f.id === id || norm(f.id) === n || norm(f.name) === n) || null;
   }
 
   function findByName(name) {
     const n = norm(name);
     if (!n) return null;
-    return FEATS_BY_NORM_NAME[n] || FEATS_BY_ID[n] || FEATS_BY_ALIAS[n] || null;
+    const hit = FEATS_BY_NORM_NAME[n] || FEATS_BY_ID[n] || FEATS_BY_ALIAS[n];
+    if (hit) return hit;
+    return getHomebrewFeatsNormalized().find((f) => norm(f.name) === n || norm(f.id) === n) || null;
   }
 
   function profileHasFeat(profile, featIdOrName) {
@@ -386,7 +408,7 @@
   function filterFeats(filters, profileOverride, showLocked) {
     const f = filters || {};
     const q = norm(f.query || "");
-    const subset = FEATS_LIST.filter((ft) => {
+    const subset = getAll().filter((ft) => {
       if (f.category && f.category !== "all" && ft.category !== f.category) return false;
       if (f.source && f.source !== "all" && ft.source !== f.source) return false;
       if (q) {

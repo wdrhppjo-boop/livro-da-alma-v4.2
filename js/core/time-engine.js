@@ -131,6 +131,19 @@
   }
 
   function getClockState() {
+    const clk = global.LIVRO_ALMA_CLOCK;
+    if (clk && typeof clk.getNowInfo === "function") {
+      const info = clk.getNowInfo();
+      return {
+        day: info.day,
+        totalMinutes: info.totalMinutes,
+        timeLabel: info.timeLabel,
+        periodLabel: info.periodLabel,
+        shortLabel: `Dia ${info.day} • ${info.timeLabel}`,
+        compactLabel: `D${info.day} ${info.timeLabel}`,
+        fullLabel: `Dia ${info.day} da Crônica • ${info.timeLabel} (${info.periodLabel})`
+      };
+    }
     const day = getCurrentDay();
     return {
       day,
@@ -141,6 +154,11 @@
   }
 
   function getFormattedClock() {
+    const clk = global.LIVRO_ALMA_CLOCK;
+    if (clk && typeof clk.getNowInfo === "function") {
+      const info = clk.getNowInfo();
+      return `Dia ${info.day} • ${info.timeLabel}`;
+    }
     return `Dia ${getCurrentDay()}`;
   }
 
@@ -489,6 +507,12 @@
     });
     st.notifyVitalsRecalc(prof, "rest:short");
 
+    // Avança o Relógio Vivo em +1 hora (60 min)
+    let clockRes = null;
+    if (!o.skipClockAdvance && global.LIVRO_ALMA_CLOCK && typeof global.LIVRO_ALMA_CLOCK.advanceTimeMinutes === "function") {
+      clockRes = global.LIVRO_ALMA_CLOCK.advanceTimeMinutes(60, { source: "short_rest" });
+    }
+
     if (!o.silentAudio) playSfx("rest_short");
 
     return {
@@ -500,6 +524,7 @@
       pactRecovered: spellRes.pactRecovered,
       resourcesRecovered,
       relicCharges,
+      clockRes,
       summaryText: summaryParts.join(" • ")
     };
   }
@@ -550,9 +575,17 @@
       }
     });
 
-    // 3. Suprimentos opcionais e contador de dias da Crônica
+    // 3. Suprimentos opcionais e avanço no Relógio Vivo / contador de dias da Crônica
     const suppliesRes = o.skipSupplies ? { enabled: false } : consumeMorningSupplies(prof);
-    const newDay = o.advanceDay ? advanceCampaignDay(1) : getCurrentDay();
+    const longHrs = getLongRestDurationHours(prof);
+    let clockRes = null;
+    let newDay = getCurrentDay();
+    if (!o.skipClockAdvance && global.LIVRO_ALMA_CLOCK && typeof global.LIVRO_ALMA_CLOCK.advanceTimeMinutes === "function") {
+      clockRes = global.LIVRO_ALMA_CLOCK.advanceTimeMinutes(longHrs * 60, { source: "long_rest" });
+      newDay = (clockRes && clockRes.info && clockRes.info.day) || getCurrentDay();
+    } else if (o.advanceDay) {
+      newDay = advanceCampaignDay(1);
+    }
 
     if (typeof st.syncCharacterCompatibility === "function") {
       st.syncCharacterCompatibility(prof);

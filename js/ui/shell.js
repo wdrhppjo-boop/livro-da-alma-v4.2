@@ -1746,6 +1746,45 @@
             ${!isGm ? `<div class="muted-note" style="font-size:0.75rem; margin-top:0.3rem;">Regras da mesa ficam somente leitura para jogadores. Destrave o Modo Mestre para alterá-las.</div>` : ""}
           </div>
 
+          ${(() => {
+            const clk = global.LIVRO_ALMA_CLOCK;
+            const nowInfo = clk && typeof clk.getNowInfo === "function" ? clk.getNowInfo() : { day: 1, timeLabel: "08:00" };
+            return `
+              <div class="parchment-box" style="border-color:var(--la-gold-hairline);">
+                <div class="box-header" style="margin-bottom:0.35rem;">
+                  <strong>Relógio Vivo do Grimório</strong>
+                  <span class="badge badge-gold">Dia ${nowInfo.day} • ${esc(nowInfo.timeLabel || nowInfo.timeStr || "08:00")}</span>
+                </div>
+                <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.48rem;">
+                  Acompanhe visualmente a passagem das horas e dias da campanha com o relógio antigo animado, descansos e timeskip.
+                </p>
+                <div class="inline-controls wrap" style="gap:0.45rem;">
+                  <button type="button" id="cfg-btn-open-clock" class="btn btn-gold btn-sm">Abrir Relógio Vivo</button>
+                  ${isGm ? `<button type="button" id="cfg-btn-open-homebrew" class="btn btn-ink btn-sm">Oficina de Homebrew (Mestre)</button>` : ""}
+                </div>
+              </div>`;
+          })()}
+
+          ${(() => {
+            const drv = global.LIVRO_ALMA_DRIVE;
+            const bridge = global.LIVRO_ALMA_FIREBASE_BRIDGE;
+            const drvUser = bridge && typeof bridge.getUserSummary === "function" ? bridge.getUserSummary() : null;
+            const drvHasTok = Boolean(bridge && typeof bridge.getAccessToken === "function" && bridge.getAccessToken());
+            return `
+              <div class="parchment-box" style="border-color:var(--la-gold-hairline);">
+                <div class="box-header" style="margin-bottom:0.35rem;">
+                  <strong>Sincronização em Nuvem — Google Drive</strong>
+                  <span class="badge ${drvUser && drvHasTok ? "badge-emerald" : "badge-ink"}">${drvUser && drvHasTok ? esc(drvUser.email || "Conectado") : "Desconectado"}</span>
+                </div>
+                <p class="muted-note" style="font-size:0.78rem; margin:0 0 0.48rem;">
+                  Salve e restaure backups do Grimório na pasta dedicada <strong>"Livro da Alma"</strong> do seu Google Drive (permissão restrita apenas aos arquivos do app).
+                </p>
+                <div class="inline-controls wrap" style="gap:0.45rem;">
+                  <button type="button" id="cfg-btn-open-drive" class="btn btn-gold btn-sm" ${drv ? "" : "disabled"}>Abrir Sincronização Google Drive</button>
+                </div>
+              </div>`;
+          })()}
+
           <div class="parchment-box" style="border-color:var(--steel);">
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>Armazenamento &amp; Cache Offline</strong>
@@ -1929,6 +1968,34 @@
         };
       });
 
+      const btnOpenClk = body.querySelector("#cfg-btn-open-clock");
+      if (btnOpenClk) {
+        btnOpenClk.onclick = () => {
+          closeDialog();
+          if (global.LIVRO_ALMA_CLOCK && typeof global.LIVRO_ALMA_CLOCK.openClockModal === "function") {
+            global.LIVRO_ALMA_CLOCK.openClockModal();
+          }
+        };
+      }
+      const btnOpenHb = body.querySelector("#cfg-btn-open-homebrew");
+      if (btnOpenHb) {
+        btnOpenHb.onclick = () => {
+          closeDialog();
+          if (global.LIVRO_ALMA_HOMEBREW && typeof global.LIVRO_ALMA_HOMEBREW.openWorkshopModal === "function") {
+            global.LIVRO_ALMA_HOMEBREW.openWorkshopModal();
+          }
+        };
+      }
+      const btnOpenDrv = body.querySelector("#cfg-btn-open-drive");
+      if (btnOpenDrv) {
+        btnOpenDrv.onclick = () => {
+          closeDialog();
+          if (global.LIVRO_ALMA_DRIVE && typeof global.LIVRO_ALMA_DRIVE.openDriveSyncModal === "function") {
+            global.LIVRO_ALMA_DRIVE.openDriveSyncModal();
+          }
+        };
+      }
+
       const btnArtDiag = body.querySelector("#cfg-btn-art-diag");
       if (btnArtDiag) {
         btnArtDiag.onclick = () => {
@@ -2076,9 +2143,11 @@
     playSfx("click");
 
     const mesaTiles = [
-      ...(prof ? [{ id: "gold",       iconName: "coins",  label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
-      ...(prof ? [{ id: "short_rest", iconName: "camp",   label: "Descanso Curto" }] : []),
-      ...(prof ? [{ id: "long_rest",  iconName: "moon",   label: "Descanso Longo" }] : []),
+      ...(prof ? [{ id: "gold",         iconName: "coins",   label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
+      ...(prof ? [{ id: "living_clock", iconName: "compass", label: "Relógio Vivo" }] : []),
+      ...(prof ? [{ id: "short_rest",   iconName: "camp",    label: "Descanso Curto" }] : []),
+      ...(prof ? [{ id: "long_rest",    iconName: "moon",    label: "Descanso Longo" }] : []),
+      ...(prof ? [{ id: "sealed_inbox", iconName: "scroll",  label: "Cartas Seladas" }] : []),
       { id: "actions24", iconName: "swords", label: "Ações de Combate" },
       ...(isGm ? [{ id: "dice", iconName: "dice", label: "Dados do Mestre" }] : []),
       ...(prof ? [{ id: "hero_photo", iconName: "shield", label: "Retrato e Brasão" }] : [])
@@ -2087,8 +2156,10 @@
     const grimorioTiles = [
       { id: "home", iconName: "book", label: "Início (Perfis)" },
       ...(map.arsenal || isGm ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal e Ofícios" }] : []),
+      ...(isGm ? [{ id: "homebrew_ws", iconName: "quill", label: "Oficina Homebrew" }] : []),
       { id: "codex", iconName: "codex", label: "Códex de Regras" },
       { id: "qr", iconName: "qr", label: "Central QR" },
+      { id: "drive_sync", iconName: "download", label: "Google Drive" },
       isGm
         ? { id: "mestre", iconName: "crown", label: "Hub do Mestre" }
         : { id: "gm_unlock", iconName: "lock", label: "Modo Mestre (PIN)" }
@@ -2151,6 +2222,10 @@
             else if (act === "gm_unlock") openGmPinModal();
             else if (act === "short_rest") openShortRestModal();
             else if (act === "long_rest") openLongRestModal();
+            else if (act === "living_clock" && global.LIVRO_ALMA_CLOCK) global.LIVRO_ALMA_CLOCK.openClockModal();
+            else if (act === "sealed_inbox" && global.LIVRO_ALMA_SEALED) global.LIVRO_ALMA_SEALED.openInboxModal(prof);
+            else if (act === "homebrew_ws" && global.LIVRO_ALMA_HOMEBREW) global.LIVRO_ALMA_HOMEBREW.openWorkshopModal();
+            else if (act === "drive_sync" && global.LIVRO_ALMA_DRIVE) global.LIVRO_ALMA_DRIVE.openDriveSyncModal();
             else if (act === "dice") openDiceDrawer();
             else if (act === "actions24") openActions2024Modal();
             else if (act === "qr") {
@@ -2290,7 +2365,13 @@
       uiState.activeFichaSub = "sub-ficha-status";
     }
     if (uiState.activeView === "view-arsenal" && arsenalSubRules[uiState.activeArsenalSub] === false) {
-      uiState.activeArsenalSub = showRelicsSub ? "sub-arsenal-forja" : "sub-arsenal-bancada";
+      uiState.activeArsenalSub = showRelicsFinal ? "sub-arsenal-forja" : "sub-arsenal-bancada";
+      global.document.querySelectorAll("#arsenal-subtabs .char-subtab").forEach((b) =>
+        b.classList.toggle("active", b.dataset.arsenalSub === uiState.activeArsenalSub)
+      );
+      global.document.querySelectorAll("#view-arsenal .char-subpanel").forEach((pan) =>
+        pan.classList.toggle("active", pan.id === uiState.activeArsenalSub)
+      );
     }
 
     syncDesktopSidebarActive();
@@ -3467,8 +3548,13 @@
             prof.spells.concentration = null;
             toast(`0 PV — Concentração em <strong>${esc(concSpell)}</strong> encerrada.`, 4200);
           } else if (concSpell && Math.abs(delta) > 0) {
-            const concDc = Math.min(30, Math.max(10, Math.floor(Math.abs(delta) / 2)));
-            toast(`<strong>Concentração (${esc(concSpell)}):</strong> role TR de CON <strong>CD ${concDc}</strong>!`, 4600);
+            const rolls = global.LIVRO_ALMA_ROLLS;
+            if (rolls && typeof rolls.openConcentrationCheckModal === "function") {
+              setTimeout(() => rolls.openConcentrationCheckModal(prof, Math.abs(delta)), 40);
+            } else {
+              const concDc = Math.min(30, Math.max(10, Math.floor(Math.abs(delta) / 2)));
+              toast(`<strong>Concentração (${esc(concSpell)}):</strong> role TR de CON <strong>CD ${concDc}</strong>!`, 4600);
+            }
           }
           playSfx(ch.hpCurrent === 0 ? "jam" : "hit");
         } else if (delta > 0) {
@@ -3630,6 +3716,20 @@
       if (tbGoldLbl) tbGoldLbl.textContent = goldStr;
       if (tbGoldBtn) tbGoldBtn.disabled = false;
       if (tbRestBtn) tbRestBtn.disabled = false;
+      const tbRestLbl = byId("tb-rest-label");
+      if (tbRestLbl && global.LIVRO_ALMA_CLOCK && typeof global.LIVRO_ALMA_CLOCK.getNowInfo === "function") {
+        const clkInfo = global.LIVRO_ALMA_CLOCK.getNowInfo();
+        tbRestLbl.textContent = `D${clkInfo.day} · ${clkInfo.timeLabel}`;
+      }
+      const sbSealedBtn = byId("sb-item-sealed");
+      if (sbSealedBtn) {
+        sbSealedBtn.disabled = false;
+        const unread = global.LIVRO_ALMA_SEALED && typeof global.LIVRO_ALMA_SEALED.getUnreadCount === "function"
+          ? global.LIVRO_ALMA_SEALED.getUnreadCount(prof)
+          : 0;
+        const lbl = sbSealedBtn.querySelector(".la-sb-label");
+        if (lbl) lbl.textContent = unread > 0 ? `Cartas Seladas (${unread})` : "Cartas Seladas";
+      }
       if (tbAscBtn) {
         tbAscBtn.classList.toggle("hidden", !ready);
         if (ready && tbAscLbl) tbAscLbl.textContent = `Ascender Nv.${xpProg.nextLevel}`;
@@ -3641,6 +3741,8 @@
       if (sbCrestBtn) sbCrestBtn.classList.add("hidden");
       if (sbBolsaBtn) sbBolsaBtn.disabled = true;
       if (sbDescansoBtn) sbDescansoBtn.disabled = true;
+      const sbSealedBtn = byId("sb-item-sealed");
+      if (sbSealedBtn) sbSealedBtn.disabled = true;
       if (sbCombateBtn) sbCombateBtn.disabled = true;
 
       if (scrollSub) scrollSub.textContent = "Grimório Pessoal · Abra ou crie um personagem em Início";
@@ -4521,28 +4623,19 @@
     if (byId("sb-item-descanso")) {
       byId("sb-item-descanso").onclick = () => {
         playSfx("click");
-        openDrawer({
-          kicker: "Acampamento",
-          title: "Escolher Descanso",
-          bodyHtml: `
-            <div style="display:flex; flex-direction:column; gap:0.55rem;">
-              <button type="button" id="dr-rest-short" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:var(--la-vital-bg);">
-                <span data-la-icon="camp" data-la-size="20"></span>
-                <span>Descanso Curto<small>Recuperar PV gastando Dados de Vida e recursos de descanso curto</small></span>
-              </button>
-              <button type="button" id="dr-rest-long" class="la-tb-pop-item" style="border:1px solid var(--la-gold-hairline); background:var(--la-vital-bg);">
-                <span data-la-icon="moon" data-la-size="20"></span>
-                <span>Descanso Longo<small>Restaurar todos os PV, espaços de magia e metade dos Dados de Vida</small></span>
-              </button>
-            </div>`,
-          onBind: (body) => {
-            if (!body) return;
-            const bs = body.querySelector("#dr-rest-short");
-            const bl = body.querySelector("#dr-rest-long");
-            if (bs) bs.onclick = () => { closeDrawer(); openShortRestModal(); };
-            if (bl) bl.onclick = () => { closeDrawer(); openLongRestModal(); };
-          }
-        });
+        if (global.LIVRO_ALMA_CLOCK && typeof global.LIVRO_ALMA_CLOCK.openClockModal === "function") {
+          global.LIVRO_ALMA_CLOCK.openClockModal();
+        } else {
+          openShortRestModal();
+        }
+      };
+    }
+    if (byId("sb-item-sealed")) {
+      byId("sb-item-sealed").onclick = () => {
+        playSfx("click");
+        if (global.LIVRO_ALMA_SEALED && typeof global.LIVRO_ALMA_SEALED.openInboxModal === "function") {
+          global.LIVRO_ALMA_SEALED.openInboxModal();
+        }
       };
     }
 
@@ -4587,6 +4680,14 @@
         tbRestBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
         playSfx("click");
       };
+      if (byId("btn-tb-living-clock")) {
+        byId("btn-tb-living-clock").onclick = () => {
+          closeRestPop();
+          if (global.LIVRO_ALMA_CLOCK && typeof global.LIVRO_ALMA_CLOCK.openClockModal === "function") {
+            global.LIVRO_ALMA_CLOCK.openClockModal();
+          }
+        };
+      }
       if (byId("btn-tb-short-rest")) {
         byId("btn-tb-short-rest").onclick = () => { closeRestPop(); openShortRestModal(); };
       }
@@ -4782,6 +4883,14 @@
       };
     }
     if (byId("btn-wizard-cancel")) byId("btn-wizard-cancel").onclick = () => switchView("view-home");
+    if (byId("btn-home-drive-sync")) {
+      byId("btn-home-drive-sync").onclick = () => {
+        playSfx("click");
+        if (global.LIVRO_ALMA_DRIVE && typeof global.LIVRO_ALMA_DRIVE.openDriveSyncModal === "function") {
+          global.LIVRO_ALMA_DRIVE.openDriveSyncModal();
+        }
+      };
+    }
     if (byId("btn-home-export-json")) byId("btn-home-export-json").onclick = () => shareOrExportBackup(null);
     if (byId("btn-home-import-json") && byId("input-home-import-json")) {
       byId("btn-home-import-json").onclick = () => byId("input-home-import-json").click();

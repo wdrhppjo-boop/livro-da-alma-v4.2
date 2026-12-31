@@ -39,7 +39,8 @@
     CONT: { code: "CONT", icon: "📌", label: "Contrato / Boato / Receita",     badge: "Missão" },
     TITL: { code: "TITL", icon: "🏆", label: "Concessão / Revogação de Título",badge: "Sistema de Títulos" },
     XPML: { code: "XPML", icon: "✨", label: "XP ou Marco de Nível",           badge: "Ritual de Ascensão" },
-    UNLK: { code: "UNLK", icon: "🔓", label: "Desbloqueio do Mestre",          badge: "Desabrochar / Fórmulas" }
+    UNLK: { code: "UNLK", icon: "🔓", label: "Desbloqueio do Mestre",          badge: "Desabrochar / Fórmulas" },
+    SEAL: { code: "SEAL", icon: "✉️", label: "Carta Selada & Tesouro",         badge: "Lacre de Cera" }
   };
 
   /* --------------------------------------------------------------------------
@@ -902,6 +903,23 @@
       store.save("qr:document-received");
       store.emit("qr:document-received", { doc: docEntry, formulaUnlocked: Boolean(formulaUnlockedMsg) });
       return { ok: true, message: `📜 "${docEntry.title}" arquivado na Crônica${formulaUnlockedMsg}!` };
+    }
+
+    /* ---------- 4B. CARTA SELADA COM LACRE DE CERA & TESOURO (`SEAL`) ---------- */
+    if (packet.type === "SEAL") {
+      if (!prof || !store) return { ok: false, message: "Crie ou selecione um personagem para receber esta Carta Selada." };
+      const sealedApi = global.LIVRO_ALMA_SEALED;
+      if (sealedApi && typeof sealedApi.deliverLetterToProfile === "function") {
+        const res = sealedApi.deliverLetterToProfile(d, prof, store);
+        if (res && res.ok) {
+          playSfx("page");
+          if (typeof sealedApi.openLetterModal === "function") {
+            setTimeout(() => sealedApi.openLetterModal(res.letter.id, prof), 180);
+          }
+          return { ok: true, message: `✉️ Carta Selada "${res.letter.title}" recebida! Toque no lacre para abrir.` };
+        }
+      }
+      return { ok: false, message: "Motor de Cartas Seladas indisponível." };
     }
 
     /* ---------- 5. TRANSFERÊNCIA & BAÚ DE TESOURO (`XFER` / `LOOT`) ---------- */

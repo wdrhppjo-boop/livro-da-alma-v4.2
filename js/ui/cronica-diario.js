@@ -470,7 +470,7 @@
         <label for="eq-title" class="mini-label" style="display:block;">Título *
           <input type="text" id="eq-title" name="editQuestTitle" value="${esc(questObj.title || questObj.text || "")}" style="width:100%; margin-top:0.2rem;">
         </label>
-        <label for="eq-reward" class="mini-label" style="display:block; margin-top:0.45rem;">Recompensa / Prazo (opcional)
+        <label for="eq-reward" class="mini-label" style="display:block; margin-top:0.45rem;">Recompensa (opcional)
           <input type="text" id="eq-reward" name="editQuestReward" value="${esc(questObj.reward || "")}" placeholder="Ex.: 250 po + Favor da Guilda" style="width:100%; margin-top:0.2rem;">
         </label>
         <label for="eq-notes" class="mini-label" style="display:block; margin-top:0.45rem;">Detalhes &amp; Pistas
@@ -593,6 +593,11 @@
             </div>
           </div>
           <div class="la-bar-right">
+            ${(() => {
+              const sApi = global.LIVRO_ALMA_SEALED;
+              const unread = sApi && typeof sApi.getUnreadCount === "function" ? sApi.getUnreadCount(prof) : 0;
+              return `<button type="button" id="btn-cr-sealed-inbox" class="btn ${unread > 0 ? "btn-wax" : "btn-ink"} btn-sm" title="Abrir Caixa de Cartas Seladas e Tesouros">${ico("scroll", 13)} Cartas Seladas${unread > 0 ? ` (${unread})` : ""}</button>`;
+            })()}
             <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">${ico("qr", 13)} Ler QR</button>
             <button type="button" id="btn-cr-copy-summary" class="btn btn-ink btn-sm" title="Copiar resumo pronto para colar no grupo da mesa">${ico("copy", 13)} Resumo</button>
             <button type="button" id="btn-cr-legacy-json" class="btn btn-ink btn-sm" title="Colar código enviado pelo Mestre ou fórmula">Colar Código</button>
@@ -618,6 +623,13 @@
       };
     }
 
+    const btnSealed = container.querySelector("#btn-cr-sealed-inbox");
+    if (btnSealed) {
+      btnSealed.onclick = () => {
+        const sApi = global.LIVRO_ALMA_SEALED;
+        if (sApi && typeof sApi.openInboxModal === "function") sApi.openInboxModal(prof);
+      };
+    }
     container.querySelector("#btn-cr-scan-qr").onclick = openUnifiedQrScanner;
     container.querySelector("#btn-cr-copy-summary").onclick = () => copySessionSummary(prof, chr, activeTitles);
     container.querySelector("#btn-cr-legacy-json").onclick = () => openLegacyFormulaModal(prof, container);

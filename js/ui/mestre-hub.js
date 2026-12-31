@@ -1632,6 +1632,7 @@
       { id: "bestiario",  icon: "paw",      label: "Bestiário" },
       { id: "itens",      icon: "bag",      label: "Itens" },
       { id: "oficina",    icon: "anvil",    label: "Oficina" },
+      { id: "homebrew",   icon: "quill",    label: "Homebrew" },
       { id: "regras",     icon: "codex",    label: "Regras" },
       { id: "geradores",  icon: "dice",     label: "Geradores" },
       { id: "titulos",    icon: "crown",    label: "Títulos" },
@@ -1646,6 +1647,8 @@
           <p class="muted-note" style="margin:0;">Personagem Ativo: <strong>${prof ? esc(prof.character.name) : "Nenhum selecionado"}</strong></p>
         </div>
         <div class="la-bar-right">
+          <button type="button" id="btn-gm-hub-sealed" class="btn btn-ink btn-sm" title="Redigir Carta Selada com Lacre de Cera e Tesouro">${ico("scroll", 13)} Carta Selada</button>
+          <button type="button" id="btn-gm-hub-homebrew" class="btn btn-ink btn-sm" title="Abrir Oficina de Homebrew (Magias, Talentos, Itens, Subclasses)">${ico("quill", 13)} Homebrew</button>
           <button type="button" id="btn-gm-hub-omni" class="btn btn-gold btn-sm" title="Busca Global (Ctrl+K)">${ico("search", 13)} Busca Global</button>
           <button type="button" id="btn-gm-hub-dice" class="btn btn-emerald btn-sm" title="Central de Dados do Mestre (Alt+D)">${ico("dice", 13)} Dados</button>
           <button type="button" id="btn-gm-hub-crits" class="btn btn-ink btn-sm" title="Consultar Tabelas de Críticos Brutais">${ico("swords", 13)} Críticos</button>
@@ -1664,6 +1667,22 @@
       b.onclick = () => { ui.activeTab = b.dataset.gmTab; playSfx("click"); render(prof); };
     });
 
+    const bSealed = root.querySelector("#btn-gm-hub-sealed");
+    if (bSealed) {
+      bSealed.onclick = () => {
+        if (global.LIVRO_ALMA_SEALED && typeof global.LIVRO_ALMA_SEALED.openComposerModal === "function") {
+          global.LIVRO_ALMA_SEALED.openComposerModal();
+        }
+      };
+    }
+    const bHb = root.querySelector("#btn-gm-hub-homebrew");
+    if (bHb) {
+      bHb.onclick = () => {
+        ui.activeTab = "homebrew";
+        playSfx("click");
+        render(prof);
+      };
+    }
     root.querySelector("#btn-gm-hub-omni").onclick = () => {
       if (sh && typeof sh.openOmnibox === "function") sh.openOmnibox();
       else if (getSearch() && typeof getSearch().openOmnibox === "function") getSearch().openOmnibox();
@@ -1688,6 +1707,13 @@
     }
 
     if (ui.activeTab === "titulos")         renderTitulosTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "homebrew") {
+      if (global.LIVRO_ALMA_HOMEBREW && typeof global.LIVRO_ALMA_HOMEBREW.renderWorkshop === "function") {
+        global.LIVRO_ALMA_HOMEBREW.renderWorkshop(bodyEl, { inModal: false });
+      } else {
+        renderPendingLoteBox("Oficina de Homebrew", "Módulo de Homebrew não carregado.", bodyEl);
+      }
+    }
     else if (ui.activeTab === "emissor_qr") renderEmissorQrTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "campanha")   renderCampanhaTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "itens")      renderFallbackItensDmgTab(prof, bodyEl, redraw);

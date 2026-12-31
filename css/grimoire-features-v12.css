@@ -1,0 +1,805 @@
+/* ============================================================================
+   LIVRO DA ALMA v8.13 — ESTILOS DOS SISTEMAS v12
+   Rolagens Inteligentes 1-Clique, Concentração/Condições, Relógio Vivo Antigo,
+   Cartas Seladas, Oficina Homebrew (Mestre) e Google Drive
+   Totalmente adaptável aos 5 temas (Claro, Escuro, Obsidiana, Classe, Alto Contraste)
+   ============================================================================ */
+
+/* ---------- 1. TOKENS DO RELÓGIO ANTIGO (CLARO vs ESCURO) ---------- */
+:root {
+  --la-clk-face-inner: #fbf4e2;
+  --la-clk-face-mid: #eedfb9;
+  --la-clk-face-edge: #cfb37b;
+  --la-clk-rim-hi: #dfbc72;
+  --la-clk-rim-mid: #9c742e;
+  --la-clk-rim-lo: #573d14;
+  --la-clk-ink: #2c1d10;
+  --la-clk-tick: #5c4022;
+  --la-clk-hand-hour: #2a1b10;
+  --la-clk-hand-minute: #7a221d;
+  --la-clk-sky-bg: #1c2a44;
+  --la-clk-sun: #e5a93c;
+  --la-clk-moon: #ede7d3;
+}
+
+html[data-theme-tone="dark"] {
+  --la-clk-face-inner: #2b231b;
+  --la-clk-face-mid: #201913;
+  --la-clk-face-edge: #140f0b;
+  --la-clk-rim-hi: #d4ae5e;
+  --la-clk-rim-mid: #8a6627;
+  --la-clk-rim-lo: #3d2a0d;
+  --la-clk-ink: #e8d5ac;
+  --la-clk-tick: #b89858;
+  --la-clk-hand-hour: #e8c77a;
+  --la-clk-hand-minute: #c95848;
+  --la-clk-sky-bg: #0f1726;
+  --la-clk-sun: #f0be59;
+  --la-clk-moon: #e5dfc8;
+}
+
+/* ---------- 2. RELÓGIO VIVO ANTIGO ---------- */
+.la-clock-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .la-clock-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.la-clock-dial-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.la-clock-frame {
+  width: 100%;
+  max-width: 290px;
+  aspect-ratio: 1 / 1;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.28));
+}
+
+.la-antique-clock-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.la-clk-outer-rim {
+  stroke: var(--la-clk-rim-lo);
+  stroke-width: 2.5;
+}
+
+.la-clk-bezel-ring {
+  stroke: var(--la-clk-rim-hi);
+  stroke-width: 1.4;
+  opacity: 0.78;
+}
+
+.la-clk-face {
+  stroke: var(--la-clk-rim-lo);
+  stroke-width: 2;
+}
+
+.la-clk-rivet {
+  fill: var(--la-clk-rim-hi);
+  stroke: var(--la-clk-rim-lo);
+  stroke-width: 1.2;
+}
+
+.la-clk-inner-ring {
+  stroke: var(--la-clk-tick);
+  stroke-width: 1.1;
+  opacity: 0.55;
+}
+
+.la-clk-inner-ring-dash {
+  stroke: var(--la-clk-tick);
+  stroke-width: 0.8;
+  stroke-dasharray: 2.5 3.5;
+  opacity: 0.45;
+}
+
+.la-clk-tick-major {
+  stroke: var(--la-clk-ink);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+}
+
+.la-clk-tick-minor {
+  stroke: var(--la-clk-tick);
+  stroke-width: 1;
+  opacity: 0.65;
+}
+
+.la-clk-roman {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  fill: var(--la-clk-ink);
+  user-select: none;
+}
+
+.la-clk-motto {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  fill: var(--la-clk-tick);
+  opacity: 0.8;
+}
+
+.la-clk-sky-bg {
+  fill: var(--la-clk-sky-bg);
+}
+
+.la-clk-sky-frame {
+  stroke: var(--la-clk-rim-mid);
+  stroke-width: 2.2;
+}
+
+.la-clk-sky-wheel {
+  transform-origin: 160px 118px;
+}
+
+.la-clk-sun {
+  fill: var(--la-clk-sun);
+}
+
+.la-clk-sun-rays {
+  stroke: var(--la-clk-sun);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.la-clk-moon {
+  fill: var(--la-clk-moon);
+}
+
+.la-clk-star {
+  fill: var(--la-clk-moon);
+  opacity: 0.85;
+}
+
+.la-clk-hand {
+  transform-origin: 160px 160px;
+}
+
+.la-clk-hand-hour path {
+  fill: var(--la-clk-hand-hour);
+  stroke: var(--la-clk-rim-lo);
+  stroke-width: 0.9;
+}
+
+.la-clk-hand-minute path {
+  fill: var(--la-clk-hand-minute);
+  stroke: var(--la-clk-rim-lo);
+  stroke-width: 0.75;
+}
+
+.la-clk-pin-outer {
+  fill: var(--la-clk-rim-mid);
+  stroke: var(--la-clk-rim-lo);
+  stroke-width: 1.6;
+}
+
+.la-clk-pin-inner {
+  fill: var(--la-clk-rim-hi);
+}
+
+.la-clock-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--la-border, var(--border));
+  background: var(--la-parchment-2, var(--panel-bg));
+}
+
+.la-clock-day {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--la-gold-deep, var(--gold));
+}
+
+.la-clock-time {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 800;
+  font-size: 1.18rem;
+  color: var(--la-ink, var(--ink));
+}
+
+.la-clock-part {
+  font-size: 0.8rem;
+  color: var(--la-ink-muted, var(--muted));
+}
+
+.la-clock-status-note {
+  font-size: 0.77rem;
+  text-align: center;
+  color: var(--la-ink-muted, var(--muted));
+}
+
+.la-clock-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.la-clock-rest-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.la-clock-rest-btns .btn {
+  font-size: 0.78rem;
+  padding: 0.52rem 0.65rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .la-clock-rest-btns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.la-clock-timeskip-row {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.la-clock-timeskip-row input[type="number"] {
+  width: 78px;
+}
+
+.la-clock-timeskip-row select {
+  flex: 1;
+  min-width: 130px;
+}
+
+.la-clk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 7px;
+  border: 1px solid var(--la-border, var(--border));
+  background: var(--la-parchment, var(--panel-bg));
+  margin-top: 0.3rem;
+}
+
+/* ---------- 3. ROLAGENS INTELIGENTES 1-CLIQUE & CONDIÇÕES ---------- */
+.la-roll-toast-host {
+  position: fixed;
+  bottom: 1.15rem;
+  right: 1.15rem;
+  z-index: 1085;
+  width: min(410px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .la-roll-toast-host {
+    bottom: 4.9rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+  }
+}
+
+.la-roll-banner {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 2px solid var(--la-gold, #b28734);
+  background: var(--la-parchment, #f5ebd4);
+  color: var(--la-ink, #23170d);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+html[data-theme-tone="dark"] .la-roll-banner {
+  background: #231b15;
+  color: #f0e3c7;
+  border-color: #b48c3e;
+}
+
+.la-roll-banner.is-crit {
+  border-color: #d4a437;
+}
+
+.la-roll-banner.is-fumble {
+  border-color: var(--la-wax, #8b261d);
+}
+
+.la-roll-banner-top {
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+}
+
+.la-roll-banner-score {
+  min-width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  background: var(--la-parchment-2, rgba(160, 120, 45, 0.16));
+  border: 1px solid var(--la-gold, #b28734);
+  flex-shrink: 0;
+}
+
+.la-roll-banner-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.la-roll-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.la-roll-banner-sub {
+  font-size: 0.75rem;
+  color: var(--la-ink-muted, var(--muted));
+}
+
+.la-roll-banner-cond {
+  font-size: 0.72rem;
+  color: var(--la-wax, #8b261d);
+  font-weight: 600;
+  margin-top: 0.14rem;
+}
+
+.la-roll-banner-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  padding-top: 0.38rem;
+  border-top: 1px solid var(--la-border, rgba(140, 108, 56, 0.28));
+}
+
+.la-roll-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.la-roll-result-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 9px;
+  border: 1.5px solid var(--la-gold, #b28734);
+  background: var(--la-parchment-2, rgba(160, 120, 45, 0.12));
+}
+
+.la-roll-result-card.is-pass {
+  border-color: var(--la-emerald, #275d45);
+}
+
+.la-roll-result-card.is-fail,
+.la-roll-result-card.is-fumble {
+  border-color: var(--la-wax, #8b261d);
+}
+
+.la-roll-result-big {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.65rem;
+  font-weight: 800;
+  min-width: 46px;
+  text-align: center;
+}
+
+.la-smart-cond-box {
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--la-gold, #b28734);
+  background: rgba(178, 135, 52, 0.11);
+  font-size: 0.8rem;
+}
+
+.la-smart-cond-box.is-danger {
+  border-color: var(--la-wax, #8b261d);
+  background: rgba(139, 38, 29, 0.12);
+}
+
+.la-sheet-roll-trigger {
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.la-sheet-roll-trigger:hover {
+  border-color: var(--la-gold, #b28734);
+}
+
+.la-roll-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.48rem;
+  border-radius: 6px;
+  border: 1px solid var(--la-border, var(--border));
+  background: transparent;
+  color: var(--la-ink, var(--ink));
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.la-roll-chip-btn:hover {
+  border-color: var(--la-gold, #b28734);
+  background: rgba(178, 135, 52, 0.14);
+}
+
+.la-smart-cond-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--la-wax, #8b261d);
+  background: rgba(139, 38, 29, 0.08);
+  margin-bottom: 0.6rem;
+  font-size: 0.78rem;
+}
+
+/* ---------- 5. CARTAS SELADAS & SELO DE CERA ANIMADO ---------- */
+.la-seal-stage {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+
+.la-envelope-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  padding: 2.2rem 1.4rem 1.5rem;
+  border-radius: 12px;
+  border: 2px solid var(--la-gold, #b28734);
+  background: var(--la-parchment-2, #efe2c2);
+  text-align: center;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+}
+
+html[data-theme-tone="dark"] .la-envelope-card {
+  background: #241c15;
+}
+
+.la-envelope-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  background: linear-gradient(180deg, rgba(160, 120, 45, 0.22), transparent);
+  border-bottom: 1px dashed var(--la-border, rgba(120, 90, 40, 0.4));
+}
+
+.la-envelope-title {
+  font-family: "Cinzel", Georgia, serif;
+  margin: 0.25rem 0 0.2rem;
+}
+
+.la-wax-seal-btn {
+  position: relative;
+  margin: 1.2rem auto 0.85rem;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid var(--la-seal-ring, #5a1111);
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.22), transparent 55%), var(--la-seal-bg, #8b1e1e);
+  color: #f8e7c4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.38),
+    inset 0 2px 6px rgba(255, 240, 210, 0.28),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.la-wax-seal-btn::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(248, 231, 196, 0.34);
+  pointer-events: none;
+}
+
+.la-wax-seal-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.45);
+}
+
+.la-wax-seal-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: #f6e1b5;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+}
+
+.la-wax-seal-glyph svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.la-wax-seal-btn.is-cracking {
+  animation: laSealCrack 0.52s ease forwards;
+}
+
+@keyframes laSealCrack {
+  0%   { transform: scale(1); opacity: 1; }
+  35%  { transform: scale(1.12) rotate(-6deg); opacity: 1; }
+  70%  { transform: scale(0.92) rotate(8deg); opacity: 0.7; }
+  100% { transform: scale(1.35) rotate(14deg); opacity: 0; }
+}
+
+.la-envelope-hint {
+  font-size: 0.8rem;
+  color: var(--la-ink-muted, var(--muted));
+  margin: 0;
+}
+
+.la-letter-paper {
+  padding: 1rem 1.1rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--la-gold, #b28734);
+  background: var(--la-parchment, #f8efd8);
+}
+
+html[data-theme-tone="dark"] .la-letter-paper {
+  background: #211a14;
+}
+
+.la-letter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--la-border, var(--border));
+  margin-bottom: 0.7rem;
+}
+
+.la-broken-seal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--la-seal-bg, #8b1e1e);
+  color: #f9ebd0;
+  font-size: 0.73rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.la-chip-svg {
+  display: inline-flex;
+  width: 13px;
+  height: 13px;
+}
+
+.la-chip-svg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.la-letter-body-text {
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.62;
+  margin-bottom: 0.85rem;
+}
+
+.la-letter-treasure-box {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--la-gold, #b28734);
+  background: var(--la-parchment-2, rgba(178, 135, 52, 0.1));
+}
+
+.la-letter-treasure-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.la-seal-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.la-seal-inbox-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid var(--la-border, var(--border));
+  background: var(--la-parchment, var(--panel-bg));
+}
+
+.la-seal-inbox-card.is-sealed {
+  border-color: var(--la-gold, #b28734);
+}
+
+.la-seal-mini-wax {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--la-seal-bg, #8b1e1e);
+  color: #f8e7c4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 2px rgba(248, 231, 196, 0.28);
+}
+
+.la-seal-mini-wax svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+/* ---------- 6. OFICINA DE HOMEBREW ---------- */
+.la-hb-form > label,
+.la-clk-add-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  width: 100%;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.la-hb-form > label textarea,
+.la-hb-form > label input,
+.la-hb-form > label select {
+  width: 100%;
+}
+
+.la-hb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.la-hb-card {
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--la-border, var(--border));
+  background: var(--la-parchment, var(--panel-bg));
+}
+
+.la-hb-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* ---------- 7. BOTÃO OFICIAL "ENTRAR COM O GOOGLE" (GSI) ---------- */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-appearance: none;
+  background-color: #ffffff;
+  background-image: none;
+  border: 1px solid #747775;
+  border-radius: 20px;
+  box-sizing: border-box;
+  color: #1f1f1f;
+  cursor: pointer;
+  font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  height: 40px;
+  letter-spacing: 0.25px;
+  outline: none;
+  overflow: hidden;
+  padding: 0 16px;
+  position: relative;
+  text-align: center;
+  transition: background-color 0.218s, border-color 0.218s, box-shadow 0.218s;
+  vertical-align: middle;
+  white-space: nowrap;
+  width: auto;
+  max-width: 360px;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 20px;
+  margin-right: 10px;
+  min-width: 20px;
+  width: 20px;
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  height: 100%;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+}
+
+.gsi-material-button .gsi-material-button-contents {
+  flex-grow: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gsi-material-button:hover {
+  box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+.gsi-material-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.la-drive-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

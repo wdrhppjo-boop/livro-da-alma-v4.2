@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/layout-reorg-v9.css?v=8.11.3">
   <link rel="stylesheet" href="css/living-book-v10.css?v=8.11.3">
   <link rel="stylesheet" href="css/touch-pwa-v11.css?v=8.11.3">
+  <link rel="stylesheet" href="css/grimoire-features-v12.css?v=8.13.0">
 </head>
 <body>
   <!-- ======================================================================
@@ -77,9 +78,13 @@
         <span class="la-sb-ico" data-la-icon="coins" data-la-size="18"></span>
         <span class="la-sb-label">Bolsa</span>
       </button>
-      <button type="button" class="la-sb-item" id="sb-item-descanso" data-sb-action="descanso" title="Descanso Curto ou Longo">
+      <button type="button" class="la-sb-item" id="sb-item-descanso" data-sb-action="descanso" title="Relógio Vivo, Descanso Curto/Longo e Passagem de Tempo">
         <span class="la-sb-ico" data-la-icon="camp" data-la-size="18"></span>
-        <span class="la-sb-label">Descanso</span>
+        <span class="la-sb-label">Relógio &amp; Descanso</span>
+      </button>
+      <button type="button" class="la-sb-item" id="sb-item-sealed" data-sb-action="sealed" title="Cartas Seladas &amp; Entrega de Tesouros">
+        <span class="la-sb-ico" data-la-icon="scroll" data-la-size="18"></span>
+        <span class="la-sb-label">Cartas Seladas</span>
       </button>
     </nav>
 
@@ -122,18 +127,22 @@
       </button>
 
       <div class="la-tb-rest-wrap">
-        <button type="button" id="btn-tb-rest" class="la-tb-btn" title="Descanso Curto ou Longo" aria-haspopup="true" aria-expanded="false">
+        <button type="button" id="btn-tb-rest" class="la-tb-btn" title="Relógio Vivo, Descanso Curto ou Longo" aria-haspopup="true" aria-expanded="false">
           <span data-la-icon="camp" data-la-size="14"></span>
-          <span class="la-tb-lbl-opt">Descanso</span>
+          <span class="la-tb-lbl-opt" id="tb-rest-label">Relógio &amp; Descanso</span>
         </button>
         <div id="la-tb-rest-popover" class="la-tb-popover hidden" role="menu">
+          <button type="button" id="btn-tb-living-clock" class="la-tb-pop-item" role="menuitem">
+            <span data-la-icon="compass" data-la-size="17"></span>
+            <span>Relógio Vivo<small>Relógio antigo animado, descansos e timeskip</small></span>
+          </button>
           <button type="button" id="btn-tb-short-rest" class="la-tb-pop-item" role="menuitem">
             <span data-la-icon="camp" data-la-size="17"></span>
-            <span>Descanso Curto<small>Recuperar PV com Dados de Vida</small></span>
+            <span>Descanso Curto<small>Recuperar PV com Dados de Vida (+1h)</small></span>
           </button>
           <button type="button" id="btn-tb-long-rest" class="la-tb-pop-item" role="menuitem">
             <span data-la-icon="moon" data-la-size="17"></span>
-            <span>Descanso Longo<small>Restaurar PV, espaços e recursos</small></span>
+            <span>Descanso Longo<small>Restaurar PV, espaços e recursos (+8h)</small></span>
           </button>
         </div>
       </div>
@@ -262,8 +271,9 @@
           </div>
           <div class="home-cta-group">
             <button type="button" id="btn-home-new-hero" class="btn btn-wax btn-cta">Criar Novo Personagem</button>
+            <button type="button" id="btn-home-drive-sync" class="btn btn-gold btn-cta">Sincronizar Google Drive</button>
             <button type="button" id="btn-home-install-pwa" class="btn btn-gold btn-cta hidden"><span data-la-icon="download" data-la-size="15"></span> Instalar no Aparelho</button>
-            <button type="button" id="btn-home-import-json" class="btn btn-gold btn-cta">Importar Backup (.json)</button>
+            <button type="button" id="btn-home-import-json" class="btn btn-ink btn-cta">Importar Backup (.json)</button>
             <button type="button" id="btn-home-export-json" class="btn btn-ink btn-cta">Exportar Backup (.json)</button>
             <input type="file" id="input-home-import-json" name="importBackupJson" accept=".json,application/json" class="hidden">
           </div>
@@ -790,15 +800,21 @@
   <script src="data/titulos/leviata.js"></script>
   <script src="data/titulos/marut.js"></script>
 
-  <!-- UI: CASCA, CRIAÇÃO & FICHA -->
+  <!-- UI: CASCA, CRIAÇÃO & FICHA (v8.13) -->
   <script src="js/core/touch-pwa-engine.js?v=8.11.0"></script>
-  <script src="js/ui/shell.js?v=8.11.0"></script>
+  <script src="js/core/sheet-rolls-engine.js?v=8.13.0"></script>
+  <script src="js/core/clock-deadlines-engine.js?v=8.13.0"></script>
+  <script src="js/core/sealed-letters-engine.js?v=8.13.0"></script>
+  <script src="js/core/homebrew-engine.js?v=8.13.0"></script>
+  <script src="js/core/drive-sync-engine.js?v=8.13.0"></script>
+  <script type="module" src="js/core/firebase-drive-bridge.mjs?v=8.13.0"></script>
+  <script src="js/ui/shell.js?v=8.13.0"></script>
   <script src="js/ui/wizard.js?v=8.10.0"></script>
-  <script src="js/ui/personagem-status.js?v=8.11.3"></script>
-  <script src="js/ui/personagem-grimorio.js?v=8.10.1"></script>
+  <script src="js/ui/personagem-status.js?v=8.13.0"></script>
+  <script src="js/ui/personagem-grimorio.js?v=8.13.0"></script>
   <script src="js/ui/personagem-companheiros.js?v=8.7.0"></script>
   <script src="js/ui/jornada.js?v=8.10.0"></script>
-  <script src="js/ui/cronica-diario.js?v=8.10.0"></script>
+  <script src="js/ui/cronica-diario.js?v=8.13.0"></script>
 
   <!-- UI: INVENTÁRIO, RELÍQUIAS & 9 BANCADAS DO JOGADOR -->
   <script src="js/ui/inventario.js?v=8.10.0"></script>
@@ -816,7 +832,7 @@
 
   <!-- UI: CÓDEX VIVO & HUB DO MESTRE -->
   <script src="js/ui/codex-ui.js?v=8.10.0"></script>
-  <script src="js/ui/mestre-hub.js?v=8.10.0"></script>
+  <script src="js/ui/mestre-hub.js?v=8.13.0"></script>
   <script src="js/ui/mestre/mestre-itens.js?v=8.10.0"></script>
   <script src="js/ui/mestre/mestre-oficina.js?v=8.10.0"></script>
   <script src="data/mestre/phb-referencia-mestre.js"></script>

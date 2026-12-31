@@ -162,11 +162,29 @@
 
   function getAllSpellsCatalog() {
     const magApi = getSpells();
-    if (!magApi) return [];
-    if (typeof magApi.getAll === "function") return magApi.getAll();
-    if (Array.isArray(magApi.LIST)) return magApi.LIST;
-    if (Array.isArray(magApi.SPELLS)) return magApi.SPELLS;
-    return [];
+    let base = [];
+    if (magApi) {
+      if (typeof magApi.getAll === "function") base = magApi.getAll();
+      else if (Array.isArray(magApi.LIST)) base = magApi.LIST;
+      else if (Array.isArray(magApi.SPELLS)) base = magApi.SPELLS;
+    }
+    const hb = global.LIVRO_ALMA_HOMEBREW;
+    if (hb && typeof hb.getSpells === "function") {
+      const custom = hb.getSpells();
+      if (Array.isArray(custom) && custom.length) {
+        const seen = new Set(base.map((x) => getSpellKey(x)));
+        const merged = base.slice();
+        custom.forEach((sp) => {
+          const k = getSpellKey(sp);
+          if (k && !seen.has(k)) {
+            seen.add(k);
+            merged.push(sp);
+          }
+        });
+        return merged;
+      }
+    }
+    return base;
   }
 
   function getSpellKey(sp) {
@@ -514,7 +532,9 @@
 
   function spellBelongsToClass(sp, classId) {
     if (!sp || !classId) return false;
-    const list = Array.isArray(sp.cls) ? sp.cls : (Array.isArray(sp.classes) ? sp.classes : []);
+    const list = Array.isArray(sp.cls)
+      ? sp.cls
+      : (Array.isArray(sp.classes) ? sp.classes : (Array.isArray(sp.cl) ? sp.cl : []));
     if (!list.length) return true;
     const id = norm(classId);
     const aliasMap = {
@@ -719,7 +739,19 @@
               </button>
             </div>
           </div>
-          <div style="text-align:right;">
+          <div class="inline-controls wrap" style="justify-content:space-between;">
+            ${(() => {
+              const rolls = global.LIVRO_ALMA_ROLLS;
+              const charLvl = (prof && prof.character && Array.isArray(prof.character.classes))
+                ? Math.max(1, prof.character.classes.reduce((acc, c) => acc + (parseInt(c && c.level, 10) || 0), 0))
+                : 1;
+              const info = rolls && typeof rolls.analyzeSpellRollability === "function"
+                ? rolls.analyzeSpellRollability(spellDef, { charLevel: charLvl, spellMod: o.spellMod, spellAtk: o.spellAtk })
+                : null;
+              return info && info.isRollable
+                ? `<button type="button" id="btn-cm-roll-opt" class="btn btn-gold btn-sm">Rolar ${esc(info.buttonLabel)}</button>`
+                : `<span></span>`;
+            })()}
             <button type="button" id="btn-cm-cancel" class="btn btn-ink btn-sm">Cancelar</button>
           </div>`}
       </div>
@@ -729,6 +761,20 @@
 
     const btnCancel = body.querySelector("#btn-cm-cancel");
     if (btnCancel) btnCancel.onclick = () => sh.closeDialog();
+
+    const btnRollOpt = body.querySelector("#btn-cm-roll-opt");
+    if (btnRollOpt) {
+      btnRollOpt.onclick = () => {
+        const rolls = global.LIVRO_ALMA_ROLLS;
+        if (rolls && typeof rolls.rollSpellQuick === "function") {
+          rolls.rollSpellQuick(prof, spellDef, {
+            spellAtk: o.spellAtk,
+            spellDC: o.spellDC,
+            spellMod: o.spellMod
+          });
+        }
+      };
+    }
 
     const btnCantrip = body.querySelector("#btn-cm-cantrip");
     if (btnCantrip) {
@@ -1186,7 +1232,7 @@
           container: gridEl,
           batchSize: SPELL_BATCH_SIZE,
           emptyHtml: emptyMsg,
-          renderItemHtml: (s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon, prof, spellDC, spellAtk),
+          renderItemHtml: (s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon, prof, spellDC, spellAtk, spellMod, totalLvl),
           onAfterChunk: (el) => {
             const sent = el.querySelector(":scope > button.full-width");
             if (sent) sent.style.gridColumn = "1 / -1";
@@ -1195,14 +1241,14 @@
         });
       } else {
         gridEl.innerHTML = filteredSpells.length
-          ? filteredSpells.map((s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon, prof, spellDC, spellAtk)).join("")
+          ? filteredSpells.map((s) => renderSpellCardHtml(s, activeCaster, bucket, titleBon, prof, spellDC, spellAtk, spellMod, totalLvl)).join("")
           : emptyMsg;
         enhanceSpellScope(gridEl);
       }
 
       gridEl.onclick = (ev) => {
         const target = ev.target && ev.target.closest
-          ? ev.target.closest("[data-fav-spell], [data-toggle-spell], [data-toggle-book], [data-cast-spell]")
+          ? ev.target.closest("[data-fav-spell], [data-toggle-spell], [data-toggle-book], [data-cast-spell], [data-roll-spell]")
           : null;
         if (!target) return;
 
@@ -1264,6 +1310,16 @@
             spellDC, spellAtk, spellMod, slotsInfo,
             onComplete: saveAndRedraw
           });
+          return;
+        }
+
+        if (target.hasAttribute("data-roll-spell")) {
+          const key = target.dataset.rollSpell;
+          const sp = findSpellDefByNameOrKey(key, allSpells) || makeFallbackSpellObj(key, 0);
+          const rolls = global.LIVRO_ALMA_ROLLS;
+          if (rolls && typeof rolls.rollSpellQuick === "function") {
+            rolls.rollSpellQuick(prof, sp, { spellDC, spellAtk, spellMod });
+          }
         }
       };
     }
@@ -1419,7 +1475,7 @@
     });
   }
 
-  function renderSpellCardHtml(s, caster, bucket, titleBon, prof, spellDC, spellAtk) {
+  function renderSpellCardHtml(s, caster, bucket, titleBon, prof, spellDC, spellAtk, spellMod, totalLvl) {
     const lvl = getSpellLevel(s);
     const key = getSpellKey(s);
     const isFav = Boolean(prof && isFavoriteSpell(prof, key));
@@ -1430,9 +1486,6 @@
       : (isPrepared || isAlways);
     const inBook = caster.usesSpellbook && lvl > 0 && bucket.spellbook.includes(key);
 
-    // Regra visual confirmada:
-    // - Cantos completos (.la-spell-learned): conhecimento permanente (truques, livro do mago, sempre preparadas, conjuradores de repertório fixo)
-    // - Cantos discretos (.la-spell-prepared): preparação temporária do dia (clérigo, druida, paladino, artífice, etc.)
     const isPermanentCaster = PERMANENT_CASTER_IDS.has(caster.classId) || caster.casterType === "pact" || caster.casterType === "third";
     const isLearnedPermanent = lvl === 0
       ? isOwned
@@ -1447,6 +1500,11 @@
         ? `<span class="badge badge-ink">${lvl === 0 ? "Aprendida" : (inBook ? "No Livro" : "Aprendida")}</span>`
         : (isTempPrepared ? `<span class="badge badge-gold">Preparada</span>` : ""));
 
+    const rollsApi = global.LIVRO_ALMA_ROLLS || null;
+    const rollInfo = (isOwned && rollsApi && typeof rollsApi.analyzeSpellRollability === "function")
+      ? rollsApi.analyzeSpellRollability(s, { charLevel: totalLvl || 1, spellMod, spellAtk })
+      : null;
+
     return `
       <article class="spell-card${cardStateClass}" style="border-left-color:${isFav ? "var(--gold)" : (isLearnedPermanent ? "var(--arcane)" : (isTempPrepared ? "var(--la-gold)" : "var(--border-strong)"))};">
         ${renderSpellCorners(ornamentKind)}
@@ -1457,6 +1515,8 @@
           </div>
           <div class="inline-controls">
             <span class="badge ${lvl === 0 ? "badge-emerald" : "badge-arcane"}">${lvl === 0 ? "Truque" : `${lvl}º Círc.`}</span>
+            ${s.homebrew ? `<span class="badge badge-gold">Homebrew</span>` : ""}
+            ${rollInfo && rollInfo.isRollable ? `<button type="button" class="btn btn-ink btn-sm" data-roll-spell="${esc(key)}" title="Rolar ${esc(rollInfo.buttonLabel)} em 1 clique">${ico("dice", 13)} ${esc(rollInfo.buttonLabel)}</button>` : ""}
             ${isOwned ? `<button type="button" class="btn btn-wax btn-sm" data-cast-spell="${esc(key)}">${ico("bolt", 13)} Conjurar</button>` : ""}
           </div>
         </div>

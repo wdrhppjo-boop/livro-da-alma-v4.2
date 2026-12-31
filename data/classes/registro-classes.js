@@ -369,7 +369,33 @@
   function getClassById(id) {
     if (!id) return null;
     const k = norm(id);
-    return CLASSES_BY_ID[k] || CLASSES_BY_NORM_NAME[k] || null;
+    const base = CLASSES_BY_ID[k] || CLASSES_BY_NORM_NAME[k] || null;
+    if (!base) return null;
+    const hb = global.LIVRO_ALMA_HOMEBREW;
+    if (hb && typeof hb.getSubclasses === "function") {
+      const hbSubs = hb.getSubclasses(base.id);
+      if (Array.isArray(hbSubs) && hbSubs.length) {
+        const mergedSubs = (base.subclasses || []).slice();
+        const mergedDetails = Object.assign({}, base.subclassDetails || {});
+        hbSubs.forEach((s) => {
+          if (!s || !s.name) return;
+          if (!mergedSubs.includes(s.name)) mergedSubs.push(s.name);
+          const list = [];
+          if (s.featuresByLevel && typeof s.featuresByLevel === "object") {
+            Object.keys(s.featuresByLevel).forEach((lvl) => {
+              (s.featuresByLevel[lvl] || []).forEach((f) => {
+                list.push({ lvl: Number(lvl) || 3, name: f.name || s.name, desc: f.desc || s.summary || "" });
+              });
+            });
+          }
+          if (!list.length) list.push({ lvl: 3, name: s.name, desc: s.summary || "Subclasse Homebrew." });
+          list.sort((a, b) => a.lvl - b.lvl);
+          mergedDetails[s.name] = list;
+        });
+        return Object.assign({}, base, { subclasses: mergedSubs, subclassDetails: mergedDetails });
+      }
+    }
+    return base;
   }
 
   function getAllClasses() {
