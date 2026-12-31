@@ -1016,10 +1016,10 @@
     return false;
   }
 
-  function hasEligibleWorkbench(profile) {
+  function hasEligibleWorkbench(profile, opts) {
     const p = resolveProfile(profile);
     const keys = Object.keys(WORKBENCH_REQUIREMENTS);
-    const eligible = keys.filter((k) => checkWorkbenchAccess(k, p).ok);
+    const eligible = keys.filter((k) => checkWorkbenchAccess(k, p, opts).ok);
     return { any: eligible.length > 0, eligible };
   }
 
@@ -1050,28 +1050,9 @@
     const store = getStore();
     const totalLvl = store ? store.getProfileTotalLevel(p) : 1;
 
-    if (gm) {
-      return {
-        gmBypass: true,
-        ficha: true,
-        grimorio: true,
-        companheiros: true,
-        inventario: true,
-        jornada: true,
-        cronica: true,
-        titulos: true,
-        arsenal: true,
-        reliquias: true,
-        bancadas: true,
-        eligibleWorkbenches: Object.keys(WORKBENCH_REQUIREMENTS),
-        codex: true,
-        mestre: true
-      };
-    }
-
     if (!p) {
       return {
-        gmBypass: false,
+        gmBypass: gm,
         ficha: false,
         grimorio: false,
         companheiros: false,
@@ -1084,22 +1065,24 @@
         bancadas: false,
         eligibleWorkbenches: [],
         codex: true,
-        mestre: false
+        mestre: gm
       };
     }
 
+    // Desabrochar progressivo obedece estritamente às habilidades/itens/títulos do personagem,
+    // mesmo com Modo Mestre desbloqueado (exceções individuais continuam via gmOverrides / "Decisão do Mestre").
     const grimorio = hasSpellcastingAccess(p) || hasGmOverride(p, "tab:grimorio");
     const compEl = getCompanionEligibility(p);
     const companheiros = compEl.hasTab || hasMountInInventory(p) || hasGmOverride(p, "tab:companheiros");
     const sumRelics = store ? store.getAwakenedItemsSummary(p) : { countAwakened: 0 };
     const reliquias = totalLvl >= 4 || sumRelics.countAwakened > 0 || hasGmOverride(p, "tab:reliquias");
-    const wb = hasEligibleWorkbench(p);
+    const wb = hasEligibleWorkbench(p, { ignoreGmBypass: true });
     const bancadas = wb.any || hasGmOverride(p, "tab:bancadas");
     const titulos = (Array.isArray(p.titles) && p.titles.some((t) => t && !t.revoked)) || hasGmOverride(p, "tab:titulos");
     const arsenal = reliquias || bancadas || hasGmOverride(p, "tab:arsenal");
 
     return {
-      gmBypass: false,
+      gmBypass: gm,
       ficha: true,
       grimorio,
       companheiros,
@@ -1112,7 +1095,7 @@
       bancadas,
       eligibleWorkbenches: wb.eligible,
       codex: true,
-      mestre: false
+      mestre: gm
     };
   }
 
@@ -1263,12 +1246,13 @@
     });
   }
 
-  function checkWorkbenchAccess(workbenchKey, profile) {
+  function checkWorkbenchAccess(workbenchKey, profile, opts) {
     const p = resolveProfile(profile);
     const req = WORKBENCH_REQUIREMENTS[workbenchKey];
     if (!req) return { ok: false, hasProf: false, hasPhysical: false, reason: "Bancada desconhecida." };
 
-    if (isGm() || hasGmOverride(p, `bancada:${workbenchKey}`)) {
+    const ignoreGmBypass = Boolean(opts && opts.ignoreGmBypass);
+    if ((!ignoreGmBypass && isGm()) || hasGmOverride(p, `bancada:${workbenchKey}`)) {
       return { ok: true, hasProf: true, hasPhysical: true, bypassedByGm: true, reason: "" };
     }
     if (!p) return { ok: false, hasProf: false, hasPhysical: false, reason: "Nenhum perfil ativo." };
@@ -1504,7 +1488,7 @@
 
     const hasOwned = Array.isArray(p.companions) && p.companions.length > 0;
     const hasOwnedMount = hasMountInInventory(p);
-    const hasTab = isGm() || hasOwned || hasOwnedMount || hasFamiliarSpell || canPactChain || canWildShape ||
+    const hasTab = hasOwned || hasOwnedMount || hasFamiliarSpell || canPactChain || canWildShape ||
       canRangerBeast || canSteed || canArtificerConstruct || canSummonSpell || allowedTitleTags.length > 0;
 
     return {

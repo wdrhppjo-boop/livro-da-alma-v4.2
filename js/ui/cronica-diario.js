@@ -563,7 +563,7 @@
     const unlockMap = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
       ? prereq.getProgressiveUnlockMap(prof)
       : null;
-    const hasTitlesAccess = Boolean(isGm || activeTitles.length > 0 || (unlockMap && unlockMap.titulos));
+    const hasTitlesAccess = Boolean(activeTitles.length > 0 || (unlockMap && unlockMap.titulos));
 
     const allowedTabs = hasTitlesAccess ? ["titulos", "missoes", "diario"] : ["missoes", "diario"];
     if (!allowedTabs.includes(ui.activeTab)) {

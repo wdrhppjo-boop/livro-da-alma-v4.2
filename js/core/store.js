@@ -2324,7 +2324,15 @@
     const isInitial = bl.unlockedFeatures.length === 0 && (opts && opts.silent);
 
     const checkFeature = (id, unlocked, cfg) => {
-      if (!unlocked || bl.unlockedFeatures.includes(id)) return;
+      if (!unlocked) {
+        if (cfg.badgeKey && bl.seenBadges && cfg.badgeKey in bl.seenBadges) {
+          delete bl.seenBadges[cfg.badgeKey];
+        }
+        const idx = bl.unlockedFeatures.indexOf(id);
+        if (idx >= 0) bl.unlockedFeatures.splice(idx, 1);
+        return;
+      }
+      if (bl.unlockedFeatures.includes(id)) return;
       if (isInitial) {
         bl.unlockedFeatures.push(id);
         if (cfg.codexChapter && !bl.unlockedCodexChapters.includes(cfg.codexChapter)) bl.unlockedCodexChapters.push(cfg.codexChapter);

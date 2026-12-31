@@ -4,14 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-function loadPrereqEnvironment() {
+function loadPrereqEnvironment(opts = {}) {
   const root = process.cwd();
+  let gmUnlocked = Boolean(opts.gmUnlocked);
   const ctx = {
     console,
     setTimeout,
     clearTimeout,
     LIVRO_ALMA_STORE: {
-      isGmUnlocked: () => false,
+      isGmUnlocked: () => gmUnlocked,
+      setGmUnlocked: (v) => { gmUnlocked = Boolean(v); },
       getActiveProfile: () => null,
       getProfileTotalLevel: (p) => {
         const list = (p && p.character && Array.isArray(p.character.classes)) ? p.character.classes : [];
@@ -213,4 +215,38 @@ test('Titles tab unlocks ONLY when the character has at least one active (non-re
   assert.equal(prereq.getProgressiveUnlockMap(makeProfile({ titles: [] })).titulos, false);
   assert.equal(prereq.getProgressiveUnlockMap(makeProfile({ titles: [{ id: 't1', name: 'Caçador de Sombras', revoked: true }] })).titulos, false);
   assert.equal(prereq.getProgressiveUnlockMap(makeProfile({ titles: [{ id: 't1', name: 'Caçador de Sombras', revoked: false }] })).titulos, true);
+});
+
+test('Modo Mestre unlocked keeps GM Hub active without force-unlocking Grimoire, Companions, Titles, or Arsenal for a Level 1 Minotauro Fighter', () => {
+  const gmPrereq = loadPrereqEnvironment({ gmUnlocked: true });
+  const minotauroFighter = makeProfile({
+    character: {
+      name: 'teste 2',
+      speciesId: 'minotauro',
+      subraceId: '',
+      backgroundId: 'cavaleiro_errante',
+      classes: [{ classId: 'guerreiro', level: 1, subclass: '' }],
+      feats: ['coracao_inabalavel']
+    },
+    inventory: {
+      items: [
+        { name: 'Lança', weaponId: 'lanca', category: 'equip', qty: 1 },
+        { name: 'Estandarte & Brasão Pessoal', category: 'quest', qty: 1 },
+        { name: 'Traje Fino', category: 'quest', qty: 1 },
+        { name: 'Óleo de Linhaça Fervido', category: 'consumable', qty: 5 }
+      ]
+    }
+  });
+  const map = gmPrereq.getProgressiveUnlockMap(minotauroFighter);
+  assert.equal(map.mestre, true);
+  assert.equal(map.grimorio, false);
+  assert.equal(map.companheiros, false);
+  assert.equal(map.titulos, false);
+  assert.equal(map.arsenal, false);
+  assert.equal(map.bancadas, false);
+  assert.equal(map.reliquias, false);
+
+  // Explicit per-character GM override STILL works when granted intentionally
+  minotauroFighter.character.gmOverrides['tab:grimorio'] = { ruleId: 'tab:grimorio' };
+  assert.equal(gmPrereq.getProgressiveUnlockMap(minotauroFighter).grimorio, true);
 });

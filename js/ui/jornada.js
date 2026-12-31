@@ -1466,8 +1466,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       prevRelNode = gNode;
     });
 
-    const isGmActive = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
-    if (activeTitles.length > 0 || isGmActive) {
+    if (activeTitles.length > 0) {
       const titleHub = addNode({
         id: "right_titles_hub",
         x: 1785,

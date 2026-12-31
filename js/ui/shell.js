@@ -2109,7 +2109,6 @@
     const chapMode = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
     const chapHidden = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
     const allowChapter = (key, smartDefault) => {
-      if (isGm) return true;
       if (chapMode === "all") return true;
       if (chapMode === "custom") return !chapHidden[key];
       return Boolean(smartDefault);
@@ -2117,8 +2116,8 @@
 
     return {
       "sub-ficha-status":       true,
-      "sub-ficha-grimorio":     Boolean(activeProf || isGm) && allowChapter("grimorio", Boolean(map.grimorio)),
-      "sub-ficha-companheiros": Boolean(activeProf || isGm) && allowChapter("companheiros", Boolean(map.companheiros)),
+      "sub-ficha-grimorio":     Boolean(activeProf) && allowChapter("grimorio", Boolean(map.grimorio)),
+      "sub-ficha-companheiros": Boolean(activeProf) && allowChapter("companheiros", Boolean(map.companheiros)),
       "sub-ficha-inventario":   true,
       "sub-ficha-jornada":      allowChapter("jornada", true),
       "sub-ficha-cronica":      allowChapter("cronica", true)
@@ -2189,9 +2188,15 @@
       ...(prof ? [{ id: "hero_photo", iconName: "shield", label: "Retrato e Brasão" }] : [])
     ];
 
+    const chapModeMenu = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
+    const chapHiddenMenu = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
+    const showArsenalMenu = Boolean(prof) && (
+      chapModeMenu === "all" ? true : (chapModeMenu === "custom" ? !chapHiddenMenu.arsenal : Boolean(map.arsenal))
+    );
+
     const grimorioTiles = [
       { id: "home", iconName: "book", label: "Início (Perfis)" },
-      ...(map.arsenal || isGm ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal e Ofícios" }] : []),
+      ...(showArsenalMenu ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal e Ofícios" }] : []),
       ...(isGm ? [{ id: "homebrew_ws", iconName: "quill", label: "Oficina Homebrew" }] : []),
       { id: "codex", iconName: "codex", label: "Códex de Regras" },
       { id: "qr", iconName: "qr", label: "Central QR" },
@@ -2323,13 +2328,12 @@
       ? st.getRelicAwakeningBudget(prof)
       : { purchasedCredits: 0, usedGraus: 0, ascensionRemaining: 0 };
     const showRelicsSub = Boolean(
-      isGm || map.reliquias || relBud.purchasedCredits > 0 || relBud.usedGraus > 0 || relBud.ascensionRemaining > 0
+      map.reliquias || relBud.purchasedCredits > 0 || relBud.usedGraus > 0 || relBud.ascensionRemaining > 0
     );
 
     const chapMode = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
     const chapHidden = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
     const allowChapter = (key, smartDefault) => {
-      if (isGm) return true;
       if (chapMode === "all") return true;
       if (chapMode === "custom") return !chapHidden[key];
       return Boolean(smartDefault);
@@ -2341,8 +2345,8 @@
 
     const navRules = {
       "view-home":    true,
-      "view-ficha":   Boolean(prof || isGm),
-      "view-arsenal": Boolean(prof && showArsenal) || isGm,
+      "view-ficha":   Boolean(prof),
+      "view-arsenal": Boolean(prof && showArsenal),
       "view-codex":   Boolean(map.codex !== false),
       "view-mestre":  Boolean(isGm)
     };
@@ -2366,8 +2370,8 @@
 
     const fichaSubRules = {
       "sub-ficha-status":       true,
-      "sub-ficha-grimorio":     Boolean(prof || isGm) && allowChapter("grimorio", Boolean(map.grimorio)),
-      "sub-ficha-companheiros": Boolean(prof || isGm) && allowChapter("companheiros", Boolean(map.companheiros)),
+      "sub-ficha-grimorio":     Boolean(prof) && allowChapter("grimorio", Boolean(map.grimorio)),
+      "sub-ficha-companheiros": Boolean(prof) && allowChapter("companheiros", Boolean(map.companheiros)),
       "sub-ficha-inventario":   true,
       "sub-ficha-jornada":      allowChapter("jornada", true),
       "sub-ficha-cronica":      allowChapter("cronica", true)
@@ -2377,7 +2381,8 @@
       const sid = btn.dataset.fichaSub;
       if (sid in fichaSubRules) btn.classList.toggle("hidden", !fichaSubRules[sid]);
       const unseen = prof && st && typeof st.isBadgeUnseen === "function" && st.isBadgeUnseen(prof, `sub:${sid}`);
-      setBadgeOnButton(btn, Boolean(unseen && fichaSubRules[sid]));
+      const allowBadge = sid === "sub-ficha-cronica" ? Boolean(map.titulos) : Boolean(fichaSubRules[sid]);
+      setBadgeOnButton(btn, Boolean(unseen && allowBadge));
     });
 
     const arsenalSubRules = {
