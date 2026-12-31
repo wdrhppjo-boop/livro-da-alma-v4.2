@@ -229,21 +229,30 @@
   }
 
   function handleDriveError(err) {
+    const code = err && err.code ? String(err.code) : "";
     const msg = err && err.message ? err.message : String(err || "Erro desconhecido");
-    const low = msg.toLowerCase();
-    if (msg === "SCOPE_MISSING" || low.includes("insufficient authentication scopes")) {
-      const bridge = getBridge();
+    const low = `${code} ${msg}`.toLowerCase();
+    const bridge = getBridge();
+    if (msg === "CONFIG_NOT_FOUND" || low.includes("configuração do google drive não encontrada")) {
+      state.error = "Arquivo firebase-applet-config.json não encontrado na raiz desta hospedagem. Verifique se o arquivo foi enviado junto com o index.html no repositório e recarregue a página.";
+    } else if (low.includes("unauthorized-domain")) {
+      const host = (typeof window !== "undefined" && window.location && window.location.hostname) ? window.location.hostname : "este domínio";
+      const proj = bridge && typeof bridge.getProjectId === "function" && bridge.getProjectId() ? ` (projeto ${bridge.getProjectId()})` : "";
+      state.error = `O domínio "${host}" ainda não está autorizado no Firebase Authentication${proj}. Adicione "${host}" em Firebase Console → Authentication → Configurações → Domínios autorizados.`;
+    } else if (low.includes("popup-blocked")) {
+      state.error = "O navegador bloqueou a janela de login do Google. Permita pop-ups para este site e tente novamente.";
+    } else if (msg === "SCOPE_MISSING" || low.includes("insufficient authentication scopes")) {
       if (bridge && typeof bridge.clearAccessToken === "function") bridge.clearAccessToken();
       state.folderId = null;
       state.error = "Permissão do Google Drive não foi marcada na janela do Google. Clique novamente em 'Entrar com o Google' e marque a caixinha de acesso aos arquivos do Google Drive na tela de consentimento.";
     } else if (msg === "TOKEN_EXPIRED" || msg === "AUTH_REQUIRED") {
       state.error = "Sessão do Google Drive expirada ou desconectada. Clique em 'Entrar com o Google' para reconectar.";
-    } else if (msg.includes("popup-closed-by-user")) {
+    } else if (low.includes("popup-closed-by-user") || low.includes("cancelled-popup-request")) {
       state.error = "Janela de login fechada antes da conclusão.";
     } else {
       state.error = msg;
     }
-    toast(`Google Drive: ${esc(state.error)}`, 5500);
+    toast(`Google Drive: ${esc(state.error)}`, 6000);
     openDriveSyncModal();
   }
 

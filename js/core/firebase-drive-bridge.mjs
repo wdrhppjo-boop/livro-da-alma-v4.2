@@ -42,29 +42,70 @@ function notifyListeners() {
   } catch (_) {}
 }
 
+let loadedProjectId = "";
+
+function resolveConfigCandidates(moduleUrl, pageUrl) {
+  const urls = [];
+  const pushUnique = (u) => {
+    if (u && !urls.includes(u)) urls.push(u);
+  };
+  try {
+    if (moduleUrl) pushUnique(new URL("../../firebase-applet-config.json", moduleUrl).href);
+  } catch (_) {}
+  try {
+    if (pageUrl) pushUnique(new URL("firebase-applet-config.json", pageUrl).href);
+  } catch (_) {}
+  pushUnique("./firebase-applet-config.json");
+  pushUnique("/firebase-applet-config.json");
+  return urls;
+}
+
+async function loadFirebaseConfig() {
+  const moduleUrl = typeof import.meta !== "undefined" && import.meta.url ? import.meta.url : "";
+  const pageUrl = typeof window !== "undefined" && window.location ? window.location.href : "";
+  const candidates = resolveConfigCandidates(moduleUrl, pageUrl);
+
+  for (const url of candidates) {
+    try {
+      const resp = await fetch(url, { cache: "no-store" });
+      if (!resp.ok) continue;
+      const cfg = await resp.json();
+      if (cfg && typeof cfg === "object" && cfg.apiKey && cfg.authDomain) {
+        loadedProjectId = String(cfg.projectId || "");
+        return cfg;
+      }
+    } catch (_) {
+      // Tenta próximo caminho candidato (ex.: subpasta do GitHub Pages vs raiz)
+    }
+  }
+
+  throw new Error("CONFIG_NOT_FOUND");
+}
+
 async function ensureAuth() {
   if (authInstance) return authInstance;
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const resp = await fetch("/firebase-applet-config.json", { cache: "no-store" });
-    if (!resp.ok) {
-      throw new Error("Configuração do Google Drive não encontrada neste ambiente.");
+    try {
+      const cfg = await loadFirebaseConfig();
+      const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+      authInstance = getAuth(app);
+
+      onAuthStateChanged(authInstance, (user) => {
+        if (isSigningIn) return;
+        currentUser = user || null;
+        if (!user) {
+          memoryAccessToken = null;
+        }
+        notifyListeners();
+      });
+
+      return authInstance;
+    } catch (err) {
+      initPromise = null;
+      throw err;
     }
-    const cfg = await resp.json();
-    const app = getApps().length ? getApps()[0] : initializeApp(cfg);
-    authInstance = getAuth(app);
-
-    onAuthStateChanged(authInstance, (user) => {
-      if (isSigningIn) return;
-      currentUser = user || null;
-      if (!user) {
-        memoryAccessToken = null;
-      }
-      notifyListeners();
-    });
-
-    return authInstance;
   })();
 
   return initPromise;
@@ -163,6 +204,10 @@ function getUserSummary() {
   };
 }
 
+function getProjectId() {
+  return loadedProjectId;
+}
+
 window.LIVRO_ALMA_FIREBASE_BRIDGE = {
   DRIVE_SCOPE,
   ensureAuth,
@@ -170,7 +215,9 @@ window.LIVRO_ALMA_FIREBASE_BRIDGE = {
   signOutDrive,
   getAccessToken,
   clearAccessToken,
-  getUserSummary
+  getUserSummary,
+  getProjectId,
+  resolveConfigCandidates
 };
 
 // Inicializa em segundo plano silenciosamente para detectar estado de login sem exigir ação

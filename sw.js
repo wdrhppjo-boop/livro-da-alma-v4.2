@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.13.0";
-const CACHE_NAME = "livro-da-alma-v8.13.0";
+const SW_VERSION = "8.13.1";
+const CACHE_NAME = "livro-da-alma-v8.13.1";
 
 const CORE_ASSETS = [
   "./",
@@ -421,8 +421,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isLocalDev = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  const isFirebaseConfig = url.pathname.endsWith("/firebase-applet-config.json");
 
-  if (req.mode === "navigate" || isLocalDev) {
+  if (req.mode === "navigate" || isLocalDev || isFirebaseConfig) {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(new Request(req, { cache: "no-store" }));

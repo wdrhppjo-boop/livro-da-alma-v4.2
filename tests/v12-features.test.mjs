@@ -278,3 +278,35 @@ test('homebrew workshop supports CRUD and pack export/import across spells, feat
   assert.equal(deleted, true);
   assert.equal(camp.homebrew.spells.length, 0);
 });
+
+/* ============================================================================
+   5. GOOGLE DRIVE BRIDGE — GITHUB PAGES SUBPATH CONFIG RESOLUTION
+   ============================================================================ */
+test('firebase-drive-bridge resolves firebase-applet-config.json relative to GitHub Pages subpaths', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const bridgeSrc = fs.readFileSync(path.resolve('js/core/firebase-drive-bridge.mjs'), 'utf8');
+  const cfgRaw = fs.readFileSync(path.resolve('firebase-applet-config.json'), 'utf8');
+  const cfg = JSON.parse(cfgRaw);
+
+  assert.ok(cfg.apiKey && cfg.authDomain && cfg.projectId, 'firebase-applet-config.json must have apiKey, authDomain and projectId');
+  assert.ok(bridgeSrc.includes('new URL("../../firebase-applet-config.json", moduleUrl)'), 'bridge must resolve config relative to module URL');
+  assert.ok(bridgeSrc.includes('initPromise = null;'), 'bridge must reset initPromise on failure so retries work');
+
+  // Extract and execute resolveConfigCandidates purely
+  const fnMatch = bridgeSrc.match(/function resolveConfigCandidates\([\s\S]*?\n\}/);
+  assert.ok(fnMatch, 'resolveConfigCandidates helper must exist');
+  const resolveConfigCandidates = new Function(`${fnMatch[0]}; return resolveConfigCandidates;`)();
+
+  const ghPages = resolveConfigCandidates(
+    'https://wellington.github.io/livro-da-alma/js/core/firebase-drive-bridge.mjs?v=8.13.1',
+    'https://wellington.github.io/livro-da-alma/'
+  );
+  assert.equal(ghPages[0], 'https://wellington.github.io/livro-da-alma/firebase-applet-config.json');
+
+  const localhost = resolveConfigCandidates(
+    'http://localhost:3000/js/core/firebase-drive-bridge.mjs?v=8.13.1',
+    'http://localhost:3000/'
+  );
+  assert.equal(localhost[0], 'http://localhost:3000/firebase-applet-config.json');
+});
