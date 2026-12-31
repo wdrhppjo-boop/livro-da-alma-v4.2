@@ -737,7 +737,7 @@
       if (resolved === "none") return;
 
       if (resolved === "full") effFullLvl += Number(entry.level) || 0;
-      else if (resolved === "half") effFullLvl += Math.ceil((Number(entry.level) || 0) / 2);
+      else if (resolved === "half" || resolved === "artificer") effFullLvl += Math.ceil((Number(entry.level) || 0) / 2);
       else if (resolved === "third") effFullLvl += Math.floor((Number(entry.level) || 0) / 3);
       else if (resolved === "pact") pactLvl += Number(entry.level) || 0;
 

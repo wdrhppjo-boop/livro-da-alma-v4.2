@@ -376,55 +376,50 @@
   function getEligibilityBadges(prof) {
     const ch = (prof && prof.character) || {};
     const classes = Array.isArray(ch.classes) ? ch.classes : [];
-    const spells = collectProfileSpellNames(prof);
-    const invocs = (prof && prof.spells && Array.isArray(prof.spells.invocationIds)) ? prof.spells.invocationIds.map(norm) : [];
+    const prereq = getPrereq();
+    const el = (prereq && typeof prereq.getCompanionEligibility === "function")
+      ? prereq.getCompanionEligibility(prof)
+      : { hasOwnedMount: false, canWildShape: false, canFamiliar: false, canPactChain: false, canRangerBeast: false, canSteed: false, canArtificerConstruct: false, canSummonSpell: false };
     const badges = [];
 
-    badges.push({ icon: "🐎", label: "Montaria Comum", detail: "Sempre elegível", cls: "badge-ink" });
+    if (el.hasOwnedMount) {
+      badges.push({ icon: "🐎", label: "Montaria Comum", detail: "Animal adquirido no Inventário", cls: "badge-ink" });
+    }
 
-    const druid = classes.find((c) => c && norm(c.classId) === "druida" && Number(c.level) >= 2);
-    if (druid) {
-      const lvl = Number(druid.level) || 2;
-      const isMoon = norm(druid.subclass).includes("lua");
-      const maxCr = isMoon
-        ? (lvl >= 6 ? String(Math.floor(lvl / 3)) : "1")
-        : (lvl >= 8 ? "1" : (lvl >= 4 ? "1/2" : "1/4"));
-      const canFly = lvl >= 8;
+    if (el.canWildShape) {
+      const druid = classes.find((c) => c && norm(c.classId) === "druida" && Number(c.level) >= 2);
+      const isMoon = Boolean(druid && norm(druid.subclass).includes("lua"));
+      const maxCrLabel = el.wildShapeMaxCr === 0.25 ? "1/4" : (el.wildShapeMaxCr === 0.5 ? "1/2" : String(el.wildShapeMaxCr || 0));
       badges.push({
         icon: "🐺",
-        label: `Forma Selvagem (ND ≤ ${maxCr})`,
-        detail: `${isMoon ? "Círculo da Lua" : "Druida"} • Natação ok • ${canFly ? "Voo liberado" : "Sem voo até Nv. 8"}`,
+        label: `Forma Selvagem (ND ≤ ${maxCrLabel})`,
+        detail: `${druid ? (isMoon ? "Círculo da Lua" : "Druida") : "Xamã"} • ${el.wildShapeAllowSwim ? "Natação ok" : "Sem natação"} • ${el.wildShapeAllowFly ? "Voo liberado" : "Sem voo"}`,
         cls: "badge-emerald"
       });
     }
 
-    const warlock = classes.find((c) => c && norm(c.classId) === "bruxo" && Number(c.level) >= 1);
-    const hasChain = Boolean(warlock && (invocs.some((i) => i.includes("corrente") || i.includes("chain")) || norm(warlock.subclass).includes("corrente")));
-    const hasFamiliarSpell = spells.some((s) => s.includes("familiar"));
-    if (hasChain) {
+    if (el.canPactChain) {
       badges.push({ icon: "😈", label: "Pacto da Corrente", detail: "Familiares padrão + especiais", cls: "badge-arcane" });
-    } else if (hasFamiliarSpell) {
-      badges.push({ icon: "🦉", label: "Familiar", detail: "Via Convocar Familiar", cls: "badge-steel" });
+    } else if (el.canFamiliar) {
+      badges.push({ icon: "🦉", label: "Familiar", detail: "Via Convocar Familiar / Companheiro Selvagem", cls: "badge-steel" });
     }
 
-    const ranger = classes.find((c) => c && norm(c.classId) === "patrulheiro" && Number(c.level) >= 3);
-    if (ranger) {
-      badges.push({ icon: "🐾", label: "Besta Primal", detail: `Patrulheiro Nv. ${ranger.level}`, cls: "badge-emerald" });
+    if (el.canRangerBeast) {
+      const ranger = classes.find((c) => c && norm(c.classId) === "patrulheiro");
+      badges.push({ icon: "🐾", label: "Besta Primal", detail: `Mestre das Feras Nv. ${(ranger && ranger.level) || 3}`, cls: "badge-emerald" });
     }
 
-    const paladin = classes.find((c) => c && norm(c.classId) === "paladino" && Number(c.level) >= 5);
-    const hasSteedSpell = spells.some((s) => s.includes("montaria") || s.includes("corcel") || s.includes("steed"));
-    if (paladin || hasSteedSpell) {
+    if (el.canSteed) {
       badges.push({ icon: "✨", label: "Corcel Sobrenatural", detail: "Convocar Montaria", cls: "badge-gold" });
     }
 
-    const art = classes.find((c) => c && norm(c.classId) === "artifice" && Number(c.level) >= 3);
-    if (art) {
-      badges.push({ icon: "⚙️", label: "Constructo Artífice", detail: `Artífice Nv. ${art.level}`, cls: "badge-steel" });
+    if (el.canArtificerConstruct) {
+      const art = classes.find((c) => c && norm(c.classId) === "artifice");
+      badges.push({ icon: "⚙️", label: "Constructo Artífice", detail: `Artífice Nv. ${(art && art.level) || 3}`, cls: "badge-steel" });
     }
 
-    if (spells.some((s) => s.includes("invocar") || s.includes("conjurar") || s.includes("summon"))) {
-      badges.push({ icon: "🔮", label: "Invocações", detail: "Magias de Conjuração preparadas", cls: "badge-arcane" });
+    if (el.canSummonSpell) {
+      badges.push({ icon: "🔮", label: "Invocações", detail: "Magias de Invocação de Criaturas", cls: "badge-arcane" });
     }
 
     if (isGm()) {

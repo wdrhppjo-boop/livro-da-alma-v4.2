@@ -552,7 +552,9 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         if (Array.isArray(list)) return list;
       } catch (_) {}
     }
-    const raw = (prof && prof.titles && Array.isArray(prof.titles.active)) ? prof.titles.active : [];
+    const raw = Array.isArray(prof && prof.titles)
+      ? prof.titles.filter((entry) => entry && !entry.revoked)
+      : ((prof && prof.titles && Array.isArray(prof.titles.active)) ? prof.titles.active : []);
     return raw.map((entry) => {
       const id = typeof entry === "string" ? entry : (entry && (entry.id || entry.titleId));
       const def = titApi && typeof titApi.getById === "function" ? titApi.getById(id) : null;
@@ -561,12 +563,17 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
   }
 
   function getMountsInInventory(prof) {
+    const prereq = getPrereq();
     const items = (prof && prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
+    if (prereq && typeof prereq.isMountOrAnimalItem === "function") {
+      return items.filter((it) => prereq.isMountOrAnimalItem(it));
+    }
     return items.filter((it) => {
       if (!it || (Number(it.qty) || 0) <= 0) return false;
       const c = norm(it.category);
       const n = norm(it.name);
-      return c === "mount" || n.includes("cavalo") || n.includes("ponei") || n.includes("mula") || n.includes("montaria") || n.includes("grifo");
+      if (["sela", "arreio", "alforje", "barda", "estabulo", "forragem", "carroca", "carruagem"].some((t) => n.includes(t))) return false;
+      return c === "mount" || n.includes("cavalo") || n.includes("ponei") || n.includes("mula") || n.includes("camelo") || n.includes("mastim") || n.includes("elefante") || n.includes("grifo");
     });
   }
 
@@ -1459,47 +1466,50 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       prevRelNode = gNode;
     });
 
-    const titleHub = addNode({
-      id: "right_titles_hub",
-      x: 1785,
-      y: 780,
-      r: 20,
-      bough: "right",
-      status: activeTitles.length > 0 ? "reached" : "future",
-      icon: "♛",
-      badge: `${activeTitles.length}`,
-      shortLabel: `Títulos (${activeTitles.length})`,
-      title: `Legado & Títulos Conquistados (${activeTitles.length})`,
-      subtitle: "Reconhecimentos narrativos e feitos épicos da campanha",
-      desc: activeTitles.length
-        ? "Seus títulos ativos concedem passivas, técnicas e prestígio em toda a campanha."
-        : "Títulos são conquistados por grandes feitos em mesa ou entregues via QR pelo Mestre (Zero-Spoiler).",
-      details: activeTitles.length ? activeTitles.map((t) => `• ${t.name}${t.summary ? ` — ${t.summary}` : ""}`) : ["Nenhum título conquistado ainda."],
-      action: { kind: "open_cronica" }
-    });
-    addEdge(rightEntry, titleHub, "right", activeTitles.length > 0 ? "active" : "future", "organic");
-
-    activeTitles.slice(0, 5).forEach((tObj, ti) => {
-      const tx = 1780 + (ti % 2) * 72 + ti * 12;
-      const ty = Math.max(255, 650 - ti * 86);
-      const tNode = addNode({
-        id: `right_title_${tObj.id || ti}`,
-        x: tx,
-        y: ty,
-        r: 15,
+    const isGmActive = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    if (activeTitles.length > 0 || isGmActive) {
+      const titleHub = addNode({
+        id: "right_titles_hub",
+        x: 1785,
+        y: 780,
+        r: 20,
         bough: "right",
-        status: "reached",
+        status: activeTitles.length > 0 ? "reached" : "future",
         icon: "♛",
-        badge: "",
-        shortLabel: trunc(tObj.name, 13),
-        title: `Título Ativo: ${tObj.name}`,
-        subtitle: tObj.tier ? `Patamar ${String(tObj.tier).toUpperCase()}` : "Crônica & Títulos",
-        desc: tObj.effect || tObj.summary || "Título conquistado durante a campanha.",
-        details: [],
+        badge: `${activeTitles.length}`,
+        shortLabel: `Títulos (${activeTitles.length})`,
+        title: `Legado & Títulos Conquistados (${activeTitles.length})`,
+        subtitle: "Reconhecimentos narrativos e feitos épicos da campanha",
+        desc: activeTitles.length
+          ? "Seus títulos ativos concedem passivas, técnicas e prestígio em toda a campanha."
+          : "Títulos são conquistados por grandes feitos em mesa ou entregues via QR pelo Mestre (Zero-Spoiler).",
+        details: activeTitles.length ? activeTitles.map((t) => `• ${t.name}${t.summary ? ` — ${t.summary}` : ""}`) : ["Nenhum título conquistado ainda."],
         action: { kind: "open_cronica" }
       });
-      addEdge(titleHub, tNode, "right", "active", "organic");
-    });
+      addEdge(rightEntry, titleHub, "right", activeTitles.length > 0 ? "active" : "future", "organic");
+
+      activeTitles.slice(0, 5).forEach((tObj, ti) => {
+        const tx = 1780 + (ti % 2) * 72 + ti * 12;
+        const ty = Math.max(255, 650 - ti * 86);
+        const tNode = addNode({
+          id: `right_title_${tObj.id || ti}`,
+          x: tx,
+          y: ty,
+          r: 15,
+          bough: "right",
+          status: "reached",
+          icon: "♛",
+          badge: "",
+          shortLabel: trunc(tObj.name, 13),
+          title: `Título Ativo: ${tObj.name}`,
+          subtitle: tObj.tier ? `Patamar ${String(tObj.tier).toUpperCase()}` : "Crônica & Títulos",
+          desc: tObj.effect || tObj.summary || "Título conquistado durante a campanha.",
+          details: [],
+          action: { kind: "open_cronica" }
+        });
+        addEdge(titleHub, tNode, "right", "active", "organic");
+      });
+    }
 
     /* ========================================================================
        RAMO 6 (EXTREMA DIREITA): AS 9 BANCADAS DO JOGADOR EM LEQUE ASCENDENTE
@@ -1745,7 +1755,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
     } else if (act && act.kind === "open_relics") {
       actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-wax btn-sm" id="btn-st-goto-relics">Ir para Despertar &amp; Relíquias</button></div></div>`;
     } else if (act && act.kind === "open_cronica") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">Abrir Crônica &amp; Títulos</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">Abrir Crônica &amp; Diário</button></div></div>`;
     } else if (act && act.kind === "open_bench") {
       actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-steel btn-sm" id="btn-st-goto-bench" data-bench-id="${esc(act.benchId || "forja")}">Abrir Bancada: ${esc(act.benchName || "Bancadas")}</button></div></div>`;
     }

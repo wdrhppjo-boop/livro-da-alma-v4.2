@@ -2097,6 +2097,34 @@
   /* --------------------------------------------------------------------------
      7. NAVEGAÇÃO INFERIOR MOBILE (5 DESTINOS FIXOS) & GAVETA MENU (3 SEÇÕES)
      -------------------------------------------------------------------------- */
+  function getFichaSubRules(prof) {
+    const st = getStore();
+    const prereq = getPrereq();
+    const activeProf = prof !== undefined ? prof : (st && typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null);
+    const isGm = Boolean(st && typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    const map = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
+      ? prereq.getProgressiveUnlockMap(activeProf)
+      : { gmBypass: isGm, ficha: Boolean(activeProf), grimorio: false, companheiros: false, arsenal: false, reliquias: false, bancadas: false, titulos: false, codex: true, mestre: isGm };
+
+    const chapMode = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
+    const chapHidden = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
+    const allowChapter = (key, smartDefault) => {
+      if (isGm) return true;
+      if (chapMode === "all") return true;
+      if (chapMode === "custom") return !chapHidden[key];
+      return Boolean(smartDefault);
+    };
+
+    return {
+      "sub-ficha-status":       true,
+      "sub-ficha-grimorio":     Boolean(activeProf || isGm) && allowChapter("grimorio", Boolean(map.grimorio)),
+      "sub-ficha-companheiros": Boolean(activeProf || isGm) && allowChapter("companheiros", Boolean(map.companheiros)),
+      "sub-ficha-inventario":   true,
+      "sub-ficha-jornada":      allowChapter("jornada", true),
+      "sub-ficha-cronica":      allowChapter("cronica", true)
+    };
+  }
+
   function syncMobileBottomNav() {
     const nav = global.document && global.document.getElementById("mobile-bottom-nav");
     const isCompact = Boolean(
@@ -2115,10 +2143,18 @@
 
     if (!nav) return;
 
+    const rules = getFichaSubRules();
+    const showGrimorio = Boolean(rules["sub-ficha-grimorio"]);
+    const magiasBtn = nav.querySelector('.mbn-btn[data-mbn="magias"]');
+    if (magiasBtn) {
+      magiasBtn.classList.toggle("hidden", !showGrimorio);
+      magiasBtn.setAttribute("aria-hidden", showGrimorio ? "false" : "true");
+    }
+
     const activeSlot = (() => {
       if (uiState.activeView === "view-ficha") {
         if (uiState.activeFichaSub === "sub-ficha-status") return isCompact ? "combate" : "ficha";
-        if (uiState.activeFichaSub === "sub-ficha-grimorio") return "magias";
+        if (uiState.activeFichaSub === "sub-ficha-grimorio") return showGrimorio ? "magias" : "ficha";
         if (uiState.activeFichaSub === "sub-ficha-inventario") return "mochila";
         return "ficha";
       }
@@ -2330,8 +2366,8 @@
 
     const fichaSubRules = {
       "sub-ficha-status":       true,
-      "sub-ficha-grimorio":     allowChapter("grimorio", Boolean(map.grimorio || getResolvedLayout() === "mobile")),
-      "sub-ficha-companheiros": allowChapter("companheiros", Boolean(map.companheiros)),
+      "sub-ficha-grimorio":     Boolean(prof || isGm) && allowChapter("grimorio", Boolean(map.grimorio)),
+      "sub-ficha-companheiros": Boolean(prof || isGm) && allowChapter("companheiros", Boolean(map.companheiros)),
       "sub-ficha-inventario":   true,
       "sub-ficha-jornada":      allowChapter("jornada", true),
       "sub-ficha-cronica":      allowChapter("cronica", true)
@@ -2361,8 +2397,14 @@
       global.document.querySelectorAll(".app-view").forEach((s) => s.classList.toggle("active", s.id === "view-home"));
       global.document.querySelectorAll("#main-nav .nav-tab").forEach((t) => t.classList.toggle("active", t.dataset.view === "view-home"));
     }
-    if (uiState.activeView === "view-ficha" && fichaSubRules[uiState.activeFichaSub] === false) {
+    if (fichaSubRules[uiState.activeFichaSub] === false) {
       uiState.activeFichaSub = "sub-ficha-status";
+      global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((b) =>
+        b.classList.toggle("active", b.dataset.fichaSub === "sub-ficha-status")
+      );
+      global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((pan) =>
+        pan.classList.toggle("active", pan.id === "sub-ficha-status")
+      );
     }
     if (uiState.activeView === "view-arsenal" && arsenalSubRules[uiState.activeArsenalSub] === false) {
       uiState.activeArsenalSub = showRelicsFinal ? "sub-arsenal-forja" : "sub-arsenal-bancada";
@@ -4514,6 +4556,15 @@
   function switchFichaSub(subId) {
     const st = getStore();
     const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
+    const rules = getFichaSubRules(prof);
+    if (subId in rules && !rules[subId]) {
+      if (subId === "sub-ficha-grimorio") {
+        toast("O Grimório desabrocha assim que o personagem aprende a conjurar magias ou truques.");
+      } else if (subId === "sub-ficha-companheiros") {
+        toast("A aba Companheiros desabrocha ao adquirir um animal/montaria ou habilidade de invocação.");
+      }
+      subId = "sub-ficha-status";
+    }
     if (prof && st && typeof st.markBadgeSeen === "function") st.markBadgeSeen(prof, `sub:${subId}`);
 
     if (subId === "sub-ficha-status" && global.LIVRO_ALMA_STATUS && typeof global.LIVRO_ALMA_STATUS.setCombatCompactMode === "function") {
@@ -4823,6 +4874,11 @@
           if (!prof) {
             switchView("view-home");
             toast("Abra ou crie um personagem primeiro.");
+            return;
+          }
+          const rules = getFichaSubRules(prof);
+          if (!rules["sub-ficha-grimorio"]) {
+            toast("O Grimório desabrocha assim que o personagem aprende a conjurar magias ou truques.");
             return;
           }
           uiState.activeFichaSub = "sub-ficha-grimorio";

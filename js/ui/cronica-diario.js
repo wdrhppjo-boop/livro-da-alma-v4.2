@@ -552,17 +552,24 @@
     const st = getStore();
     const sh = getShell();
     const titApi = getTitles();
+    const prereq = global.LIVRO_ALMA_PREREQ || null;
     if (!prof || !prof.character || !container || !st) return;
-
-    if (!["titulos", "missoes", "diario"].includes(ui.activeTab)) {
-      ui.activeTab = "titulos";
-    }
 
     const chr = ensureChronicle(prof);
     const activeTitles = (titApi && typeof titApi.getActiveTitles === "function") ? titApi.getActiveTitles(prof) : [];
     const awakenings = collectAwakeningHistory(prof);
     const tier = typeof st.getBookTier === "function" ? st.getBookTier(prof) : { name: "Caderno de Viajante" };
     const isGm = Boolean(typeof st.isGmUnlocked === "function" && st.isGmUnlocked());
+    const unlockMap = (prereq && typeof prereq.getProgressiveUnlockMap === "function")
+      ? prereq.getProgressiveUnlockMap(prof)
+      : null;
+    const hasTitlesAccess = Boolean(isGm || activeTitles.length > 0 || (unlockMap && unlockMap.titulos));
+
+    const allowedTabs = hasTitlesAccess ? ["titulos", "missoes", "diario"] : ["missoes", "diario"];
+    if (!allowedTabs.includes(ui.activeTab)) {
+      ui.activeTab = hasTitlesAccess ? "titulos" : "missoes";
+    }
+
     const openQuestsCount = chr.quests.filter((q) => q && !(q.done || q.status === "concluida")).length;
     const crestHtml = renderChronicleCrest(prof, activeTitles, 56);
     const honors = computeCrestHonors(prof, chr, activeTitles, tier);
@@ -578,8 +585,9 @@
             <div style="min-width:0; flex:1;">
               <h2 style="margin:0;">${ico("scroll", 18, "gold")} Crônica, Identidade &amp; Despertares</h2>
               <div class="la-meta-line" style="margin-top:0.2rem;">
-                <span>${ico("crown", 13, "gold")} <strong>${activeTitles.length}</strong> Título(s)</span>
-                <span class="la-meta-dot">·</span>
+                ${hasTitlesAccess ? `
+                  <span>${ico("crown", 13, "gold")} <strong>${activeTitles.length}</strong> Título(s)</span>
+                  <span class="la-meta-dot">·</span>` : ""}
                 <span>${ico("sparkle", 13, "gold")} <strong>${awakenings.length}</strong> Despertar(es)</span>
                 <span class="la-meta-dot">·</span>
                 <span>${ico("map", 13, "gold")} <strong>${openQuestsCount}</strong> Missão(ões)</span>
@@ -606,7 +614,7 @@
         </div>
 
         <div class="segmented wrap">
-          <button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">Títulos (${activeTitles.length}) &amp; Despertares</button>
+          ${hasTitlesAccess ? `<button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">Títulos (${activeTitles.length}) &amp; Despertares</button>` : ""}
           <button type="button" class="seg-btn ${ui.activeTab === "missoes" ? "active" : ""}" data-cr-tab="missoes">Missões (${chr.quests.length}) &amp; Cartas (${chr.documents.length})</button>
           <button type="button" class="seg-btn ${ui.activeTab === "diario" ? "active" : ""}" data-cr-tab="diario">Diário, Juramentos &amp; Linha do Tempo</button>
         </div>
@@ -641,9 +649,9 @@
     });
 
     const body = container.querySelector("#cronica-tab-body");
-    if (ui.activeTab === "titulos") renderTitulosAndAwakeningsTab(prof, body, container, activeTitles, awakenings, titApi);
+    if (ui.activeTab === "titulos" && hasTitlesAccess) renderTitulosAndAwakeningsTab(prof, body, container, activeTitles, awakenings, titApi);
     else if (ui.activeTab === "missoes") renderMissoesAndDocsTab(prof, chr, body, container);
-    else renderDiarioTab(prof, chr, body, container, activeTitles);
+    else renderDiarioTab(prof, chr, body, container, activeTitles, hasTitlesAccess);
   }
 
   /* --------------------------------------------------------------------------
@@ -1038,11 +1046,15 @@
     return "diario";
   }
 
-  function renderDiarioTab(prof, chr, body, rootContainer, activeTitles) {
+  function renderDiarioTab(prof, chr, body, rootContainer, activeTitles, hasTitlesAccess) {
     const st = getStore();
     const sh = getShell();
     const q = norm(ui.searchTimeline);
     const mottoVal = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
+    const showTitlesFilter = Boolean(hasTitlesAccess || (Array.isArray(activeTitles) && activeTitles.length > 0));
+    if (!showTitlesFilter && ui.timelineCat === "titulos") {
+      ui.timelineCat = "all";
+    }
 
     const visibleTimeline = chr.timeline.filter((ev) => {
       if (!ev) return false;
@@ -1176,7 +1188,7 @@
               <div class="segmented wrap">
                 <button type="button" class="seg-btn ${ui.timelineCat === "all" ? "active" : ""}" data-tl-cat="all">Todos</button>
                 <button type="button" class="seg-btn ${ui.timelineCat === "marcos" ? "active" : ""}" data-tl-cat="marcos">Marcos</button>
-                <button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>
+                ${showTitlesFilter ? `<button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>` : ""}
                 <button type="button" class="seg-btn ${ui.timelineCat === "votos" ? "active" : ""}" data-tl-cat="votos">Juramentos &amp; Cicatrizes</button>
                 <button type="button" class="seg-btn ${ui.timelineCat === "diario" ? "active" : ""}" data-tl-cat="diario">Diário</button>
               </div>

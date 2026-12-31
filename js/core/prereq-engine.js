@@ -77,9 +77,48 @@
   const SPELLCASTING_FEATS = [
     "iniciado_em_magia", "iniciado em magia",
     "aprendiz_de_magia", "aprendiz de magia",
-    "tocado_pelas_fadas", "tocado_pelas_sombras",
-    "conjurador_ritual", "conjurador ritual",
-    "telecinetico", "telepata", "atirador_de_magias"
+    "tocado_pelas_fadas", "tocado pelas fadas",
+    "tocado_pelas_sombras", "tocado pelas sombras",
+    "ritualista", "conjurador_ritual", "conjurador ritual",
+    "telecinetico", "telepatico", "telepata"
+  ];
+
+  // Itens que parecem relacionados a montaria, mas são arreios, serviços ou veículos (NÃO são animais)
+  const NON_MOUNT_ITEM_TOKENS = [
+    "sela", "arreio", "alforje", "freio", "barda", "armadura de montaria",
+    "estabulo", "forragem", "racao", "ferradura", "carroca", "carruagem",
+    "mensageiro", "trofeu", "estatueta", "chicote", "espora", "redea"
+  ];
+
+  const MOUNT_ITEM_IDS = [
+    "mt_mula", "mt_ponei", "mt_cavalo_tracao", "mt_cavalo_montaria",
+    "mt_cavalo_guerra", "mt_camelo", "mt_mastim", "mt_elefante"
+  ];
+
+  const MOUNT_ANIMAL_TOKENS = [
+    "cavalo", "ponei", "mula", "burro", "camelo", "mastim", "elefante",
+    "grifo", "hipogrifo", "pegaso", "pesadelo", "montaria",
+    "cao de guarda", "lobo domesticado", "falcao", "coruja"
+  ];
+
+  // Magias que contêm "invocar/conjurar/animar", mas NÃO invocam criaturas ou companheiros
+  const NON_CREATURE_SUMMON_TOKENS = [
+    "saraivada", "rajada", "relampago", "trovao", "chuva", "nevoa",
+    "alimento", "comida", "agua", "corda", "chama", "espada", "laminas"
+  ];
+
+  const CREATURE_SUMMON_SPELL_TOKENS = [
+    "encontrar familiar", "convocar familiar", "find familiar",
+    "encontrar montaria", "convocar montaria", "montaria fantasmagorica", "find steed", "phantom steed",
+    "invocar besta", "invocar feerico", "invocar morto", "invocar elemental",
+    "invocar aberra", "invocar celestial", "invocar constructo", "invocar dragao",
+    "invocar espirito", "invocar infernal", "invocar sombra", "invocar demonio",
+    "invocar fada", "invocar animal",
+    "conjurar animais", "conjurar elementa", "conjurar feerico", "conjurar seres",
+    "conjurar celestial", "conjurar bestas",
+    "animar mortos", "criar mortos", "danca macabra", "criar homunculo", "homunculo",
+    "cao fiel", "servo invisivel", "aliado planar", "guardiao da fe", "despertar", "simulacro",
+    "summon ", "conjure "
   ];
 
   // Talentos conhecidos que concedem Proficiência em Armas de Fogo
@@ -882,40 +921,97 @@
   /* --------------------------------------------------------------------------
      6. DESABROCHAR PROGRESSIVO (LIMPO v7.2 — SEM ARENA/MEDITAÇÃO/OFICINA)
      -------------------------------------------------------------------------- */
+  function collectProfileSpellNames(profile, includeCantrips) {
+    const p = resolveProfile(profile);
+    const sp = p && p.spells;
+    if (!sp || typeof sp !== "object") return [];
+    const out = [];
+    const pushArr = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((v) => {
+        const s = typeof v === "string" ? v : (v && (v.name || v.id));
+        const n = norm(s);
+        if (n) out.push(n);
+      });
+    };
+    if (includeCantrips) pushArr(sp.cantripIds);
+    pushArr(sp.preparedIds);
+    pushArr(sp.spellbookIds);
+    pushArr(sp.extraAlwaysPrepared);
+    if (sp.byClass && typeof sp.byClass === "object") {
+      Object.keys(sp.byClass).forEach((cid) => {
+        const b = sp.byClass[cid];
+        if (!b || typeof b !== "object") return;
+        if (includeCantrips) pushArr(b.cantrips);
+        pushArr(b.prepared);
+        pushArr(b.spellbook);
+      });
+    }
+    return out;
+  }
+
+  function isCreatureSummonSpellName(spellName) {
+    const s = norm(spellName);
+    if (!s) return false;
+    if (NON_CREATURE_SUMMON_TOKENS.some((tok) => s.includes(tok))) return false;
+    return CREATURE_SUMMON_SPELL_TOKENS.some((tok) => s.includes(tok));
+  }
+
   function hasSpellcastingAccess(profile) {
     const p = resolveProfile(profile);
     if (!p || !p.character) return false;
     if (p.spells && p.spells.manualCaster) return true;
 
-    const totalLvl = getStore() ? getStore().getProfileTotalLevel(p) : 1;
+    const totalLvl = getStore() ? getStore().getProfileTotalLevel(p) : Math.max(1, (p.character.classes || []).reduce((acc, c) => acc + (parseInt(c && c.level, 10) || 0), 0));
 
     const hasCasterClass = (p.character.classes || []).some((ce) => {
       if (!ce) return false;
+      const lvl = parseInt(ce.level, 10) || 0;
+      if (lvl <= 0) return false;
       const co = getClassObj(ce.classId);
       if (co && co.casterType && co.casterType !== "none") return true;
+      const cid = norm(ce.classId);
       const sub = norm(ce.subclass);
-      if ((parseInt(ce.level, 10) || 0) >= 3 && (sub.includes("arcano") || sub.includes("trapaceiro") || sub.includes("cavaleiro mistico"))) {
+      if (lvl >= 3 && (
+        sub.includes("cavaleiro arcano") ||
+        sub.includes("cavaleiro mistico") ||
+        sub.includes("trapaceiro arcano") ||
+        sub.includes("ladino arcano") ||
+        (cid === "monge" && (sub.includes("guerreiro das sombras") || sub.includes("caminho das sombras") || sub.includes("sombras")))
+      )) {
         return true;
       }
       return false;
     });
     if (hasCasterClass) return true;
 
-    const spId = norm(p.character.speciesId);
-    const minSpLvl = SPECIES_SPELLCASTING_MIN_LEVEL[spId];
-    if (minSpLvl && totalLvl >= minSpLvl) return true;
-    if (spId === "kobold" && norm(p.character.subraceId).includes("feitic")) return true;
+    const spApi = getSpeciesApi();
+    if (spApi && typeof spApi.getInnateSpellsForLevel === "function") {
+      try {
+        const innate = spApi.getInnateSpellsForLevel(p.character.speciesId, p.character.subraceId, totalLvl);
+        if (Array.isArray(innate) && innate.length > 0) return true;
+      } catch (_) {}
+    } else {
+      const spId = norm(p.character.speciesId);
+      const minSpLvl = SPECIES_SPELLCASTING_MIN_LEVEL[spId];
+      if (minSpLvl && totalLvl >= minSpLvl) return true;
+      if (spId === "kobold" && norm(p.character.subraceId).includes("feitic")) return true;
+    }
 
+    const fApi = getTalentosApi();
     if ((p.character.feats || []).some((f) => {
-      const key = norm(typeof f === "string" ? f : (f && (f.id || f.name)));
-      return SPELLCASTING_FEATS.some((sf) => key.includes(norm(sf)));
+      if (!f) return false;
+      const fid = typeof f === "string" ? f : (f.id || "");
+      if (fid && fApi && typeof fApi.getById === "function") {
+        const def = fApi.getById(fid);
+        if (def && def.mechanical && def.mechanical.grantsSpellcasting) return true;
+      }
+      const key = norm(typeof f === "string" ? f : (f.id || f.name));
+      return Boolean(key) && SPELLCASTING_FEATS.some((sf) => key === norm(sf) || key.includes(norm(sf)));
     })) return true;
 
-    if (p.spells && (
-      (p.spells.cantripIds && p.spells.cantripIds.length) ||
-      (p.spells.preparedIds && p.spells.preparedIds.length) ||
-      (p.spells.spellbookIds && p.spells.spellbookIds.length)
-    )) return true;
+    const learnedSpells = collectProfileSpellNames(p, true);
+    if (learnedSpells.length > 0) return true;
 
     return false;
   }
@@ -927,15 +1023,25 @@
     return { any: eligible.length > 0, eligible };
   }
 
+  function isMountOrAnimalItem(item) {
+    if (!item || (Number(item.qty) || 0) <= 0) return false;
+    const cat = norm(item.category);
+    const sub = norm(item.subCategory || item.subcategory || item.group || "");
+    const itemId = norm(item.itemId || item.catalogId || item.id || "");
+    const nm = norm(item.name || "");
+
+    if (sub === "arreio" || sub === "veiculo" || sub === "servico") return false;
+    if (NON_MOUNT_ITEM_TOKENS.some((tok) => nm.includes(tok))) return false;
+
+    if (cat === "mount" || cat === "montaria" || cat === "animal" || sub === "montaria") return true;
+    if (itemId && MOUNT_ITEM_IDS.includes(itemId)) return true;
+    return MOUNT_ANIMAL_TOKENS.some((tok) => nm.includes(tok));
+  }
+
   function hasMountInInventory(profile) {
     const p = resolveProfile(profile);
     if (!p || !p.inventory || !Array.isArray(p.inventory.items)) return false;
-    return p.inventory.items.some((it) => {
-      if (!it || (Number(it.qty) || 0) <= 0) return false;
-      const cat = norm(it.category);
-      const nm = norm(it.name);
-      return cat === "mount" || nm.includes("cavalo") || nm.includes("ponei") || nm.includes("mula") || nm.includes("montaria");
-    });
+    return p.inventory.items.some((it) => isMountOrAnimalItem(it));
   }
 
   function getProgressiveUnlockMap(profile) {
@@ -1342,7 +1448,7 @@
     const p = resolveProfile(profile);
     if (!p) {
       return {
-        hasTab: false, canFamiliar: false, canPactChain: false, canWildShape: false,
+        hasTab: false, hasOwnedMount: false, canFamiliar: false, canPactChain: false, canWildShape: false,
         wildShapeMaxCr: 0, wildShapeAllowSwim: false, wildShapeAllowFly: false,
         canRangerBeast: false, canSteed: false, canArtificerConstruct: false,
         canSummonSpell: false, allowedTitleTags: []
@@ -1354,11 +1460,12 @@
     const xamLvl = getClassLevel(p, "xama");
     const xamSub = norm(getSubclass(p, "xama"));
     const brxLvl = getClassLevel(p, "bruxo");
+    const brxSub = norm(getSubclass(p, "bruxo"));
     const palLvl = getClassLevel(p, "paladino");
     const patLvl = getClassLevel(p, "patrulheiro");
     const patSub = norm(getSubclass(p, "patrulheiro"));
     const artLvl = getClassLevel(p, "artifice");
-    const magLvl = getClassLevel(p, "mago");
+    const artSub = norm(getSubclass(p, "artifice"));
 
     const canWildShape = druLvl >= 2 || (xamLvl >= 3 && xamSub.includes("best"));
     let wildShapeMaxCr = 0;
@@ -1371,19 +1478,24 @@
     const wildShapeAllowSwim = druLvl >= 4 || xamLvl >= 6;
     const wildShapeAllowFly = druLvl >= 8 || xamLvl >= 10;
 
-    const allKnownSpells = [
-      ...((p.spells && p.spells.preparedIds) || []),
-      ...((p.spells && p.spells.spellbookIds) || []),
-      ...((p.spells && p.spells.extraAlwaysPrepared) || [])
-    ].map(norm);
+    const allKnownSpells = collectProfileSpellNames(p, false);
+    const invocs = ((p.spells && p.spells.invocationIds) || []).map(norm).filter(Boolean);
+    const infusions = Array.isArray(p.character && p.character.infusions)
+      ? p.character.infusions.map((x) => norm(typeof x === "string" ? x : (x && (x.id || x.name)))).filter(Boolean)
+      : [];
 
-    const hasFamiliarSpell = magLvl >= 1 || allKnownSpells.some((s) => s.includes("familiar"));
-    const invocs = ((p.spells && p.spells.invocationIds) || []).map(norm);
-    const canPactChain = brxLvl >= 1 && invocs.some((i) => i.includes("corrente"));
-    const canSteed = palLvl >= 5 || allKnownSpells.some((s) => s.includes("montaria"));
+    // Familiar só ativa com magia de familiar aprendida/preparada, Companheiro Selvagem (Druida Nv.2+) ou Pacto da Corrente
+    const hasFamiliarSpell = druLvl >= 2 || allKnownSpells.some((s) => s.includes("familiar"));
+    const canPactChain = brxLvl >= 1 && (invocs.some((i) => i.includes("corrente") || i.includes("chain")) || brxSub.includes("corrente"));
+    const canSteed = palLvl >= 5 || allKnownSpells.some((s) =>
+      s.includes("encontrar montaria") || s.includes("convocar montaria") ||
+      s.includes("montaria fantasmagorica") || s.includes("find steed") || s.includes("corcel")
+    );
     const canRangerBeast = patLvl >= 3 && (patSub.includes("fera") || patSub.includes("besta"));
-    const canArtificerConstruct = artLvl >= 3;
-    const canSummonSpell = allKnownSpells.some((s) => s.includes("invocar") || s.includes("conjurar") || s.includes("animar"));
+    const canArtificerConstruct = (artLvl >= 3 && (
+      artSub.includes("ferreiro de batalha") || artSub.includes("batalha") || artSub.includes("artilheiro")
+    )) || (artLvl >= 2 && infusions.some((inf) => inf.includes("homunculo")));
+    const canSummonSpell = allKnownSpells.some((s) => isCreatureSummonSpellName(s));
 
     const allowedTitleTags = [];
     if (hasTitle(p, "Fidalgo Eterno")) allowedTitleTags.push("title_gold_dragon");
@@ -1391,11 +1503,13 @@
     if (hasTitle(p, "Matador de Dragões")) allowedTitleTags.push("title_giant");
 
     const hasOwned = Array.isArray(p.companions) && p.companions.length > 0;
-    const hasTab = isGm() || hasOwned || hasFamiliarSpell || canPactChain || canWildShape ||
+    const hasOwnedMount = hasMountInInventory(p);
+    const hasTab = isGm() || hasOwned || hasOwnedMount || hasFamiliarSpell || canPactChain || canWildShape ||
       canRangerBeast || canSteed || canArtificerConstruct || canSummonSpell || allowedTitleTags.length > 0;
 
     return {
       hasTab,
+      hasOwnedMount,
       canFamiliar: hasFamiliarSpell || canPactChain,
       canPactChain,
       canWildShape,
@@ -1426,7 +1540,7 @@
 
     const el = getCompanionEligibility(p);
     const tags = Array.isArray(creature.playerTags) ? creature.playerTags : [];
-    if (tags.includes("mount_common")) return true;
+    if (tags.includes("mount_common")) return Boolean(el.hasOwnedMount);
     if (tags.includes("familiar") && el.canFamiliar) return true;
     if (tags.includes("pact_chain_familiar") && el.canPactChain) return true;
     if (tags.includes("ranger_companion") && el.canRangerBeast) return true;
@@ -1588,7 +1702,10 @@
     checkFeatPrereq,
     checkRelicAwakening,
 
-    // Companheiros Zero-Spoiler
+    // Companheiros Zero-Spoiler & Montarias
+    isMountOrAnimalItem,
+    hasMountInInventory,
+    isCreatureSummonSpellName,
     getCompanionEligibility,
     canViewFullCompanionStats,
     isCreatureVisibleToPlayer,
