@@ -455,24 +455,52 @@
       dc: Math.max(10, band.baseDC - 1)
     } : null;
 
+    const campExt = (mon.extraction && typeof mon.extraction === "object") ? mon.extraction : null;
+    const campaignDrops = (campExt && Array.isArray(campExt.drops)) ? campExt.drops.map((d, idx) => Object.assign({
+      id: d.id || `cdrop_${mon.id}_${idx}`,
+      name: d.name || "Reagente de Campanha",
+      qty: Math.max(1, Number(d.qty) || 1),
+      weightKg: d.weightKg != null ? Number(d.weightKg) : 0.25,
+      valuePo: Number(d.valuePo) || 50,
+      desc: d.desc || "",
+      source: d.source || mon.source || "Campanha: Onde dorme o Criador",
+      dc: Number(d.dc || (campExt && campExt.dc) || band.baseDC)
+    }, d)) : [];
+    const campaignLoot = (campExt && Array.isArray(campExt.loot)) ? campExt.loot.map((l, idx) => Object.assign({
+      id: l.id || `cloot_${mon.id}_${idx}`,
+      name: l.name || "Espólio de Campanha",
+      qty: Math.max(1, Number(l.qty) || 1),
+      weightKg: l.weightKg != null ? Number(l.weightKg) : 0.5,
+      valuePo: Number(l.valuePo) || 0,
+      desc: l.desc || "",
+      source: l.source || mon.source || "Campanha: Onde dorme o Criador"
+    }, l)) : [];
+
+    const effectiveDC = (campExt && Number(campExt.dc)) ? Number(campExt.dc) : band.baseDC;
+    const effectiveSkill = (campExt && campExt.skill) ? String(campExt.skill) : typeProfile.skill;
+    const effectiveAltSkill = (campExt && campExt.altSkill) ? String(campExt.altSkill) : typeProfile.altSkill;
+    const effectiveMinutes = (campExt && Number(campExt.minutes)) ? Number(campExt.minutes) : sizeMeta.minutes;
+
     return {
       monsterId: mon.id,
       monsterName: mon.name,
       cr: String(mon.cr != null ? mon.cr : crNum),
       crNum,
       tier: band.tier,
-      baseDC: band.baseDC,
+      baseDC: effectiveDC,
       typeKey,
       sizeKey,
-      harvestMinutes: sizeMeta.minutes,
-      skill: typeProfile.skill,
-      altSkill: typeProfile.altSkill,
+      harvestMinutes: effectiveMinutes,
+      skill: effectiveSkill,
+      altSkill: effectiveAltSkill,
       kitLabel: typeProfile.kitLabel,
       materials,
       poisonIngredients,
       culinary,
       essence,
-      herbs
+      herbs,
+      campaignDrops,
+      campaignLoot
     };
   }
 
@@ -600,6 +628,56 @@
     if (o.includeHerbs && ext.herbs) {
       ext.herbs.colors.forEach((c) => {
         herbs[c] = (herbs[c] || 0) + (ext.herbs.qty || 1) * mult;
+      });
+    }
+
+    const regMagic = global.LIVRO_ALMA_REGISTRO_ITENS_MAGICOS || null;
+    const pushCampaignEntry = (entry, applyMult) => {
+      if (!entry) return;
+      const q = (entry.qty || 1) * (applyMult ? mult : 1);
+      if (entry.isOrb) {
+        orbs.push({
+          tier: entry.orbTier || "padrao",
+          category: entry.orbCategory || "universal",
+          qty: q
+        });
+        return;
+      }
+      if (entry.magicItemId && regMagic && typeof regMagic.getById === "function" && typeof regMagic.toInventoryPayload === "function") {
+        const mItem = regMagic.getById(entry.magicItemId);
+        if (mItem) {
+          const payload = regMagic.toInventoryPayload(mItem, { qty: q, containerId: "cont_mochila" });
+          if (payload) {
+            items.push(payload);
+            return;
+          }
+        }
+      }
+      items.push({
+        name: entry.name,
+        category: entry.invCategory || (entry.isMagicItem ? "magic" : "material"),
+        subType: entry.subType || "campaign_extraction",
+        qty: q,
+        weightKg: Number(entry.weightKg) || 0.25,
+        valuePo: Number(entry.valuePo) || 0,
+        rarity: entry.rarity || "",
+        source: entry.source || mon.source || "Campanha: Onde dorme o Criador",
+        containerId: "cont_mochila",
+        desc: `[${entry.source || mon.source || "Campanha: Onde dorme o Criador"} • Extraído de ${mon.name}] ${entry.desc || "Reagente de campanha."}`
+      });
+    };
+
+    if (o.includeCampaignDrops !== false && Array.isArray(ext.campaignDrops) && ext.campaignDrops.length) {
+      ext.campaignDrops.forEach((d) => {
+        if (o.onlyCampaignDropId && d.id !== o.onlyCampaignDropId) return;
+        pushCampaignEntry(d, true);
+      });
+    }
+
+    if (o.includeCampaignLoot && Array.isArray(ext.campaignLoot) && ext.campaignLoot.length) {
+      ext.campaignLoot.forEach((l) => {
+        if (o.onlyCampaignLootId && l.id !== o.onlyCampaignLootId) return;
+        pushCampaignEntry(l, false);
       });
     }
 

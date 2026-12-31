@@ -205,7 +205,7 @@
 
   function isMobileLayout() {
     const root = global.document && global.document.documentElement;
-    if (root && root.dataset.layoutResolved === "mobile") return true;
+    if (root && root.dataset && root.dataset.layoutResolved === "mobile") return true;
     return Boolean(global.innerWidth && global.innerWidth <= 768);
   }
 

@@ -569,6 +569,7 @@
       let cat = "aventura";
       if (it.group === "Gema" || it.group === "Obra de Arte" || it.group === "Mercadoria") cat = "tesouro";
       else if (it.group === "Vestimenta" || it.invCategory === "clothing") cat = "roupa";
+      else if (it.group === "Material de Extração" || it.invCategory === "material") cat = "material";
 
       const isPack = it.group === "Pacote";
       const orbChk = (!isPack && econ && typeof econ.checkItemEnchantable === "function") ? econ.checkItemEnchantable(it) : null;
@@ -580,7 +581,7 @@
         category: cat,
         subType: it.group || "Mundano",
         rarity: it.rarity || "Comum",
-        source: it.group === "Gema" || it.group === "Obra de Arte" ? "Tesouros" : "Equipamentos",
+        source: it.source || (it.group === "Gema" || it.group === "Obra de Arte" ? "Tesouros" : "Equipamentos"),
         priceMode: "fixed",
         valuePo: Number(it.valuePo) || 0,
         weightKg: Number(it.weightKg) || 0,
@@ -589,7 +590,7 @@
         orbCategory: orbChk && orbChk.ok ? orbChk.categoryId : null,
         enchantableWithOrb: Boolean(orbChk && orbChk.ok),
         packId: isPack ? it.id : null,
-        invCategory: it.invCategory || (cat === "roupa" ? "clothing" : "quest"),
+        invCategory: it.invCategory || (cat === "roupa" ? "clothing" : (cat === "material" ? "material" : "quest")),
         raw: it
       });
     });
@@ -622,8 +623,8 @@
         enName: w.enName || "",
         category: isDef ? "defesa" : "arma",
         subType: w.group || (isDef ? "Defesa" : "Arma"),
-        rarity: "Comum",
-        source: "Arsenal",
+        rarity: w.rarity || "Comum",
+        source: w.source || "Arsenal",
         priceMode: "fixed",
         valuePo: Number(w.costPo != null ? w.costPo : w.pricePo) || 0,
         weightKg: Number(w.weightKg) || 1,
@@ -677,7 +678,7 @@
       push({
         uid: `mat:${m.id}`, id: m.id, name: `${m.name} (Tier ${m.tier})`, enName: "",
         category: "material", subType: `Material • ${m.family || "Metal"}`, rarity: rar,
-        source: "Campanha (Materiais)", priceMode: "fixed", valuePo: Math.max(5, Math.round((Number(m.costMult) || 1) * 25)),
+        source: m.source || "Campanha (Materiais)", priceMode: "fixed", valuePo: Math.max(5, Math.round((Number(m.costMult) || 1) * 25)),
         weightKg: 2,
         desc: m.description || m.shortDesc || "",
         details: [`Tier ${m.tier} • Bônus: ${m.bonus >= 0 ? "+" : ""}${m.bonus || 0} • Multiplicador PDE: ${m.costMult}× • Dureza: ${m.hardness || "d6"}`, ...effLines],
@@ -740,8 +741,8 @@
       const rar = (Number(r.pricePo) || 0) >= 1000 ? "Muito Raro" : ((Number(r.pricePo) || 0) >= 300 ? "Raro" : ((Number(r.pricePo) || 0) >= 100 ? "Incomum" : "Comum"));
       push({
         uid: `herb:${r.id}`, id: r.id, name: r.name, enName: "",
-        category: "herbalismo", subType: r.scope || "Herbalismo", rarity: rar,
-        source: "Campanha (Herbalismo)", priceMode: "fixed", valuePo: Number(r.pricePo) || 25, weightKg: 0.25,
+        category: "herbalismo", subType: r.scope || "Herbalismo", rarity: r.rarity || rar,
+        source: r.source || "Campanha (Herbalismo)", priceMode: "fixed", valuePo: Number(r.pricePo) || 25, weightKg: 0.25,
         desc: r.effect || "",
         details: [
           herbApi && typeof herbApi.formatIngredientsText === "function" ? `Ramos: ${herbApi.formatIngredientsText(r.ingredients)}` : "",
@@ -797,8 +798,8 @@
       (bombApi.BOMBS_DB || []).forEach((b) => {
         push({
           uid: `bomb:${b.id}`, id: b.id, name: b.name, enName: "",
-          category: "bomba", subType: "Bomba Alquímica", rarity: (Number(b.pricePo) || 0) >= 200 ? "Raro" : "Incomum",
-          source: "Campanha (Bombas)", priceMode: "fixed", valuePo: Number(b.pricePo) || 50, weightKg: 0.5,
+          category: "bomba", subType: b.subType || "Bomba Alquímica", rarity: b.rarity || ((Number(b.pricePo) || 0) >= 200 ? "Raro" : "Incomum"),
+          source: b.source || "Campanha (Bombas)", priceMode: "fixed", valuePo: Number(b.pricePo) || 50, weightKg: Number(b.weightKg) || 0.5,
           desc: b.effect || "",
           details: [`Raio: ${b.radiusM} m • TR ${b.save} • CD Montagem: ${b.craftDC}`, `Componentes: ${b.recipe || ""}`],
           shopTypes: ["armeiro", "negro", "boticario"], isConsumable: true,
@@ -809,8 +810,8 @@
       (bombApi.BOMB_POWDERS || []).forEach((p) => {
         push({
           uid: `pow:${p.id}`, id: p.id, name: p.name, enName: "",
-          category: "bomba", subType: "Pólvora Especial", rarity: p.id === "negra" ? "Comum" : "Incomum",
-          source: "Campanha (Pólvoras)", priceMode: "fixed", valuePo: Number(p.costPo10) || 20, weightKg: 0.5,
+          category: "bomba", subType: "Pólvora Especial", rarity: p.rarity || (p.id === "negra" ? "Comum" : "Incomum"),
+          source: p.source || "Campanha (Pólvoras)", priceMode: "fixed", valuePo: Number(p.costPo10) || 20, weightKg: 0.5,
           desc: p.effect || p.summary || "", isConsumable: true,
           shopTypes: ["armeiro", "negro"], invCategory: "ammo", powderId: p.id, raw: p
         });

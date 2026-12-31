@@ -311,7 +311,7 @@
         title: w.name,
         subtitle: `${w.group || w.category || "Equipamento"}${w.damageDie || w.damage ? ` • ${w.damageDie || w.damage} ${w.damageType || ""}` : ""}${w.baseMastery || w.mastery ? ` • Maestria: ${w.baseMastery || w.mastery}` : ""}`,
         badge: costVal != null ? fmtPo(costVal) : (w.group || "Equip."),
-        meta: `${w.group || ""} ${w.category || ""} ${w.baseMastery || w.mastery || ""} ${props}`,
+        meta: `${w.group || ""} ${w.category || ""} ${w.baseMastery || w.mastery || ""} ${props} ${w.source || ""}`,
         body: `${w.desc || ""} ${props}`,
         refId: w.id || w.name,
         refKind: "equipment"
@@ -419,12 +419,54 @@
         title: hr.name,
         subtitle: `Herbalismo • ${hr.scope || "Preparo"} • ${fmtPo(hr.pricePo || 25)}`,
         badge: "Herbalismo",
-        meta: `herbalismo pocao balsamo ramo ${hr.scope || ""}`,
+        meta: `herbalismo pocao balsamo ramo ${hr.scope || ""} ${hr.source || ""}`,
         body: hr.effect || "",
         refId: `herb:${hr.id}`,
         refKind: "compendium_item"
       });
     });
+
+    // Bombas & Pólvoras (Campanha / Detonação)
+    const bombApi = global.LIVRO_ALMA_BOMBAS;
+    if (bombApi && Array.isArray(bombApi.BOMBS_DB)) {
+      bombApi.BOMBS_DB.forEach((b) => {
+        if (!b || !b.name) return;
+        if (!gmMode && !knowsRecipeSafe("bombas", b.id, prof)) return;
+        pushEntry(list, {
+          id: `bomb_${b.id}`,
+          cat: "equipamento",
+          icon: "💣",
+          title: b.name,
+          subtitle: `Detonação • Raio ${b.radiusM} m • ${fmtPo(b.pricePo || 50)}`,
+          badge: b.rarity || "Bomba",
+          meta: `bomba detonacao explosivo ${b.save || ""} ${b.source || ""}`,
+          body: `${b.effect || ""} ${b.recipe || ""}`,
+          refId: `bomb:${b.id}`,
+          refKind: "compendium_item"
+        });
+      });
+    }
+
+    // Equipamentos Especiais, Materiais de Extração & Itens-Chave de Campanha (Zero-Spoiler p/ jogadores)
+    const mundApi = global.LIVRO_ALMA_ITENS_MUNDANOS;
+    if (mundApi && Array.isArray(mundApi.LIST)) {
+      mundApi.LIST.forEach((it) => {
+        if (!it || !it.name || !it.source) return;
+        if (!gmMode) return;
+        pushEntry(list, {
+          id: `mund_${it.id}`,
+          cat: "equipamento",
+          icon: it.group === "Material de Extração" ? "🧪" : (it.group === "Item-Chave de Aventura" ? "🗝️" : "🎒"),
+          title: it.name,
+          subtitle: `${it.group || "Campanha"}${it.rarity ? ` • ${it.rarity}` : ""}${it.valuePo ? ` • ${fmtPo(it.valuePo)}` : ""}`,
+          badge: it.group === "Material de Extração" ? "Extração" : (it.group === "Item-Chave de Aventura" ? "Missão" : "Campanha"),
+          meta: `${it.group || ""} ${it.source || ""} ${it.rarity || ""}`,
+          body: it.desc || "",
+          refId: `mund:${it.id}`,
+          refKind: "compendium_item"
+        });
+      });
+    }
 
     // 5. 400+ Armadilhas (Apenas Modo Mestre — Zero-Spoiler!)
     if (gmMode) {

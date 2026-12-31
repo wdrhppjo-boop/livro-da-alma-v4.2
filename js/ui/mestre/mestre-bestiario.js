@@ -54,6 +54,7 @@
     type: "all",
     size: "all",
     habitat: "all",
+    source: "all",
     favoritesOnly: false,
     legendaryOnly: false,
     spellcasterOnly: false,
@@ -496,7 +497,31 @@
           <div class="inline-controls wrap" style="gap:0.25rem;">
             <span class="badge badge-steel">CD ${ext.baseDC} (${hub.esc(ext.skill)})</span>
             <span class="badge badge-ink">⏱️ ${ext.harvestMinutes} min</span>
-            ${ext.materials.length ? `<span class="badge badge-gold">💎 ${ext.materials.length}</span>` : ""}
+            ${ext.campaignDrops && ext.campaignDrops.length ? `<span class="badge badge-emerald">✦ ${ext.campaignDrops.length}</span>` : ""}
+            ${(ext.campaignDrops && ext.campaignDrops.length) || (ext.campaignLoot && ext.campaignLoot.length) ? `
+            <div class="feature-card" style="border-left-color:var(--emerald); margin:0; font-size:0.78rem;">
+              <div class="mini-label" style="margin-bottom:0.2rem;">✦ Extração &amp; Espólio Oficial (${hub.esc(mon.source || "Campanha")})</div>
+              ${(ext.campaignDrops || []).map((d) => `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem;">
+                  <span>
+                    <strong>${d.qty * yieldMult}× ${hub.esc(d.name)}</strong>
+                    <span class="muted-note">(CD ${d.dc || ext.baseDC}${d.weightKg ? ` • ${d.weightKg} kg` : ""}${d.valuePo ? ` • ~${hub.fmtPo(d.valuePo)}` : ""})</span>
+                    ${d.desc ? `<div class="muted-note" style="font-size:0.73rem;">${hub.esc(d.desc)}</div>` : ""}
+                  </span>
+                  ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mb-ext-give-cdrop="${hub.esc(d.id)}" title="Entregar ${hub.esc(d.name)}">🎁</button>` : ""}
+                </div>`).join("")}
+              ${(ext.campaignLoot || []).map((l) => `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem; border-top:1px dashed var(--border); padding-top:0.2rem;">
+                  <span>
+                    <strong>🏆 ${l.qty}× ${hub.esc(l.name)}</strong>
+                    <span class="badge badge-gold">Espólio</span>
+                    ${l.desc ? `<div class="muted-note" style="font-size:0.73rem;">${hub.esc(l.desc)}</div>` : ""}
+                  </span>
+                  ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-cloot="${hub.esc(l.id)}" title="Entregar espólio ${hub.esc(l.name)}">🎁</button>` : ""}
+                </div>`).join("")}
+            </div>` : ""}
+
+          ${ext.materials.length ? `<span class="badge badge-gold">💎 ${ext.materials.length}</span>` : ""}
             ${ext.poisonIngredients.length ? `<span class="badge badge-wax">☠️ ${ext.poisonIngredients.length}</span>` : ""}
             ${ext.culinary.edible ? `<span class="badge badge-emerald">🍲 ${hub.esc(ext.culinary.meals >= 9999 ? "∞" : `${ext.culinary.meals} ref.`)}</span>` : ""}
           </div>
@@ -656,7 +681,8 @@
             <span class="badge badge-wax">ND ${hub.esc(mon.cr)} (${mon.xp.toLocaleString("pt-BR")} XP • BP +${mon.bp})</span>
             ${mon.isLegendary ? `<span class="badge badge-gold">👑 Lendário</span>` : ""}
             ${mon.isSpellcaster ? `<span class="badge badge-arcane">🔮 Conjurador</span>` : ""}
-            ${mon.isCampaign ? `<span class="badge badge-emerald">⭐ Campanha</span>` : ""}
+            ${mon.isCampaign ? `<span class="badge badge-emerald">⭐ ${hub.esc(mon.source || "Campanha")}</span>` : ""}
+            ${mon.chapter ? `<span class="badge badge-ink">${hub.esc(mon.chapter)}</span>` : ""}
             ${mon.isCustom ? `<span class="badge badge-gold">✏️ Homebrew</span>` : ""}
             ${!hideExpand ? `<button type="button" class="btn btn-ink btn-sm" data-mb-expand="1" title="Expandir em janela ampla">⛶ Expandir</button>` : ""}
           </div>
@@ -928,32 +954,48 @@
         };
       }
 
+      scope.querySelectorAll("[data-mb-ext-give-cdrop]").forEach((b) => {
+        b.onclick = () => doDeliverPart({
+          includeCampaignDrops: true, onlyCampaignDropId: b.dataset.mbExtGiveCdrop,
+          includeMaterials: false, includePoisons: false, includeMeat: false,
+          includeEssence: false, includeHerbs: false, advanceTime: false
+        });
+      });
+      scope.querySelectorAll("[data-mb-ext-give-cloot]").forEach((b) => {
+        b.onclick = () => doDeliverPart({
+          includeCampaignDrops: false, includeCampaignLoot: true, onlyCampaignLootId: b.dataset.mbExtGiveCloot,
+          includeMaterials: false, includePoisons: false, includeMeat: false,
+          includeEssence: false, includeHerbs: false, advanceTime: false
+        });
+      });
       scope.querySelectorAll("[data-mb-ext-give-mat]").forEach((b) => {
         b.onclick = () => doDeliverPart({
-          includeMaterials: true, includePoisons: false, includeMeat: false,
+          includeCampaignDrops: false, includeMaterials: true, includePoisons: false, includeMeat: false,
           includeEssence: false, includeHerbs: false, onlyMaterialId: b.dataset.mbExtGiveMat,
           advanceTime: false
         });
       });
       scope.querySelectorAll("[data-mb-ext-give-pois]").forEach((b) => {
         b.onclick = () => doDeliverPart({
-          includeMaterials: false, includePoisons: true, includeMeat: false,
+          includeCampaignDrops: false, includeMaterials: false, includePoisons: true, includeMeat: false,
           includeEssence: false, includeHerbs: false, onlyPoisonIngId: b.dataset.mbExtGivePois,
           advanceTime: false
         });
       });
       const bMeat = scope.querySelector("[data-mb-ext-give-meat]");
-      if (bMeat) bMeat.onclick = () => doDeliverPart({ includeMaterials: false, includePoisons: false, includeMeat: true, includeEssence: false, includeHerbs: false, advanceTime: false });
+      if (bMeat) bMeat.onclick = () => doDeliverPart({ includeCampaignDrops: false, includeMaterials: false, includePoisons: false, includeMeat: true, includeEssence: false, includeHerbs: false, advanceTime: false });
       const bOrb = scope.querySelector("[data-mb-ext-give-orb]");
-      if (bOrb) bOrb.onclick = () => doDeliverPart({ includeMaterials: false, includePoisons: false, includeMeat: false, includeEssence: true, includeHerbs: false, advanceTime: false });
+      if (bOrb) bOrb.onclick = () => doDeliverPart({ includeCampaignDrops: false, includeMaterials: false, includePoisons: false, includeMeat: false, includeEssence: true, includeHerbs: false, advanceTime: false });
       const bHerbs = scope.querySelector("[data-mb-ext-give-herbs]");
-      if (bHerbs) bHerbs.onclick = () => doDeliverPart({ includeMaterials: false, includePoisons: false, includeMeat: false, includeEssence: false, includeHerbs: true, advanceTime: false });
+      if (bHerbs) bHerbs.onclick = () => doDeliverPart({ includeCampaignDrops: false, includeMaterials: false, includePoisons: false, includeMeat: false, includeEssence: false, includeHerbs: true, advanceTime: false });
 
       const bAll = scope.querySelector("[data-mb-ext-give-all]");
       if (bAll) {
         bAll.onclick = () => {
           const ext = extApi.getExtractionProfile(mon);
           doDeliverPart({
+            includeCampaignDrops: Boolean(ext && ext.campaignDrops && ext.campaignDrops.length),
+            includeCampaignLoot: Boolean(ext && ext.campaignLoot && ext.campaignLoot.length),
             includeMaterials: true,
             includePoisons: true,
             includeMeat: Boolean(ext && ext.culinary.edible),
@@ -1382,7 +1424,7 @@
           ${thumb}
           <span style="min-width:0;">
             <strong>${fav ? "⭐ " : ""}${m.isLegendary ? "👑 " : ""}${m.isCampaign || m.isCustom ? "✦ " : ""}${hub.esc(m.name)}</strong><br>
-            <small class="muted-note">${m.en ? `${hub.esc(m.en)} • ` : ""}${hub.esc(m.type)} (${hub.esc(m.size)})</small>
+            <small class="muted-note">${m.en ? `${hub.esc(m.en)} • ` : ""}${hub.esc(m.type)} (${hub.esc(m.size)})${m.source && m.isCampaign ? ` • ${hub.esc(m.source)}` : ""}</small>
           </span>
         </span>
         <span class="badge badge-wax">ND ${hub.esc(m.cr)}</span>
@@ -1399,7 +1441,13 @@
       activeListRenderer = null;
     }
 
-    const totalAll = monApi.getAll().length;
+    const allMons = monApi.getAll();
+    const totalAll = allMons.length;
+    const allSources = Array.from(new Set(allMons.map((m) => m && m.source).filter(Boolean))).sort((a, b) => {
+      if (a.indexOf("Campanha:") === 0 && b.indexOf("Campanha:") !== 0) return -1;
+      if (b.indexOf("Campanha:") === 0 && a.indexOf("Campanha:") !== 0) return 1;
+      return a.localeCompare(b, "pt-BR");
+    });
     const archCount = getLoadedArchetypeCount();
     const favSet = loadFavoritesSet();
     let filtered = monApi.filter({
@@ -1409,6 +1457,7 @@
       type: ui.type,
       size: ui.size,
       habitat: ui.habitat,
+      source: ui.source,
       legendaryOnly: ui.legendaryOnly,
       spellcasterOnly: ui.spellcasterOnly,
       companionOnly: ui.companionOnly,
@@ -1467,6 +1516,10 @@
           <select id="mb-hab">
             <option value="all">Habitats</option>
             ${monApi.HABITATS.map((h) => `<option value="${h}" ${ui.habitat === h ? "selected" : ""}>${h}</option>`).join("")}
+          </select>
+          <select id="mb-src" title="Filtrar por Fonte / Campanha">
+            <option value="all">Todas Fontes</option>
+            ${allSources.map((s) => `<option value="${hub.esc(s)}" ${ui.source === s ? "selected" : ""}>${hub.esc(s)}</option>`).join("")}
           </select>
         </div>
 
@@ -1548,6 +1601,7 @@
     bodyEl.querySelector("#mb-type").onchange  = (e) => { ui.type = e.target.value; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-size").onchange  = (e) => { ui.size = e.target.value; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-hab").onchange   = (e) => { ui.habitat = e.target.value; ui.limit = 120; rootRender(); };
+    bodyEl.querySelector("#mb-src").onchange   = (e) => { ui.source = e.target.value; ui.limit = 120; rootRender(); };
 
     bodyEl.querySelector("#mb-f-fav").onchange = (e) => { ui.favoritesOnly = e.target.checked; ui.limit = 120; rootRender(); };
     bodyEl.querySelector("#mb-f-leg").onchange = (e) => { ui.legendaryOnly = e.target.checked; ui.limit = 120; rootRender(); };
@@ -1565,7 +1619,7 @@
 
     bodyEl.querySelector("#btn-mb-new").onclick = () => openCreatureEditorModal(null, false, hub, monApi, rootRender);
     bodyEl.querySelector("#btn-mb-reset").onclick = () => {
-      ui.query = ""; ui.minCr = "all"; ui.maxCr = "all"; ui.type = "all"; ui.size = "all"; ui.habitat = "all";
+      ui.query = ""; ui.minCr = "all"; ui.maxCr = "all"; ui.type = "all"; ui.size = "all"; ui.habitat = "all"; ui.source = "all";
       ui.favoritesOnly = false; ui.legendaryOnly = false; ui.spellcasterOnly = false; ui.companionOnly = false; ui.campaignOrCustomOnly = false;
       ui.limit = 120; hub.playSfx("click"); rootRender();
     };

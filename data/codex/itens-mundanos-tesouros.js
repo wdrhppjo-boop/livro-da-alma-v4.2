@@ -477,6 +477,30 @@
     return pickRandom(pool.length ? pool : ART_LIST);
   }
 
+  function registerItems(list) {
+    if (!Array.isArray(list)) return 0;
+    const existing = new Set(ALL_LIST.map((x) => x && x.id).filter(Boolean));
+    let added = 0;
+    list.forEach((raw) => {
+      if (!raw || !raw.id || !raw.name || existing.has(raw.id)) return;
+      const item = Object.assign({
+        group: "Equipamento de Aventura",
+        invCategory: "outros",
+        weightKg: 0.25,
+        valuePo: 0,
+        desc: "",
+        shopTypes: []
+      }, raw);
+      ALL_LIST.push(item);
+      if (item.group === "Equipamento de Aventura" || item.group === "Equipamento Especial" || item.group === "Item-Chave de Aventura") {
+        ADVENTURING_GEAR.push(item);
+      }
+      existing.add(item.id);
+      added += 1;
+    });
+    return added;
+  }
+
   global.LIVRO_ALMA_ITENS_MUNDANOS = {
     ADVENTURING_GEAR,
     EQUIPMENT_PACKS,
@@ -490,6 +514,7 @@
     ESSENCE_ORBS,
     LIST: ALL_LIST,
     getAll,
+    registerItems,
     rollGem,
     rollArtObject
   };

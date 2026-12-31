@@ -19,6 +19,7 @@
   const SOURCE_PRIORITY = {
     "DMG 2024": 1,
     "Campanha": 2,
+    "Campanha: Onde dorme o Criador": 2,
     "Campanha (Poções)": 2,
     "Campanha (Bálsamos)": 2,
     "Trevas/Arkanum": 3,

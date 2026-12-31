@@ -47,7 +47,7 @@
 
   const SOURCES = [
     "MM 2024", "MPMM", "MToF", "ToB", "ToB2", "ToB3", "CC",
-    "PHB 2024", "Campanha", "Homebrew"
+    "PHB 2024", "Campanha", "Campanha: Onde dorme o Criador", "Homebrew"
   ];
 
   const ATTRS = ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
@@ -324,6 +324,9 @@
       lair,
       lairActions: lair ? lair.actions : [],
       lore: String(raw.lore || raw.desc || "").trim(),
+      chapter: String(raw.chapter || m.chapter || "").trim(),
+      isBoss: Boolean(raw.isBoss),
+      extraction: raw.extraction && typeof raw.extraction === "object" ? Object.assign({}, raw.extraction) : null,
       source: String(raw.source || m.source || "MM 2024").trim(),
       priority: raw.priority != null ? Number(raw.priority) : (m.priority != null ? Number(m.priority) : 99),
       isCampaign: Boolean(raw.isCampaign || m.isCampaign),

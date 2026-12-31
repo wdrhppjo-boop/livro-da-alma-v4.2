@@ -658,6 +658,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
      3. CONSTRUTOR DA ÁRVORE DA ALMA UNIFICADA (6 RAMOS — 2880×1440 • BLINDADO)
      -------------------------------------------------------------------------- */
   function buildSoulTreeConfig(prof, clsApi, spApi, totalLvl, gmMode) {
+    const st = getStore();
     const ch = prof.character;
     const prereq = getPrereq();
     const sheet = getSheet();
@@ -2344,6 +2345,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           enhanceScope(inspEl);
         },
         onBindExtraHud: (shellEl) => {
+          if (!shellEl) return;
           shellEl.querySelectorAll("[data-tree-layout]").forEach((b) => {
             b.onclick = () => setTreeLayoutMode(b.dataset.treeLayout, prof, rootContainer);
           });

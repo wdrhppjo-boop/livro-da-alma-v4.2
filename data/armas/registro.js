@@ -190,6 +190,10 @@
       hasEvolution: false,
       lotName: null,
       flavor: cfg.flavor || "",
+      desc: cfg.desc || "",
+      source: cfg.source || null,
+      rarity: cfg.rarity || null,
+      grau: cfg.grau != null ? cfg.grau : null,
       graus: null
     };
   }
@@ -935,6 +939,25 @@
     return map;
   }
 
+  function registerWeapon(cfg) {
+    if (!cfg || !cfg.id || !cfg.name) return null;
+    if (BY_ID[cfg.id]) return BY_ID[cfg.id];
+    const w = defWeapon(cfg);
+    WEAPONS_LIST.push(w);
+    BY_ID[w.id] = w;
+    BY_NORM_NAME[norm(w.name)] = w;
+    return w;
+  }
+
+  function registerWeapons(list) {
+    if (!Array.isArray(list)) return 0;
+    let added = 0;
+    list.forEach((cfg) => {
+      if (cfg && !BY_ID[cfg.id] && registerWeapon(cfg)) added += 1;
+    });
+    return added;
+  }
+
   /* --------------------------------------------------------------------------
      5. EXPORTAÇÃO NO ESCOPO GLOBAL (GRIMORIO_ARMAS v4.2)
      -------------------------------------------------------------------------- */
@@ -945,6 +968,8 @@
     ID_ALIASES,
     LOADED_LOTS,
     defWeapon,
+    registerWeapon,
+    registerWeapons,
     attachEvolution,
     registerLot,
     getById,

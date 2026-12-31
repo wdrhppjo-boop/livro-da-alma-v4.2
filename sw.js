@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.14.1";
-const CACHE_NAME = "livro-da-alma-v8.14.1";
+const SW_VERSION = "8.15.0";
+const CACHE_NAME = "livro-da-alma-v8.15.0";
 
 const CORE_ASSETS = [
   "./",
@@ -245,6 +245,10 @@ const CORE_ASSETS = [
   "./data/monstros/nd-29.js",
   "./data/monstros/nd-30.js",
   "./data/monstros/nd-campanha.js",
+  "./data/campanha/onde-dorme-criador-criaturas-1.js",
+  "./data/campanha/onde-dorme-criador-criaturas-2.js",
+  "./data/campanha/onde-dorme-criador-criaturas-3.js",
+  "./data/campanha/onde-dorme-criador-criaturas-4.js",
 
   /* ==================== 9 BANCADAS DO JOGADOR, MATERIAIS & 150 TÍTULOS ==================== */
   "./data/bancadas/registro-bancadas.js",
@@ -262,6 +266,7 @@ const CORE_ASSETS = [
   "./data/oficina/materiais.js",
   "./data/oficina/modificacoes.js",
   "./data/oficina/focos-municoes.js",
+  "./data/campanha/onde-dorme-criador-itens.js",
 
   "./data/titulos/registro-titulos.js",
   "./data/titulos/harpia.js",
