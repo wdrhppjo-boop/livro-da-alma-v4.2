@@ -361,7 +361,7 @@
           </select>
         </label>
         ${canBrown ? `<label class="check-pill" for="ven-brown-wild"><input type="checkbox" id="ven-brown-wild" name="venenoUseBrownWildcard" ${useBrownWildcard ? "checked" : ""}><span>Marrom</span></label>` : ""}
-        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
+        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Entregas</button>
       </div>
 
       ${unknownList.length ? `

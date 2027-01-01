@@ -374,25 +374,13 @@
       if (o && o.tier && o.qty > 0) orbsObj[o.tier] = (orbsObj[o.tier] || 0) + o.qty;
     });
 
-    const qr = getQr();
-    if (qr && typeof qr.showQrModal === "function") {
-      qr.showQrModal({
-        type: "LOOT",
-        payload: {
-          title: bundle.title,
-          orbs: Object.keys(orbsObj).length ? orbsObj : null,
-          herbs: bundle.herbs || null,
-          items: compactItems,
-          note: `Colheita de ${mon.name} (ND ${ext.cr})`
-        },
-        title: `🔪 QR de Colheita — ${mon.name}`,
-        subtitle: "Escaneie no celular do jogador para transferir os materiais, ingredientes, cortes e essências extraídos."
-      });
-      return;
-    }
-
     if (typeof hub.emitLootQr === "function") {
-      hub.emitLootQr({ items: compactItems, note: bundle.title });
+      hub.emitLootQr({
+        items: compactItems,
+        orbs: Object.keys(orbsObj).length ? orbsObj : null,
+        herbs: bundle.herbs || null,
+        note: `Colheita de ${mon.name} (ND ${ext.cr})`
+      });
     }
   }
 
@@ -613,7 +601,7 @@
             </div>` : ""}
 
           <div class="inline-controls wrap" style="justify-content:flex-end; padding-top:0.25rem; border-top:1px dashed var(--border);">
-            <button type="button" class="btn btn-ink btn-sm" data-mb-ext-qr="1">QR Colheita</button>
+            <button type="button" class="btn btn-ink btn-sm" data-mb-ext-qr="1">Enviar Colheita</button>
             ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-all="1">Entregar Tudo${yieldMult > 1 ? " (2×)" : ""} a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>
@@ -813,7 +801,7 @@
               <button type="button" class="btn btn-wax btn-sm" data-mb-del="1">🗑️ Excluir</button>` : ""}
           </div>
           <div class="inline-controls wrap">
-            <button type="button" class="btn btn-ink btn-sm" data-mb-qr-comp="1">📲 Companheiro (QR)</button>
+            <button type="button" class="btn btn-ink btn-sm" data-mb-qr-comp="1">Enviar Companheiro</button>
             ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mb-give-comp="1">🐾 Vincular a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>

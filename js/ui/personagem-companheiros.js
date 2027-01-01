@@ -585,7 +585,7 @@
             </div>
           </div>
           <div class="la-bar-right">
-            <button type="button" id="btn-comp-qr" class="btn btn-ink btn-sm" title="Receber companheiro concedido pelo Mestre via QR">Receber QR</button>
+            <button type="button" id="btn-comp-qr" class="btn btn-ink btn-sm" title="Abrir Caixa de Entregas Online">Entregas</button>
             ${gmMode ? `<button type="button" id="btn-comp-custom" class="btn btn-emerald btn-sm">+ Criar Aliado</button>` : ""}
             <button type="button" id="btn-comp-toggle-cat" class="btn ${ui.showCatalog ? "btn-ink" : "btn-gold"} btn-sm">
               ${ui.showCatalog ? "✕ Fechar Catálogo" : `+ Catálogo Elegível (${eligibleCatalog.length})`}
@@ -680,9 +680,11 @@
     const btnQr = container.querySelector("#btn-comp-qr");
     if (btnQr) {
       btnQr.onclick = () => {
-        const qr = getQr();
-        if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-        else toast("⚠️ Motor QR não carregado.");
+        if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+          global.LIVRO_ALMA_CLOUD.openInboxModal();
+        } else {
+          toast("Caixa de Entregas Online indisponível.");
+        }
       };
     }
 

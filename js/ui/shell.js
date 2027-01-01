@@ -2214,8 +2214,8 @@
       ...(fichaRulesMenu["sub-arsenal-forja"] ? [{ id: "reliquias", iconName: "sparkle", label: "Relíquias" }] : []),
       ...(isGm ? [{ id: "homebrew_ws", iconName: "quill", label: "Oficina Homebrew" }] : []),
       { id: "codex", iconName: "codex", label: "Códex" },
-      { id: "qr", iconName: "qr", label: "Central QR" },
-      { id: "drive_sync", iconName: "download", label: "Google Drive" },
+      { id: "qr", iconName: "send", label: "Entregas Online" },
+      { id: "drive_sync", iconName: "download", label: "Conta Google" },
       isGm
         ? { id: "mestre", iconName: "crown", label: "Hub do Mestre" }
         : { id: "gm_unlock", iconName: "lock", label: "Modo Mestre" }
@@ -2283,13 +2283,21 @@
             else if (act === "living_clock" && global.LIVRO_ALMA_CLOCK) global.LIVRO_ALMA_CLOCK.openClockModal();
             else if (act === "sealed_inbox" && global.LIVRO_ALMA_SEALED) global.LIVRO_ALMA_SEALED.openInboxModal(prof);
             else if (act === "homebrew_ws" && global.LIVRO_ALMA_HOMEBREW) global.LIVRO_ALMA_HOMEBREW.openWorkshopModal();
-            else if (act === "drive_sync" && global.LIVRO_ALMA_DRIVE) global.LIVRO_ALMA_DRIVE.openDriveSyncModal();
+            else if (act === "drive_sync") {
+              if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openCloudAccountModal === "function") {
+                global.LIVRO_ALMA_CLOUD.openCloudAccountModal();
+              } else if (global.LIVRO_ALMA_DRIVE && typeof global.LIVRO_ALMA_DRIVE.openDriveSyncModal === "function") {
+                global.LIVRO_ALMA_DRIVE.openDriveSyncModal();
+              }
+            }
             else if (act === "dice") openDiceDrawer();
             else if (act === "actions24") openActions2024Modal();
             else if (act === "qr") {
-              const qr = getQr();
-              if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-              else toast("Motor QR não carregado.");
+              if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+                global.LIVRO_ALMA_CLOUD.openInboxModal();
+              } else {
+                toast("Caixa de Entregas Online indisponível.");
+              }
             } else if (act === "settings") openSettingsModal();
             else if (act === "theme") openThemePickerModal();
             else if (act === "wakelock" && global.LIVRO_ALMA_TOUCH) global.LIVRO_ALMA_TOUCH.toggleManualWakeLock(true);
@@ -4182,7 +4190,7 @@
 
     const body = openDialog("Acesso ao Modo Mestre", `
       <div class="no-glossary">
-        <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário, Oficina de Encomendas, Dados do Mestre, Geradores, Títulos e controles da mesa (padrão inicial: <strong>1234</strong>).</p>
+        <p class="muted-note">Informe o PIN do Mestre para destravar o Hub do Mestre, Bestiário, Oficina, Dados do Mestre, Geradores, Títulos e controles da mesa.</p>
         <div class="inline-controls" style="margin-top:0.55rem;">
           <label for="gm-pin-input" class="inline-field" style="flex:1;">
             PIN:
@@ -4197,7 +4205,7 @@
     const inp = body.querySelector("#gm-pin-input");
     const submit = () => {
       const code = (inp.value || "").trim();
-      const res = typeof st.unlockGm === "function" ? st.unlockGm(code) : (code === "1234");
+      const res = typeof st.unlockGm === "function" ? st.unlockGm(code) : (code === "1973");
       const ok = typeof res === "boolean" ? res : Boolean(res && res.ok);
       if (!ok) {
         playSfx("jam");
@@ -4228,7 +4236,12 @@
 
     const list = typeof st.getProfiles === "function" ? st.getProfiles() : [];
     const active = typeof st.getActiveProfile === "function" ? st.getActiveProfile() : null;
-    if (countBadge) countBadge.textContent = `${list.length} ${list.length === 1 ? "perfil" : "perfis"}`;
+    const gate = typeof st.canCreateProfile === "function" ? st.canCreateProfile() : { ok: true, unlimited: false, limit: 5 };
+    if (countBadge) {
+      countBadge.textContent = gate.unlimited
+        ? `${list.length} ${list.length === 1 ? "perfil" : "perfis"}`
+        : `${list.length} / ${gate.limit} perfis`;
+    }
 
     if (!list.length) {
       grid.innerHTML = `
@@ -4300,8 +4313,21 @@
     });
     grid.querySelectorAll("[data-dup-profile]").forEach((btn) => {
       btn.onclick = () => {
+        if (typeof st.canCreateProfile === "function") {
+          const dupGate = st.canCreateProfile();
+          if (!dupGate.ok) {
+            playSfx("jam");
+            toast(esc(dupGate.reason || "Limite de personagens atingido."));
+            return;
+          }
+        }
         const srcProf = list.find((x) => x.id === btn.dataset.dupProfile);
         const dup = st.duplicateProfile(btn.dataset.dupProfile);
+        if (!dup) {
+          playSfx("jam");
+          toast("Limite de 5 personagens por conta atingido.");
+          return;
+        }
         if (dup && dup.id && srcProf && photoApi && typeof photoApi.duplicatePhotoForProfile === "function") {
           photoApi.duplicatePhotoForProfile(srcProf, dup.id);
         }
@@ -4679,9 +4705,11 @@
     if (byId("btn-tb-gm-lock")) byId("btn-tb-gm-lock").onclick = () => openGmPinModal();
     if (byId("btn-tb-qr")) {
       byId("btn-tb-qr").onclick = () => {
-        const qr = getQr();
-        if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-        else toast("Motor QR não carregado.");
+        if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+          global.LIVRO_ALMA_CLOUD.openInboxModal();
+        } else {
+          toast("Caixa de Entregas Online indisponível.");
+        }
       };
     }
 
@@ -4734,9 +4762,11 @@
     if (byId("btn-sb-gm-lock")) byId("btn-sb-gm-lock").onclick = () => openGmPinModal();
     if (byId("btn-sb-qr")) {
       byId("btn-sb-qr").onclick = () => {
-        const qr = getQr();
-        if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
-        else toast("Motor QR não carregado.");
+        if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+          global.LIVRO_ALMA_CLOUD.openInboxModal();
+        } else {
+          toast("Caixa de Entregas Online indisponível.");
+        }
       };
     }
 
@@ -4903,6 +4933,15 @@
 
     if (byId("btn-home-new-hero")) {
       byId("btn-home-new-hero").onclick = () => {
+        const st = getStore();
+        if (st && typeof st.canCreateProfile === "function") {
+          const gate = st.canCreateProfile();
+          if (!gate.ok) {
+            playSfx("jam");
+            toast(esc(gate.reason || "Limite de personagens atingido."));
+            return;
+          }
+        }
         if (global.LIVRO_ALMA_WIZARD && typeof global.LIVRO_ALMA_WIZARD.startNew === "function") global.LIVRO_ALMA_WIZARD.startNew();
         switchView("view-wizard");
       };
@@ -4911,7 +4950,9 @@
     if (byId("btn-home-drive-sync")) {
       byId("btn-home-drive-sync").onclick = () => {
         playSfx("click");
-        if (global.LIVRO_ALMA_DRIVE && typeof global.LIVRO_ALMA_DRIVE.openDriveSyncModal === "function") {
+        if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openCloudAccountModal === "function") {
+          global.LIVRO_ALMA_CLOUD.openCloudAccountModal();
+        } else if (global.LIVRO_ALMA_DRIVE && typeof global.LIVRO_ALMA_DRIVE.openDriveSyncModal === "function") {
           global.LIVRO_ALMA_DRIVE.openDriveSyncModal();
         }
       };

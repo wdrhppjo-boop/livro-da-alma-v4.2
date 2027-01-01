@@ -1000,18 +1000,11 @@
   }
 
   function emitFormulaQr(it, hub) {
-    const qr = global.LIVRO_ALMA_QR;
-    if (!qr || typeof qr.buildFormulaPacket !== "function" || typeof qr.showQrModal !== "function") {
-      hub.toast("⚠️ Motor QR indisponível.");
+    if (hub && typeof hub.emitUnlockQr === "function") {
+      hub.emitUnlockQr("formula", it.formulaId, it.name, { domain: it.formulaDomain, recipeId: it.formulaId });
       return;
     }
-    const rawCode = qr.buildFormulaPacket(it.formulaDomain, it.formulaId, it.name);
-    qr.showQrModal({
-      type: "UNLK",
-      rawCode,
-      title: `📜 Fórmula QR: ${it.name}`,
-      subtitle: `Ao escanear no celular do jogador, desbloqueia esta receita imediatamente na bancada (${it.benchId || it.formulaDomain})!`
-    });
+    hub.toast("Envio online indisponível.");
   }
 
   function teachFormulaToActiveHero(it, prof, hub) {
@@ -1471,7 +1464,7 @@
               <button type="button" class="btn btn-wax btn-sm" data-mi-del-hb="1">🗑️ Excluir</button>
             ` : ""}
             ${it.formulaDomain && it.formulaId ? `
-              <button type="button" class="btn btn-arcane btn-sm" data-mi-qr-formula="1">📜 QR Fórmula</button>
+              <button type="button" class="btn btn-arcane btn-sm" data-mi-qr-formula="1">Enviar Fórmula</button>
               ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mi-teach-formula="1">📖 Ensinar a ${hub.esc(prof.character.name)}</button>` : ""}
             ` : ""}
           </div>
@@ -1479,13 +1472,13 @@
           ${!it.isReferenceOnly ? `
             <div class="inline-controls wrap">
               ${it.isMagicItem ? `
-                <button type="button" class="btn btn-ink btn-sm" data-mi-qr-unid="1">📷 QR Zero-Spoiler</button>
-                <button type="button" class="btn btn-arcane btn-sm" data-mi-qr="1">📷 QR Identificado</button>
+                <button type="button" class="btn btn-ink btn-sm" data-mi-qr-unid="1">Enviar S/ Identif.</button>
+                <button type="button" class="btn btn-arcane btn-sm" data-mi-qr="1">Enviar Identificado</button>
                 ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mi-give-unid="1">🎁 Entregar S/ Identif.</button>` : ""}
                 ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mi-give="1">🎁 Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
               ` : `
-                ${it.isMaterial ? `<button type="button" class="btn btn-arcane btn-sm" data-mi-qr-unlk="1">🔓 QR Desbloquear Material</button>` : ""}
-                <button type="button" class="btn btn-ink btn-sm" data-mi-qr="1">📷 Emitir QR</button>
+                ${it.isMaterial ? `<button type="button" class="btn btn-arcane btn-sm" data-mi-qr-unlk="1">Desbloquear Material</button>` : ""}
+                <button type="button" class="btn btn-ink btn-sm" data-mi-qr="1">Enviar Online</button>
                 ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mi-give="1">🎁 Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
               `}
             </div>` : `<div class="muted-note" style="font-size:0.76rem;">ℹ️ Item de referência da Oficina do Mestre.</div>`}

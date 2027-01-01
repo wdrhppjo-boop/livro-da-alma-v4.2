@@ -1,0 +1,367 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted GM administrator record used for RBAC verification in Firestore security rules.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified email address of the GM administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["gm"],
+          "description": "Role identifier, strictly gm."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account metadata with PII isolated to owner and GM only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the signed-in user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Private email address (PII)."
+        },
+        "activeProfileId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Currently selected local character profile ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last account sync."
+        }
+      },
+      "required": ["uid", "displayName", "email", "activeProfileId", "createdAt", "updatedAt"]
+    },
+    "CharacterProfile": {
+      "title": "CharacterProfile",
+      "description": "Synced character sheet profile stored under a user account. Non-GM accounts are strictly capped at slots 0..4 (max 5 characters).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the character owner."
+        },
+        "localProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Local client profile identifier."
+        },
+        "slotIndex": {
+          "type": "integer",
+          "description": "Slot index (0..4 for regular players; 0..999 for GM)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Character name."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Total character level (1..30)."
+        },
+        "profileData": {
+          "type": "object",
+          "description": "Native map representation of the character sheet data."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the character profile was first synced."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest character sync."
+        }
+      },
+      "required": ["ownerUid", "localProfileId", "slotIndex", "name", "level", "profileData", "createdAt", "updatedAt"]
+    },
+    "TableCharacter": {
+      "title": "TableCharacter",
+      "description": "Compact live campaign table summary of a character (zero PII) used for GM live overview and player-to-player recipient selection.",
+      "type": "object",
+      "properties": {
+        "tableId": {
+          "type": "string",
+          "enum": ["onde-dorme-o-criador"],
+          "description": "Campaign table identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning player."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public player display nickname (no email/PII)."
+        },
+        "profileDocId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID under /users/{uid}/profiles."
+        },
+        "localProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Local client profile ID."
+        },
+        "slotIndex": {
+          "type": "integer",
+          "description": "Slot index matching the synced profile (0..4 for players)."
+        },
+        "charName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Character name."
+        },
+        "race": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Character race/species."
+        },
+        "classSummary": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Formatted class and level summary."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Character level (1..30)."
+        },
+        "hp": {
+          "type": "integer",
+          "description": "Current hit points."
+        },
+        "hpMax": {
+          "type": "integer",
+          "description": "Maximum hit points."
+        },
+        "hpTemp": {
+          "type": "integer",
+          "description": "Temporary hit points."
+        },
+        "ac": {
+          "type": "integer",
+          "description": "Armor class."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Current experience points."
+        },
+        "inspired": {
+          "type": "boolean",
+          "description": "Whether the character has Heroic Inspiration."
+        },
+        "activeTitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Currently active character title."
+        },
+        "conditions": {
+          "type": "array",
+          "description": "Active conditions (max 20 strings)."
+        },
+        "currencies": {
+          "type": "object",
+          "description": "Coin pouch map (pl, po, pe, pp, pc)."
+        },
+        "inventoryCount": {
+          "type": "integer",
+          "description": "Total number of inventory stacks."
+        },
+        "inventoryPreview": {
+          "type": "array",
+          "description": "Compact list of up to 40 key inventory item summaries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial table join."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last live status update."
+        }
+      },
+      "required": [
+        "tableId", "ownerUid", "ownerName", "profileDocId", "localProfileId", "slotIndex",
+        "charName", "race", "classSummary", "level", "hp", "hpMax", "hpTemp", "ac", "xp",
+        "inspired", "activeTitle", "conditions", "currencies", "inventoryCount", "inventoryPreview",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "OnlineTransfer": {
+      "title": "OnlineTransfer",
+      "description": "Direct real-time item/coin transfer between players or 1-click delivery from the GM.",
+      "type": "object",
+      "properties": {
+        "tableId": {
+          "type": "string",
+          "enum": ["onde-dorme-o-criador"],
+          "description": "Campaign table identifier."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["player_trade", "gm_delivery"],
+          "description": "Whether sent by a player or dispatched by the GM."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "cancelled", "refunded"],
+          "description": "Transfer lifecycle state (accepted and refunded are permanently terminal)."
+        },
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sender Firebase Auth UID."
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Sender display name."
+        },
+        "fromCharId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Sender TableCharacter ID (or empty for GM dispatch)."
+        },
+        "fromCharName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Sender character name or Mestre."
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Recipient Firebase Auth UID."
+        },
+        "toCharId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Recipient TableCharacter document ID."
+        },
+        "toCharName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Recipient character name."
+        },
+        "payloadType": {
+          "type": "string",
+          "enum": ["item", "coins", "loot", "xp", "title", "letter", "unlock"],
+          "description": "Type of transferred reward or item."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short summary title for the inbox card."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional note or letter message."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured native map containing item, coins, xp, title, letter, or unlock data."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of transfer creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last transfer state change."
+        }
+      },
+      "required": [
+        "tableId", "kind", "status", "fromUid", "fromName", "fromCharId", "fromCharName",
+        "toUid", "toCharId", "toCharName", "payloadType", "title", "message", "payload",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted GM admin documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account records with PII restricted to owner and GM."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CharacterProfile" },
+      "description": "User character sheet profiles (capped at slot_0..slot_4 for regular players; unlimited for GM)."
+    },
+    "/table_characters/{charId}": {
+      "schema": { "$ref": "#/entities/TableCharacter" },
+      "description": "Live campaign table roster and GM character summaries (zero PII)."
+    },
+    "/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/OnlineTransfer" },
+      "description": "Real-time player-to-player transfers and 1-click GM deliveries."
+    }
+  }
+}

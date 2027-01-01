@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/tokens-grimoire-v8.css?v=8.11.3">
   <link rel="stylesheet" href="css/desktop-shell-v8.css?v=8.11.3">
   <link rel="stylesheet" href="css/mobile-shell-v8.css?v=8.11.3">
-  <link rel="stylesheet" href="css/layout-reorg-v9.css?v=8.18.0">
+  <link rel="stylesheet" href="css/layout-reorg-v9.css?v=8.19.0">
   <link rel="stylesheet" href="css/living-book-v10.css?v=8.11.3">
   <link rel="stylesheet" href="css/touch-pwa-v11.css?v=8.11.3">
   <link rel="stylesheet" href="css/grimoire-features-v12.css?v=8.13.0">
@@ -88,7 +88,7 @@
       <div class="la-sb-util-grid" role="group" aria-label="Ferramentas Rápidas">
         <button type="button" id="btn-sb-search" class="la-sb-util-btn" title="Busca Global (Ctrl+K)" aria-label="Busca Global" data-la-icon="search" data-la-size="15"></button>
         <button type="button" id="btn-sb-actions" class="la-sb-util-btn" title="Guia de Ações de Combate" aria-label="Ações de Combate" data-la-icon="swords" data-la-size="15"></button>
-        <button type="button" id="btn-sb-qr" class="la-sb-util-btn" title="Central QR" aria-label="Central QR" data-la-icon="qr" data-la-size="15"></button>
+        <button type="button" id="btn-sb-qr" class="la-sb-util-btn la-inbox-btn" title="Caixa de Entregas Online" aria-label="Entregas Online"><span data-la-icon="send" data-la-size="15"></span><span id="la-sb-inbox-badge" class="la-inbox-badge hidden"></span></button>
         <button type="button" id="btn-sb-print" class="la-sb-util-btn" title="Folha Imprimível em Pergaminho" aria-label="Imprimir Ficha" data-la-icon="print" data-la-size="15"></button>
         <button type="button" id="btn-sb-theme" class="la-sb-util-btn" title="Temas do Grimório" aria-label="Temas do Grimório" data-la-icon="palette" data-la-size="15"></button>
         <button type="button" id="btn-sb-audio" class="la-sb-util-btn" title="Som Ambiente e Efeitos" aria-label="Som Ambiente e Efeitos" data-la-icon="audioOn" data-la-size="15"></button>
@@ -148,7 +148,7 @@
         <span class="la-tb-lbl-opt">Ações</span>
       </button>
 
-      <button type="button" id="btn-tb-qr" class="la-tb-btn la-tb-btn-icon" title="Central QR" aria-label="Central QR" data-la-icon="qr" data-la-size="15"></button>
+      <button type="button" id="btn-tb-qr" class="la-tb-btn la-tb-btn-icon la-inbox-btn" title="Caixa de Entregas Online" aria-label="Entregas Online"><span data-la-icon="send" data-la-size="15"></span><span id="la-tb-inbox-badge" class="la-inbox-badge hidden"></span></button>
 
       <button type="button" id="btn-tb-search" class="la-tb-btn la-tb-btn-gold" title="Busca Global (Ctrl+K)">
         <span data-la-icon="search" data-la-size="14"></span>
@@ -222,7 +222,7 @@
       <button type="button" id="btn-hdr-actions24" class="btn btn-ink btn-sm" title="Guia Rápido de Ações de Combate" onclick="if(window.LIVRO_ALMA_GLOSSARY_INLINE&&window.LIVRO_ALMA_GLOSSARY_INLINE.openActions2024Modal)window.LIVRO_ALMA_GLOSSARY_INLINE.openActions2024Modal();" data-la-icon="swords" data-la-size="15"></button>
       <button type="button" id="btn-hdr-short-rest" class="btn btn-emerald btn-sm" title="Descanso Curto"><span data-la-icon="camp" data-la-size="14"></span> Curto</button>
       <button type="button" id="btn-hdr-long-rest" class="btn btn-gold btn-sm" title="Descanso Longo"><span data-la-icon="moon" data-la-size="14"></span> Longo</button>
-      <button type="button" id="btn-hdr-qr" class="btn btn-gold btn-sm" title="Central QR" onclick="if(window.LIVRO_ALMA_QR&&window.LIVRO_ALMA_QR.openScannerModal)window.LIVRO_ALMA_QR.openScannerModal();" data-la-icon="qr" data-la-size="15"></button>
+      <button type="button" id="btn-hdr-qr" class="btn btn-gold btn-sm la-inbox-btn" title="Caixa de Entregas Online" onclick="if(window.LIVRO_ALMA_CLOUD&&window.LIVRO_ALMA_CLOUD.openInboxModal)window.LIVRO_ALMA_CLOUD.openInboxModal();"><span data-la-icon="send" data-la-size="15"></span><span id="la-hdr-inbox-badge" class="la-inbox-badge hidden"></span></button>
       <button type="button" id="btn-hdr-theme" class="btn btn-ink btn-sm" title="Alternar Tema" data-la-icon="palette" data-la-size="15"></button>
       <button type="button" id="btn-hdr-contrast" class="btn btn-ink btn-sm" title="Alternar Alto Contraste" data-la-icon="eye" data-la-size="15"></button>
       <button type="button" id="btn-hdr-audio" class="btn btn-ink btn-sm" title="Som Ambiente &amp; Efeitos" data-la-icon="audioOn" data-la-size="15"></button>
@@ -266,7 +266,7 @@
           </div>
           <div class="home-cta-group">
             <button type="button" id="btn-home-new-hero" class="btn btn-wax btn-cta">Criar Novo Personagem</button>
-            <button type="button" id="btn-home-drive-sync" class="btn btn-gold btn-cta">Sincronizar Google Drive</button>
+            <button type="button" id="btn-home-drive-sync" class="btn btn-gold btn-cta">Entrar com Google</button>
             <button type="button" id="btn-home-install-pwa" class="btn btn-gold btn-cta hidden"><span data-la-icon="download" data-la-size="15"></span> Instalar no Aparelho</button>
             <button type="button" id="btn-home-import-json" class="btn btn-ink btn-cta">Importar Backup (.json)</button>
             <button type="button" id="btn-home-export-json" class="btn btn-ink btn-cta">Exportar Backup (.json)</button>
@@ -543,7 +543,7 @@
        ====================================================================== -->
 
   <!-- NÚCLEO (js/core/) -->
-  <script src="js/core/store.js?v=8.14.1"></script>
+  <script src="js/core/store.js?v=8.19.0"></script>
   <script src="js/core/economy-engine.js?v=8.17.0"></script>
   <script src="js/core/encumbrance-engine.js"></script>
   <script src="js/core/prereq-engine.js?v=8.14.1"></script>
@@ -799,44 +799,44 @@
   <script src="js/core/touch-pwa-engine.js?v=8.11.0"></script>
   <script src="js/core/sheet-rolls-engine.js?v=8.13.0"></script>
   <script src="js/core/clock-deadlines-engine.js?v=8.13.0"></script>
-  <script src="js/core/sealed-letters-engine.js?v=8.13.0"></script>
+  <script src="js/core/sealed-letters-engine.js?v=8.19.0"></script>
   <script src="js/core/homebrew-engine.js?v=8.13.0"></script>
-  <script src="js/core/drive-sync-engine.js?v=8.13.1"></script>
-  <script type="module" src="js/core/firebase-drive-bridge.mjs?v=8.13.1"></script>
-  <script src="js/ui/shell.js?v=8.17.0"></script>
-  <script src="js/ui/wizard.js?v=8.17.0"></script>
+  <script src="js/core/cloud-sync-engine.js?v=8.19.0"></script>
+  <script type="module" src="js/core/firebase-cloud-bridge.mjs?v=8.19.0"></script>
+  <script src="js/ui/shell.js?v=8.19.0"></script>
+  <script src="js/ui/wizard.js?v=8.19.0"></script>
   <script src="js/ui/personagem-status.js?v=8.16.0"></script>
   <script src="js/ui/personagem-grimorio.js?v=8.16.0"></script>
-  <script src="js/ui/personagem-companheiros.js?v=8.14.0"></script>
+  <script src="js/ui/personagem-companheiros.js?v=8.19.0"></script>
   <script src="js/ui/jornada.js?v=8.16.0"></script>
-  <script src="js/ui/cronica-diario.js?v=8.17.0"></script>
+  <script src="js/ui/cronica-diario.js?v=8.19.0"></script>
 
   <!-- UI: INVENTÁRIO, RELÍQUIAS & 9 BANCADAS DO JOGADOR -->
-  <script src="js/ui/inventario.js?v=8.17.0"></script>
+  <script src="js/ui/inventario.js?v=8.19.0"></script>
   <script src="js/ui/reliquias-ui.js?v=8.16.0"></script>
-  <script src="js/ui/bancadas/hub-bancadas.js?v=8.17.0"></script>
+  <script src="js/ui/bancadas/hub-bancadas.js?v=8.19.0"></script>
   <script src="js/ui/bancadas/forja-ui.js?v=8.17.0"></script>
-  <script src="js/ui/bancadas/herbalismo-ui.js?v=8.17.0"></script>
-  <script src="js/ui/bancadas/venenos-ui.js?v=8.17.0"></script>
+  <script src="js/ui/bancadas/herbalismo-ui.js?v=8.19.0"></script>
+  <script src="js/ui/bancadas/venenos-ui.js?v=8.19.0"></script>
   <script src="js/ui/bancadas/bombas-ui.js?v=8.17.0"></script>
   <script src="js/ui/bancadas/cozinha-ui.js?v=8.17.0"></script>
-  <script src="js/ui/bancadas/alquimia-ui.js?v=8.17.0"></script>
-  <script src="js/ui/bancadas/cervejeiro-ui.js?v=8.17.0"></script>
+  <script src="js/ui/bancadas/alquimia-ui.js?v=8.19.0"></script>
+  <script src="js/ui/bancadas/cervejeiro-ui.js?v=8.19.0"></script>
   <script src="js/ui/bancadas/artifice-ui.js?v=8.17.0"></script>
   <script src="js/ui/bancadas/xama-ui.js?v=8.17.0"></script>
 
   <!-- UI: CÓDEX & HUB DO MESTRE -->
   <script src="js/ui/codex-ui.js?v=8.17.0"></script>
-  <script src="js/ui/mestre-hub.js?v=8.18.0"></script>
-  <script src="js/ui/mestre/mestre-itens.js?v=8.18.0"></script>
-  <script src="js/ui/mestre/mestre-oficina.js?v=8.17.0"></script>
+  <script src="js/ui/mestre-hub.js?v=8.19.0"></script>
+  <script src="js/ui/mestre/mestre-itens.js?v=8.19.0"></script>
+  <script src="js/ui/mestre/mestre-oficina.js?v=8.19.0"></script>
   <script src="data/mestre/phb-referencia-mestre.js"></script>
   <script src="js/ui/mestre/mestre-regras.js?v=8.10.0"></script>
   <script src="js/ui/mestre/mestre-geradores.js?v=8.18.0"></script>
   <script src="js/ui/mestre/geradores/gen-encontros.js?v=8.18.0"></script>
-  <script src="js/ui/mestre/geradores/gen-loot.js?v=8.18.0"></script>
-  <script src="js/ui/mestre/geradores/gen-lojas.js?v=8.18.0"></script>
-  <script src="js/ui/mestre/geradores/gen-tavernas.js?v=8.18.0"></script>
+  <script src="js/ui/mestre/geradores/gen-loot.js?v=8.19.0"></script>
+  <script src="js/ui/mestre/geradores/gen-lojas.js?v=8.19.0"></script>
+  <script src="js/ui/mestre/geradores/gen-tavernas.js?v=8.19.0"></script>
   <script src="data/mestre/armadilhas-100.js"></script>
   <script src="data/mestre/armadilhas/registro-armadilhas.js"></script>
   <script src="data/mestre/armadilhas/lote-02-biomas.js"></script>
@@ -858,7 +858,7 @@
   <script src="js/ui/mestre/geradores/gen-maldicoes.js?v=8.3.2"></script>
   <script src="js/ui/mestre/geradores/gen-npcs.js?v=8.10.0"></script>
   <script src="data/mestre/extracao-criaturas.js?v=8.15.0"></script>
-  <script src="js/ui/mestre/mestre-bestiario.js?v=8.18.0"></script>
+  <script src="js/ui/mestre/mestre-bestiario.js?v=8.19.0"></script>
 
 </body>
 </html>

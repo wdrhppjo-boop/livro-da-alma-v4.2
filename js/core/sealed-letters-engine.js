@@ -417,7 +417,7 @@
             ${letters.length} carta(s) recebida(s) • <strong>${getUnreadCount(prof)} lacrada(s)</strong>
           </span>
           <div class="inline-controls" style="gap:0.35rem;">
-            <button type="button" id="btn-seal-scan-qr" class="btn btn-ink btn-sm">Receber via QR / Código</button>
+            <button type="button" id="btn-seal-scan-qr" class="btn btn-ink btn-sm">Entregas Online</button>
             ${gmUnlocked ? `<button type="button" id="btn-seal-open-composer" class="btn btn-wax btn-sm">+ Nova Carta Selada</button>` : ""}
           </div>
         </div>
@@ -457,8 +457,11 @@
     const scanBtn = body.querySelector("#btn-seal-scan-qr");
     if (scanBtn) {
       scanBtn.onclick = () => {
-        const qr = getQr();
-        if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal();
+        if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+          global.LIVRO_ALMA_CLOUD.openInboxModal();
+        } else {
+          toast("Caixa de Entregas Online indisponível.");
+        }
       };
     }
     const compBtn = body.querySelector("#btn-seal-open-composer");
@@ -553,7 +556,7 @@
           </div>
 
           <div class="inline-controls wrap" style="justify-content:space-between;">
-            <button type="button" id="btn-sl-emit-qr" class="btn btn-gold">Gerar QR / Código da Carta</button>
+            <button type="button" id="btn-sl-emit-qr" class="btn btn-gold">Enviar Online ao Jogador</button>
             <button type="button" id="btn-sl-send-direct" class="btn btn-wax" ${!prof ? "disabled" : ""}>
               Lacrar e Entregar${prof && prof.character ? ` a ${esc(prof.character.name)}` : ""}
             </button>
@@ -624,17 +627,17 @@
       body.querySelector("#btn-sl-emit-qr").onclick = () => {
         const letter = buildFinalLetter();
         if (!letter) return;
-        const qr = getQr();
-        if (!qr || typeof qr.showQrModal !== "function") {
-          toast("Motor QR indisponível.");
+        if (!global.LIVRO_ALMA_CLOUD || typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal !== "function") {
+          toast("Envio online indisponível.");
           return;
         }
         sh.closeDialog();
-        qr.showQrModal({
-          type: "SEAL",
-          payload: letter,
+        global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+          lockedPayload: true,
+          payloadType: "letter",
           title: `Carta Selada: ${letter.title}`,
-          subtitle: "O jogador escaneia este código e rompe o selo de cera para ler a carta e coletar o tesouro."
+          message: letter.sender ? `De ${letter.sender}` : "",
+          payload: { letter }
         });
       };
     };

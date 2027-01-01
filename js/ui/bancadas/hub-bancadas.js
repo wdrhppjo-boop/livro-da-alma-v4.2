@@ -152,12 +152,11 @@
   }
 
   function openQrScanner() {
-    const qr = getQr();
-    if (qr && typeof qr.openScannerModal === "function") {
+    if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
       playSfx("click");
-      qr.openScannerModal();
+      global.LIVRO_ALMA_CLOUD.openInboxModal();
     } else {
-      toast("Motor QR indisponível.");
+      toast("Caixa de Entregas Online indisponível.");
     }
   }
 

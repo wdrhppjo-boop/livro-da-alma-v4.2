@@ -3,8 +3,8 @@
    Arquivo: sw.js
    ============================================================================ */
 
-const SW_VERSION = "8.18.0";
-const CACHE_NAME = "livro-da-alma-v8.18.0";
+const SW_VERSION = "8.19.0";
+const CACHE_NAME = "livro-da-alma-v8.19.0";
 
 const CORE_ASSETS = [
   "./",
@@ -63,8 +63,8 @@ const CORE_ASSETS = [
   "./js/core/clock-deadlines-engine.js",
   "./js/core/sealed-letters-engine.js",
   "./js/core/homebrew-engine.js",
-  "./js/core/drive-sync-engine.js",
-  "./js/core/firebase-drive-bridge.mjs",
+  "./js/core/cloud-sync-engine.js",
+  "./js/core/firebase-cloud-bridge.mjs",
 
   /* ==================== CÓDEX BASE, ITENS MÁGICOS & TREVAS/ARKANUM ==================== */
   "./data/codex/regras-maestrias.js",

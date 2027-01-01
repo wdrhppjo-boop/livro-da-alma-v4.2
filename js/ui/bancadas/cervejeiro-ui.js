@@ -424,7 +424,7 @@
           </select>
         </label>
         ${canBrown ? `<label class="check-pill" for="cerv-brown"><input type="checkbox" id="cerv-brown" ${useBrownWildcard ? "checked" : ""}><span>Marrom</span></label>` : ""}
-        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
+        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Entregas</button>
       </div>
 
       <div class="feature-card" style="border-left-color:${intox.level >= 3 ? "var(--wax)" : (intox.level > 0 ? "var(--gold)" : "var(--emerald)")}; margin-bottom:0.55rem;">

@@ -830,7 +830,7 @@
                       <button type="button" class="btn btn-gold btn-sm" data-sh-gift="${realIdx}" title="Entregar diretamente a ${hub.esc(prof.character.name)} sem cobrar moedas">🎁</button>
                     ` : `<span class="badge badge-gold">${hub.fmtPo(finalPo)}</span>`}
                     <button type="button" class="btn btn-ink btn-sm" data-sh-to-loot="${realIdx}" title="Enviar este item ao Gerador de Loot">📦</button>
-                    <button type="button" class="btn btn-ink btn-sm" data-sh-qr="${realIdx}" title="Emitir QR deste item">📷</button>
+                    <button type="button" class="btn btn-ink btn-sm" data-sh-qr="${realIdx}" title="Enviar este item online">Enviar</button>
                     <button type="button" class="btn btn-ink btn-sm" data-sh-swap="${realIdx}" title="Trocar por outro item">🎲</button>
                     <button type="button" class="btn btn-wax btn-sm" data-sh-rm="${realIdx}" title="Remover do estoque">✕</button>
                   </div>

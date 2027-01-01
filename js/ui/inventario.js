@@ -1309,8 +1309,8 @@
               ${weight.droppedInCombat ? "Recolher Mochila" : "Largar Mochila"}
             </button>
             <button type="button" id="btn-inv-gold" class="btn btn-gold btn-sm">5 Moedas</button>
-            <button type="button" id="btn-inv-xfer" class="btn btn-ink btn-sm">Enviar QR</button>
-            <button type="button" id="btn-inv-scan-qr" class="btn btn-ink btn-sm">Receber QR</button>
+            <button type="button" id="btn-inv-xfer" class="btn btn-ink btn-sm">Enviar</button>
+            <button type="button" id="btn-inv-scan-qr" class="btn btn-ink btn-sm">Entregas</button>
             <button type="button" id="btn-inv-add" class="btn btn-wax btn-sm">+ Adicionar Item</button>
           </div>
         </div>
@@ -1361,8 +1361,20 @@
       render(prof, container);
     };
     container.querySelector("#btn-inv-gold").onclick = () => { if (sh) sh.openGoldModal(); };
-    container.querySelector("#btn-inv-xfer").onclick = () => openTransferQrModal(prof, container);
-    container.querySelector("#btn-inv-scan-qr").onclick = () => { if (qr && typeof qr.openScannerModal === "function") qr.openScannerModal(); };
+    container.querySelector("#btn-inv-xfer").onclick = () => {
+      if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openPlayerSendModal === "function") {
+        global.LIVRO_ALMA_CLOUD.openPlayerSendModal(prof);
+      } else {
+        openTransferQrModal(prof, container);
+      }
+    };
+    container.querySelector("#btn-inv-scan-qr").onclick = () => {
+      if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+        global.LIVRO_ALMA_CLOUD.openInboxModal();
+      } else if (qr && typeof qr.openScannerModal === "function") {
+        qr.openScannerModal();
+      }
+    };
     container.querySelector("#btn-inv-add").onclick = () => openAddItemModal(prof, container);
 
     const bGotoRel = container.querySelector("#btn-inv-goto-relics");
@@ -1811,7 +1823,7 @@
                     </div>
                   </div>`;
               }).join("")}
-            </div>` : `<div class="muted-note">Nenhum Orbe de Essência na bolsa. Use os seletores acima para adicionar (ou receba via Loot/QR do Mestre).</div>`}
+            </div>` : `<div class="muted-note">Nenhum Orbe de Essência na bolsa. Use os seletores acima para adicionar (ou receba via Entregas do Mestre).</div>`}
         </div>
 
         <div class="parchment-box">

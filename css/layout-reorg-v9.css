@@ -1736,3 +1736,32 @@ html[data-layout-resolved="mobile"] #home-profiles-grid.profiles-grid {
     transition: none !important;
   }
 }
+
+/* Botão de Entregas Online e contador de remessas pendentes */
+.la-inbox-btn {
+  position: relative;
+}
+
+.la-inbox-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--la-wax, #8f1d24);
+  color: #fff8eb;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 1.5px solid #f7ecd6;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.la-inbox-badge.hidden {
+  display: none !important;
+}
+

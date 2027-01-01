@@ -1305,7 +1305,7 @@
     if (hub && typeof hub.emitItemQr === "function") {
       hub.emitItemQr(spec, `Encomenda da Oficina (${fmtPo(order.totalCostPo)})`);
     } else {
-      toast("⚠️ Emissor QR indisponível.");
+      toast("Envio online indisponível.");
     }
   }
 
@@ -1367,7 +1367,7 @@
 
         <div class="inline-controls wrap" style="gap:0.38rem;">
           <button type="button" id="btn-gmof-copy-quote" class="btn btn-ink btn-sm" style="flex:1;">📋 Copiar Orçamento</button>
-          <button type="button" id="btn-gmof-emit-qr" class="btn btn-arcane btn-sm" style="flex:1;">📲 Emitir QR</button>
+          <button type="button" id="btn-gmof-emit-qr" class="btn btn-arcane btn-sm" style="flex:1;">Enviar Online</button>
           ${prof ? `
             <button type="button" id="btn-gmof-deliver-hero" class="btn btn-emerald btn-sm full-width">
               ${order.ctx.isHeroItem && ["material", "modification", "enchantment", "repair"].includes(order.payload.type)

@@ -798,11 +798,14 @@
     };
   }
 
+  const MAX_PLAYER_PROFILES = 5;
+  const DEFAULT_GM_PIN = "1973";
+
   function createDefaultRootState() {
     return {
       version: APP_VERSION,
       schemaVersion: SCHEMA_VERSION,
-      gmPin: "1234",
+      gmPin: DEFAULT_GM_PIN,
       gmUnlocked: false,
       activeProfileId: null,
       uiPrefs: Object.assign({}, DEFAULT_UI_PREFS),
@@ -1203,7 +1206,8 @@
 
     root.version = APP_VERSION;
     root.schemaVersion = SCHEMA_VERSION;
-    root.gmPin = String(raw.gmPin || "1234");
+    const rawPin = String(raw.gmPin || "").trim();
+    root.gmPin = (!rawPin || rawPin === "1234") ? DEFAULT_GM_PIN : rawPin;
     root.gmUnlocked = Boolean(raw.gmUnlocked);
 
     if (raw.uiPrefs && typeof raw.uiPrefs === "object") {
@@ -1575,8 +1579,37 @@
     return getProfileById(st.activeProfileId);
   }
 
+  function canCreateProfile() {
+    const st = ensureState();
+    const count = Array.isArray(st.profiles) ? st.profiles.length : 0;
+    const cloudGm = Boolean(
+      global.LIVRO_ALMA_CLOUD_BRIDGE &&
+      typeof global.LIVRO_ALMA_CLOUD_BRIDGE.isCloudGm === "function" &&
+      global.LIVRO_ALMA_CLOUD_BRIDGE.isCloudGm()
+    );
+    const unlimited = isGmUnlocked() || cloudGm;
+    if (unlimited || count < MAX_PLAYER_PROFILES) {
+      return { ok: true, count, limit: MAX_PLAYER_PROFILES, unlimited };
+    }
+    return {
+      ok: false,
+      count,
+      limit: MAX_PLAYER_PROFILES,
+      unlimited: false,
+      reason: `Limite de ${MAX_PLAYER_PROFILES} personagens por conta atingido. Exclua um perfil para criar outro.`
+    };
+  }
+
   function createProfile(opts) {
     const st = ensureState();
+    const bypass = Boolean(opts && opts.bypassLimit);
+    if (!bypass) {
+      const gate = canCreateProfile();
+      if (!gate.ok) {
+        emit("profile:limit-reached", gate);
+        return null;
+      }
+    }
     const prof = createProfileObject(opts);
     st.profiles.push(prof);
     st.activeProfileId = prof.id;
@@ -1611,6 +1644,11 @@
   }
 
   function duplicateProfile(profileId) {
+    const gate = canCreateProfile();
+    if (!gate.ok) {
+      emit("profile:limit-reached", gate);
+      return null;
+    }
     const src = getProfileById(profileId) || getActiveProfile();
     if (!src) return null;
     const copy = normalizeProfile(deepClone(src));
@@ -1645,7 +1683,7 @@
 
   function unlockGm(pinAttempt) {
     const st = ensureState();
-    if (String(pinAttempt || "").trim() === String(st.gmPin || "1234")) {
+    if (String(pinAttempt || "").trim() === String(st.gmPin || DEFAULT_GM_PIN)) {
       st.gmUnlocked = true;
       save("gm:unlocked");
       emit("gm:changed", { unlocked: true });
@@ -1664,7 +1702,7 @@
 
   function changeGmPin(oldPin, newPin) {
     const st = ensureState();
-    if (String(oldPin || "").trim() !== String(st.gmPin || "1234")) {
+    if (String(oldPin || "").trim() !== String(st.gmPin || DEFAULT_GM_PIN)) {
       return { ok: false, reason: "PIN atual incorreto." };
     }
     const clean = String(newPin || "").trim();
@@ -3228,6 +3266,8 @@
     updateCachedVitals,
     syncCharacterCompatibility,
 
+    MAX_PLAYER_PROFILES,
+    canCreateProfile,
     getProfiles,
     getAllProfiles: getProfiles,
     getProfileById,

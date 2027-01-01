@@ -944,36 +944,59 @@
   }
 
   function emitTavernQr(tav, hub) {
-    const qr = getQr();
-    if (!qr || typeof qr.showQrModal !== "function") { hub.toast("⚠️ Motor QR indisponível."); return; }
-    qr.showQrModal({
-      type: "TAVN",
+    if (!global.LIVRO_ALMA_CLOUD || typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal !== "function") {
+      hub.toast("Envio online indisponível.");
+      return;
+    }
+    const bodyLines = [
+      `${tav.tierLabel} • ${tav.locLabel}`,
+      `Taverneiro: ${tav.keeper.name} (${tav.keeper.species})`,
+      "",
+      "Hospedagem:",
+      ...(tav.rooms || []).slice(0, 4).map((r) => `• ${r.name} — ${fmtCoins(r.pricePo)}`),
+      "",
+      "Pratos:",
+      ...(tav.dishes || []).slice(0, 8).map((p) => `• ${p.name} — ${fmtCoins(p.pricePo)}`),
+      "",
+      "Bebidas:",
+      ...(tav.drinks || []).slice(0, 6).map((dr) => `• ${dr.name} [G${dr.gradeRoman}] — ${fmtCoins(dr.pricePo)}`)
+    ];
+    global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+      lockedPayload: true,
+      payloadType: "letter",
+      title: `Taverna: ${tav.name}`,
+      message: `Cardápio de ${tav.name}`,
       payload: {
-        name: tav.name,
-        tier: tav.tierLabel,
-        keeper: `${tav.keeper.name} (${tav.keeper.species})`,
-        rooms: (tav.rooms || []).slice(0, 3).map((r) => `${r.name} (${fmtCoins(r.pricePo)})`),
-        dishes: (tav.dishes || []).slice(0, 8).map((p) => `${p.name} (${fmtCoins(p.pricePo)})`),
-        drinks: (tav.drinks || []).slice(0, 6).map((dr) => `${dr.name} [G${dr.gradeRoman}] (${fmtCoins(dr.pricePo)})`)
-      },
-      title: `🍺 QR Taverna — ${tav.name}`,
-      subtitle: "Escaneie no celular do jogador para partilhar a hospedagem e o cardápio da taverna."
+        letter: {
+          title: `Cardápio — ${tav.name}`,
+          sender: tav.keeper.name,
+          body: bodyLines.join("\n"),
+          sealColor: "gold",
+          sealMotif: "chalice"
+        }
+      }
     });
   }
 
   function emitRumorQr(tav, rumorText, hub) {
-    const qr = getQr();
-    if (!qr || typeof qr.showQrModal !== "function") { hub.toast("⚠️ Motor QR indisponível."); return; }
-    qr.showQrModal({
-      type: "NOTE",
+    if (!global.LIVRO_ALMA_CLOUD || typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal !== "function") {
+      hub.toast("Envio online indisponível.");
+      return;
+    }
+    global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+      lockedPayload: true,
+      payloadType: "letter",
+      title: `Boato: ${tav.name}`,
+      message: rumorText.slice(0, 120),
       payload: {
-        kind: "boato",
-        title: `Boato ouvido em ${tav.name}`,
-        author: tav.keeper.name,
-        body: rumorText
-      },
-      title: `📜 QR Pista / Boato — ${tav.name}`,
-      subtitle: "Ao escanear, o boato é arquivado diretamente no Diário & Crônica do jogador."
+        letter: {
+          title: `Boato ouvido em ${tav.name}`,
+          sender: tav.keeper.name,
+          body: rumorText,
+          sealColor: "crimson",
+          sealMotif: "quill"
+        }
+      }
     });
   }
 
@@ -1150,7 +1173,7 @@
             </div>
             <div class="inline-controls wrap">
               <button type="button" id="btn-tv-copy" class="btn btn-ink btn-sm">${ico("copy", 14)} Cardápio</button>
-              <button type="button" id="btn-tv-qr" class="btn btn-steel btn-sm">${ico("send", 14)} Enviar QR</button>
+              <button type="button" id="btn-tv-qr" class="btn btn-steel btn-sm">${ico("send", 14)} Enviar Online</button>
               <button type="button" id="btn-tv-save" class="btn btn-emerald btn-sm">${ico("bookmark", 14)} Salvar Taverna</button>
             </div>
           </div>

@@ -460,7 +460,7 @@
               failAttr: `id="btn-herb-poc-study-fail"`,
               disabled: false
             }) : ""}
-            <button type="button" class="btn btn-ink btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
+            <button type="button" class="btn btn-ink btn-sm" data-bench-nav="qr">Entregas</button>
           </div>
         </div>` : ""}
 

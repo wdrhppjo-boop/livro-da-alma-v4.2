@@ -1086,7 +1086,7 @@
                     </div>
                   </label>
                   <div class="inline-controls no-glossary">
-                    ${e.formulaDomain && e.formulaId ? `<button type="button" class="btn btn-arcane btn-sm" data-lt-qr-formula="${idx}" title="Emitir QR de Desbloqueio desta Fórmula">QR</button>` : ""}
+                    ${e.formulaDomain && e.formulaId ? `<button type="button" class="btn btn-arcane btn-sm" data-lt-qr-formula="${idx}" title="Enviar Fórmula Online">Fórmula</button>` : ""}
                     <button type="button" class="btn btn-steel btn-sm" data-lt-to-shop="${idx}" title="Enviar este item ao estoque da Loja ativa">Loja</button>
                     <input type="number" data-lt-qty="${idx}" min="1" max="99" value="${e.qty}" style="width:56px;" title="Quantidade">
                     <button type="button" class="btn btn-ink btn-sm" data-lt-reroll="${idx}" title="Rerrolar este item">Rerrolar</button>
@@ -1096,7 +1096,7 @@
             </div>` : `<div class="muted-note no-glossary" style="margin-bottom:0.55rem;">Nenhum item sorteado além das moedas. Use os botões <strong>+</strong> acima para acrescentar itens.</div>`}
 
           <div class="inline-controls wrap no-glossary" style="justify-content:flex-end; padding-top:0.45rem; border-top:1px dashed var(--border);">
-            <button type="button" id="btn-lt-qr" class="btn btn-arcane btn-sm">Emitir QR de Loot</button>
+            <button type="button" id="btn-lt-qr" class="btn btn-arcane btn-sm">Enviar Loot Online</button>
             ${prof ? `<button type="button" id="btn-lt-deliver" class="btn btn-gold btn-sm">Entregar a ${hub.esc(prof.character.name)}</button>` : ""}
           </div>
         </div>
@@ -1191,17 +1191,13 @@
       container.querySelectorAll("[data-lt-qr-formula]").forEach((b) => {
         b.onclick = () => {
           const entry = pkg.entries[parseInt(b.dataset.ltQrFormula, 10)];
-          const qr = getQr();
-          if (!entry || !qr || typeof qr.buildFormulaPacket !== "function") {
-            hub.toast("⚠️ Motor QR de fórmulas indisponível.");
+          if (!entry || typeof hub.emitUnlockQr !== "function") {
+            hub.toast("Envio online indisponível.");
             return;
           }
-          const rawCode = qr.buildFormulaPacket(entry.formulaDomain, entry.formulaId, entry.name);
-          qr.showQrModal({
-            type: "UNLK",
-            rawCode,
-            title: `📜 QR Fórmula: ${entry.name}`,
-            subtitle: "Ao escanear, o jogador desbloqueia imediatamente esta receita na bancada correspondente."
+          hub.emitUnlockQr("formula", entry.formulaId, entry.name, {
+            domain: entry.formulaDomain,
+            recipeId: entry.formulaId
           });
         };
       });
@@ -1239,7 +1235,7 @@
       if (bQr) {
         bQr.onclick = () => {
           const built = buildFinalBundleFromCurrent(pkg, ui.zeroSpoilerMagic);
-          if (!built.coins && !built.itemsForQr.length) { hub.playSfx("jam"); hub.toast("⚠️ Nada marcado para emitir QR."); return; }
+          if (!built.coins && !built.itemsForQr.length) { hub.playSfx("jam"); hub.toast("Nada marcado para enviar."); return; }
           hub.emitLootQr({ coins: built.coins, items: built.itemsForQr, note: pkg.title });
         };
       }

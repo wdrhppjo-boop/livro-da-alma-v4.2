@@ -351,7 +351,7 @@
 
     const body = sh.openDialog("Colar Pergaminho ou Código de Mesa", `
       <div class="no-glossary">
-        <p class="muted-note">Use o botão <strong>Ler QR</strong> para escanear com a câmera ou cole abaixo um código enviado pelo Mestre ou pergaminho de fórmula/Título.</p>
+        <p class="muted-note">Use o botão <strong>Entregas</strong> para receber itens e cartas online ou cole abaixo um código enviado pelo Mestre.</p>
         <label for="cr-legacy-paste" class="mini-label" style="display:block; margin-top:0.45rem;">Conteúdo do Código:
           <textarea id="cr-legacy-paste" name="chronicleLegacyPaste" rows="4" style="width:100%; margin-top:0.2rem; font-family:monospace; font-size:0.8rem;" placeholder="Cole aqui o código enviado pelo Mestre..."></textarea>
         </label>
@@ -622,9 +622,8 @@
               const unread = sApi && typeof sApi.getUnreadCount === "function" ? sApi.getUnreadCount(prof) : 0;
               return `<button type="button" id="btn-cr-sealed-inbox" class="btn ${unread > 0 ? "btn-wax" : "btn-ink"} btn-sm" title="Abrir Caixa de Cartas Seladas e Tesouros">${ico("scroll", 13)} Cartas Seladas${unread > 0 ? ` <span class="badge badge-gold" style="margin-left:0.2rem;">${unread}</span>` : ""}</button>`;
             })()}
-            <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">${ico("qr", 13)} Ler QR</button>
+            <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">${ico("send", 13)} Entregas</button>
             <button type="button" id="btn-cr-copy-summary" class="btn btn-ink btn-sm" title="Copiar resumo pronto para colar no grupo da mesa">${ico("copy", 13)} Resumo</button>
-            <button type="button" id="btn-cr-legacy-json" class="btn btn-ink btn-sm" title="Colar código enviado pelo Mestre ou fórmula">Colar Código</button>
             ${isGm ? `<button type="button" id="btn-cr-goto-gm" class="btn btn-wax btn-sm">${ico("crown", 13)} Hub do Mestre</button>` : ""}
           </div>
         </div>
@@ -656,9 +655,14 @@
         if (sApi && typeof sApi.openInboxModal === "function") sApi.openInboxModal(prof);
       };
     }
-    container.querySelector("#btn-cr-scan-qr").onclick = openUnifiedQrScanner;
+    container.querySelector("#btn-cr-scan-qr").onclick = () => {
+      if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openInboxModal === "function") {
+        global.LIVRO_ALMA_CLOUD.openInboxModal();
+      } else {
+        openUnifiedQrScanner();
+      }
+    };
     container.querySelector("#btn-cr-copy-summary").onclick = () => copySessionSummary(prof, chr, activeTitles);
-    container.querySelector("#btn-cr-legacy-json").onclick = () => openLegacyFormulaModal(prof, container);
     const btnGm = container.querySelector("#btn-cr-goto-gm");
     if (btnGm && sh) btnGm.onclick = () => sh.switchView("view-mestre");
 

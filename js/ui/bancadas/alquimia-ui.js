@@ -278,7 +278,7 @@
 
       <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
         ${canBrown ? `<label class="check-pill" for="alq-brown"><input type="checkbox" id="alq-brown" ${useBrownWildcard ? "checked" : ""}><span>Ramo Marrom</span></label>` : ""}
-        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
+        <button type="button" class="btn btn-gold btn-sm" data-bench-nav="qr">Entregas</button>
         <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa</button>
       </div>
 

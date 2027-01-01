@@ -712,20 +712,20 @@
     };
   }
 
-  function openQrPayloadModal(titleText, payloadObj, typeFallback) {
-    const typeCode = typeFallback || (payloadObj && payloadObj.proto ? String(payloadObj.proto).replace(/^LA4:/, "") : "TITL");
-    const qr = getQrApi();
-    let encoded = "";
-    if (qr && typeof qr.encodePayload === "function") encoded = qr.encodePayload(payloadObj);
-    else {
-      const prefix = payloadObj && payloadObj.proto ? `${payloadObj.proto}:` : `LA4:${typeCode}:`;
-      encoded = prefix + JSON.stringify(payloadObj);
+  function openQrPayloadModal(titleText, payloadObj) {
+    if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal === "function") {
+      global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+        lockedPayload: true,
+        payloadType: "letter",
+        title: titleText || "Envio do Mestre",
+        payload: { title: titleText || "Envio do Mestre", body: JSON.stringify(payloadObj || {}) }
+      });
+      return;
     }
-    showEncodedQr(typeCode, encoded, titleText, "Peça ao jogador para escanear este QR pelo botão QR no topo da ficha.");
+    toast("Serviço de entrega online indisponível.");
   }
 
   function emitItemQr(itemObj, noteText) {
-    const qr = getQrApi();
     const clean = {
       name: itemObj.name || "Item",
       category: itemObj.category || "quest",
@@ -734,47 +734,79 @@
       valuePo: Math.max(0, Number(itemObj.valuePo) || 0),
       desc: itemObj.desc || ""
     };
-    const note = noteText || itemObj.sourceLabel || "Item do Mestre";
-    const raw = (qr && typeof qr.buildLootPacket === "function")
-      ? qr.buildLootPacket({ items: [clean], note })
-      : encodeGenericLa4("LOOT", { items: [clean], note });
-    showEncodedQr("LOOT", raw, `${clean.name}`, "Ao escanear, o item entra automaticamente no inventário do jogador.");
+    if (itemObj.unidentified) clean.unidentified = true;
+    if (itemObj.unidentifiedName) clean.unidentifiedName = itemObj.unidentifiedName;
+    if (itemObj.surfaceDesc) clean.surfaceDesc = itemObj.surfaceDesc;
+    if (itemObj.rarity) clean.rarity = itemObj.rarity;
+    if (itemObj.materialId) clean.materialId = itemObj.materialId;
+    if (itemObj.ingredientId) clean.ingredientId = itemObj.ingredientId;
+    if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal === "function") {
+      global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+        lockedPayload: true,
+        payloadType: "item",
+        title: clean.name,
+        message: noteText || itemObj.sourceLabel || "",
+        payload: { item: clean }
+      });
+      return;
+    }
+    toast("Serviço de entrega online indisponível.");
   }
 
   function emitLootQr(bundle) {
-    const qr = getQrApi();
     const payload = {
       coins: bundle.coins || null,
       items: Array.isArray(bundle.items) ? bundle.items : [],
+      orbs: bundle.orbs || null,
+      herbs: bundle.herbs || null,
       note: bundle.note || "Tesouro da Aventura"
     };
-    const raw = (qr && typeof qr.buildLootPacket === "function")
-      ? qr.buildLootPacket(payload)
-      : encodeGenericLa4("LOOT", payload);
-    showEncodedQr("LOOT", raw, `${payload.note}`, "Mostre este QR na mesa para os jogadores receberem o espólio.");
+    if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal === "function") {
+      global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+        lockedPayload: true,
+        payloadType: "loot",
+        title: payload.note,
+        message: payload.note,
+        payload
+      });
+      return;
+    }
+    toast("Serviço de entrega online indisponível.");
   }
 
-  function emitUnlockQr(kind, targetId, label) {
-    const qr = getQrApi();
-    const raw = (qr && typeof qr.buildUnlockPacket === "function")
-      ? qr.buildUnlockPacket({ kind, targetId, label })
-      : encodeGenericLa4("UNLK", { kind, targetId, label });
-    showEncodedQr("UNLK", raw, `${label || targetId}`, "Ao escanear, o conteúdo é desbloqueado imediatamente na ficha.");
+  function emitUnlockQr(kind, targetId, label, extra) {
+    const payload = Object.assign({ kind, targetId, label: label || targetId }, extra || {});
+    if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal === "function") {
+      global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+        lockedPayload: true,
+        payloadType: "unlock",
+        title: label || targetId,
+        payload
+      });
+      return;
+    }
+    toast("Serviço de entrega online indisponível.");
   }
 
   function emitTitleQr(titleId) {
     const titApi = getTitles();
     const def = titApi && titApi.getById ? titApi.getById(titleId) : null;
-    const qr = getQrApi();
-    if (qr && typeof qr.buildTitlePacket === "function") {
-      const raw = qr.buildTitlePacket({ titleId, reason: "Concedido pelo Mestre" });
-      showEncodedQr("TITL", raw, `Título: ${(def && def.name) || titleId}`, "Escaneie no app do jogador para conceder o Título imediatamente.");
+    if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.openGmQuickSendModal === "function") {
+      global.LIVRO_ALMA_CLOUD.openGmQuickSendModal({
+        lockedPayload: true,
+        payloadType: "title",
+        title: (def && def.name) || titleId,
+        message: "Concedido pelo Mestre",
+        payload: {
+          titleId,
+          name: (def && def.name) || titleId,
+          tier: (def && def.tier) || "harpia",
+          nature: (def && def.nature) || "recompensa"
+        }
+      });
       return;
     }
-    if (titApi && typeof titApi.buildTitleQrPayload === "function") {
-      const payload = titApi.buildTitleQrPayload(titleId, {});
-      if (payload) openQrPayloadModal(payload.title || (def && def.name) || "Título", payload, "TITL");
-    }
+    toast("Serviço de entrega online indisponível.");
   }
 
   /* --------------------------------------------------------------------------
@@ -830,7 +862,7 @@
                 : `<span class="muted-note">Sem herói ativo</span>`}
             </div>
             <div class="la-bar-right">
-              <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">QR</button>
+              <button type="button" class="btn btn-gold btn-sm" data-gm-qr-tit="${esc(tObj.id)}">Enviar</button>
             </div>
           </div>
         </article>`;
@@ -841,7 +873,7 @@
         <div class="box-header" style="margin-bottom:0.35rem;">
           <div>
             <strong>Biblioteca de Títulos</strong>
-            <div class="muted-note" style="font-size:0.76rem;">${filtered.length} de ${titApi.COUNTS.total} títulos exibidos • Concessão direta ou por QR.</div>
+            <div class="muted-note" style="font-size:0.76rem;">${filtered.length} de ${titApi.COUNTS.total} títulos exibidos • Concessão direta ou envio online.</div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-gm-tit-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
@@ -1013,7 +1045,7 @@
             <div class="la-bar-right">
               <button type="button" id="btn-gm-goto-oficina" class="btn btn-gold btn-sm">Oficina</button>
               <button type="button" id="btn-gm-open-crits" class="btn btn-wax btn-sm">Críticos Brutais</button>
-              <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">Emissor QR</button>
+              <button type="button" id="btn-gm-goto-qr" class="btn btn-arcane btn-sm">Mesa ao Vivo</button>
             </div>
           </div>
         </div>
@@ -1110,7 +1142,7 @@
 
     bodyEl.querySelector("#btn-gm-goto-oficina").onclick = () => { ui.activeTab = "oficina"; playSfx("click"); rootRender(); };
     bodyEl.querySelector("#btn-gm-open-crits").onclick = () => openBrutalCritTables("cortante", "Escudo do Mestre");
-    bodyEl.querySelector("#btn-gm-goto-qr").onclick = () => { ui.activeTab = "emissor_qr"; playSfx("click"); rootRender(); };
+    bodyEl.querySelector("#btn-gm-goto-qr").onclick = () => { ui.activeTab = "mesa_vivo"; playSfx("click"); rootRender(); };
 
     const adjustDay = (delta) => {
       const camp = st && typeof st.getCampaign === "function" ? st.getCampaign() : null;
@@ -1462,7 +1494,7 @@
               <div style="font-size:0.8rem; margin-top:0.15rem;"><em>${esc(it.unidentifiedName || "")}</em> — ${esc(it.surfaceDesc)}</div>
             </div>` : ""}
           <div class="inline-controls wrap" style="justify-content:flex-end;">
-            <button type="button" class="btn btn-ink btn-sm" data-gm-qr-dmg-sel="1">Emitir QR</button>
+            <button type="button" class="btn btn-ink btn-sm" data-gm-qr-dmg-sel="1">Enviar Online</button>
             ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-gm-give-dmg-sel="1">Entregar a ${esc(prof.character.name)}</button>` : ""}
           </div>
         </div>`;
@@ -1647,14 +1679,20 @@
       root.innerHTML = `
         <div class="no-glossary" style="text-align:center; padding:1.5rem;">
           <h2 style="display:inline-flex; align-items:center; gap:0.4rem;">${ico("lock", 20)} Escudo do Mestre</h2>
-          <p class="muted-note">Protege o Bestiário, Compêndio de Itens, Oficina, Enciclopédia de Regras, Geradores, Títulos e Emissor QR contra spoilers.</p>
+          <p class="muted-note">Protege o Bestiário, Compêndio de Itens, Oficina, Enciclopédia de Regras, Geradores, Títulos e Mesa ao Vivo contra spoilers.</p>
           <button type="button" id="btn-gm-hub-unlock" class="btn btn-gold" style="margin-top:0.6rem;">${ico("crown", 15)} Desbloquear com PIN do Mestre</button>
         </div>`;
       root.querySelector("#btn-gm-hub-unlock").onclick = () => { if (sh) sh.openGmPinModal(); };
       return;
     }
 
+    if (ui.activeTab === "emissor_qr") ui.activeTab = "mesa_vivo";
+    if (ui.activeTab !== "mesa_vivo" && global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.stopLiveTableListener === "function") {
+      global.LIVRO_ALMA_CLOUD.stopLiveTableListener();
+    }
+
     const tabs = [
+      { id: "mesa_vivo",  icon: "send",     label: "Mesa ao Vivo" },
       { id: "bestiario",  icon: "paw",      label: "Bestiário" },
       { id: "itens",      icon: "bag",      label: "Itens" },
       { id: "oficina",    icon: "anvil",    label: "Oficina" },
@@ -1662,7 +1700,6 @@
       { id: "regras",     icon: "codex",    label: "Regras" },
       { id: "geradores",  icon: "dice",     label: "Geradores" },
       { id: "titulos",    icon: "crown",    label: "Títulos" },
-      { id: "emissor_qr", icon: "qr",       label: "Emissor QR" },
       { id: "campanha",   icon: "settings", label: "Mesa" }
     ];
 
@@ -1740,7 +1777,13 @@
         renderPendingLoteBox("Oficina de Homebrew", "Módulo de Homebrew não carregado.", bodyEl);
       }
     }
-    else if (ui.activeTab === "emissor_qr") renderEmissorQrTab(prof, bodyEl, redraw);
+    else if (ui.activeTab === "mesa_vivo" || ui.activeTab === "emissor_qr") {
+      if (global.LIVRO_ALMA_CLOUD && typeof global.LIVRO_ALMA_CLOUD.renderGmLiveTableTab === "function") {
+        global.LIVRO_ALMA_CLOUD.renderGmLiveTableTab(bodyEl);
+      } else {
+        renderPendingLoteBox("Mesa ao Vivo", "Motor online da Mesa não carregado.", bodyEl);
+      }
+    }
     else if (ui.activeTab === "campanha")   renderCampanhaTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "itens")      renderFallbackItensDmgTab(prof, bodyEl, redraw);
     else if (ui.activeTab === "bestiario")  renderFallbackBestiarioTab(prof, bodyEl, redraw);

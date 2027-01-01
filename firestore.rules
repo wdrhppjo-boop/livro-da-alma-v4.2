@@ -1,0 +1,407 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedGm() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'wdr.hppjo@gmail.com';
+    }
+
+    function isGm() {
+      return isBootstrappedGm()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isPlayerSlotId(profileId, slotIndex) {
+      return slotIndex is int
+        && slotIndex >= 0
+        && slotIndex <= 4
+        && profileId.matches('^slot_[0-4]$')
+        && profileId == ('slot_' + string(slotIndex));
+    }
+
+    function isPlayerTableCharId(charId, ownerUid, profileDocId, slotIndex) {
+      return isPlayerSlotId(profileDocId, slotIndex)
+        && charId == (ownerUid + '__' + profileDocId);
+    }
+
+    // =========================================================================
+    // STATIC VALIDATION BLUEPRINTS (NO DB READS)
+    // =========================================================================
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role == 'gm'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'activeProfileId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'activeProfileId', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && isValidOptionalId(data.activeProfileId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacterProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'localProfileId', 'slotIndex', 'name', 'level', 'profileData', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'localProfileId', 'slotIndex', 'name', 'level', 'profileData', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid == userId
+        && isValidId(data.ownerUid)
+        && isValidId(data.localProfileId)
+        && data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 999
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.level is int && data.level >= 1 && data.level <= 30
+        && data.profileData is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCurrencyMap(c) {
+      return c is map
+        && c.keys().hasAll(['pl', 'po', 'pe', 'pp', 'pc'])
+        && c.keys().hasOnly(['pl', 'po', 'pe', 'pp', 'pc'])
+        && c.pl is int && c.pl >= 0 && c.pl <= 10000000
+        && c.po is int && c.po >= 0 && c.po <= 10000000
+        && c.pe is int && c.pe >= 0 && c.pe <= 10000000
+        && c.pp is int && c.pp >= 0 && c.pp <= 10000000
+        && c.pc is int && c.pc >= 0 && c.pc <= 10000000;
+    }
+
+    function isValidTableCharacter(data, charId) {
+      return data.keys().hasAll([
+          'tableId', 'ownerUid', 'ownerName', 'profileDocId', 'localProfileId', 'slotIndex',
+          'charName', 'race', 'classSummary', 'level', 'hp', 'hpMax', 'hpTemp', 'ac', 'xp',
+          'inspired', 'activeTitle', 'conditions', 'currencies', 'inventoryCount', 'inventoryPreview',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tableId', 'ownerUid', 'ownerName', 'profileDocId', 'localProfileId', 'slotIndex',
+          'charName', 'race', 'classSummary', 'level', 'hp', 'hpMax', 'hpTemp', 'ac', 'xp',
+          'inspired', 'activeTitle', 'conditions', 'currencies', 'inventoryCount', 'inventoryPreview',
+          'createdAt', 'updatedAt'
+        ])
+        && data.tableId == 'onde-dorme-o-criador'
+        && isValidId(data.ownerUid)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && isValidId(data.profileDocId)
+        && isValidId(data.localProfileId)
+        && charId == (data.ownerUid + '__' + data.profileDocId)
+        && data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 999
+        && data.charName is string && data.charName.size() >= 1 && data.charName.size() <= 120
+        && data.race is string && data.race.size() <= 80
+        && data.classSummary is string && data.classSummary.size() <= 120
+        && data.level is int && data.level >= 1 && data.level <= 30
+        && data.hp is int && data.hp >= 0 && data.hp <= 10000
+        && data.hpMax is int && data.hpMax >= 1 && data.hpMax <= 10000
+        && data.hpTemp is int && data.hpTemp >= 0 && data.hpTemp <= 10000
+        && data.ac is int && data.ac >= 0 && data.ac <= 100
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.inspired is bool
+        && data.activeTitle is string && data.activeTitle.size() <= 120
+        && data.conditions is list && data.conditions.size() <= 20
+        && (data.conditions.size() == 0 || (data.conditions[0] is string && data.conditions[0].size() <= 60))
+        && isValidCurrencyMap(data.currencies)
+        && data.inventoryCount is int && data.inventoryCount >= 0 && data.inventoryCount <= 5000
+        && data.inventoryPreview is list && data.inventoryPreview.size() <= 40
+        && (data.inventoryPreview.size() == 0 || data.inventoryPreview[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineTransfer(data) {
+      return data.keys().hasAll([
+          'tableId', 'kind', 'status', 'fromUid', 'fromName', 'fromCharId', 'fromCharName',
+          'toUid', 'toCharId', 'toCharName', 'payloadType', 'title', 'message', 'payload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tableId', 'kind', 'status', 'fromUid', 'fromName', 'fromCharId', 'fromCharName',
+          'toUid', 'toCharId', 'toCharName', 'payloadType', 'title', 'message', 'payload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.tableId == 'onde-dorme-o-criador'
+        && data.kind in ['player_trade', 'gm_delivery']
+        && data.status in ['pending', 'accepted', 'declined', 'cancelled', 'refunded']
+        && isValidId(data.fromUid)
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 120
+        && isValidOptionalId(data.fromCharId)
+        && data.fromCharName is string && data.fromCharName.size() <= 120
+        && isValidId(data.toUid)
+        && isValidId(data.toCharId)
+        && data.toCharName is string && data.toCharName.size() >= 1 && data.toCharName.size() <= 120
+        && data.payloadType in ['item', 'coins', 'loot', 'xp', 'title', 'letter', 'unlock']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() <= 2000
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // 1. /admins/{adminUid} — TRUSTED GM REGISTRY
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isGm());
+      allow list: if isGm();
+      allow create: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().createdAt == request.time
+        && isBootstrappedGm();
+      allow update: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role'])
+        && isBootstrappedGm();
+      allow delete: if isValidId(adminUid) && isBootstrappedGm();
+    }
+
+    // =========================================================================
+    // 2. /users/{userId} — PRIVATE USER ACCOUNT (PII ISOLATED)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isGm());
+      allow list: if isGm();
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().uid == request.auth.uid
+        && (isOwner(userId) || isGm());
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isGm() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeProfileId', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isGm();
+
+      // =======================================================================
+      // 2a. /users/{userId}/profiles/{profileId} — SYNCED CHARACTER SHEETS
+      //     Non-GM players are strictly capped at slot_0..slot_4 (max 5 chars).
+      // =======================================================================
+      match /profiles/{profileId} {
+        allow get: if isValidId(userId)
+          && isValidId(profileId)
+          && (isOwner(userId) || isGm())
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isValidId(userId)
+          && (isOwner(userId) || isGm())
+          && resource.data.ownerUid == userId
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(profileId)
+          && isValidCharacterProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isGm() ||
+            (
+              isOwner(userId)
+              && incoming().ownerUid == request.auth.uid
+              && isPlayerSlotId(profileId, incoming().slotIndex)
+            )
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(profileId)
+          && isValidCharacterProfile(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isGm() ||
+            (
+              isOwner(userId)
+              && isPlayerSlotId(profileId, incoming().slotIndex)
+              && incoming().slotIndex == existing().slotIndex
+              && incoming().diff(existing()).affectedKeys().hasOnly(['localProfileId', 'name', 'level', 'profileData', 'updatedAt'])
+            )
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId)
+          && isValidId(profileId)
+          && (isOwner(userId) || isGm())
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    // =========================================================================
+    // 3. /table_characters/{charId} — LIVE TABLE SUMMARY (ZERO PII)
+    // =========================================================================
+    match /table_characters/{charId} {
+      allow get: if isVerified()
+        && isValidId(charId)
+        && (existing().tableId == 'onde-dorme-o-criador' || existing().ownerUid == request.auth.uid || isGm());
+
+      allow list: if isVerified()
+        && (resource.data.tableId == 'onde-dorme-o-criador' || resource.data.ownerUid == request.auth.uid || isGm());
+
+      allow create: if isVerified()
+        && isValidId(charId)
+        && isValidTableCharacter(incoming(), charId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isGm() ||
+          (
+            incoming().ownerUid == request.auth.uid
+            && isPlayerTableCharId(charId, request.auth.uid, incoming().profileDocId, incoming().slotIndex)
+          )
+        )
+        && exists(/databases/$(database)/documents/users/$(incoming().ownerUid));
+
+      allow update: if isVerified()
+        && isValidId(charId)
+        && isValidTableCharacter(incoming(), charId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().profileDocId == existing().profileDocId
+        && incoming().slotIndex == existing().slotIndex
+        && incoming().tableId == existing().tableId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isGm() ||
+          (
+            existing().ownerUid == request.auth.uid
+            && isPlayerTableCharId(charId, request.auth.uid, incoming().profileDocId, incoming().slotIndex)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerName', 'localProfileId', 'charName', 'race', 'classSummary', 'level',
+              'hp', 'hpMax', 'hpTemp', 'ac', 'xp', 'inspired', 'activeTitle', 'conditions',
+              'currencies', 'inventoryCount', 'inventoryPreview', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(charId)
+        && (existing().ownerUid == request.auth.uid || isGm());
+    }
+
+    // =========================================================================
+    // 4. /transfers/{transferId} — REAL-TIME TRADES & GM 1-CLICK DELIVERIES
+    // =========================================================================
+    match /transfers/{transferId} {
+      allow get: if isVerified()
+        && isValidId(transferId)
+        && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid || isGm());
+
+      allow list: if isVerified()
+        && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid || isGm());
+
+      allow create: if isVerified()
+        && isValidId(transferId)
+        && isValidOnlineTransfer(incoming())
+        && incoming().status == 'pending'
+        && incoming().fromUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isGm() ||
+          (
+            incoming().kind == 'player_trade'
+            && incoming().payloadType in ['item', 'coins']
+            && incoming().fromCharId.size() >= 1
+            && exists(/databases/$(database)/documents/table_characters/$(incoming().fromCharId))
+            && get(/databases/$(database)/documents/table_characters/$(incoming().fromCharId)).data.ownerUid == request.auth.uid
+          )
+        )
+        && exists(/databases/$(database)/documents/table_characters/$(incoming().toCharId))
+        && get(/databases/$(database)/documents/table_characters/$(incoming().toCharId)).data.ownerUid == incoming().toUid;
+
+      allow update: if isVerified()
+        && isValidId(transferId)
+        && isValidOnlineTransfer(incoming())
+        && incoming().tableId == existing().tableId
+        && incoming().kind == existing().kind
+        && incoming().fromUid == existing().fromUid
+        && incoming().fromName == existing().fromName
+        && incoming().fromCharId == existing().fromCharId
+        && incoming().fromCharName == existing().fromCharName
+        && incoming().toUid == existing().toUid
+        && incoming().toCharId == existing().toCharId
+        && incoming().toCharName == existing().toCharName
+        && incoming().payloadType == existing().payloadType
+        && incoming().title == existing().title
+        && incoming().message == existing().message
+        && incoming().payload == existing().payload
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isGm() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && (
+              // Action: Recipient accepts or declines pending transfer
+              (existing().status == 'pending' && existing().toUid == request.auth.uid && incoming().status in ['accepted', 'declined']) ||
+              // Action: Sender cancels pending transfer
+              (existing().status == 'pending' && existing().fromUid == request.auth.uid && incoming().status == 'cancelled') ||
+              // Action: Sender claims refund once for declined/cancelled player trade
+              (existing().kind == 'player_trade' && existing().status in ['declined', 'cancelled'] && existing().fromUid == request.auth.uid && incoming().status == 'refunded')
+            )
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(transferId) && isGm();
+    }
+  }
+}

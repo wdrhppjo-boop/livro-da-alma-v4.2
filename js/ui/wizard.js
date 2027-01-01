@@ -1526,6 +1526,12 @@
       hpCurrent: hpMax,
       wizardCompleted: true
     });
+    if (!prof) {
+      if (global.LIVRO_ALMA_SHELL && typeof global.LIVRO_ALMA_SHELL.toast === "function") {
+        global.LIVRO_ALMA_SHELL.toast("Limite de 5 personagens por conta atingido. Exclua um perfil para criar outro.");
+      }
+      return;
+    }
 
     const baseWeaponProf = cls ? `${cls.armorProf || ""}; ${cls.weaponProf || ""}` : "";
     prof.character.saveProfs = Array.isArray(cls && cls.saves) ? cls.saves.slice() : [];
