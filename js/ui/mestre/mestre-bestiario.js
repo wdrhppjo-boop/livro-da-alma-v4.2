@@ -498,30 +498,8 @@
             <span class="badge badge-steel">CD ${ext.baseDC} (${hub.esc(ext.skill)})</span>
             <span class="badge badge-ink">⏱️ ${ext.harvestMinutes} min</span>
             ${ext.campaignDrops && ext.campaignDrops.length ? `<span class="badge badge-emerald">✦ ${ext.campaignDrops.length}</span>` : ""}
-            ${(ext.campaignDrops && ext.campaignDrops.length) || (ext.campaignLoot && ext.campaignLoot.length) ? `
-            <div class="feature-card" style="border-left-color:var(--emerald); margin:0; font-size:0.78rem;">
-              <div class="mini-label" style="margin-bottom:0.2rem;">✦ Extração &amp; Espólio Oficial (${hub.esc(mon.source || "Campanha")})</div>
-              ${(ext.campaignDrops || []).map((d) => `
-                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem;">
-                  <span>
-                    <strong>${d.qty * yieldMult}× ${hub.esc(d.name)}</strong>
-                    <span class="muted-note">(CD ${d.dc || ext.baseDC}${d.weightKg ? ` • ${d.weightKg} kg` : ""}${d.valuePo ? ` • ~${hub.fmtPo(d.valuePo)}` : ""})</span>
-                    ${d.desc ? `<div class="muted-note" style="font-size:0.73rem;">${hub.esc(d.desc)}</div>` : ""}
-                  </span>
-                  ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mb-ext-give-cdrop="${hub.esc(d.id)}" title="Entregar ${hub.esc(d.name)}">🎁</button>` : ""}
-                </div>`).join("")}
-              ${(ext.campaignLoot || []).map((l) => `
-                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem; border-top:1px dashed var(--border); padding-top:0.2rem;">
-                  <span>
-                    <strong>🏆 ${l.qty}× ${hub.esc(l.name)}</strong>
-                    <span class="badge badge-gold">Espólio</span>
-                    ${l.desc ? `<div class="muted-note" style="font-size:0.73rem;">${hub.esc(l.desc)}</div>` : ""}
-                  </span>
-                  ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-cloot="${hub.esc(l.id)}" title="Entregar espólio ${hub.esc(l.name)}">🎁</button>` : ""}
-                </div>`).join("")}
-            </div>` : ""}
-
-          ${ext.materials.length ? `<span class="badge badge-gold">💎 ${ext.materials.length}</span>` : ""}
+            ${ext.campaignLoot && ext.campaignLoot.length ? `<span class="badge badge-gold">🏆 ${ext.campaignLoot.length}</span>` : ""}
+            ${ext.materials.length ? `<span class="badge badge-gold">💎 ${ext.materials.length}</span>` : ""}
             ${ext.poisonIngredients.length ? `<span class="badge badge-wax">☠️ ${ext.poisonIngredients.length}</span>` : ""}
             ${ext.culinary.edible ? `<span class="badge badge-emerald">🍲 ${hub.esc(ext.culinary.meals >= 9999 ? "∞" : `${ext.culinary.meals} ref.`)}</span>` : ""}
           </div>
@@ -552,6 +530,29 @@
             <div class="feature-card" style="border-left-color:${lastRoll.success ? "var(--emerald)" : "var(--wax)"}; font-size:0.78rem; margin:0;">
               <div>${hub.esc(lastRoll.summary)}</div>
               ${lastRoll.isCrit ? `<div style="color:var(--emerald); font-weight:700; margin-top:0.12rem;">🌟 Rendimento 2× ativo nos botões de entrega abaixo!</div>` : ""}
+            </div>` : ""}
+
+          ${(ext.campaignDrops && ext.campaignDrops.length) || (ext.campaignLoot && ext.campaignLoot.length) ? `
+            <div class="feature-card" style="border-left-color:var(--emerald); margin:0; font-size:0.78rem;">
+              <div class="mini-label" style="margin-bottom:0.2rem;">✦ Extração &amp; Espólio Oficial (${hub.esc(mon.source || "Campanha")})</div>
+              ${(ext.campaignDrops || []).map((d) => `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem;">
+                  <span>
+                    <strong>${d.qty * yieldMult}× ${hub.esc(d.name)}</strong>
+                    <span class="muted-note">(CD ${d.dc || ext.baseDC}${d.weightKg ? ` • ${d.weightKg} kg` : ""}${d.valuePo ? ` • ~${hub.fmtPo(d.valuePo)}` : ""})</span>
+                    ${d.desc ? `<div class="muted-note" style="font-size:0.73rem;">${hub.esc(d.desc)}</div>` : ""}
+                  </span>
+                  ${prof ? `<button type="button" class="btn btn-emerald btn-sm" data-mb-ext-give-cdrop="${hub.esc(d.id)}" title="Entregar ${hub.esc(d.name)}">🎁</button>` : ""}
+                </div>`).join("")}
+              ${(ext.campaignLoot || []).map((l) => `
+                <div class="inline-controls wrap" style="justify-content:space-between; margin-top:0.2rem; gap:0.25rem; border-top:1px dashed var(--border); padding-top:0.2rem;">
+                  <span>
+                    <strong>🏆 ${l.qty}× ${hub.esc(l.name)}</strong>
+                    <span class="badge badge-gold">Espólio</span>
+                    ${l.desc ? `<div class="muted-note" style="font-size:0.73rem;">${hub.esc(l.desc)}</div>` : ""}
+                  </span>
+                  ${prof ? `<button type="button" class="btn btn-gold btn-sm" data-mb-ext-give-cloot="${hub.esc(l.id)}" title="Entregar espólio ${hub.esc(l.name)}">🎁</button>` : ""}
+                </div>`).join("")}
             </div>` : ""}
 
           ${ext.materials.length ? `
