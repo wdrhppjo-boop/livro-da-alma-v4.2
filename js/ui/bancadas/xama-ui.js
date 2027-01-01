@@ -73,7 +73,7 @@
     const xamaApi = getXamaApi();
     const herbApi = getHerbApi();
 
-    if (rightTitleEl) rightTitleEl.textContent = "Conjurações Herbáceas do Xamã (30)";
+    if (rightTitleEl) rightTitleEl.textContent = "Conjurações Herbáceas do Xamã";
     if (!hubData || !xamaApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor do Xamã não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -208,8 +208,10 @@
             return `
               <div class="feature-card" style="border-left-color:${!isElig ? "var(--border-strong)" : (stock.ok ? "var(--emerald)" : "var(--gold)")}; opacity:${isElig ? "1" : "0.75"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
-                  <strong>${isElig ? "" : ""} ${hub.esc(c.name)} <small class="muted-note">(Xamã Nv.${c.minLvl}+)</small></strong>
-                  <button type="button" class="btn btn-sm ${canPrep ? "btn-emerald" : "btn-ink"}" data-xama-prep="${hub.esc(c.id)}" ${!canPrep ? "disabled" : ""}>${isElig ? "Preparar" : `Nv.${c.minLvl}`}</button>
+                  <strong>${hub.esc(c.name)} <small class="muted-note">(Xamã Nv.${c.minLvl}+)</small></strong>
+                  ${canPrep
+                    ? `<button type="button" class="btn btn-sm btn-emerald" data-xama-prep="${hub.esc(c.id)}">Preparar</button>`
+                    : (!isElig ? `<span class="badge badge-ink">Nv.${c.minLvl}</span>` : "")}
                 </div>
                 <div class="tag-list">
                   <span class="tag-chip">${hub.esc(formatHerbs(c.ingredients))}</span>

@@ -1164,9 +1164,9 @@
         <div class="la-split-bar" style="margin-bottom:0.45rem;">
           <div class="la-bar-left">
             <div class="segmented wrap">
-              <button type="button" class="seg-btn ${ui.viewMode === "prepared" ? "active" : ""}" data-gr-mode="prepared" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("book", 14)} <span>Meu Grimório (${cantripCount + prepCount})</span></button>
-              <button type="button" class="seg-btn ${ui.viewMode === "catalog" ? "active" : ""}" data-gr-mode="catalog" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("codex", 14)} <span>Catálogo ${esc(activeCaster.name)} (${classSpells.length})</span></button>
-              <button type="button" class="seg-btn ${ui.viewMode === "innate" ? "active" : ""}" data-gr-mode="innate" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("sparkle", 14)} <span>Inatas &amp; Talentos (${innateTotalCount + grantFeats.length})</span></button>
+              <button type="button" class="seg-btn ${ui.viewMode === "prepared" ? "active" : ""}" data-gr-mode="prepared" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("book", 14)} <span>Meu Grimório</span></button>
+              <button type="button" class="seg-btn ${ui.viewMode === "catalog" ? "active" : ""}" data-gr-mode="catalog" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("codex", 14)} <span>Catálogo</span></button>
+              <button type="button" class="seg-btn ${ui.viewMode === "innate" ? "active" : ""}" data-gr-mode="innate" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("sparkle", 14)} <span>Inatas e Talentos</span></button>
               ${hasOptionsTab ? `<button type="button" class="seg-btn ${ui.viewMode === "options" ? "active" : ""}" data-gr-mode="options" style="display:inline-flex; align-items:center; gap:0.32rem;">${ico("magic", 14)} <span>${activeCaster.classId === "feiticeiro" ? "Metamagias" : "Invocações"}</span></button>` : ""}
             </div>
           </div>
@@ -1197,7 +1197,7 @@
             <div class="la-bar-right">
               <label class="check-pill" for="gr-ritual"><input type="checkbox" id="gr-ritual" name="grimorioRitual" ${ui.ritualOnly ? "checked" : ""}><span>Ritual</span></label>
               <label class="check-pill" for="gr-conc"><input type="checkbox" id="gr-conc" name="grimorioConc" ${ui.concOnly ? "checked" : ""}><span>Conc.</span></label>
-              <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">${ico("star", 13)} Favoritas (${favCountInPool})</button>
+              <button type="button" id="btn-gr-fav-only" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas magias favoritadas">${ico("star", 13)} Favoritas</button>
             </div>
           </div>
 

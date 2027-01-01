@@ -130,6 +130,10 @@
     const activeIds = prof.character.replicatedPlanIds;
     if (unknownPlans.length && !unknownPlans.some((p) => p.id === selectedLearnPlanId)) selectedLearnPlanId = unknownPlans[0].id;
 
+    const hasAlqKit = Boolean(hubData && typeof hubData.hasPhysicalToolInInventory === "function" && hubData.hasPhysicalToolInInventory(prof, "suprimentos_alquimista"));
+    const canLearnMorePlans = Boolean(hub.isGm() || knownPlans.length < lim.knownMax);
+    const canCreateElixir = Boolean(access.ok && (hasAlqKit || hub.isGm()));
+
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
@@ -147,17 +151,21 @@
             ${unknownPlans.map((p) => `<option value="${hub.esc(p.id)}" ${p.id === selectedLearnPlanId ? "selected" : ""}>[Nv.${p.minLvl}] ${hub.esc(p.name)}</option>`).join("")}
           </select>
           <div style="margin-top:0.35rem;">
-            <button type="button" id="btn-art-learn-plan" class="btn btn-gold btn-sm" ${(!hub.isGm() && knownPlans.length >= lim.knownMax) ? "disabled" : ""}>+ Aprender Plano</button>
+            ${canLearnMorePlans
+              ? `<button type="button" id="btn-art-learn-plan" class="btn btn-gold btn-sm">+ Aprender Plano</button>`
+              : `<span class="muted-note" style="font-size:0.74rem; color:var(--wax);">Limite de ${lim.knownMax} plano(s) conhecido(s) atingido.</span>`}
           </div>
         </div>` : ""}
 
       <div class="feature-card" style="border-left-color:var(--steel); margin-bottom:0.55rem;">
-        <div class="box-header" style="margin-bottom:0.2rem;"><strong>Funileiro Mágico (${artApi.ARTIFICER_TINKER_ITEMS.length})</strong><span class="badge badge-ink">Desc. Longo</span></div>
+        <div class="box-header" style="margin-bottom:0.2rem;"><strong>Funileiro Mágico</strong><span class="badge badge-ink">Desc. Longo</span></div>
         <div class="inline-controls wrap">
           <select id="art-tinker-sel" name="artificeTinkerItem" style="flex:1;">
             ${artApi.ARTIFICER_TINKER_ITEMS.map((it) => `<option value="${hub.esc(it)}" ${it === selectedTinkerItem ? "selected" : ""}>${hub.esc(it)}</option>`).join("")}
           </select>
-          <button type="button" id="btn-art-tinker" class="btn btn-emerald btn-sm" ${!access.ok ? "disabled" : ""}>Criar</button>
+          ${access.ok
+            ? `<button type="button" id="btn-art-tinker" class="btn btn-emerald btn-sm">Criar</button>`
+            : `<span class="muted-note" style="font-size:0.74rem; color:var(--wax);">Requer Ferramentas de Funileiro acessíveis no inventário.</span>`}
         </div>
       </div>
 
@@ -172,7 +180,9 @@
           <select id="art-elixir-sel" name="artificeElixirPick" style="flex:1;">
             ${elixirs.map((e) => `<option value="${e.d6}" ${Number(e.d6) === Number(selectedElixirD6) ? "selected" : ""}>${e.d6}. ${hub.esc(e.name)}</option>`).join("")}
           </select>
-          <button type="button" id="btn-art-elixir-create" class="btn btn-arcane btn-sm" ${!access.ok ? "disabled" : ""}>+ Criar Elixir</button>
+          ${canCreateElixir
+            ? `<button type="button" id="btn-art-elixir-create" class="btn btn-arcane btn-sm">+ Criar Elixir</button>`
+            : `<span class="muted-note" style="font-size:0.74rem; color:var(--wax);">Requer Suprimentos de Alquimista acessíveis no inventário.</span>`}
         </div>
         <div style="font-size:0.75rem;">
           ${elixirs.map((e) => `<div><strong>${e.d6}. ${hub.esc(e.name)}:</strong> ${hub.esc(e.effect)}</div>`).join("")}
@@ -188,9 +198,11 @@
       hub.playSfx("unlock"); hub.appendLog(`Aprendeu Plano: <strong>${hub.esc(res.recipe.name)}</strong>.`, "log-hit"); hub.refreshAll(prof);
     };
     leftEl.querySelector("#art-tinker-sel").onchange = (e) => { selectedTinkerItem = e.target.value; };
-    leftEl.querySelector("#btn-art-tinker").onclick = () => createTinkerItem(selectedTinkerItem, prof, st, hub);
+    const btnTinker = leftEl.querySelector("#btn-art-tinker");
+    if (btnTinker) btnTinker.onclick = () => createTinkerItem(selectedTinkerItem, prof, st, hub);
     leftEl.querySelector("#art-elixir-sel").onchange = (e) => { selectedElixirD6 = parseInt(e.target.value, 10) || 1; };
-    leftEl.querySelector("#btn-art-elixir-create").onclick = () => createSelectedElixir(selectedElixirD6, prof, artApi, st, hub);
+    const btnElixir = leftEl.querySelector("#btn-art-elixir-create");
+    if (btnElixir) btnElixir.onclick = () => createSelectedElixir(selectedElixirD6, prof, artApi, st, hub);
 
     const q = hubData.norm(planSearch);
     const filteredKnown = knownPlans.filter((p) => !q || hubData.norm(p.name).includes(q));
@@ -203,12 +215,15 @@
         <div style="display:flex; flex-direction:column; gap:0.42rem;">
           ${filteredKnown.map((p) => {
             const isOn = activeIds.includes(p.id);
+            const canTogglePlan = Boolean(access.ok && (isOn || hub.isGm() || activeIds.length < lim.activeMax));
             return `
               <div class="feature-card" style="border-left-color:${isOn ? "var(--emerald)" : "var(--steel)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
                   <strong>${hub.esc(p.name)} <small class="muted-note">(Nv.${p.minLvl}+${p.attune ? " • Sinton." : ""})</small></strong>
                   <div class="inline-controls">
-                    <button type="button" class="btn btn-sm ${isOn ? "btn-emerald" : "btn-gold"}" data-art-toggle="${hub.esc(p.id)}" ${!access.ok ? "disabled" : ""}>${isOn ? "✓ Ativo" : "Replicar"}</button>
+                    ${canTogglePlan
+                      ? `<button type="button" class="btn btn-sm ${isOn ? "btn-emerald" : "btn-gold"}" data-art-toggle="${hub.esc(p.id)}">${isOn ? "✓ Ativo" : "Replicar"}</button>`
+                      : (!isOn && access.ok ? `<span class="badge badge-ink">Limite ativo</span>` : "")}
                     <button type="button" class="btn btn-ink btn-sm" data-art-forget="${hub.esc(p.id)}">✕</button>
                   </div>
                 </div>

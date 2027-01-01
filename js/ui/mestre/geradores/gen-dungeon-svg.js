@@ -790,39 +790,41 @@
           </div>
         </div>
 
-        <div class="shelf-controls-row" style="margin-bottom:0.38rem;">
-          <select id="dng-type" title="Tema / Bioma">
-            ${Object.values(temas.THEMES).map((t) => `<option value="${t.id}" ${ui.typeId === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.label)}</option>`).join("")}
-          </select>
-          <select id="dng-size" title="Salas por andar">
-            ${Object.values(temas.SIZES).map((s) => `<option value="${s.id}" ${ui.sizeId === s.id ? "selected" : ""}>${hub.esc(s.label)}</option>`).join("")}
-          </select>
-          <select id="dng-floors" title="Quantidade de Andares">
-            ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(ui.floorsCount) === n ? "selected" : ""}>${n} Andar${n > 1 ? "es" : ""}</option>`).join("")}
-          </select>
-          <select id="dng-vert" title="Orientação Vertical">
-            ${Object.values(temas.VERTICAL_MODES).map((v) => `<option value="${v.id}" ${ui.verticalMode === v.id ? "selected" : ""}>${v.icon} ${hub.esc(v.label)}</option>`).join("")}
-          </select>
-          <select id="dng-tier" title="Patamar I–IV">
-            ${temas.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
-          </select>
-        </div>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-filter-selects">
+            <select id="dng-type" title="Tema / Bioma">
+              ${Object.values(temas.THEMES).map((t) => `<option value="${t.id}" ${ui.typeId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+            </select>
+            <select id="dng-size" title="Salas por andar">
+              ${Object.values(temas.SIZES).map((s) => `<option value="${s.id}" ${ui.sizeId === s.id ? "selected" : ""}>${hub.esc(s.label)}</option>`).join("")}
+            </select>
+            <select id="dng-floors" title="Quantidade de Andares">
+              ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(ui.floorsCount) === n ? "selected" : ""}>${n} Andar${n > 1 ? "es" : ""}</option>`).join("")}
+            </select>
+            <select id="dng-vert" title="Orientação Vertical">
+              ${Object.values(temas.VERTICAL_MODES).map((v) => `<option value="${v.id}" ${ui.verticalMode === v.id ? "selected" : ""}>${hub.esc(v.label)}</option>`).join("")}
+            </select>
+            <select id="dng-tier" title="Patamar I–IV">
+              ${temas.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
+            </select>
+          </div>
 
-        <div class="shelf-controls-row" style="margin-bottom:0.35rem;">
-          <select id="dng-density" title="Densidade de conteúdo">
-            ${Object.values(temas.DENSITIES).map((dn) => `<option value="${dn.id}" ${ui.densityId === dn.id ? "selected" : ""}>${dn.icon} ${hub.esc(dn.label)}</option>`).join("")}
-          </select>
-          <select id="dng-width" title="Largura dos Corredores">
-            ${Object.values(temas.CORRIDOR_WIDTHS).map((w) => `<option value="${w.id}" ${ui.corridorWidthId === w.id ? "selected" : ""}>${w.icon} ${hub.esc(w.label)}</option>`).join("")}
-          </select>
-          <select id="dng-loc" title="Localização p/ Encontros">
-            ${temas.LOCATIONS_LIST.map((l) => `<option value="${l.id}" ${ui.locationId === l.id ? "selected" : ""}>${hub.esc(l.label)}</option>`).join("")}
-          </select>
-          <input type="text" id="dng-seed" value="${hub.esc(ui.seedInput)}" placeholder="🌱 Seed (vazio = aleatória)" style="max-width:170px;">
-          <label class="check-pill" for="dng-f-conflict">
-            <input type="checkbox" id="dng-f-conflict" ${ui.enableFactionConflict ? "checked" : ""}>
-            <span>⚔️ Conflito de Facções</span>
-          </label>
+          <div class="la-gm-filter-selects">
+            <select id="dng-density" title="Densidade de conteúdo">
+              ${Object.values(temas.DENSITIES).map((dn) => `<option value="${dn.id}" ${ui.densityId === dn.id ? "selected" : ""}>${hub.esc(dn.label)}</option>`).join("")}
+            </select>
+            <select id="dng-width" title="Largura dos Corredores">
+              ${Object.values(temas.CORRIDOR_WIDTHS).map((w) => `<option value="${w.id}" ${ui.corridorWidthId === w.id ? "selected" : ""}>${hub.esc(w.label)}</option>`).join("")}
+            </select>
+            <select id="dng-loc" title="Localização p/ Encontros">
+              ${temas.LOCATIONS_LIST.map((l) => `<option value="${l.id}" ${ui.locationId === l.id ? "selected" : ""}>${hub.esc(l.label)}</option>`).join("")}
+            </select>
+            <input type="text" id="dng-seed" value="${hub.esc(ui.seedInput)}" placeholder="Semente (opcional)">
+            <label class="check-pill" for="dng-f-conflict">
+              <input type="checkbox" id="dng-f-conflict" ${ui.enableFactionConflict ? "checked" : ""}>
+              <span>Facções</span>
+            </label>
+          </div>
         </div>
 
         ${savedDungeons.length ? `

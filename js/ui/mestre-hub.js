@@ -246,8 +246,16 @@
   function fmtPo(val) {
     const econ = getEconomy();
     if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
-    const n = Math.round((Number(val) || 0) * 100) / 100;
-    return `${n.toLocaleString("pt-BR")} po`;
+    const totalPc = Math.max(0, Math.round((Number(val) || 0) * 100));
+    if (totalPc === 0) return "0 pc";
+    const po = Math.floor(totalPc / 100);
+    const pp = Math.floor((totalPc % 100) / 10);
+    const pc = totalPc % 10;
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+    return parts.length <= 1 ? (parts[0] || "0 pc") : `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}`;
   }
 
   function getRarityPriceRange(rarity, isConsumable) {
@@ -830,26 +838,31 @@
 
     bodyEl.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
-        <div class="la-split-bar" style="margin-bottom:0.25rem;">
-          <div class="la-bar-left">
-            <strong>Biblioteca Exclusiva dos ${titApi.COUNTS.total} Títulos (Zero-Spoiler p/ Jogadores)</strong>
+        <div class="box-header" style="margin-bottom:0.35rem;">
+          <div>
+            <strong>Biblioteca de Títulos</strong>
+            <div class="muted-note" style="font-size:0.76rem;">${filtered.length} de ${titApi.COUNTS.total} títulos exibidos • Concessão direta ou por QR.</div>
           </div>
-          <div class="la-bar-right">
-            <span class="badge badge-gold">${filtered.length} exibido(s)</span>
+          <div class="inline-controls wrap">
+            <button type="button" id="btn-gm-tit-reset" class="btn btn-ink btn-sm" title="Limpar filtros">↺ Filtros</button>
           </div>
         </div>
-        <div class="tag-list">
-          ${titApi.TIER_ORDER.map((tk) => `<span class="badge ${titApi.TIERS[tk].badgeClass}">${titApi.TIERS[tk].name}: ${titApi.COUNTS.byTier[tk] || 0}</span>`).join("")}
-        </div>
-      </div>
 
-      <div class="la-filter-strip no-glossary">
-        <div class="la-bar-left">
-          <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
-          <select id="gm-tit-tier" name="gmTitleTier"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].name}</option>`).join("")}</select>
-          <select id="gm-tit-nat" name="gmTitleNature"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].label}</option>`).join("")}</select>
-          <select id="gm-tit-sty" name="gmTitleStyle"><option value="all">Todos Estilos (9)</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].label}</option>`).join("")}</select>
-          <select id="gm-tit-eff" name="gmTitleEffect"><option value="all">Todos Efeitos (4)</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-tier-strip">
+            ${titApi.TIER_ORDER.map((tk) => `<span class="badge ${titApi.TIERS[tk].badgeClass}">${titApi.TIERS[tk].name}: ${titApi.COUNTS.byTier[tk] || 0}</span>`).join("")}
+          </div>
+
+          <div class="la-gm-filter-search">
+            <input type="text" id="gm-tit-q" name="gmTitleSearch" placeholder="Buscar por #número, nome ou efeito..." value="${esc(ui.titleQuery)}">
+          </div>
+
+          <div class="la-gm-filter-selects">
+            <select id="gm-tit-tier" name="gmTitleTier" title="Patamar"><option value="all">Todos Patamares</option>${titApi.TIER_ORDER.map((k) => `<option value="${k}" ${ui.titleTier === k ? "selected" : ""}>${titApi.TIERS[k].name}</option>`).join("")}</select>
+            <select id="gm-tit-nat" name="gmTitleNature" title="Natureza"><option value="all">Todas Naturezas</option>${Object.keys(titApi.NATURES).map((k) => `<option value="${k}" ${ui.titleNature === k ? "selected" : ""}>${titApi.NATURES[k].label}</option>`).join("")}</select>
+            <select id="gm-tit-sty" name="gmTitleStyle" title="Estilo"><option value="all">Todos Estilos</option>${Object.keys(titApi.STYLES).map((k) => `<option value="${k}" ${ui.titleStyle === k ? "selected" : ""}>${titApi.STYLES[k].label}</option>`).join("")}</select>
+            <select id="gm-tit-eff" name="gmTitleEffect" title="Efeito"><option value="all">Todos Efeitos</option>${Object.keys(titApi.EFFECT_TYPES).map((k) => `<option value="${k}" ${ui.titleEffect === k ? "selected" : ""}>${titApi.EFFECT_TYPES[k].label}</option>`).join("")}</select>
+          </div>
         </div>
       </div>
 
@@ -922,6 +935,19 @@
     bindSel("#gm-tit-nat", "titleNature");
     bindSel("#gm-tit-sty", "titleStyle");
     bindSel("#gm-tit-eff", "titleEffect");
+
+    const bTitReset = bodyEl.querySelector("#btn-gm-tit-reset");
+    if (bTitReset) {
+      bTitReset.onclick = () => {
+        ui.titleQuery = "";
+        ui.titleTier = "all";
+        ui.titleNature = "all";
+        ui.titleStyle = "all";
+        ui.titleEffect = "all";
+        playSfx("click");
+        rootRender();
+      };
+    }
   }
 
   function renderCampanhaTab(prof, bodyEl, rootRender) {

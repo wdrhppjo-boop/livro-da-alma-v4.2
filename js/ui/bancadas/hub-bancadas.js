@@ -66,8 +66,18 @@
   function fmtPo(val) {
     const econ = getEconomy();
     if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
-    const n = Math.round((Number(val) || 0) * 100) / 100;
-    return `${n.toLocaleString("pt-BR")} po`;
+    const cp = Math.round((Number(val) || 0) * 100);
+    if (!Number.isFinite(cp) || cp === 0) return "0 po";
+    const abs = Math.abs(cp);
+    const po = Math.floor(abs / 100);
+    const rem = abs % 100;
+    const pp = Math.floor(rem / 10);
+    const pc = rem % 10;
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+    return (cp < 0 ? "−" : "") + (parts.length <= 2 ? parts.join(" e ") : `${parts[0]}, ${parts[1]} e ${parts[2]}`);
   }
 
   function playSfx(name) {
@@ -219,7 +229,7 @@
             <span>${esc(msg)}</span>
           </div>
           <div class="la-bar-right">
-            ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">${ico("bag", 13)} Abrir Inventário / Mercado</button>` : ""}
+            ${!access.hasPhys ? `<button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">${ico("bag", 13)} Abrir Mochila</button>` : ""}
             ${!access.hasProf ? `<button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">${ico("anvil", 13)} Ver Proficiências</button>` : ""}
           </div>
         </div>
@@ -290,35 +300,71 @@
     if (leftEl.parentElement) leftEl.parentElement.classList.remove("hidden");
 
     if (!prof || !prof.character) {
-      leftEl.innerHTML = `<div class="muted-note">Selecione ou crie um personagem no Capítulo 0 para operar as Bancadas do Jogador.</div>`;
+      leftEl.innerHTML = `<div class="muted-note">Selecione ou crie um personagem no Capítulo 0 para operar as Bancadas.</div>`;
       rightEl.innerHTML = "";
       if (profBadge) { profBadge.className = "badge badge-ink"; profBadge.textContent = "Sem personagem"; }
       renderLogBox();
       return;
     }
 
-    const gm = isGm();
-    const showVen = gm || Boolean(venApi && typeof venApi.hasPoisonerProficiency === "function" && venApi.hasPoisonerProficiency(prof));
-    if (btnVen) btnVen.classList.toggle("hidden", !showVen);
-    if (activeBenchId === "venenos" && !showVen) activeBenchId = "forja";
+    const prereq = global.LIVRO_ALMA_PREREQ || null;
+    const allBtns = Array.from(global.document.querySelectorAll("#bancada-tabs [data-bancada]"));
+    const unlockedIds = [];
 
-    global.document.querySelectorAll("#bancada-tabs [data-bancada]").forEach((btn) => {
+    allBtns.forEach((btn) => {
       const bid = btn.dataset.bancada;
-      btn.classList.toggle("active", bid === activeBenchId);
-      if (hubData && typeof hubData.checkBenchAccess === "function") {
-        const chk = hubData.checkBenchAccess(bid, prof);
-        btn.title = chk.ok ? "Bancada liberada (Kit + Proficiência OK)" : (chk.reasons || []).join(" • ");
+      let isUnlocked = false;
+      if (prereq && typeof prereq.checkWorkbenchAccess === "function") {
+        const res = prereq.checkWorkbenchAccess(bid, prof, { ignoreGmBypass: true });
+        isUnlocked = Boolean(res && res.ok);
+      } else if (hubData && typeof hubData.checkBenchAccess === "function") {
+        const res = hubData.checkBenchAccess(bid, prof, { respectGm: false });
+        isUnlocked = Boolean(res && res.ok);
       }
+      if (!isUnlocked && prereq && typeof prereq.hasGmOverride === "function" && prereq.hasGmOverride(prof, `bancada:${bid}`)) {
+        isUnlocked = true;
+      }
+      btn.classList.toggle("hidden", !isUnlocked);
+      if (isUnlocked) unlockedIds.push(bid);
+    });
+
+    if (!unlockedIds.length) {
+      leftEl.innerHTML = `
+        <div class="lock-notice">
+          <strong>Nenhuma bancada desbloqueada ainda.</strong>
+          <p class="muted-note" style="margin:0.35rem 0 0;">Para liberar uma bancada, adquira proficiência na ferramenta correspondente e mantenha o kit físico acessível na sua Mochila.</p>
+          <div class="inline-controls wrap" style="margin-top:0.55rem;">
+            <button type="button" class="btn btn-gold btn-sm" data-bench-nav="inv">${ico("bag", 13)} Abrir Mochila</button>
+            <button type="button" class="btn btn-ink btn-sm" data-bench-nav="jornada">${ico("anvil", 13)} Ver Proficiências</button>
+          </div>
+        </div>`;
+      rightEl.innerHTML = "";
+      if (rightTitleEl) rightTitleEl.textContent = "Bancadas";
+      if (profBadge) { profBadge.className = "badge badge-wax"; profBadge.textContent = "Bloqueado"; }
+      bindShortcuts(leftEl);
+      renderLogBox();
+      return;
+    }
+
+    if (!unlockedIds.includes(activeBenchId)) {
+      activeBenchId = unlockedIds[0];
+    }
+
+    allBtns.forEach((btn) => {
+      const bid = btn.dataset.bancada;
+      const unlocked = unlockedIds.includes(bid);
+      btn.classList.toggle("active", unlocked && bid === activeBenchId);
+      btn.title = unlocked ? "Bancada desbloqueada (Kit + Proficiência OK)" : "Bancada bloqueada";
     });
 
     const access = (hubData && typeof hubData.checkBenchAccess === "function")
-      ? hubData.checkBenchAccess(activeBenchId, prof)
-      : { ok: false, hasProf: false, hasPhys: false, reasons: ["Registrador de bancadas não carregado."] };
+      ? hubData.checkBenchAccess(activeBenchId, prof, { respectGm: false })
+      : { ok: true, hasProf: true, hasPhys: true, reasons: [] };
 
     if (profBadge) {
       profBadge.className = `badge ${access.ok ? (access.bypassedByGm ? "badge-gold" : "badge-emerald") : "badge-wax"}`;
       profBadge.textContent = access.ok
-        ? (access.bypassedByGm ? "Liberado (Mestre)" : "✓ Kit & Proficiência OK")
+        ? (access.bypassedByGm ? "Liberado pelo Mestre" : "Kit & Proficiência OK")
         : "Trava Dupla Pendente";
     }
 
@@ -359,8 +405,8 @@
       ["gm:changed", "inventory:changed", "economy:changed", "recipe:learned"].forEach((evName) => {
         st.on(evName, () => {
           const sh = getShell();
-          if (sh && sh.getActiveView && sh.getActiveView() === "view-arsenal" &&
-              sh.getActiveArsenalSub && sh.getActiveArsenalSub() === "sub-arsenal-bancada") {
+          if (sh && sh.getActiveView && sh.getActiveView() === "view-ficha" &&
+              sh.getActiveFichaSub && sh.getActiveFichaSub() === "sub-arsenal-bancada") {
             render();
           }
         });

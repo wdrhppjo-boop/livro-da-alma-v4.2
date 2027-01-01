@@ -194,9 +194,16 @@
     const econ = getEconomy();
     if (econ && typeof econ.formatCopperSmart === "function") return econ.formatCopperSmart(cp);
     const val = Math.max(0, Math.round(Number(cp) || 0));
-    if (val >= 100) return `${(val / 100).toLocaleString("pt-BR")} po`;
-    if (val >= 10 && val % 10 === 0) return `${val / 10} pp`;
-    return `${val} pc`;
+    if (val === 0) return "0 pc";
+    const po = Math.floor(val / 100);
+    const rem1 = val % 100;
+    const pp = Math.floor(rem1 / 10);
+    const pc = rem1 % 10;
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+    return parts.join(" e ");
   }
 
   function playSfx(name) {

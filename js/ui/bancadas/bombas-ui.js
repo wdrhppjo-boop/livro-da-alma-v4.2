@@ -407,11 +407,11 @@
           </select>
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-bmb-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknown ? hub.renderOutcomeButtons({
+            ${selUnknown && access.ok ? hub.renderOutcomeButtons({
               dcText: `Estudo INT CD ${selUnknown.craftDC}`,
               successAttr: `id="btn-bmb-study-ok"`,
               failAttr: `id="btn-bmb-study-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
           </div>
         </div>` : ""}`;
@@ -436,8 +436,8 @@
 
     const switcherHtml = `
       <div class="segmented" style="margin-bottom:0.5rem;">
-        <button type="button" class="seg-btn ${rightTab === "bombas" ? "active" : ""}" data-bmb-rtab="bombas">Bombas &amp; Bombinhas (${knownList.length})</button>
-        <button type="button" class="seg-btn ${rightTab === "municao" ? "active" : ""}" data-bmb-rtab="municao">Munição de Fogo &amp; Pólvora (${FIREARM_AMMO_RECIPES.length})</button>
+        <button type="button" class="seg-btn ${rightTab === "bombas" ? "active" : ""}" data-bmb-rtab="bombas">Bombas &amp; Bombinhas</button>
+        <button type="button" class="seg-btn ${rightTab === "municao" ? "active" : ""}" data-bmb-rtab="municao">Munição &amp; Pólvora</button>
       </div>`;
 
     if (rightTab === "municao") {
@@ -466,11 +466,12 @@
                 </div>
                 <p style="font-size:0.79rem; margin:0.2rem 0;">${hub.esc(rec.desc)}</p>
                 ${!canAfford ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">Saldo insuficiente (precisa de ${hub.fmtPo(finalCostPo)}).</div>` : ""}
-                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-ammo-ok="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>Êxito (+${rec.qty})</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-ammo-crit="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>20 Nat. (+${rec.critQty})</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-ammo-fail="${hub.esc(rec.id)}" ${!canMake ? "disabled" : ""}>Fracasso</button>
-                </div>
+                ${canMake ? `
+                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                    <button type="button" class="btn btn-emerald btn-sm" data-ammo-ok="${hub.esc(rec.id)}">Êxito (+${rec.qty})</button>
+                    <button type="button" class="btn btn-gold btn-sm" data-ammo-crit="${hub.esc(rec.id)}">20 Nat. (+${rec.critQty})</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-ammo-fail="${hub.esc(rec.id)}">Fracasso</button>
+                  </div>` : ""}
               </div>`;
           }).join("")}
         </div>`;
@@ -527,11 +528,12 @@
                 <div class="muted-note" style="font-size:0.74rem; margin-bottom:0.25rem;">Componentes: ${hub.esc(b.recipe)}</div>
                 ${!herbChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax);">Faltam ramos: ${hub.esc(herbChk.missing.join(", "))}</div>` : ""}
                 ${!canAfford ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax);">Saldo insuficiente (${hub.fmtPo(costPo)}).</div>` : ""}
-                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-bmb-ok="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""}>Êxito</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-bmb-fail="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""}>Fracasso</button>
-                  <button type="button" class="btn btn-ink btn-sm" data-bmb-fumble="${hub.esc(b.id)}" ${!canBuild ? "disabled" : ""} title="1 Natural no dado físico: detonação acidental">1 Nat.</button>
-                </div>
+                ${canBuild ? `
+                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                    <button type="button" class="btn btn-emerald btn-sm" data-bmb-ok="${hub.esc(b.id)}">Êxito</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-bmb-fail="${hub.esc(b.id)}">Fracasso</button>
+                    <button type="button" class="btn btn-ink btn-sm" data-bmb-fumble="${hub.esc(b.id)}" title="1 Natural no dado físico: detonação acidental">1 Nat.</button>
+                  </div>` : ""}
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhum projeto encontrado neste filtro.</div>`}`;

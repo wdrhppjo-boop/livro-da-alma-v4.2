@@ -391,6 +391,77 @@
         font-size: 0.73rem;
         color: #eadbc0;
       }
+      .st-floating-popover {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 35;
+        width: min(390px, calc(100% - 28px));
+        max-height: calc(100% - 28px);
+        overflow-y: auto;
+        border-radius: 10px;
+        border: 1.5px solid var(--la-gold-hairline, #c49b4f);
+        background: linear-gradient(180deg, rgba(28, 20, 14, 0.97) 0%, rgba(19, 14, 10, 0.98) 100%);
+        color: #f3ead6;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+        padding: 0.72rem 0.8rem;
+        backdrop-filter: blur(6px);
+      }
+      .st-floating-popover.hidden {
+        display: none;
+      }
+      html[data-theme-tone="light"] .st-floating-popover {
+        background: linear-gradient(180deg, rgba(250, 243, 226, 0.98) 0%, rgba(238, 224, 194, 0.98) 100%);
+        color: #2a1c11;
+        border-color: rgba(140, 103, 41, 0.62);
+        box-shadow: 0 12px 30px rgba(42, 26, 14, 0.24);
+      }
+      .st-floating-popover .st-floating-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.4rem;
+        padding-bottom: 0.32rem;
+        border-bottom: 1px solid rgba(196, 155, 79, 0.28);
+      }
+      .st-floating-popover .st-floating-close {
+        appearance: none;
+        border: 1px solid rgba(196, 155, 79, 0.38);
+        background: rgba(44, 30, 20, 0.85);
+        color: #f3e2be;
+        border-radius: 6px;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.82rem;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+      html[data-theme-tone="light"] .st-floating-popover .st-floating-close {
+        background: #faf3e2;
+        color: #2a1c11;
+      }
+      .st-floating-popover .st-inspector-card {
+        margin: 0;
+        padding: 0;
+        border: none;
+        background: transparent;
+        box-shadow: none;
+      }
+      @media (max-width: 640px) {
+        .st-floating-popover {
+          top: auto;
+          bottom: 10px;
+          left: 10px;
+          right: 10px;
+          width: auto;
+          max-height: 62%;
+        }
+      }
       .st-bough-label {
         font-size: 0.7rem;
         color: #e6d2aa;
@@ -1535,7 +1606,7 @@
       stState.activeTrailBough = boughs[0].id;
     }
 
-    const isTrailMode = stState.viewMode === "trail";
+    stState.viewMode = "canvas";
     const isBoughVisible = (bId) => {
       if (!bId || bId === "root") return true;
       if (stState.isolatedBough) return stState.isolatedBough === bId;
@@ -1552,15 +1623,8 @@
             </span>
           </div>
           <div class="st-hud-group">
-            <button type="button" class="st-hud-btn ${isTrailMode ? "active" : ""}" data-st-mode="trail" title="Visualização em Trilha Vertical (leve e ideal para celular)">Trilha</button>
-            <button type="button" class="st-hud-btn ${!isTrailMode ? "active" : ""}" data-st-mode="canvas" title="Mapa Completo em Canvas 2D">Mapa</button>
-            ${!isTrailMode ? `
-              <button type="button" class="st-hud-btn" data-st-fit="1" title="Enquadrar toda a árvore">Enquadrar</button>
-              <button type="button" class="st-hud-btn" data-st-preset="1.0">100%</button>
-              <button type="button" class="st-hud-btn" data-st-preset="2.5">250%</button>
-              <button type="button" class="st-hud-btn" data-st-png="1" title="Exportar imagem PNG">PNG</button>
-              <button type="button" class="st-hud-btn ${stState.fullscreen ? "active" : ""}" data-st-fs="1">${stState.fullscreen ? "✕ Sair" : "Tela Cheia"}</button>
-            ` : ""}
+            <button type="button" class="st-hud-btn" data-st-png="1" title="Exportar imagem PNG">PNG</button>
+            <button type="button" class="st-hud-btn ${stState.fullscreen ? "active" : ""}" data-st-fs="1">${stState.fullscreen ? "✕ Sair" : "Tela Cheia"}</button>
           </div>
         </div>
 
@@ -1568,50 +1632,32 @@
 
         ${boughs.length ? `
           <div class="st-bough-bar no-glossary">
-            ${isTrailMode ? `
-              <span class="st-bough-chip ${stState.activeTrailBough === "__all__" ? "is-active" : ""}" style="border-color:var(--la-gold);">
-                <button type="button" class="st-bough-focus" data-st-trail-bough="__all__">Todos (${nodes.length})</button>
-              </span>
-              ${boughs.map((b) => {
-                const isAct = stState.activeTrailBough === b.id;
-                const cnt = b.countText != null ? b.countText : (b.count != null ? b.count : "");
-                return `
-                  <span class="st-bough-chip ${isAct ? "is-active" : ""}" style="border-color:${b.color};">
-                    <button type="button" class="st-bough-focus" data-st-trail-bough="${esc(b.id)}">
-                      <span>${esc(b.shortLabel || b.label)}</span>
-                      ${cnt !== "" ? `<small style="opacity:0.8;">(${esc(cnt)})</small>` : ""}
-                    </button>
-                  </span>`;
-              }).join("")}
-            ` : `
-              <span class="st-bough-label">RAMOS:</span>
-              ${boughs.map((b) => {
-                const hidden = stState.hiddenBoughs.has(b.id);
-                const iso = stState.isolatedBough === b.id;
-                const cnt = b.countText != null ? b.countText : (b.count != null ? b.count : "");
-                return `
-                  <span class="st-bough-chip ${hidden ? "dimmed" : ""}" style="border-color:${b.color};">
-                    <button type="button" class="st-bough-focus" data-st-focus-bough="${esc(b.id)}" title="Centralizar em ${esc(b.label)}">
-                      <span>${esc(b.shortLabel || b.label)}</span>
-                      ${cnt !== "" ? `<small style="opacity:0.8;">(${esc(cnt)})</small>` : ""}
-                    </button>
-                    <button type="button" class="st-bough-mini-btn ${hidden ? "active" : ""}" data-st-vis-bough="${esc(b.id)}" title="${hidden ? "Mostrar ramo" : "Ocultar ramo"}">${hidden ? "✕" : ico("eye", 12)}</button>
-                    <button type="button" class="st-bough-mini-btn ${iso ? "active" : ""}" data-st-iso-bough="${esc(b.id)}" title="${iso ? "Mostrar todos" : "Isolar este ramo"}">◎</button>
-                  </span>`;
-              }).join("")}
-            `}
+            <span class="st-bough-label">RAMOS:</span>
+            ${boughs.map((b) => {
+              const hidden = stState.hiddenBoughs.has(b.id);
+              const iso = stState.isolatedBough === b.id;
+              return `
+                <span class="st-bough-chip ${hidden ? "dimmed" : ""}" style="border-color:${b.color};">
+                  <button type="button" class="st-bough-focus" data-st-focus-bough="${esc(b.id)}" title="Centralizar em ${esc(b.label)}">
+                    <span>${esc(b.shortLabel || b.label)}</span>
+                  </button>
+                  <button type="button" class="st-bough-mini-btn ${hidden ? "active" : ""}" data-st-vis-bough="${esc(b.id)}" title="${hidden ? "Mostrar ramo" : "Ocultar ramo"}">${hidden ? "✕" : ico("eye", 12)}</button>
+                  <button type="button" class="st-bough-mini-btn ${iso ? "active" : ""}" data-st-iso-bough="${esc(b.id)}" title="${iso ? "Mostrar todos" : "Isolar este ramo"}">◎</button>
+                </span>`;
+            }).join("")}
           </div>` : ""}
 
-        ${isTrailMode ? `
-          <div id="st-trail-host" class="st-trail-wrap no-glossary">
-            ${renderTrailHtml(nodes, boughMap, theme, stState.activeTrailBough, stState.selectedNodeId)}
+        <div class="st-canvas-host" style="${stState.fullscreen ? "" : `height:${baseHeightPx}px;`}">
+          ${cfg.fogBannerText ? `<div class="st-fog-banner">${esc(cfg.fogBannerText)}</div>` : ""}
+          <div class="st-vp-mount" style="width:100%; height:100%;"></div>
+          <div id="st-floating-popover" class="st-floating-popover hidden no-glossary" role="dialog" aria-label="Detalhes do nó">
+            <div class="st-floating-head">
+              <span class="mini-label" style="margin:0;">Detalhes do Nó</span>
+              <button type="button" id="btn-st-floating-close" class="st-floating-close" aria-label="Fechar detalhes">✕</button>
+            </div>
+            <div id="st-inspector-body"></div>
           </div>
-        ` : `
-          <div class="st-canvas-host" style="${stState.fullscreen ? "" : `height:${baseHeightPx}px;`}">
-            ${cfg.fogBannerText ? `<div class="st-fog-banner">${esc(cfg.fogBannerText)}</div>` : ""}
-            <div class="st-vp-mount" style="width:100%; height:100%;"></div>
-          </div>
-        `}
+        </div>
 
         <div class="st-legend-bar no-glossary">
           <div class="st-leg-list">
@@ -1621,18 +1667,7 @@
             <span class="st-leg-item"><span class="st-dot" style="background:#475569;"></span> Futuro</span>
             ${cfg.legendExtraHtml || ""}
           </div>
-          <span style="opacity:0.78;">${isTrailMode ? "Toque em um nó para inspecionar" : "Pinça ou roda do mouse para zoom"}</span>
-        </div>
-
-        <div class="st-inspector-wrap">
-          <div class="st-inspector-tools no-glossary">
-            <span class="mini-label">Detalhes do Nó Selecionado</span>
-            ${!isTrailMode ? `
-              <div class="inline-controls">
-                <button type="button" class="btn btn-gold btn-sm" id="btn-st-zoom-selected">Aproximar Nó</button>
-              </div>` : ""}
-          </div>
-          <div id="st-inspector-body"></div>
+          <span style="opacity:0.78;">Clique em um nó para ver os detalhes</span>
         </div>
       </div>
     `;
@@ -1640,12 +1675,14 @@
     const shellEl = hostEl.querySelector(".st-shell");
     const canvasHost = hostEl.querySelector(".st-canvas-host");
     const vpMount = hostEl.querySelector(".st-vp-mount");
-    const trailHost = hostEl.querySelector("#st-trail-host");
+    const floatingEl = hostEl.querySelector("#st-floating-popover");
+    const floatingCloseBtn = hostEl.querySelector("#btn-st-floating-close");
     const inspBody = hostEl.querySelector("#st-inspector-body");
 
     let vp = null;
     let hoveredNodeId = null;
     let destroyed = false;
+    let floatingOpen = false;
 
     const artBounds = computeArtWorldRect(worldW, rootNode, null);
 
@@ -1676,16 +1713,6 @@
     function focusOnNode(node, desiredScale) {
       if (!node) return;
       stState.selectedNodeId = node.id;
-      if (isTrailMode) {
-        if (node.bough && node.bough !== "root" && boughMap.has(node.bough)) {
-          stState.activeTrailBough = node.bough;
-        }
-        rerenderTrail();
-        updateInspector();
-        const el = trailHost && trailHost.querySelector(`[data-st-trail-node="${node.id}"]`);
-        if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        return;
-      }
       if (!vp) return;
       const sc = clamp(
         desiredScale || (mobile ? NODE_FOCUS_SCALE_MOBILE : NODE_FOCUS_SCALE_DESKTOP),
@@ -1696,30 +1723,32 @@
     }
 
     function focusOnBough(boughId) {
-      if (isTrailMode) {
-        stState.activeTrailBough = boughId || "__all__";
-        mount(hostEl, cfg);
-        return;
-      }
       if (!vp) return;
       const b = computeBoundsForNodes(nodes, (n) => n.bough === boughId, worldW, worldH);
       vp.fitBounds(b, { animate: true, maxScale: 3.1, padX: 34, padY: 42 });
     }
 
-    function rerenderTrail() {
-      if (!trailHost) return;
-      trailHost.innerHTML = renderTrailHtml(nodes, boughMap, theme, stState.activeTrailBough, stState.selectedNodeId);
-      trailHost.querySelectorAll("[data-st-trail-node]").forEach((btn) => {
-        btn.onclick = () => {
-          stState.selectedNodeId = btn.dataset.stTrailNode;
-          trailHost.querySelectorAll(".st-trail-item").forEach((x) => x.classList.toggle("is-selected", x === btn));
-          updateInspector();
-        };
-      });
+    function closeFloatingPopover() {
+      floatingOpen = false;
+      if (floatingEl) floatingEl.classList.add("hidden");
+    }
+
+    function openFloatingPopover(node) {
+      if (!node) {
+        closeFloatingPopover();
+        return;
+      }
+      stState.selectedNodeId = node.id;
+      floatingOpen = true;
+      updateInspector();
     }
 
     function updateInspector() {
-      const selNode = nodeById.get(stState.selectedNodeId) || null;
+      const selNode = floatingOpen ? (nodeById.get(stState.selectedNodeId) || null) : null;
+      if (!selNode) {
+        if (floatingEl) floatingEl.classList.add("hidden");
+        return;
+      }
       const html = typeof cfg.renderInspector === "function"
         ? cfg.renderInspector(selNode)
         : renderDefaultCard(selNode);
@@ -1727,143 +1756,122 @@
       if (inspBody) {
         inspBody.innerHTML = html;
         if (typeof cfg.bindInspector === "function") {
-          cfg.bindInspector(inspBody, selNode, { focusOnNode, fitAll, focusOnBough });
+          cfg.bindInspector(inspBody, selNode, { focusOnNode, fitAll, focusOnBough, closeFloatingPopover });
         }
       }
-      const btnZSel = hostEl.querySelector("#btn-st-zoom-selected");
-      if (btnZSel) {
-        btnZSel.disabled = !selNode;
-        btnZSel.onclick = () => { if (selNode) focusOnNode(selNode, 2.65); };
-      }
+      if (floatingEl) floatingEl.classList.remove("hidden");
     }
 
-    // Troca de Modo (Trilha vs Mapa)
-    hostEl.querySelectorAll("[data-st-mode]").forEach((btn) => {
-      btn.onclick = () => {
-        const nextMode = btn.dataset.stMode;
-        if (nextMode === stState.viewMode) return;
-        stState.viewMode = nextMode;
-        mount(hostEl, cfg);
-      };
-    });
+    if (floatingCloseBtn) {
+      floatingCloseBtn.onclick = () => closeFloatingPopover();
+    }
 
-    if (isTrailMode) {
-      rerenderTrail();
-      hostEl.querySelectorAll("[data-st-trail-bough]").forEach((btn) => {
-        btn.onclick = () => {
-          stState.activeTrailBough = btn.dataset.stTrailBough;
-          mount(hostEl, cfg);
-        };
-      });
+    const onEscKey = (ev) => {
+      if (ev.key === "Escape" && floatingOpen) closeFloatingPopover();
+    };
+    if (global.document) global.document.addEventListener("keydown", onEscKey);
+
+    const vpFactory = global.LIVRO_ALMA_CANVAS_VIEWPORT;
+    if (!vpFactory || typeof vpFactory.create !== "function") {
+      if (vpMount) vpMount.innerHTML = `<div class="lock-notice">Motor <code>canvas-viewport.js</code> não carregado.</div>`;
     } else {
-      const vpFactory = global.LIVRO_ALMA_CANVAS_VIEWPORT;
-      if (!vpFactory || typeof vpFactory.create !== "function") {
-        if (vpMount) vpMount.innerHTML = `<div class="lock-notice">Motor <code>canvas-viewport.js</code> não carregado.</div>`;
-      } else {
-        const particles = buildBackdropParticles(`${treeId}_${theme.id}`, mobile ? 26 : 52);
-        const compiledEdges = compileEdgesOnce(edges, nodeById);
-        const visibleBounds = getFullTreeBounds();
+      const particles = buildBackdropParticles(`${treeId}_${theme.id}`, mobile ? 26 : 52);
+      const compiledEdges = compileEdgesOnce(edges, nodeById);
+      const visibleBounds = getFullTreeBounds();
 
-        vp = vpFactory.create(vpMount, {
-          minScale: MIN_SCALE,
-          maxScale: MAX_SCALE,
-          heightPx: stState.fullscreen ? null : baseHeightPx,
-          initialCam: stState.cam || null,
-          worldBounds: visibleBounds,
-          clampBounds: {
-            minX: artBounds.minX,
-            minY: artBounds.minY,
-            maxX: artBounds.maxX,
-            maxY: artBounds.maxY
-          },
-          autoFit: !stState.cam,
-          autoFitCover: !stState.isolatedBough,
-          showDock: true,
-          inertia: true,
-          onCameraChange: (nextCam) => {
-            stState.cam = nextCam;
-          },
-          onRender: (ctx, vpApi) => {
-            const pal = getBotanicalPalette(theme);
-            const onArtReady = () => {
-              if (destroyed || !vp) return;
-              const loadedImg = getEpicTreeImage(isLightDocumentTheme());
-              if (loadedImg && typeof vp.setClampBounds === "function") {
-                const liveRect = computeArtWorldRect(worldW, rootNode, loadedImg);
-                vp.setClampBounds({
-                  minX: liveRect.minX,
-                  minY: liveRect.minY,
-                  maxX: liveRect.maxX,
-                  maxY: liveRect.maxY
-                });
-              } else {
-                vp.requestRender();
-              }
-            };
-            drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible, pal);
-            const drewArt = drawEpicTreeArtwork(ctx, worldW, worldH, rootNode, nodes, boughs, isBoughVisible, pal, heroLevel, onArtReady);
-            if (!drewArt) {
-              drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel);
-              drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal);
-            }
-            drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, stState.selectedNodeId, pal);
-            drawBoughLabels(ctx, boughs, isBoughVisible, vpApi.cam.scale, pal);
-            drawNodes(
-              ctx,
-              nodes,
-              boughMap,
-              theme,
-              isBoughVisible,
-              stState.selectedNodeId,
-              vpApi.isExport ? null : hoveredNodeId,
-              vpApi.cam.scale,
-              onArtReady,
-              pal
-            );
-          },
-          onHover: ({ wx, wy }) => {
-            const hit = hitTestNode(nodes, isBoughVisible, wx, wy, vp.cam.scale);
-            const nextHover = hit ? hit.id : null;
-            if (nextHover !== hoveredNodeId) {
-              hoveredNodeId = nextHover;
-              vp.setCursorPointer(Boolean(hit));
+      vp = vpFactory.create(vpMount, {
+        minScale: MIN_SCALE,
+        maxScale: MAX_SCALE,
+        heightPx: stState.fullscreen ? null : baseHeightPx,
+        initialCam: stState.cam || null,
+        worldBounds: visibleBounds,
+        clampBounds: {
+          minX: artBounds.minX,
+          minY: artBounds.minY,
+          maxX: artBounds.maxX,
+          maxY: artBounds.maxY
+        },
+        autoFit: !stState.cam,
+        autoFitCover: !stState.isolatedBough,
+        showDock: false,
+        inertia: true,
+        onCameraChange: (nextCam) => {
+          stState.cam = nextCam;
+        },
+        onRender: (ctx, vpApi) => {
+          const pal = getBotanicalPalette(theme);
+          const onArtReady = () => {
+            if (destroyed || !vp) return;
+            const loadedImg = getEpicTreeImage(isLightDocumentTheme());
+            if (loadedImg && typeof vp.setClampBounds === "function") {
+              const liveRect = computeArtWorldRect(worldW, rootNode, loadedImg);
+              vp.setClampBounds({
+                minX: liveRect.minX,
+                minY: liveRect.minY,
+                maxX: liveRect.maxX,
+                maxY: liveRect.maxY
+              });
+            } else {
               vp.requestRender();
             }
-          },
-          onTap: ({ wx, wy }) => {
-            const hit = hitTestNode(nodes, isBoughVisible, wx, wy, vp.cam.scale);
-            if (!hit) return;
-            stState.selectedNodeId = hit.id;
-            updateInspector();
-            vp.requestRender();
-            if (mobile && vp.cam.scale < 1.2) {
-              focusOnNode(hit, 2.25);
-            }
-          },
-          onDoubleTap: ({ wx, wy, sx, sy }) => {
-            const hit = hitTestNode(nodes, isBoughVisible, wx, wy, vp.cam.scale);
-            if (hit) {
-              stState.selectedNodeId = hit.id;
-              updateInspector();
-              focusOnNode(hit, vp.cam.scale >= 3.2 ? 1.35 : 3.2);
-            } else {
-              if (vp.cam.scale >= 3.2) fitAll(true);
-              else vp.zoomAt(sx, sy, vp.cam.scale * 1.9, true);
-            }
+          };
+          drawThemedBackdrop(ctx, vpApi, theme, particles, boughs, isBoughVisible, pal);
+          const drewArt = drawEpicTreeArtwork(ctx, worldW, worldH, rootNode, nodes, boughs, isBoughVisible, pal, heroLevel, onArtReady);
+          if (!drewArt) {
+            drawBotanicalCanopy(ctx, nodes, boughs, rootNode, isBoughVisible, pal, heroLevel);
+            drawEvolutionRoots(ctx, rootNode, worldH, theme, heroLevel, pal);
           }
-        });
-
-        const matApi = getMaterials();
-        if (matApi && typeof matApi.onReady === "function") {
-          matApi.onReady(() => {
-            if (!destroyed && vp && typeof vp.requestRender === "function") vp.requestRender();
-          });
+          drawCompiledEdges(ctx, compiledEdges, boughMap, theme, isBoughVisible, stState.selectedNodeId, pal);
+          drawBoughLabels(ctx, boughs, isBoughVisible, vpApi.cam.scale, pal);
+          drawNodes(
+            ctx,
+            nodes,
+            boughMap,
+            theme,
+            isBoughVisible,
+            stState.selectedNodeId,
+            vpApi.isExport ? null : hoveredNodeId,
+            vpApi.cam.scale,
+            onArtReady,
+            pal
+          );
+        },
+        onHover: ({ wx, wy }) => {
+          const hit = hitTestNode(nodes, isBoughVisible, wx, wy, vp.cam.scale);
+          const nextHover = hit ? hit.id : null;
+          if (nextHover !== hoveredNodeId) {
+            hoveredNodeId = nextHover;
+            vp.setCursorPointer(Boolean(hit));
+            vp.requestRender();
+          }
+        },
+        onTap: ({ wx, wy }) => {
+          const hit = hitTestNode(nodes, isBoughVisible, wx, wy, vp.cam.scale);
+          if (!hit) {
+            if (floatingOpen) closeFloatingPopover();
+            return;
+          }
+          openFloatingPopover(hit);
+          vp.requestRender();
+          if (mobile && vp.cam.scale < 1.2) {
+            focusOnNode(hit, 2.25);
+          }
+        },
+        onDoubleTap: ({ wx, wy }) => {
+          const hit = hitTestNode(nodes, isBoughVisible, wx, wy, vp.cam.scale);
+          if (hit) {
+            openFloatingPopover(hit);
+            focusOnNode(hit, vp.cam.scale >= 3.2 ? 1.35 : 2.6);
+          }
         }
+      });
 
-        hostEl.querySelectorAll("[data-st-fit]").forEach((b) => { b.onclick = () => fitAll(true); });
-        hostEl.querySelectorAll("[data-st-preset]").forEach((b) => {
-          b.onclick = () => vp.zoomAt(vp.width / 2, vp.height / 2, parseFloat(b.dataset.stPreset) || 1.0, true);
+      const matApi = getMaterials();
+      if (matApi && typeof matApi.onReady === "function") {
+        matApi.onReady(() => {
+          if (!destroyed && vp && typeof vp.requestRender === "function") vp.requestRender();
         });
+      }
 
         const btnPng = hostEl.querySelector("[data-st-png]");
         if (btnPng) {
@@ -1921,13 +1929,10 @@
             mount(hostEl, cfg);
           };
         });
-      }
     }
 
-    updateInspector();
-
     let themeObs = null;
-    if (!isTrailMode && typeof global.MutationObserver === "function" && global.document && global.document.documentElement) {
+    if (typeof global.MutationObserver === "function" && global.document && global.document.documentElement) {
       themeObs = new global.MutationObserver(() => {
         if (!destroyed && vp && typeof vp.requestRender === "function") {
           vp.requestRender();
@@ -1941,6 +1946,7 @@
 
     const cleanup = () => {
       destroyed = true;
+      if (global.document) global.document.removeEventListener("keydown", onEscKey);
       if (themeObs) {
         try { themeObs.disconnect(); } catch (_) {}
         themeObs = null;
@@ -1950,10 +1956,10 @@
     activeCleanupByHost.set(hostEl, cleanup);
 
     if (typeof cfg.onBindExtraHud === "function") {
-      cfg.onBindExtraHud(shellEl, { fitAll, focusOnNode, focusOnBough, viewport: vp });
+      cfg.onBindExtraHud(shellEl, { fitAll, focusOnNode, focusOnBough, openFloatingPopover, closeFloatingPopover, viewport: vp });
     }
 
-    return { fitAll, focusOnNode, focusOnBough, updateInspector, destroy: cleanup, viewport: vp };
+    return { fitAll, focusOnNode, focusOnBough, openFloatingPopover, closeFloatingPopover, updateInspector, destroy: cleanup, viewport: vp };
   }
 
   /* --------------------------------------------------------------------------

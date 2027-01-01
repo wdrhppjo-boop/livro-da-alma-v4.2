@@ -98,8 +98,18 @@
   function fmtPo(val) {
     const econ = getEconomy();
     if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
-    const n = Math.round((Number(val) || 0) * 100) / 100;
-    return `${n.toLocaleString("pt-BR")} po`;
+    const cp = Math.round((Number(val) || 0) * 100);
+    if (!Number.isFinite(cp) || cp === 0) return "0 po";
+    const abs = Math.abs(cp);
+    const po = Math.floor(abs / 100);
+    const rem = abs % 100;
+    const pp = Math.floor(rem / 10);
+    const pc = rem % 10;
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+    return (cp < 0 ? "−" : "") + (parts.length <= 2 ? parts.join(" e ") : `${parts[0]}, ${parts[1]} e ${parts[2]}`);
   }
 
   function playSfx(name) {
@@ -826,12 +836,12 @@
     const gearAll = mergeGearCatalog(phbApi, econ);
     const packsAll = Array.isArray(st.EQUIPMENT_PACKS_DB) ? st.EQUIPMENT_PACKS_DB : [];
 
-    const body = sh.openDialog("🎒 Adicionar Item ou Pacote (Espólio / Livre)", `
+    const body = sh.openDialog("🎒 Adicionar Item ou Pacote", `
       <div class="segmented wrap" id="inv-add-tabs" style="margin-bottom:0.65rem;">
-        <button type="button" class="seg-btn active" data-add-mode="equip">⚔️ Armas/Arm./Focos (${weaponsAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="pack">🎒 Pacotes (${packsAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="tool">🛠️ Ferram./Inst. (${toolsAll.length})</button>
-        <button type="button" class="seg-btn" data-add-mode="gear">⛺ Aventura &amp; Bases (${gearAll.length})</button>
+        <button type="button" class="seg-btn active" data-add-mode="equip">⚔️ Armas e Defesas</button>
+        <button type="button" class="seg-btn" data-add-mode="pack">🎒 Pacotes</button>
+        <button type="button" class="seg-btn" data-add-mode="tool">🛠️ Ferramentas</button>
+        <button type="button" class="seg-btn" data-add-mode="gear">⛺ Aventura e Bases</button>
         <button type="button" class="seg-btn" data-add-mode="custom">✏️ Livre</button>
       </div>
       <div id="inv-add-body"></div>
@@ -847,7 +857,7 @@
         box.innerHTML = `
           <label for="inv-pick-equip" class="mini-label" style="display:block;">Equipamento:
             <select id="inv-pick-equip" style="width:100%; margin-top:0.2rem;">
-              ${weaponsAll.map((w) => `<option value="${esc(w.id)}">[${esc(w.group)}] ${esc(w.name)} (${w.costPo || w.pricePo || 0} po • ${w.weightKg || 1} kg)</option>`).join("")}
+              ${weaponsAll.map((w) => `<option value="${esc(w.id)}">[${esc(w.group)}] ${esc(w.name)} (${fmtPo(w.costPo || w.pricePo || 0)} • ${w.weightKg || 1} kg)</option>`).join("")}
             </select>
           </label>
           <div style="text-align:right; margin-top:0.75rem;">
@@ -876,7 +886,7 @@
           <p class="muted-note" style="margin-bottom:0.45rem;">O Pacote escolhido vira um <strong>Recipiente separado</strong> que divide a carga total com a Mochila, com todos os seus itens já listados individualmente dentro dele.</p>
           <label for="inv-pick-pack" class="mini-label" style="display:block;">Pacote de Equipamento:
             <select id="inv-pick-pack" style="width:100%; margin-top:0.2rem;">
-              ${packsAll.map((pk) => `<option value="${esc(pk.id)}">${esc(pk.name)} (${pk.valuePo} po • ${pk.contents.length} itens)</option>`).join("")}
+              ${packsAll.map((pk) => `<option value="${esc(pk.id)}">${esc(pk.name)} (${fmtPo(pk.valuePo)} • ${pk.contents.length} itens)</option>`).join("")}
             </select>
           </label>
           <div id="inv-pack-preview" class="feature-card" style="margin-top:0.5rem; font-size:0.78rem;"></div>
@@ -909,7 +919,7 @@
         box.innerHTML = `
           <label for="inv-pick-tool" class="mini-label" style="display:block;">Ferramenta ou Instrumento Musical:
             <select id="inv-pick-tool" style="width:100%; margin-top:0.2rem;">
-              ${toolsAll.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${t.costPo || 10} po • ${t.weightKg || 1} kg)</option>`).join("")}
+              ${toolsAll.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${fmtPo(t.costPo || 10)} • ${t.weightKg || 1} kg)</option>`).join("")}
             </select>
           </label>
           <div style="text-align:right; margin-top:0.75rem;">
@@ -937,7 +947,7 @@
               ${gearAll.map((g) => {
                 const orbCat = getItemOrbHint(g);
                 const prefix = orbCat ? `${orbCat.icon} ` : (g.category === "consumable" ? "🧪 " : "🎒 ");
-                return `<option value="${esc(g.id)}">${prefix}${esc(g.name)} (${g.costPo} po • ${g.weightKg} kg)</option>`;
+                return `<option value="${esc(g.id)}">${prefix}${esc(g.name)} (${fmtPo(g.costPo)} • ${g.weightKg} kg)</option>`;
               }).join("")}
             </select>
           </label>
@@ -1039,8 +1049,8 @@
     const sh = getShell();
     const catalog = econ && typeof econ.getMundaneShopCatalog === "function" ? econ.getMundaneShopCatalog() : [];
     const groups = ["ALL"].concat(Array.from(new Set(catalog.map((c) => c.shopGroup))));
-    const buyMult = (econ && econ.TRAVEL_MARKET_BUY_MULT) || 1.5;
-    const sellMult = (econ && econ.TRAVEL_MARKET_SELL_MULT) || 0.5;
+    const buyMult = (econ && econ.TRAVEL_MARKET_BUY_MULT) || 2.5;
+    const sellMult = (econ && econ.TRAVEL_MARKET_SELL_MULT) || 0.25;
     const totalGold = getTotalGoldPo(prof);
     const q = norm(ui.marketSearch);
 
@@ -1060,13 +1070,13 @@
       <div class="parchment-box">
         <div class="la-split-bar" style="margin-bottom:0.55rem;">
           <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.15rem;">
-            <h3 style="margin:0;">Mercado de Viagem (Conveniência em Estrada)</h3>
-            <p class="muted-note" style="margin:0; font-size:0.78rem;">Taxas fixas: <strong>Compra +50%</strong> • <strong>Venda −50%</strong> do valor de tabela.</p>
+            <h3 style="margin:0;">Mercado de Viagem</h3>
+            <p class="muted-note" style="margin:0; font-size:0.78rem;">Mercado emergencial de campanha.</p>
           </div>
           <div class="la-bar-right">
             <div class="segmented">
-              <button type="button" class="seg-btn ${ui.marketMode === "buy" ? "active" : ""}" data-mkt-mode="buy">Comprar (+50%)</button>
-              <button type="button" class="seg-btn ${ui.marketMode === "sell" ? "active" : ""}" data-mkt-mode="sell">Vender (−50%)</button>
+              <button type="button" class="seg-btn ${ui.marketMode === "buy" ? "active" : ""}" data-mkt-mode="buy">Comprar</button>
+              <button type="button" class="seg-btn ${ui.marketMode === "sell" ? "active" : ""}" data-mkt-mode="sell">Vender</button>
             </div>
           </div>
         </div>
@@ -1075,7 +1085,7 @@
           <input type="text" id="mkt-search-inp" placeholder="Buscar no Mercado de Viagem..." value="${esc(ui.marketSearch)}">
           ${ui.marketMode === "buy" ? `
             <select id="mkt-group-sel">
-              ${groups.map((g) => `<option value="${esc(g)}" ${ui.marketGroup === g ? "selected" : ""}>${g === "ALL" ? `Todas Categorias (${catalog.length})` : esc(g)}</option>`).join("")}
+              ${groups.map((g) => `<option value="${esc(g)}" ${ui.marketGroup === g ? "selected" : ""}>${g === "ALL" ? "Todas Categorias" : esc(g)}</option>`).join("")}
             </select>` : `<span class="badge badge-gold">Saldo: ${fmtPo(totalGold)}</span>`}
         </div>
 
@@ -1091,7 +1101,7 @@
                   ${thumb}
                   <div style="min-width:0; flex:1;">
                     <strong>${esc(cat.name)}</strong> <span class="badge badge-ink" style="font-size:0.68rem;">${esc(cat.shopGroup)}</span>
-                    <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")} • Tabela: ${fmtPo(tablePo)} • ${cat.weightKg || 0} kg</div>
+                    <div class="muted-note" style="font-size:0.75rem;">${esc(cat.desc || "")}${cat.desc ? " • " : ""}<strong>${fmtPo(buyPo)}</strong> • ${cat.weightKg || 0} kg</div>
                   </div>
                   <button type="button" class="btn btn-sm ${canBuy ? "btn-emerald" : "btn-ink"}" data-mkt-buy="${esc(cat.id)}" ${!canBuy ? "disabled" : ""}>🛒 ${fmtPo(buyPo)}</button>
                 </div>`;
@@ -1111,7 +1121,7 @@
                   ${thumb}
                   <div style="min-width:0; flex:1;">
                     <strong>${isDropped ? "🔒 " : (it.equipped ? "⚔️ " : "")}${it.qty}× ${esc(it.name)}</strong>
-                    <div class="muted-note" style="font-size:0.75rem;">Tabela: ${fmtPo(unitVal)} → Venda (−50%): <strong>${fmtPo(sellUnit)}</strong></div>
+                    <div class="muted-note" style="font-size:0.75rem;">Oferta por unidade: <strong>${fmtPo(sellUnit)}</strong></div>
                   </div>
                   <div class="inline-controls">
                     ${unitVal <= 0
@@ -1121,7 +1131,7 @@
                           : (it.equipped
                               ? `<button type="button" class="btn btn-ink btn-sm" disabled>🔒 Equipado</button>`
                               : `
-                                ${it.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-mkt-sell-one="${esc(it.id)}">Vender 1 (+${fmtPo(sellUnit)})</button>` : ""}
+                                ${it.qty > 1 ? `<button type="button" class="btn btn-ink btn-sm" data-mkt-sell-one="${esc(it.id)}" title="Vender 1 unidade por ${fmtPo(sellUnit)}">Vender 1</button>` : ""}
                                 <button type="button" class="btn btn-gold btn-sm" data-mkt-sell-all="${esc(it.id)}">💰 +${fmtPo(sellAll)}</button>
                               `))}
                   </div>
@@ -1278,11 +1288,14 @@
       ? venApi.auditIllegalPossession(prof)
       : { hasIllegal: false };
 
+    if (ui.activeSub === "ramos" || ui.activeSub === "estoque") {
+      ui.activeSub = "itens";
+    }
+
     container.innerHTML = `
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="la-split-bar" style="margin-bottom:0.55rem;">
           <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.25rem;">
-            <h2 style="margin:0;">Inventário &amp; Mercado de Viagem</h2>
             <div class="tag-list">
               <span class="badge ${weight.overloaded ? "badge-wax" : "badge-emerald"}">Carga: ${weight.currentKg} / ${weight.maxKg} kg (${weight.pct}%)${weight.powerfulBuild ? " • ×2 Porte" : ""}</span>
               <span class="badge badge-ink">Itens/Pacotes: ${weight.itemsKg} kg • Moedas: ${weight.coinsKg} kg</span>
@@ -1315,11 +1328,9 @@
         <div class="la-split-bar" style="margin-bottom:0.55rem;">
           <div class="la-bar-left">
             <div class="segmented wrap">
-              <button type="button" class="seg-btn ${ui.activeSub === "itens" ? "active" : ""}" data-inv-sub="itens">Itens (${inv.items.length})</button>
-              <button type="button" class="seg-btn ${ui.activeSub === "mercado" ? "active" : ""}" data-inv-sub="mercado">Mercado (±50%)</button>
-              <button type="button" class="seg-btn ${ui.activeSub === "ramos" ? "active" : ""}" data-inv-sub="ramos">Ramos</button>
-              <button type="button" class="seg-btn ${ui.activeSub === "estoque" ? "active" : ""}" data-inv-sub="estoque">Orbes (${totalOrbs}) &amp; Matérias</button>
-              <button type="button" class="seg-btn ${ui.activeSub === "recipientes" ? "active" : ""}" data-inv-sub="recipientes">Recipientes (${inv.containers.length})</button>
+              <button type="button" class="seg-btn ${ui.activeSub === "itens" ? "active" : ""}" data-inv-sub="itens">Itens</button>
+              <button type="button" class="seg-btn ${ui.activeSub === "mercado" ? "active" : ""}" data-inv-sub="mercado">Mercado de Viagem</button>
+              <button type="button" class="seg-btn ${ui.activeSub === "recipientes" ? "active" : ""}" data-inv-sub="recipientes">Recipientes</button>
             </div>
           </div>
           <div class="la-bar-right">
@@ -1357,8 +1368,8 @@
     const bGotoRel = container.querySelector("#btn-inv-goto-relics");
     if (bGotoRel && sh) {
       bGotoRel.onclick = () => {
-        sh.switchView("view-arsenal");
-        sh.switchArsenalSub("sub-arsenal-forja");
+        sh.switchView("view-ficha");
+        sh.switchFichaSub("sub-arsenal-forja");
       };
     }
 
@@ -1374,20 +1385,20 @@
     });
 
     const body = container.querySelector("#inv-sub-body");
-    if (ui.activeSub === "itens") renderItemsSub(prof, inv, body, container);
+    if (ui.activeSub === "itens") renderItemsSub(prof, inv, body, container, hubBan, matApi);
     else if (ui.activeSub === "mercado") renderTravelMarketSub(prof, inv, body, container);
-    else if (ui.activeSub === "ramos") renderRamosSub(prof, inv, body, container, hubBan);
-    else if (ui.activeSub === "estoque") renderEstoqueSub(prof, inv, body, container, matApi);
     else renderRecipientesSub(prof, inv, body, container);
   }
 
   /* --------------------------------------------------------------------------
      9. SUB-ABA: ITENS (ARTE HiDPI, FAVORITOS, SINTONIZAÇÃO & TRAVA REAL)
      -------------------------------------------------------------------------- */
-  function renderItemsSub(prof, inv, body, rootContainer) {
+  function renderItemsSub(prof, inv, body, rootContainer, hubBan, matApi) {
     const st = getStore();
     const sh = getShell();
     const enc = getEncumb();
+    const hubBanRef = hubBan || getHubBan();
+    const matApiRef = matApi || getMats();
 
     const favCount = inv.items.filter((it) => it && (Number(it.qty) || 0) > 0 && it.favorite).length;
     const attunedSet = new Set(inv.attunedIds || []);
@@ -1429,13 +1440,13 @@
               ${Object.keys(CATEGORY_META).map((k) => `<option value="${k}" ${ui.catFilter === k ? "selected" : ""}>${CATEGORY_META[k].label}</option>`).join("")}
             </select>
             <select id="inv-cont-sel">
-              <option value="all">Todos Recipientes (${inv.containers.length})</option>
+              <option value="all">Todos Recipientes</option>
               ${inv.containers.map((c) => `<option value="${esc(c.id)}" ${ui.contFilter === c.id ? "selected" : ""}>${droppedSet.has(c.id) ? "[No chão] " : ""}${esc(c.name)}${c.isPackContainer ? " [Pacote]" : ""}</option>`).join("")}
             </select>
           </div>
           <div class="la-bar-right">
-            <button type="button" id="btn-inv-fav-filter" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="Mostrar apenas itens marcados como favoritos">
-              ★ Favoritos (${favCount})
+            <button type="button" id="btn-inv-fav-filter" class="btn btn-sm ${ui.favoritesOnly ? "btn-gold" : "btn-ink"}" title="${favCount} item(ns) marcado(s) como favorito(s)">
+              ★ Favoritos
             </button>
           </div>
         </div>
@@ -1645,6 +1656,22 @@
         render(prof, rootContainer);
       };
     });
+
+    // Integrar Ramos Herbáceos, Orbes de Essência e Matérias-Primas diretamente dentro da aba Itens
+    const extrasWrap = global.document.createElement("div");
+    extrasWrap.style.marginTop = "0.75rem";
+    extrasWrap.style.display = "flex";
+    extrasWrap.style.flexDirection = "column";
+    extrasWrap.style.gap = "0.75rem";
+
+    const ramosHost = global.document.createElement("div");
+    const estoqueHost = global.document.createElement("div");
+    extrasWrap.appendChild(estoqueHost);
+    extrasWrap.appendChild(ramosHost);
+    body.appendChild(extrasWrap);
+
+    renderEstoqueSub(prof, inv, estoqueHost, rootContainer, matApiRef);
+    renderRamosSub(prof, inv, ramosHost, rootContainer, hubBanRef);
   }
 
   /* --------------------------------------------------------------------------
@@ -1682,7 +1709,7 @@
                       <span class="badge badge-gold">×${qty}</span>
                     </div>
                     <div class="la-card-footer-split" style="margin-top:0.35rem;">
-                      <div class="muted-note" style="font-size:0.75rem;">${b.buyable === false ? "Exclusivo Curandeiro Nv.10+" : `Ref.: ${b.pricePo} po/ramo`}</div>
+                      <div class="muted-note" style="font-size:0.75rem;">${b.buyable === false ? "Exclusivo Curandeiro Nv.10+" : `Ref.: ${fmtPo(b.pricePo)}/ramo`}</div>
                       <div class="la-bar-right">
                         <button type="button" class="btn btn-ink btn-sm" data-herb-adj="${esc(b.id)}:-1" ${qty <= 0 ? "disabled" : ""}>−1</button>
                         <button type="button" class="btn btn-emerald btn-sm" data-herb-adj="${esc(b.id)}:+1">+1</button>
@@ -1727,10 +1754,10 @@
       <div class="two-col-layout">
         <div class="parchment-box">
           <div class="box-header">
-            <h3>🔮 Orbes de Essência (12 Categorias + 🌟 Universal)</h3>
+            <h3>🔮 Orbes de Essência</h3>
             <div class="inline-controls">
               <span class="badge badge-arcane">${ownedOrbs.reduce((s, o) => s + o.qty, 0)} na bolsa</span>
-              <button type="button" id="btn-inv-orb-guide" class="btn btn-ink btn-sm">${ui.showOrbGuide ? "▲ Ocultar Guia" : "📖 Guia 1d12"}</button>
+              <button type="button" id="btn-inv-orb-guide" class="btn btn-ink btn-sm">${ui.showOrbGuide ? "▲ Ocultar Guia" : "📖 Guia"}</button>
             </div>
           </div>
           <p class="muted-note" style="font-size:0.78rem; margin-bottom:0.45rem;">
@@ -1789,7 +1816,7 @@
 
         <div class="parchment-box">
           <div class="box-header">
-            <h3>💎 Matérias-Primas Brutas (−50% em Encomendas)</h3>
+            <h3>💎 Matérias-Primas Brutas</h3>
           </div>
           <div class="inline-controls wrap" style="margin-bottom:0.55rem;">
             <select id="inv-raw-mat-sel" style="flex:1;">
@@ -1885,14 +1912,14 @@
             <div class="muted-note" style="font-size:0.78rem;">Cada Pacote forma um recipiente separado que divide a carga total com a Mochila, preservando todos os seus itens individualizados.</div>
           </div>
           <div class="la-bar-right">
-            ${!hasBagHolding ? `<button type="button" id="btn-inv-add-boh" class="btn btn-arcane btn-sm">+ Mochila de Carga (450 kg)</button>` : ""}
+            ${!hasBagHolding ? `<button type="button" id="btn-inv-add-boh" class="btn btn-arcane btn-sm">+ Mochila de Carga</button>` : ""}
           </div>
         </div>
 
         <div class="la-split-bar" style="margin-bottom:0.65rem; padding:0.45rem 0.55rem; border-radius:7px; background:rgba(184,138,53,0.1); border:1px dashed var(--gold);">
           <div class="la-bar-left" style="flex:1;">
             <select id="inv-rec-pack-sel" style="flex:1; min-width:180px;">
-              ${packsAll.map((pk) => `<option value="${esc(pk.id)}" ${ui.addPackId === pk.id ? "selected" : ""}>${esc(pk.name)} (${pk.contents.length} itens • ${pk.valuePo} po)</option>`).join("")}
+              ${packsAll.map((pk) => `<option value="${esc(pk.id)}" ${ui.addPackId === pk.id ? "selected" : ""}>${esc(pk.name)} (${pk.contents.length} itens • ${fmtPo(pk.valuePo)})</option>`).join("")}
             </select>
           </div>
           <div class="la-bar-right">

@@ -657,8 +657,8 @@
             <span class="muted-note" style="font-size:0.75rem;">${activeDropped ? "Na mochila largada" : (equippedNow ? "Equipado no Loadout" : "Na mochila")}</span>
           </div>
           <div class="la-bar-right">
-            <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" ${activeDropped && !isAttuned ? "disabled title='Recolha a mochila primeiro'" : ""}>
-              ${isAttuned ? `Sintonizado (${(prof.inventory.attunedIds || []).length}/${maxAttune})` : `Sintonizar (${(prof.inventory.attunedIds || []).length}/${maxAttune})`}
+            <button type="button" id="btn-rel-attune" class="btn btn-sm ${isAttuned ? "btn-arcane" : "btn-ink"}" ${activeDropped && !isAttuned ? "disabled title='Recolha a mochila primeiro'" : ""} title="Sintonização: ${(prof.inventory.attunedIds || []).length}/${maxAttune}">
+              ${isAttuned ? "Sintonizado" : "Sintonizar"}
             </button>
           </div>
         </div>
@@ -923,7 +923,7 @@
                 <button type="button" id="btn-rel-seal-trilha" class="btn btn-gold btn-sm" ${(curGrau < 2 && !gmMode) ? "disabled" : ""}>
                   Selar Trilha &amp; Elemento
                 </button>` : (gmMode ? `
-                <button type="button" id="btn-rel-gm-unseal-trilha" class="btn btn-ink btn-sm">Destravar Trilha (Mestre)</button>` : "")}
+                <button type="button" id="btn-rel-gm-unseal-trilha" class="btn btn-ink btn-sm">Destravar Trilha</button>` : "")}
             </div>
           </div>
         </div>` : ""}

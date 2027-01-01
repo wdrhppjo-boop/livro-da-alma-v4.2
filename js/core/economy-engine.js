@@ -235,8 +235,8 @@
     "herb", "raw_material", "essence_orb", "potion", "scroll"
   ]);
 
-  const TRAVEL_MARKET_BUY_MULT = 1.5;
-  const TRAVEL_MARKET_SELL_MULT = 0.5;
+  const TRAVEL_MARKET_BUY_MULT = 2.5;
+  const TRAVEL_MARKET_SELL_MULT = 0.25;
 
   const MARKET_PROFILES = {
     wizard_initial: {
@@ -248,10 +248,10 @@
     },
     travel_market: {
       id: "travel_market",
-      name: "Mercado de Viagem (Praticidade)",
+      name: "Mercado de Viagem",
       buyMult: TRAVEL_MARKET_BUY_MULT,
       sellMult: TRAVEL_MARKET_SELL_MULT,
-      note: "Compra por +50% do valor de tabela e venda por −50%. Lojas de grandes centros são interpretadas presencialmente na mesa."
+      note: "Emergência em viagem: vende por +150% do valor normal (2,5×) e compra itens dos jogadores por 25% do valor normal."
     }
   };
 
@@ -987,7 +987,7 @@
     const q = quoteTravelBuy(basePo, count);
 
     if (!canAfford(q.totalCopper, "pc", prof)) {
-      return { ok: false, reason: `Saldo insuficiente. Custa ${q.totalLabel} (+50% Mercado de Viagem).` };
+      return { ok: false, reason: `Saldo insuficiente. Custa ${q.totalLabel}.` };
     }
 
     const paid = spendMoney(q.totalCopper, "pc", {
@@ -1412,8 +1412,7 @@
   }
 
   function formatPoDecimal(val) {
-    const num = Math.round((Number(val) || 0) * 100) / 100;
-    return `${num.toLocaleString("pt-BR")} po`;
+    return formatPo(val);
   }
 
   function formatPouchSummary(currenciesOrProfile) {

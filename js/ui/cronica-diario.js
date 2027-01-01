@@ -124,10 +124,19 @@
   }
 
   function renderChronicleCrest(prof, activeTitles, sizePx) {
+    const sh = getShell();
+    const size = Math.max(40, parseInt(sizePx, 10) || 64);
+    if (sh && typeof sh.renderHeroCrestHtml === "function") {
+      return sh.renderHeroCrestHtml(prof, size);
+    }
+    const heraldry = global.LIVRO_ALMA_HERALDRY || null;
+    if (heraldry && typeof heraldry.renderThumbHtml === "function") {
+      return heraldry.renderThumbHtml(prof, { size });
+    }
     const emb = getEmblemArt();
     if (!emb || typeof emb.renderThumbHtml !== "function" || !prof) return "";
     const spec = buildChronicleCrestSpec(prof, activeTitles);
-    return emb.renderThumbHtml(spec.entity, Object.assign({ size: sizePx || 56 }, spec.opts));
+    return emb.renderThumbHtml(spec.entity, Object.assign({ size }, spec.opts));
   }
 
   function renderTitleMedal(tObj, tierMeta) {
@@ -179,6 +188,11 @@
   }
 
   function openChronicleCrestModal(prof, activeTitles) {
+    const heraldry = global.LIVRO_ALMA_HERALDRY || null;
+    if (heraldry && typeof heraldry.openCrestInspectorModal === "function" && prof) {
+      heraldry.openCrestInspectorModal(prof);
+      return;
+    }
     const sh = getShell();
     const st = getStore();
     const emb = getEmblemArt();
@@ -190,7 +204,7 @@
     const spec = buildChronicleCrestSpec(prof, activeTitles);
     const motto = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
 
-    const body = sh.openDialog(`Brasão da Crônica — ${ch.name || "Herói"}`, `
+    const body = sh.openDialog(`Brasão — ${ch.name || "Herói"}`, `
       <div class="no-glossary" style="display:flex; flex-direction:column; align-items:center; gap:0.6rem; text-align:center; padding:0.25rem 0;">
         <canvas id="cr-crest-zoom-cv" width="256" height="256" style="width:220px; height:220px; filter:drop-shadow(0 6px 16px rgba(0,0,0,0.42));"></canvas>
         <div>
@@ -565,13 +579,15 @@
       : null;
     const hasTitlesAccess = Boolean(activeTitles.length > 0 || (unlockMap && unlockMap.titulos));
 
-    const allowedTabs = hasTitlesAccess ? ["titulos", "missoes", "diario"] : ["missoes", "diario"];
+    const allowedTabs = hasTitlesAccess
+      ? ["titulos", "missoes", "cartas", "diario", "timeline"]
+      : ["missoes", "cartas", "diario", "timeline"];
     if (!allowedTabs.includes(ui.activeTab)) {
       ui.activeTab = hasTitlesAccess ? "titulos" : "missoes";
     }
 
     const openQuestsCount = chr.quests.filter((q) => q && !(q.done || q.status === "concluida")).length;
-    const crestHtml = renderChronicleCrest(prof, activeTitles, 56);
+    const crestHtml = renderChronicleCrest(prof, activeTitles, 64);
     const honors = computeCrestHonors(prof, chr, activeTitles, tier);
 
     container.innerHTML = `
@@ -579,18 +595,18 @@
         <div class="la-split-bar" style="margin-bottom:0.55rem;">
           <div class="la-bar-left" style="gap:0.65rem; min-width:0; flex:1;">
             ${crestHtml ? `
-              <button type="button" id="cr-crest-slot" class="no-glossary" data-cr-crest-zoom="1" title="Ampliar Brasão e Honrarias da Crônica" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
+              <button type="button" id="cr-crest-slot" class="no-glossary" data-cr-crest-zoom="1" title="Inspecionar Brasão" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
                 ${crestHtml}
               </button>` : ""}
             <div style="min-width:0; flex:1;">
-              <h2 style="margin:0;">${ico("scroll", 18, "gold")} Crônica, Identidade &amp; Despertares</h2>
+              <h2 style="margin:0;">${ico("scroll", 18, "gold")} Crônica</h2>
               <div class="la-meta-line" style="margin-top:0.2rem;">
                 ${hasTitlesAccess ? `
-                  <span>${ico("crown", 13, "gold")} <strong>${activeTitles.length}</strong> Título(s)</span>
+                  <span>${ico("crown", 13, "gold")} <strong>${activeTitles.length}</strong> ${activeTitles.length === 1 ? "Título" : "Títulos"}</span>
                   <span class="la-meta-dot">·</span>` : ""}
-                <span>${ico("sparkle", 13, "gold")} <strong>${awakenings.length}</strong> Despertar(es)</span>
+                <span>${ico("sparkle", 13, "gold")} <strong>${awakenings.length}</strong> ${awakenings.length === 1 ? "Despertar" : "Despertares"}</span>
                 <span class="la-meta-dot">·</span>
-                <span>${ico("map", 13, "gold")} <strong>${openQuestsCount}</strong> Missão(ões)</span>
+                <span>${ico("map", 13, "gold")} <strong>${openQuestsCount}</strong> ${openQuestsCount === 1 ? "Missão" : "Missões"}</span>
                 <span class="la-meta-dot">·</span>
                 <span>${ico("calendar", 13, "gold")} Dia <strong>${getCurrentDay()}</strong></span>
               </div>
@@ -604,7 +620,7 @@
             ${(() => {
               const sApi = global.LIVRO_ALMA_SEALED;
               const unread = sApi && typeof sApi.getUnreadCount === "function" ? sApi.getUnreadCount(prof) : 0;
-              return `<button type="button" id="btn-cr-sealed-inbox" class="btn ${unread > 0 ? "btn-wax" : "btn-ink"} btn-sm" title="Abrir Caixa de Cartas Seladas e Tesouros">${ico("scroll", 13)} Cartas Seladas${unread > 0 ? ` (${unread})` : ""}</button>`;
+              return `<button type="button" id="btn-cr-sealed-inbox" class="btn ${unread > 0 ? "btn-wax" : "btn-ink"} btn-sm" title="Abrir Caixa de Cartas Seladas e Tesouros">${ico("scroll", 13)} Cartas Seladas${unread > 0 ? ` <span class="badge badge-gold" style="margin-left:0.2rem;">${unread}</span>` : ""}</button>`;
             })()}
             <button type="button" id="btn-cr-scan-qr" class="btn btn-gold btn-sm">${ico("qr", 13)} Ler QR</button>
             <button type="button" id="btn-cr-copy-summary" class="btn btn-ink btn-sm" title="Copiar resumo pronto para colar no grupo da mesa">${ico("copy", 13)} Resumo</button>
@@ -613,10 +629,12 @@
           </div>
         </div>
 
-        <div class="segmented wrap">
-          ${hasTitlesAccess ? `<button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">Títulos (${activeTitles.length}) &amp; Despertares</button>` : ""}
-          <button type="button" class="seg-btn ${ui.activeTab === "missoes" ? "active" : ""}" data-cr-tab="missoes">Missões (${chr.quests.length}) &amp; Cartas (${chr.documents.length})</button>
-          <button type="button" class="seg-btn ${ui.activeTab === "diario" ? "active" : ""}" data-cr-tab="diario">Diário, Juramentos &amp; Linha do Tempo</button>
+        <div class="segmented la-cron-tabs">
+          ${hasTitlesAccess ? `<button type="button" class="seg-btn ${ui.activeTab === "titulos" ? "active" : ""}" data-cr-tab="titulos">Títulos</button>` : ""}
+          <button type="button" class="seg-btn ${ui.activeTab === "missoes" ? "active" : ""}" data-cr-tab="missoes">Missões</button>
+          <button type="button" class="seg-btn ${ui.activeTab === "cartas" ? "active" : ""}" data-cr-tab="cartas">Cartas</button>
+          <button type="button" class="seg-btn ${ui.activeTab === "diario" ? "active" : ""}" data-cr-tab="diario">Diário</button>
+          <button type="button" class="seg-btn ${ui.activeTab === "timeline" ? "active" : ""}" data-cr-tab="timeline">Linha do Tempo</button>
         </div>
       </div>
 
@@ -650,8 +668,10 @@
 
     const body = container.querySelector("#cronica-tab-body");
     if (ui.activeTab === "titulos" && hasTitlesAccess) renderTitulosAndAwakeningsTab(prof, body, container, activeTitles, awakenings, titApi);
-    else if (ui.activeTab === "missoes") renderMissoesAndDocsTab(prof, chr, body, container);
-    else renderDiarioTab(prof, chr, body, container, activeTitles, hasTitlesAccess);
+    else if (ui.activeTab === "missoes") renderMissoesTab(prof, chr, body, container);
+    else if (ui.activeTab === "cartas") renderCartasTab(prof, chr, body, container);
+    else if (ui.activeTab === "timeline") renderTimelineTab(prof, chr, body, container, activeTitles, hasTitlesAccess);
+    else renderDiarioTab(prof, chr, body, container, activeTitles);
   }
 
   /* --------------------------------------------------------------------------
@@ -673,10 +693,10 @@
         <input type="text" id="cr-search-titles" name="chronicleSearchTitles" placeholder="Filtrar Títulos conquistados ou Histórico de Despertares..." value="${esc(ui.searchTitles)}">
       </div>
 
-      <div class="two-col-layout">
+      <div style="display:flex; flex-direction:column; gap:0.75rem;">
         <div class="parchment-box">
           <div class="box-header">
-            <h3>${ico("crown", 16, "gold")} Títulos Conquistados (${filteredTitles.length}${q ? `/${activeTitles.length}` : ""})</h3>
+            <h3>${ico("crown", 16, "gold")} Títulos Conquistados</h3>
             <span class="badge badge-ink">Harpia → Marut</span>
           </div>
           ${filteredTitles.length ? `
@@ -768,11 +788,10 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. ABA 2: MISSÕES (FILTRO + ⭐ FIXAR + EDITAR) & CARTAS COM SELOS DE CERA
+     5. ABA 2: MISSÕES, CONTRATOS & RUMORES
      -------------------------------------------------------------------------- */
-  function renderMissoesAndDocsTab(prof, chr, body, rootContainer) {
+  function renderMissoesTab(prof, chr, body, rootContainer) {
     const st = getStore();
-    const sh = getShell();
     const q = norm(ui.searchQuests);
 
     const visibleQuests = chr.quests
@@ -793,98 +812,47 @@
         return da - db;
       });
 
-    const visibleDocs = chr.documents
-      .filter((doc) => {
-        if (!doc) return false;
-        if (q && !norm(`${doc.title || ""} ${doc.author || ""} ${doc.body || ""} ${doc.reward || ""}`).includes(q)) return false;
-        return true;
-      })
-      .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-
-    const activeCount = chr.quests.filter((x) => x && !(x.done || x.status === "concluida")).length;
-    const doneCount = chr.quests.length - activeCount;
-
     body.innerHTML = `
       <div class="la-split-bar" style="margin-bottom:0.65rem;">
         <div class="la-filter-strip" style="flex:1;">
-          <input type="text" id="cr-search-quests" name="chronicleSearchQuests" placeholder="Filtrar missões, contratos, remetentes ou pistas..." value="${esc(ui.searchQuests)}">
+          <input type="text" id="cr-search-quests" name="chronicleSearchQuests" placeholder="Filtrar missões, contratos ou objetivos..." value="${esc(ui.searchQuests)}">
         </div>
         <div class="la-bar-right">
           <div class="segmented">
-            <button type="button" class="seg-btn ${ui.questFilter === "all" ? "active" : ""}" data-qf="all">Todas (${chr.quests.length})</button>
-            <button type="button" class="seg-btn ${ui.questFilter === "active" ? "active" : ""}" data-qf="active">Ativas (${activeCount})</button>
-            <button type="button" class="seg-btn ${ui.questFilter === "done" ? "active" : ""}" data-qf="done">Concluídas (${doneCount})</button>
+            <button type="button" class="seg-btn ${ui.questFilter === "all" ? "active" : ""}" data-qf="all">Todas</button>
+            <button type="button" class="seg-btn ${ui.questFilter === "active" ? "active" : ""}" data-qf="active">Ativas</button>
+            <button type="button" class="seg-btn ${ui.questFilter === "done" ? "active" : ""}" data-qf="done">Concluídas</button>
           </div>
         </div>
       </div>
 
-      <div class="two-col-layout">
-        <div class="parchment-box">
-          <div class="box-header">
-            <h3>${ico("map", 16, "gold")} Missões, Contratos &amp; Rumores (${visibleQuests.length})</h3>
-          </div>
-          <div class="inline-controls wrap no-glossary" style="margin-bottom:0.55rem;">
-            <input type="text" id="cr-quest-inp" name="chronicleNewQuest" placeholder="Nova missão, contrato ou objetivo..." style="flex:1;">
-            <button type="button" id="btn-cr-add-quest" class="btn btn-emerald btn-sm">+ Missão</button>
-          </div>
-          ${visibleQuests.length ? visibleQuests.map((item) => {
-            const qTitle = item.title || item.text || "Missão";
-            const qNotes = item.notes || "";
-            const qDone = Boolean(item.done || item.status === "concluida");
-            return `
-              <div class="vault-item" style="align-items:flex-start; ${item.pinned ? "border-color:var(--gold); background:rgba(184,138,53,0.09);" : ""}">
-                <label for="cr-q-${esc(item.id)}" style="flex:1; cursor:pointer; ${qDone ? "text-decoration:line-through; opacity:0.65;" : ""}">
-                  <input type="checkbox" id="cr-q-${esc(item.id)}" name="chronicleQuest_${esc(item.id)}" data-toggle-quest="${esc(item.id)}" ${qDone ? "checked" : ""}>
-                  ${item.pinned ? ico("star", 13, "gold") + " " : ""}<strong>${esc(qTitle)}</strong>
-                  ${item.reward ? ` <span class="badge badge-gold" style="font-size:0.68rem;">${ico("coins", 11)} ${esc(item.reward)}</span>` : ""}
-                  ${qNotes ? `<div class="muted-note" style="font-size:0.76rem; margin-left:1.3rem;">${esc(qNotes)}</div>` : ""}
-                </label>
-                <div class="inline-controls">
-                  <button type="button" class="btn btn-ink btn-sm" data-pin-quest="${esc(item.id)}" title="${item.pinned ? "Desafixar" : "Fixar no topo"}">${ico(item.pinned ? "star" : "starOutline", 13, "gold")}</button>
-                  <button type="button" class="btn btn-ink btn-sm" data-edit-quest="${esc(item.id)}" title="Editar missão">${ico("quill", 13)}</button>
-                  <button type="button" class="btn btn-ink btn-sm" data-del-quest="${esc(item.id)}" title="Remover">${ico("close", 13)}</button>
-                </div>
-              </div>`;
-          }).join("") : `<div class="muted-note">${q || ui.questFilter !== "all" ? "Nenhuma missão corresponde aos filtros atuais." : "Nenhuma missão ou contrato anotado ainda."}</div>`}
+      <div class="parchment-box">
+        <div class="box-header">
+          <h3>${ico("map", 16, "gold")} Missões, Contratos &amp; Rumores</h3>
         </div>
-
-        <div class="parchment-box">
-          <div class="box-header">
-            <h3>${ico("scroll", 16, "gold")} Cartas, Pergaminhos &amp; Pistas (${visibleDocs.length})</h3>
-            <button type="button" id="btn-cr-new-doc" class="btn btn-ink btn-sm">+ Carta Manual</button>
-          </div>
-          <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.5rem;">Documentos enviados pelo Mestre via QR recebem selo de cera e ficam arquivados automaticamente aqui.</p>
-
-          ${visibleDocs.length ? `
-            <div style="display:flex; flex-direction:column; gap:0.42rem;">
-              ${visibleDocs.map((doc) => {
-                const sealHtml = renderDocumentSeal(doc, 42);
-                return `
-                  <article class="feature-card" style="border-left-color:${doc.pinned ? "var(--gold)" : (doc.kind === "contrato" ? "var(--wax)" : "var(--steel)")};">
-                    <div style="display:flex; gap:0.5rem; align-items:flex-start;">
-                      ${sealHtml ? `
-                        <button type="button" class="no-glossary" data-cr-doc-seal="${esc(doc.id)}" title="Inspecionar selo de cera e carta ampliada" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
-                          ${sealHtml}
-                        </button>` : ""}
-                      <div style="min-width:0; flex:1;">
-                        <div class="box-header" style="margin-bottom:0.12rem;">
-                          <strong>${doc.pinned ? ico("star", 13, "gold") + " " : ""}${ico(doc.kind === "contrato" ? "pin" : "scroll", 13, "gold")} ${esc(doc.title || "Pergaminho")}</strong>
-                          <div class="inline-controls">
-                            <span class="badge badge-ink">Dia ${doc.day || 1}</span>
-                            <button type="button" class="btn btn-ink btn-sm" data-pin-doc="${esc(doc.id)}" title="${doc.pinned ? "Desafixar" : "Fixar no topo"}">${ico(doc.pinned ? "star" : "starOutline", 13, "gold")}</button>
-                            <button type="button" class="btn btn-ink btn-sm" data-edit-doc="${esc(doc.id)}" title="Editar">${ico("quill", 13)}</button>
-                            <button type="button" class="btn btn-ink btn-sm" data-del-doc="${esc(doc.id)}" title="Apagar documento">${ico("close", 13)}</button>
-                          </div>
-                        </div>
-                        ${doc.author ? `<div class="muted-note" style="font-size:0.74rem;">Remetente: <strong>${esc(doc.author)}</strong>${doc.receivedAt ? ` • ${esc(doc.receivedAt)}` : ""}</div>` : ""}
-                        <p style="font-size:0.81rem; margin:0.25rem 0; white-space:pre-line;">${esc(doc.body || "")}</p>
-                        ${doc.reward ? `<div class="badge badge-gold">${ico("coins", 11)} Recompensa: ${esc(doc.reward)}</div>` : ""}
-                      </div>
-                    </div>
-                  </article>`;
-              }).join("")}
-            </div>` : `<div class="muted-note" style="text-align:center; padding:0.75rem;">${q ? "Nenhuma carta ou pista encontrada para esta busca." : "Nenhuma carta ou pista arquivada ainda."}</div>`}
+        <div class="la-cron-input-row no-glossary" style="margin-bottom:0.55rem;">
+          <input type="text" id="cr-quest-inp" name="chronicleNewQuest" placeholder="Nova missão, contrato ou objetivo...">
+          <button type="button" id="btn-cr-add-quest" class="btn btn-emerald btn-sm">+ Missão</button>
         </div>
+        ${visibleQuests.length ? visibleQuests.map((item) => {
+          const qTitle = item.title || item.text || "Missão";
+          const qNotes = item.notes || "";
+          const qDone = Boolean(item.done || item.status === "concluida");
+          return `
+            <div class="vault-item" style="align-items:flex-start; ${item.pinned ? "border-color:var(--gold); background:rgba(184,138,53,0.09);" : ""}">
+              <label for="cr-q-${esc(item.id)}" style="flex:1; min-width:0; cursor:pointer; ${qDone ? "text-decoration:line-through; opacity:0.65;" : ""}">
+                <input type="checkbox" id="cr-q-${esc(item.id)}" name="chronicleQuest_${esc(item.id)}" data-toggle-quest="${esc(item.id)}" ${qDone ? "checked" : ""}>
+                ${item.pinned ? ico("star", 13, "gold") + " " : ""}<strong>${esc(qTitle)}</strong>
+                ${item.reward ? ` <span class="badge badge-gold" style="font-size:0.68rem;">${ico("coins", 11)} ${esc(item.reward)}</span>` : ""}
+                ${qNotes ? `<div class="muted-note" style="font-size:0.76rem; margin-left:1.3rem;">${esc(qNotes)}</div>` : ""}
+              </label>
+              <div class="inline-controls">
+                <button type="button" class="btn btn-ink btn-sm" data-pin-quest="${esc(item.id)}" title="${item.pinned ? "Desafixar" : "Fixar no topo"}">${ico(item.pinned ? "star" : "starOutline", 13, "gold")}</button>
+                <button type="button" class="btn btn-ink btn-sm" data-edit-quest="${esc(item.id)}" title="Editar missão">${ico("quill", 13)}</button>
+                <button type="button" class="btn btn-ink btn-sm" data-del-quest="${esc(item.id)}" title="Remover">${ico("close", 13)}</button>
+              </div>
+            </div>`;
+        }).join("") : `<div class="muted-note">${q || ui.questFilter !== "all" ? "Nenhuma missão corresponde aos filtros atuais." : "Nenhuma missão ou contrato anotado ainda."}</div>`}
       </div>
     `;
 
@@ -893,7 +861,7 @@
       sInp.oninput = (e) => {
         const pos = e.target.selectionStart;
         ui.searchQuests = e.target.value;
-        renderMissoesAndDocsTab(prof, chr, body, rootContainer);
+        renderMissoesTab(prof, chr, body, rootContainer);
         const re = body.querySelector("#cr-search-quests");
         if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
       };
@@ -903,7 +871,7 @@
       btn.onclick = () => {
         ui.questFilter = btn.dataset.qf;
         playSfx("click");
-        renderMissoesAndDocsTab(prof, chr, body, rootContainer);
+        renderMissoesTab(prof, chr, body, rootContainer);
       };
     });
 
@@ -939,7 +907,7 @@
         if (target) target.pinned = !target.pinned;
         st.save("chronicle:quest-pin");
         playSfx("click");
-        renderMissoesAndDocsTab(prof, chr, body, rootContainer);
+        renderMissoesTab(prof, chr, body, rootContainer);
       };
     });
 
@@ -958,6 +926,79 @@
       };
     });
 
+    enhanceScope(body);
+  }
+
+  /* --------------------------------------------------------------------------
+     5B. ABA 3: CARTAS, PERGAMINHOS & PISTAS COM SELOS DE CERA
+     -------------------------------------------------------------------------- */
+  function renderCartasTab(prof, chr, body, rootContainer) {
+    const st = getStore();
+    const sh = getShell();
+    const q = norm(ui.searchQuests);
+
+    const visibleDocs = chr.documents
+      .filter((doc) => {
+        if (!doc) return false;
+        if (q && !norm(`${doc.title || ""} ${doc.author || ""} ${doc.body || ""} ${doc.reward || ""}`).includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
+    body.innerHTML = `
+      <div class="parchment-box">
+        <div class="box-header">
+          <h3>${ico("scroll", 16, "gold")} Cartas, Pergaminhos &amp; Pistas</h3>
+          <button type="button" id="btn-cr-new-doc" class="btn btn-gold btn-sm">+ Carta Manual</button>
+        </div>
+        <div class="la-filter-strip" style="margin-bottom:0.55rem;">
+          <input type="text" id="cr-search-docs" name="chronicleSearchDocs" placeholder="Filtrar cartas, remetentes, pistas ou recompensas..." value="${esc(ui.searchQuests)}">
+        </div>
+        <p class="muted-note" style="font-size:0.76rem; margin-bottom:0.5rem;">Documentos enviados pelo Mestre via QR recebem selo de cera e ficam arquivados automaticamente aqui.</p>
+
+        ${visibleDocs.length ? `
+          <div style="display:flex; flex-direction:column; gap:0.42rem;">
+            ${visibleDocs.map((doc) => {
+              const sealHtml = renderDocumentSeal(doc, 42);
+              return `
+                <article class="feature-card" style="border-left-color:${doc.pinned ? "var(--gold)" : (doc.kind === "contrato" ? "var(--wax)" : "var(--steel)")};">
+                  <div style="display:flex; gap:0.5rem; align-items:flex-start;">
+                    ${sealHtml ? `
+                      <button type="button" class="no-glossary" data-cr-doc-seal="${esc(doc.id)}" title="Inspecionar selo de cera e carta ampliada" style="padding:0; border:none; background:transparent; cursor:zoom-in; flex-shrink:0;">
+                        ${sealHtml}
+                      </button>` : ""}
+                    <div style="min-width:0; flex:1;">
+                      <div class="box-header" style="margin-bottom:0.12rem;">
+                        <strong>${doc.pinned ? ico("star", 13, "gold") + " " : ""}${ico(doc.kind === "contrato" ? "pin" : "scroll", 13, "gold")} ${esc(doc.title || "Pergaminho")}</strong>
+                        <div class="inline-controls">
+                          <span class="badge badge-ink">Dia ${doc.day || 1}</span>
+                          <button type="button" class="btn btn-ink btn-sm" data-pin-doc="${esc(doc.id)}" title="${doc.pinned ? "Desafixar" : "Fixar no topo"}">${ico(doc.pinned ? "star" : "starOutline", 13, "gold")}</button>
+                          <button type="button" class="btn btn-ink btn-sm" data-edit-doc="${esc(doc.id)}" title="Editar">${ico("quill", 13)}</button>
+                          <button type="button" class="btn btn-ink btn-sm" data-del-doc="${esc(doc.id)}" title="Apagar documento">${ico("close", 13)}</button>
+                        </div>
+                      </div>
+                      ${doc.author ? `<div class="muted-note" style="font-size:0.74rem;">Remetente: <strong>${esc(doc.author)}</strong>${doc.receivedAt ? ` • ${esc(doc.receivedAt)}` : ""}</div>` : ""}
+                      <p style="font-size:0.81rem; margin:0.25rem 0; white-space:pre-line;">${esc(doc.body || "")}</p>
+                      ${doc.reward ? `<div class="badge badge-gold">${ico("coins", 11)} Recompensa: ${esc(doc.reward)}</div>` : ""}
+                    </div>
+                  </div>
+                </article>`;
+            }).join("")}
+          </div>` : `<div class="muted-note" style="text-align:center; padding:0.75rem;">${q ? "Nenhuma carta ou pista encontrada para esta busca." : "Nenhuma carta ou pista arquivada ainda."}</div>`}
+      </div>
+    `;
+
+    const sDocs = body.querySelector("#cr-search-docs");
+    if (sDocs) {
+      sDocs.oninput = (e) => {
+        const pos = e.target.selectionStart;
+        ui.searchQuests = e.target.value;
+        renderCartasTab(prof, chr, body, rootContainer);
+        const re = body.querySelector("#cr-search-docs");
+        if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
+      };
+    }
+
     body.querySelectorAll("[data-cr-doc-seal]").forEach((b) => {
       b.onclick = () => {
         const target = chr.documents.find((x) => x && x.id === b.dataset.crDocSeal);
@@ -974,7 +1015,7 @@
         if (target) target.pinned = !target.pinned;
         st.save("chronicle:doc-pin");
         playSfx("click");
-        renderMissoesAndDocsTab(prof, chr, body, rootContainer);
+        renderCartasTab(prof, chr, body, rootContainer);
       };
     });
 
@@ -1036,7 +1077,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     6. ABA 3: IDENTIDADE, JURAMENTOS, CICATRIZES, FASES DO RETRATO & TIMELINE
+     6. ABA 4: DIÁRIO — IDENTIDADE, JURAMENTOS, CICATRIZES & FASES DO RETRATO
      -------------------------------------------------------------------------- */
   function classifyTimelineEvent(ev) {
     const k = String((ev && ev.kind) || "diary").toLowerCase();
@@ -1046,22 +1087,9 @@
     return "diario";
   }
 
-  function renderDiarioTab(prof, chr, body, rootContainer, activeTitles, hasTitlesAccess) {
+  function renderDiarioTab(prof, chr, body, rootContainer, activeTitles) {
     const st = getStore();
-    const sh = getShell();
-    const q = norm(ui.searchTimeline);
     const mottoVal = (prof.appearance && prof.appearance.motto) ? String(prof.appearance.motto).trim() : "";
-    const showTitlesFilter = Boolean(hasTitlesAccess || (Array.isArray(activeTitles) && activeTitles.length > 0));
-    if (!showTitlesFilter && ui.timelineCat === "titulos") {
-      ui.timelineCat = "all";
-    }
-
-    const visibleTimeline = chr.timeline.filter((ev) => {
-      if (!ev) return false;
-      if (ui.timelineCat !== "all" && classifyTimelineEvent(ev) !== ui.timelineCat) return false;
-      if (q && !norm(`${ev.title || ""} ${ev.text || ""} dia ${ev.day || 1}`).includes(q)) return false;
-      return true;
-    });
 
     const vowStatusLabel = { active: "Ativo", fulfilled: "Cumprido", broken: "Quebrado" };
     const vowStatusBadge = { active: "badge-gold", fulfilled: "badge-emerald", broken: "badge-wax" };
@@ -1070,150 +1098,96 @@
       : 1;
 
     body.innerHTML = `
-      <div class="two-col-layout">
-        <!-- COLUNA ESQUERDA: MANUSCRITO PESSOAL, JURAMENTOS, CICATRIZES & FASES -->
-        <div style="display:flex; flex-direction:column; gap:0.75rem;">
-          <div class="parchment-box no-glossary">
-            <div class="box-header">
-              <h3>${ico("quill", 16, "gold")} Lema, Biografia &amp; Notas</h3>
-              <button type="button" id="btn-cr-diario-copy" class="btn btn-gold btn-sm">${ico("copy", 13)} Resumo</button>
-            </div>
-            ${mottoVal ? `<blockquote class="la-pull-quote">“${esc(mottoVal)}”</blockquote>` : ""}
-            <label for="cr-motto" class="mini-label" style="display:block;">Lema / Frase Marcante (gravado na fita do Brasão)
-              <input type="text" id="cr-motto" name="chronicleMotto" value="${esc(mottoVal)}" placeholder="Ex.: Nenhuma melodia sobrevive ao silêncio eterno." style="width:100%; margin-top:0.2rem;">
-            </label>
-            <label for="cr-bio" class="mini-label" style="display:block; margin-top:0.5rem;">História &amp; Personalidade
-              <textarea id="cr-bio" name="chronicleBio" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Passado, motivações, vínculos e defeitos...">${esc(chr.bio || "")}</textarea>
-            </label>
-            <label for="cr-allies" class="mini-label" style="display:block; margin-top:0.5rem;">Contatos, Facções &amp; Inimigos
-              <textarea id="cr-allies" name="chronicleAllies" rows="3" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="NPCs importantes, guildas, dívidas...">${esc(chr.allies || "")}</textarea>
-            </label>
-            <label for="cr-notes" class="mini-label" style="display:block; margin-top:0.5rem;">Anotações Livres de Sessão
-              <textarea id="cr-notes" name="chronicleNotes" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Pistas, enigmas, códigos...">${esc(chr.notes || "")}</textarea>
-            </label>
+      <div style="display:flex; flex-direction:column; gap:0.75rem;">
+        <div class="parchment-box no-glossary">
+          <div class="box-header">
+            <h3>${ico("quill", 16, "gold")} Lema, Biografia &amp; Notas</h3>
+            <button type="button" id="btn-cr-diario-copy" class="btn btn-gold btn-sm">${ico("copy", 13)} Resumo</button>
           </div>
+          ${mottoVal ? `<blockquote class="la-pull-quote">“${esc(mottoVal)}”</blockquote>` : ""}
+          <label for="cr-motto" class="mini-label" style="display:block;">Lema / Frase Marcante (gravado na fita do Brasão)
+            <input type="text" id="cr-motto" name="chronicleMotto" value="${esc(mottoVal)}" placeholder="Ex.: Nenhuma melodia sobrevive ao silêncio eterno." style="width:100%; margin-top:0.2rem;">
+          </label>
+          <label for="cr-bio" class="mini-label" style="display:block; margin-top:0.5rem;">História &amp; Personalidade
+            <textarea id="cr-bio" name="chronicleBio" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Passado, motivações, vínculos e defeitos...">${esc(chr.bio || "")}</textarea>
+          </label>
+          <label for="cr-allies" class="mini-label" style="display:block; margin-top:0.5rem;">Contatos, Facções &amp; Inimigos
+            <textarea id="cr-allies" name="chronicleAllies" rows="3" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="NPCs importantes, guildas, dívidas...">${esc(chr.allies || "")}</textarea>
+          </label>
+          <label for="cr-notes" class="mini-label" style="display:block; margin-top:0.5rem;">Anotações Livres de Sessão
+            <textarea id="cr-notes" name="chronicleNotes" rows="4" class="la-manuscript-textarea" style="width:100%; margin-top:0.2rem;" placeholder="Pistas, enigmas, códigos...">${esc(chr.notes || "")}</textarea>
+          </label>
+        </div>
 
-          <div class="parchment-box no-glossary">
-            <div class="box-header">
-              <h3>${ico("bookmark", 16, "gold")} Juramentos &amp; Promessas (${chr.vows.length})</h3>
-            </div>
-            <div class="inline-controls wrap" style="margin-bottom:0.5rem;">
-              <input type="text" id="cr-vow-inp" placeholder="Ex.: Proteger o santuário de Valen até o amanhecer..." style="flex:1;">
-              <button type="button" id="btn-cr-add-vow" class="btn btn-gold btn-sm">+ Jurar</button>
-            </div>
-            <div style="display:flex; flex-direction:column; gap:0.38rem;">
-              ${chr.vows.length ? chr.vows.map((vw) => {
-                const stKey = vw.status || "active";
-                return `
-                  <div class="la-vow-card ${stKey === "fulfilled" ? "is-fulfilled" : (stKey === "broken" ? "is-broken" : "")}">
-                    <div style="min-width:0; flex:1;">
-                      <strong>${esc(vw.title || "Juramento")}</strong>
-                      <div class="muted-note" style="font-size:0.74rem;">Dia ${vw.day || 1} · <span class="badge ${vowStatusBadge[stKey] || "badge-gold"}" style="font-size:0.68rem;">${vowStatusLabel[stKey] || "Ativo"}</span></div>
-                    </div>
-                    <div class="inline-controls">
-                      <button type="button" class="btn btn-ink btn-sm" data-cycle-vow="${esc(vw.id)}" title="Alternar estado (Ativo / Cumprido / Quebrado)">${ico("check", 13)}</button>
-                      <button type="button" class="btn btn-ink btn-sm" data-del-vow="${esc(vw.id)}" title="Remover">${ico("close", 13)}</button>
-                    </div>
-                  </div>`;
-              }).join("") : `<div class="muted-note" style="font-size:0.8rem;">Registre juramentos solenes — cumprir promessas concede o Selo de Juramento no Brasão.</div>`}
-            </div>
+        <div class="parchment-box no-glossary">
+          <div class="box-header">
+            <h3>${ico("bookmark", 16, "gold")} Juramentos &amp; Promessas</h3>
           </div>
-
-          <div class="parchment-box no-glossary">
-            <div class="box-header">
-              <h3>${ico("bandage", 16, "wax")} Cicatrizes &amp; Marcas de Batalha (${chr.scars.length})</h3>
-            </div>
-            <div class="field-pair" style="margin-bottom:0.5rem;">
-              <input type="text" id="cr-scar-title" placeholder="Marca ou cicatriz (ex.: Corte no supercílio)">
-              <div class="inline-controls">
-                <input type="text" id="cr-scar-where" placeholder="Origem / Batalha..." style="flex:1;">
-                <button type="button" id="btn-cr-add-scar" class="btn btn-wax btn-sm">+ Marcar</button>
-              </div>
-            </div>
-            <div style="display:flex; flex-direction:column; gap:0.38rem;">
-              ${chr.scars.length ? chr.scars.map((sc) => `
-                <div class="la-scar-card">
+          <div class="la-cron-input-row" style="margin-bottom:0.5rem;">
+            <input type="text" id="cr-vow-inp" placeholder="Ex.: Proteger o santuário de Valen até o amanhecer...">
+            <button type="button" id="btn-cr-add-vow" class="btn btn-gold btn-sm">+ Jurar</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.38rem;">
+            ${chr.vows.length ? chr.vows.map((vw) => {
+              const stKey = vw.status || "active";
+              return `
+                <div class="la-vow-card ${stKey === "fulfilled" ? "is-fulfilled" : (stKey === "broken" ? "is-broken" : "")}">
                   <div style="min-width:0; flex:1;">
-                    <strong>${esc(sc.title || "Cicatriz")}</strong>
-                    <div class="muted-note" style="font-size:0.74rem;">Dia ${sc.day || 1}${sc.where ? ` · ${esc(sc.where)}` : ""}</div>
+                    <strong>${esc(vw.title || "Juramento")}</strong>
+                    <div class="muted-note" style="font-size:0.74rem;">Dia ${vw.day || 1} · <span class="badge ${vowStatusBadge[stKey] || "badge-gold"}" style="font-size:0.68rem;">${vowStatusLabel[stKey] || "Ativo"}</span></div>
                   </div>
-                  <button type="button" class="btn btn-ink btn-sm" data-del-scar="${esc(sc.id)}" title="Remover">${ico("close", 13)}</button>
-                </div>`).join("") : `<div class="muted-note" style="font-size:0.8rem;">Registre cicatrizes memoráveis para eternizar os combates que moldaram o herói.</div>`}
-            </div>
-          </div>
-
-          <div class="parchment-box no-glossary">
-            <div class="box-header">
-              <h3>${ico("camera", 16, "gold")} Galeria de Fases do Retrato (${chr.portraitPhases.length})</h3>
-            </div>
-            <div class="inline-controls wrap" style="margin-bottom:0.45rem;">
-              <input type="text" id="cr-phase-label" placeholder="Marco visual (ex.: Início, Nv. ${totalLvl}, Após o Cerco)..." style="flex:1;">
-              <button type="button" id="btn-cr-add-phase" class="btn btn-gold btn-sm">+ Registrar Fase</button>
-            </div>
-            ${chr.portraitPhases.length ? `
-              <div class="la-phase-gallery">
-                ${chr.portraitPhases.map((ph) => `
-                  <div class="la-phase-card">
-                    <div class="la-phase-thumb">
-                      ${ph.dataUrl
-                        ? `<img src="${esc(ph.dataUrl)}" alt="${esc(ph.label || "Fase")}" style="width:100%; height:100%; object-fit:cover;">`
-                        : ico("shield", 28, "gold")}
-                    </div>
-                    <strong style="font-size:0.78rem; line-height:1.2;">${esc(ph.label || `Nível ${ph.level || 1}`)}</strong>
-                    <span class="muted-note" style="font-size:0.7rem;">Nv. ${ph.level || 1} · Dia ${ph.day || 1}</span>
-                    <button type="button" class="btn btn-ink btn-sm" data-del-phase="${esc(ph.id)}" style="padding:0.1rem 0.42rem; font-size:0.68rem;">Remover</button>
-                  </div>`).join("")}
-              </div>` : `<div class="muted-note" style="font-size:0.8rem;">Salve retratos de diferentes momentos e níveis da campanha para acompanhar a evolução do personagem.</div>`}
+                  <div class="inline-controls">
+                    <button type="button" class="btn btn-ink btn-sm" data-cycle-vow="${esc(vw.id)}" title="Alternar estado (Ativo / Cumprido / Quebrado)">${ico("check", 13)}</button>
+                    <button type="button" class="btn btn-ink btn-sm" data-del-vow="${esc(vw.id)}" title="Remover">${ico("close", 13)}</button>
+                  </div>
+                </div>`;
+            }).join("") : `<div class="muted-note" style="font-size:0.8rem;">Registre juramentos solenes — cumprir promessas concede o Selo de Juramento no Brasão.</div>`}
           </div>
         </div>
 
-        <!-- COLUNA DIREITA: LINHA DO TEMPO ILUMINADA -->
-        <div class="parchment-box">
+        <div class="parchment-box no-glossary">
           <div class="box-header">
-            <h3>${ico("book", 16, "gold")} Linha do Tempo Iluminada (${visibleTimeline.length}${q || ui.timelineCat !== "all" ? `/${chr.timeline.length}` : ""})</h3>
+            <h3>${ico("bandage", 16, "wax")} Cicatrizes &amp; Marcas de Batalha</h3>
           </div>
-          <div class="field-pair no-glossary" style="margin-bottom:0.45rem;">
-            <input type="text" id="cr-ev-title" name="chronicleEventTitle" placeholder="Título do registro (ex.: Sessão 12)...">
-            <div class="inline-controls">
-              <input type="text" id="cr-ev-text" name="chronicleEventText" placeholder="Resumo do ocorrido..." style="flex:1;">
-              <button type="button" id="btn-cr-add-ev" class="btn btn-gold btn-sm">+ Anotar</button>
-            </div>
+          <div class="la-cron-input-row" style="margin-bottom:0.5rem;">
+            <input type="text" id="cr-scar-title" placeholder="Marca ou cicatriz (ex.: Corte no supercílio)">
+            <input type="text" id="cr-scar-where" placeholder="Origem / Batalha...">
+            <button type="button" id="btn-cr-add-scar" class="btn btn-wax btn-sm">+ Marcar</button>
           </div>
+          <div style="display:flex; flex-direction:column; gap:0.38rem;">
+            ${chr.scars.length ? chr.scars.map((sc) => `
+              <div class="la-scar-card">
+                <div style="min-width:0; flex:1;">
+                  <strong>${esc(sc.title || "Cicatriz")}</strong>
+                  <div class="muted-note" style="font-size:0.74rem;">Dia ${sc.day || 1}${sc.where ? ` · ${esc(sc.where)}` : ""}</div>
+                </div>
+                <button type="button" class="btn btn-ink btn-sm" data-del-scar="${esc(sc.id)}" title="Remover">${ico("close", 13)}</button>
+              </div>`).join("") : `<div class="muted-note" style="font-size:0.8rem;">Registre cicatrizes memoráveis para eternizar os combates que moldaram o herói.</div>`}
+          </div>
+        </div>
 
-          <div class="la-split-bar no-glossary" style="margin-bottom:0.55rem;">
-            <div class="la-filter-strip" style="flex:1;">
-              <input type="text" id="cr-search-timeline" name="chronicleSearchTimeline" placeholder="Filtrar linha do tempo por sessão, NPC ou dia..." value="${esc(ui.searchTimeline)}">
-            </div>
-            <div class="la-bar-right">
-              <div class="segmented wrap">
-                <button type="button" class="seg-btn ${ui.timelineCat === "all" ? "active" : ""}" data-tl-cat="all">Todos</button>
-                <button type="button" class="seg-btn ${ui.timelineCat === "marcos" ? "active" : ""}" data-tl-cat="marcos">Marcos</button>
-                ${showTitlesFilter ? `<button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>` : ""}
-                <button type="button" class="seg-btn ${ui.timelineCat === "votos" ? "active" : ""}" data-tl-cat="votos">Juramentos &amp; Cicatrizes</button>
-                <button type="button" class="seg-btn ${ui.timelineCat === "diario" ? "active" : ""}" data-tl-cat="diario">Diário</button>
-              </div>
-            </div>
+        <div class="parchment-box no-glossary">
+          <div class="box-header">
+            <h3>${ico("camera", 16, "gold")} Galeria de Fases do Retrato</h3>
           </div>
-
-          <div>
-            ${visibleTimeline.length ? `
-              <div class="la-timeline-rail">
-                ${visibleTimeline.map((ev) => {
-                  const catCls = ev.kind === "scar" ? "cat-scar" : (ev.kind === "vow" ? "cat-vow" : "");
-                  return `
-                    <article class="la-timeline-node ${catCls}">
-                      <div class="box-header" style="margin-bottom:0.12rem;">
-                        <strong>Dia ${ev.day || 1} — ${esc(ev.title || "Registro")}</strong>
-                        <div class="inline-controls">
-                          ${ev.dateBr ? `<small class="muted-note">${esc(ev.dateBr)}</small>` : ""}
-                          <button type="button" class="btn btn-ink btn-sm" data-del-ev="${esc(ev.id)}" title="Remover registro">${ico("close", 12)}</button>
-                        </div>
-                      </div>
-                      <p style="font-size:0.82rem; margin:0;">${esc(ev.text || "")}</p>
-                    </article>`;
-                }).join("")}
-              </div>` : `<p class="muted-note">${q || ui.timelineCat !== "all" ? "Nenhum registro encontrado para este filtro." : "Os marcos de ascensão, juramentos, cicatrizes, títulos conquistados e suas notas de sessão aparecerão aqui."}</p>`}
+          <div class="la-cron-input-row" style="margin-bottom:0.45rem;">
+            <input type="text" id="cr-phase-label" placeholder="Marco visual (ex.: Início, Nv. ${totalLvl}, Após o Cerco)...">
+            <button type="button" id="btn-cr-add-phase" class="btn btn-gold btn-sm">+ Registrar Fase</button>
           </div>
+          ${chr.portraitPhases.length ? `
+            <div class="la-phase-gallery">
+              ${chr.portraitPhases.map((ph) => `
+                <div class="la-phase-card">
+                  <div class="la-phase-thumb">
+                    ${ph.dataUrl
+                      ? `<img src="${esc(ph.dataUrl)}" alt="${esc(ph.label || "Fase")}" style="width:100%; height:100%; object-fit:cover;">`
+                      : ico("shield", 28, "gold")}
+                  </div>
+                  <strong style="font-size:0.78rem; line-height:1.2;">${esc(ph.label || `Nível ${ph.level || 1}`)}</strong>
+                  <span class="muted-note" style="font-size:0.7rem;">Nv. ${ph.level || 1} · Dia ${ph.day || 1}</span>
+                  <button type="button" class="btn btn-ink btn-sm" data-del-phase="${esc(ph.id)}" style="padding:0.1rem 0.42rem; font-size:0.68rem;">Remover</button>
+                </div>`).join("")}
+            </div>` : `<div class="muted-note" style="font-size:0.8rem;">Salve retratos de diferentes momentos e níveis da campanha para acompanhar a evolução do personagem.</div>`}
         </div>
       </div>
     `;
@@ -1345,12 +1319,80 @@
       };
     });
 
-    /* Filtros & Eventos da Linha do Tempo */
+    enhanceScope(body);
+  }
+
+  /* --------------------------------------------------------------------------
+     6B. ABA 5: LINHA DO TEMPO ILUMINADA
+     -------------------------------------------------------------------------- */
+  function renderTimelineTab(prof, chr, body, rootContainer, activeTitles, hasTitlesAccess) {
+    const st = getStore();
+    const q = norm(ui.searchTimeline);
+    const showTitlesFilter = Boolean(hasTitlesAccess || (Array.isArray(activeTitles) && activeTitles.length > 0));
+    if (!showTitlesFilter && ui.timelineCat === "titulos") {
+      ui.timelineCat = "all";
+    }
+
+    const visibleTimeline = chr.timeline.filter((ev) => {
+      if (!ev) return false;
+      if (ui.timelineCat !== "all" && classifyTimelineEvent(ev) !== ui.timelineCat) return false;
+      if (q && !norm(`${ev.title || ""} ${ev.text || ""} dia ${ev.day || 1}`).includes(q)) return false;
+      return true;
+    });
+
+    body.innerHTML = `
+      <div class="parchment-box">
+        <div class="box-header">
+          <h3>${ico("book", 16, "gold")} Linha do Tempo Iluminada</h3>
+        </div>
+        <div class="la-cron-input-row no-glossary" style="margin-bottom:0.55rem;">
+          <input type="text" id="cr-ev-title" name="chronicleEventTitle" placeholder="Título do registro (ex.: Sessão 12)...">
+          <input type="text" id="cr-ev-text" name="chronicleEventText" placeholder="Resumo do ocorrido...">
+          <button type="button" id="btn-cr-add-ev" class="btn btn-gold btn-sm">+ Anotar</button>
+        </div>
+
+        <div class="la-split-bar no-glossary" style="margin-bottom:0.55rem;">
+          <div class="la-filter-strip" style="flex:1;">
+            <input type="text" id="cr-search-timeline" name="chronicleSearchTimeline" placeholder="Filtrar linha do tempo por sessão, NPC ou dia..." value="${esc(ui.searchTimeline)}">
+          </div>
+          <div class="la-bar-right">
+            <div class="segmented">
+              <button type="button" class="seg-btn ${ui.timelineCat === "all" ? "active" : ""}" data-tl-cat="all">Todos</button>
+              <button type="button" class="seg-btn ${ui.timelineCat === "marcos" ? "active" : ""}" data-tl-cat="marcos">Marcos</button>
+              ${showTitlesFilter ? `<button type="button" class="seg-btn ${ui.timelineCat === "titulos" ? "active" : ""}" data-tl-cat="titulos">Títulos</button>` : ""}
+              <button type="button" class="seg-btn ${ui.timelineCat === "votos" ? "active" : ""}" data-tl-cat="votos">Juramentos &amp; Cicatrizes</button>
+              <button type="button" class="seg-btn ${ui.timelineCat === "diario" ? "active" : ""}" data-tl-cat="diario">Diário</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          ${visibleTimeline.length ? `
+            <div class="la-timeline-rail">
+              ${visibleTimeline.map((ev) => {
+                const catCls = ev.kind === "scar" ? "cat-scar" : (ev.kind === "vow" ? "cat-vow" : "");
+                return `
+                  <article class="la-timeline-node ${catCls}">
+                    <div class="box-header" style="margin-bottom:0.12rem;">
+                      <strong>Dia ${ev.day || 1} — ${esc(ev.title || "Registro")}</strong>
+                      <div class="inline-controls">
+                        ${ev.dateBr ? `<small class="muted-note">${esc(ev.dateBr)}</small>` : ""}
+                        <button type="button" class="btn btn-ink btn-sm" data-del-ev="${esc(ev.id)}" title="Remover registro">${ico("close", 12)}</button>
+                      </div>
+                    </div>
+                    <p style="font-size:0.82rem; margin:0;">${esc(ev.text || "")}</p>
+                  </article>`;
+              }).join("")}
+            </div>` : `<p class="muted-note">${q || ui.timelineCat !== "all" ? "Nenhum registro encontrado para este filtro." : "Os marcos de ascensão, juramentos, cicatrizes, títulos conquistados e suas notas de sessão aparecerão aqui."}</p>`}
+        </div>
+      </div>
+    `;
+
     body.querySelectorAll("[data-tl-cat]").forEach((btn) => {
       btn.onclick = () => {
         ui.timelineCat = btn.dataset.tlCat;
         playSfx("click");
-        renderDiarioTab(prof, chr, body, rootContainer, activeTitles);
+        renderTimelineTab(prof, chr, body, rootContainer, activeTitles, hasTitlesAccess);
       };
     });
 
@@ -1359,7 +1401,7 @@
       sTime.oninput = (e) => {
         const pos = e.target.selectionStart;
         ui.searchTimeline = e.target.value;
-        renderDiarioTab(prof, chr, body, rootContainer, activeTitles);
+        renderTimelineTab(prof, chr, body, rootContainer, activeTitles, hasTitlesAccess);
         const re = body.querySelector("#cr-search-timeline");
         if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch (_) {} }
       };

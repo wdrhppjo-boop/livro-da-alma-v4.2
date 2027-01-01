@@ -911,8 +911,8 @@
             </div>
           </div>
           <div class="inline-controls wrap">
-            <button type="button" id="btn-puz-random" class="btn btn-arcane btn-sm">${nar ? nar.icon("dice", 14) : ""} Sortear (${filtered.length})</button>
-            ${nar ? `<button type="button" id="btn-puz-reroll" class="btn btn-ink btn-sm" title="Rerrolar blocos destravados mantendo os travados">${nar.icon("refresh", 14)} Rerrolar${lockCount ? ` (${lockCount} trav.)` : ""}</button>` : ""}
+            <button type="button" id="btn-puz-random" class="btn btn-arcane btn-sm">${nar ? nar.icon("dice", 14) : ""} Sortear</button>
+            ${nar ? `<button type="button" id="btn-puz-reroll" class="btn btn-ink btn-sm" title="Rerrolar blocos destravados mantendo os travados">${nar.icon("refresh", 14)} Rerrolar</button>` : ""}
             ${lockCount ? `<button type="button" id="btn-puz-unlock" class="btn btn-ink btn-sm" title="Destravar todos os blocos">${nar.icon("unlock", 14)} Destravar</button>` : ""}
             <button type="button" id="btn-puz-new" class="btn btn-gold btn-sm">+ Novo Homebrew</button>
             <button type="button" id="btn-puz-reset" class="btn btn-ink btn-sm" title="Limpar filtros">Limpar</button>
@@ -926,36 +926,40 @@
             <button type="button" id="btn-puz-seed-apply" class="btn btn-ink btn-sm">Aplicar</button>
           </div>` : ""}
 
-        <div class="shelf-controls-row" style="margin-bottom:0.38rem;">
-          <input type="text" id="puz-search" placeholder="Buscar #número, nome, enunciado, solução ou dano..." value="${hub.esc(ui.query)}">
-          <select id="puz-tier">
-            ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
-          </select>
-          <select id="puz-type">
-            <option value="all">Todos Tipos (5)</option>
-            ${Object.values(db.TYPES).map((t) => `<option value="${t.id}" ${ui.type === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.label)}</option>`).join("")}
-          </select>
-          <select id="puz-diff">
-            <option value="all">Dificuldades</option>
-            ${Object.values(db.DIFFICULTIES).map((d) => `<option value="${d.id}" ${ui.difficulty === d.id ? "selected" : ""}>${d.icon} ${hub.esc(d.label)}</option>`).join("")}
-          </select>
-          <select id="puz-theme">
-            <option value="all">Todos Temas (12)</option>
-            ${Object.values(db.THEMES).map((tm) => `<option value="${tm.id}" ${ui.theme === tm.id ? "selected" : ""}>${tm.icon} ${hub.esc(tm.label)}</option>`).join("")}
-          </select>
-        </div>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-filter-search">
+            <input type="text" id="puz-search" placeholder="Buscar #número, nome, enunciado, solução ou dano..." value="${hub.esc(ui.query)}">
+          </div>
 
-        <div class="tactical-checks">
-          <label class="check-pill" for="puz-f-inter">
-            <input type="checkbox" id="puz-f-inter" ${ui.onlyInteractive ? "checked" : ""}>
-            <span>🎮 Só Tabuleiros Interativos SVG (${interCount})</span>
-          </label>
-          ${savedCount ? `
-            <label class="check-pill" for="puz-f-saved">
-              <input type="checkbox" id="puz-f-saved" ${ui.onlySaved ? "checked" : ""}>
-              <span>⭐ Homebrew Salvos (${savedCount})</span>
-            </label>` : ""}
-          <span class="badge badge-ink">${filtered.length} no filtro</span>
+          <div class="la-gm-filter-selects">
+            <select id="puz-tier" title="Patamar">
+              ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
+            </select>
+            <select id="puz-type" title="Tipo">
+              <option value="all">Todos Tipos</option>
+              ${Object.values(db.TYPES).map((t) => `<option value="${t.id}" ${ui.type === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+            </select>
+            <select id="puz-diff" title="Dificuldade">
+              <option value="all">Dificuldades</option>
+              ${Object.values(db.DIFFICULTIES).map((d) => `<option value="${d.id}" ${ui.difficulty === d.id ? "selected" : ""}>${hub.esc(d.label)}</option>`).join("")}
+            </select>
+            <select id="puz-theme" title="Tema">
+              <option value="all">Todos Temas</option>
+              ${Object.values(db.THEMES).map((tm) => `<option value="${tm.id}" ${ui.theme === tm.id ? "selected" : ""}>${hub.esc(tm.label)}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="la-gm-filter-toggles">
+            <label class="check-pill" for="puz-f-inter">
+              <input type="checkbox" id="puz-f-inter" ${ui.onlyInteractive ? "checked" : ""}>
+              <span>Tabuleiros Interativos</span>
+            </label>
+            ${savedCount ? `
+              <label class="check-pill" for="puz-f-saved">
+                <input type="checkbox" id="puz-f-saved" ${ui.onlySaved ? "checked" : ""}>
+                <span>Homebrew Salvos</span>
+              </label>` : ""}
+          </div>
         </div>
       </div>
 

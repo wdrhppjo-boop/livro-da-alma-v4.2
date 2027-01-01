@@ -46,10 +46,11 @@
     activeTab: "glossario", // glossario | phb | campanha | combate | materiais | equipamentos | consultas | marcadores
     query: "",
     glossaryCat: "all",
+    matCategory: "all", // all | forja | orbes | ramos | venenos | polvoras | cozinha | cervejeiro | extracao
     matFamily: "all",
     matTier: "all",
     equipGroup: "all",
-    consultaMode: "magias", // magias | talentos | maestrias | especies | origens
+    consultaMode: "magias", // magias | talentos | maestrias | propriedades | especies | origens | classes
     spellCircle: "all",
     featCategory: "all",
     bcDamageType: "cortante",
@@ -76,6 +77,34 @@
   function getFeats()       { return global.LIVRO_ALMA_TALENTOS || null; }
   function getSpecies()     { return global.LIVRO_ALMA_ESPECIES || null; }
   function getOrigins()     { return global.LIVRO_ALMA_ORIGENS || null; }
+  function getClassesApi()  { return global.LIVRO_ALMA_CLASSES || global.LIVRO_ALMA_SHEET || null; }
+  function getEconomy()     { return global.LIVRO_ALMA_ECONOMY || null; }
+  function fmtPrice(val) {
+    const econ = getEconomy();
+    if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
+    const cp = Math.round((Number(val) || 0) * 100);
+    if (!Number.isFinite(cp) || cp === 0) return "0 po";
+    const sign = cp < 0 ? "−" : "";
+    const abs = Math.abs(cp);
+    const po = Math.floor(abs / 100);
+    const rem = abs % 100;
+    const pp = Math.floor(rem / 10);
+    const pc = rem % 10;
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+    if (parts.length === 1) return `${sign}${parts[0]}`;
+    if (parts.length === 2) return `${sign}${parts[0]} e ${parts[1]}`;
+    return `${sign}${parts[0]}, ${parts[1]} e ${parts[2]}`;
+  }
+  function getPrereq()      { return global.LIVRO_ALMA_PREREQ || null; }
+  function getHerbalismo()  { return global.LIVRO_ALMA_HERBALISMO || null; }
+  function getVenenos()     { return global.LIVRO_ALMA_VENENOS || null; }
+  function getBombas()      { return global.LIVRO_ALMA_BOMBAS || null; }
+  function getCozinha()     { return global.LIVRO_ALMA_COZINHA || null; }
+  function getCervejeiro()  { return global.LIVRO_ALMA_CERVEJEIRO || null; }
+  function getMundanos()    { return global.LIVRO_ALMA_ITENS_MUNDANOS || null; }
 
   function ico(name, size) {
     if (global.LIVRO_ALMA_ICONS && typeof global.LIVRO_ALMA_ICONS.get === "function") {
@@ -419,7 +448,7 @@
     return `
       <div class="shelf-controls-row no-glossary">
         <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar seus marcadores salvos..." value="${esc(ui.query)}">
-        ${list.length ? `<button type="button" id="btn-cdx-clear-bm" class="btn btn-ink btn-sm">Limpar Todos (${list.length})</button>` : ""}
+        ${list.length ? `<button type="button" id="btn-cdx-clear-bm" class="btn btn-ink btn-sm">Limpar Todos</button>` : ""}
       </div>
 
       ${filtered.length ? `
@@ -488,7 +517,7 @@
       <div class="shelf-controls-row no-glossary">
         <input type="text" id="cdx-search" name="codexSearch" placeholder="Buscar termo (ex.: CA, BP, Concentração, PDE, High Loot)..." value="${esc(ui.query)}">
         <select id="cdx-gl-cat" name="codexGlossaryCategory" aria-label="Filtrar categoria do glossário">
-          <option value="all">Todas Categorias (${(gl.LIST || []).length})</option>
+          <option value="all">Todas Categorias</option>
           ${cats.map((c) => `<option value="${esc(c)}" ${ui.glossaryCat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
         </select>
         <span class="badge badge-ink">${results.length} termo(s)</span>
@@ -503,7 +532,11 @@
 
     const actions = (phb.COMBAT_ACTIONS_55E || []).filter((a) => !q || norm(`${a.name} ${a.summary}`).includes(q));
     const coreRules = (phb.CORE_RULES_55E || []).filter((r) => !q || norm(`${r.title} ${(r.bullets || []).join(" ")}`).includes(q));
-    const gear = (phb.ADVENTURING_GEAR_DB || []).filter((g) => !q || norm(`${g.name} ${g.desc}`).includes(q));
+    const isMaterialOverlap = (item) => {
+      const n = norm(`${item && item.id || ""} ${item && item.name || ""} ${item && item.group || ""}`);
+      return n.includes("orbe de essencia") || n.includes("ramo ") || n.includes("polvora") || n.includes("material de extracao") || n.includes("oleo de linhaca");
+    };
+    const gear = (phb.ADVENTURING_GEAR_DB || []).filter((g) => !isMaterialOverlap(g) && (!q || norm(`${g.name} ${g.desc}`).includes(q)));
     const services = (phb.MOUNTS_AND_SERVICES || []).filter((s) => !q || norm(`${s.name} ${s.kind} ${s.note}`).includes(q));
 
     return `
@@ -573,7 +606,7 @@
             ${services.map((s) => `
               <div class="vault-item" style="margin-bottom:0.25rem;">
                 <div><strong>[${esc(s.kind)}] ${esc(s.name)}</strong><div class="muted-note" style="font-size:0.74rem;">${esc(s.note)}</div></div>
-                <span class="badge badge-gold">${esc(s.costPo)} po</span>
+                <span class="badge badge-gold">${esc(fmtPrice(s.costPo))}</span>
               </div>`).join("")}
             ${gear.map((g) => {
               const gThumb = renderThumb({ name: g.name, category: "aventura", desc: g.desc || "" }, { size: 32 });
@@ -586,7 +619,7 @@
                       <div class="muted-note" style="font-size:0.74rem;">${esc(g.desc)}</div>
                     </div>
                   </div>
-                  <span class="badge badge-ink">${esc(g.costPo)} po</span>
+                  <span class="badge badge-ink">${esc(fmtPrice(g.costPo))}</span>
                 </div>`;
             }).join("")}
           </div>
@@ -618,7 +651,7 @@
         </div>` : ""}
 
       <div class="shelf-controls-row no-glossary">
-        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar regras da campanha (Relíquias, Suplementos de Detonação, Armas de Fogo, Mercado, Títulos)..." value="${esc(ui.query)}">
+        <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar sistemas do aplicativo e da campanha..." value="${esc(ui.query)}">
       </div>
       <div style="display:flex; flex-direction:column; gap:0.6rem;">
         ${visible.length ? visible.map((ch) => {
@@ -781,7 +814,7 @@
       </div>
 
       <!-- CONDIÇÕES UNIFICADAS -->
-      <h3 style="margin:0.5rem 0 0.35rem;">Condições (${conditions.length})</h3>
+      <h3 style="margin:0.5rem 0 0.35rem;">Condições</h3>
       <div class="card-grid" style="margin-bottom:0.8rem;">
         ${conditions.length ? conditions.map((c) => {
           const bmBtn = makeBookmarkBtnHtml({
@@ -831,21 +864,472 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. SUB-RENDERIZADORES — PARTE B (MATERIAIS, EQUIPAMENTOS & ACERVO HiDPI)
+     4. SUB-RENDERIZADORES — PARTE B (MATERIAIS UNIFICADOS, EQUIPAMENTOS & ACERVO)
      -------------------------------------------------------------------------- */
-  function renderMateriaisHtml(prof) {
+  function buildUnifiedMaterialsCatalog(prof) {
+    const entries = [];
+    let hiddenForgeCount = 0;
+
+    // 1. Materiais de Forja (68 materiais com respeito a Zero-Spoiler)
     const matApi = getMats();
-    if (!matApi) return `<div class="muted-note">Catálogo de Materiais não carregado.</div>`;
+    if (matApi) {
+      const access = typeof matApi.getAccessibleMaterialsForPlayer === "function"
+        ? matApi.getAccessibleMaterialsForPlayer(prof, { context: "codex", gmUnlocked: isGm() })
+        : { visible: matApi.LIST || [], hiddenCount: 0 };
+      hiddenForgeCount = Number(access.hiddenCount) || 0;
+      (access.visible || []).forEach((m) => {
+        entries.push({
+          cat: "forja",
+          catLabel: "Forja",
+          id: `forja_${m.id || norm(m.name)}`,
+          name: m.name,
+          family: m.family || "",
+          tier: m.tier || "",
+          borderColor: (m.palette && m.palette.base) || "var(--gold)",
+          searchText: `${m.name} ${m.family || ""} Tier ${m.tier || ""} ${m.shortDesc || ""} ${m.description || ""} ${(m.effects || []).map((e) => `${e.scope} ${e.text}`).join(" ")}`,
+          raw: m
+        });
+      });
+    }
 
-    const access = typeof matApi.getAccessibleMaterialsForPlayer === "function"
-      ? matApi.getAccessibleMaterialsForPlayer(prof, { context: "codex", gmUnlocked: isGm() })
-      : { visible: matApi.LIST || [], hiddenCount: 0 };
+    // 2. Orbes de Essência (5 Raridades + 13 Essências)
+    const eco = getEconomy();
+    if (eco) {
+      const orbOrder = Array.isArray(eco.ORB_ORDER) ? eco.ORB_ORDER : [];
+      const orbMeta = eco.ORB_META || {};
+      orbOrder.forEach((rid) => {
+        const meta = orbMeta[rid];
+        if (!meta) return;
+        entries.push({
+          cat: "orbes",
+          catLabel: "Orbes",
+          orbKind: "rarity",
+          id: `orb_rar_${rid}`,
+          name: meta.name || `Orbe ${rid}`,
+          borderColor: "var(--arcane)",
+          searchText: `orbe essencia raridade ${meta.name || ""} ${meta.rarity || ""} ${meta.tier || ""} ${meta.refPo || ""}`,
+          raw: meta
+        });
+      });
 
+      const catOrder = Array.isArray(eco.ORB_CATEGORY_ORDER) ? eco.ORB_CATEGORY_ORDER : [];
+      const catMeta = eco.ORB_CATEGORIES || {};
+      catOrder.forEach((cid) => {
+        const c = catMeta[cid];
+        if (!c) return;
+        entries.push({
+          cat: "orbes",
+          catLabel: "Orbes",
+          orbKind: "essence",
+          id: `orb_cat_${cid}`,
+          name: `Orbe — ${c.label || c.short || cid}`,
+          borderColor: "var(--arcane)",
+          searchText: `orbe essencia categoria ${c.label || ""} ${c.short || ""} ${c.desc || ""} ${c.d12 || ""}`,
+          raw: c
+        });
+      });
+    }
+
+    // 3. Ramos Herbais (Herbalismo — respeita Zero-Spoiler do Ramo Marrom)
+    const herbApi = getHerbalismo();
+    if (herbApi) {
+      const prereq = getPrereq();
+      const canBrown = isGm() || Boolean(prereq && typeof prereq.canUseBrownBranch === "function" && prereq.canUseBrownBranch(prof));
+      const branches = typeof herbApi.getVisibleHerbBranches === "function"
+        ? herbApi.getVisibleHerbBranches(prof, isGm())
+        : (Array.isArray(herbApi.HERB_BRANCHES) ? herbApi.HERB_BRANCHES.filter((b) => canBrown || (!b.exclusive && b.buyable !== false)) : []);
+      branches.forEach((b) => {
+        entries.push({
+          cat: "ramos",
+          catLabel: "Herbalismo",
+          id: `ramo_${b.id || norm(b.name)}`,
+          name: b.name,
+          borderColor: b.color || "var(--emerald)",
+          searchText: `ramo herbalismo erva ${b.name || ""} ${b.desc || ""}`,
+          raw: b
+        });
+      });
+    }
+
+    // 4. Ingredientes Especiais de Venenos (60 ingredientes)
+    const venApi = getVenenos();
+    if (venApi && Array.isArray(venApi.SPECIAL_INGREDIENTS)) {
+      venApi.SPECIAL_INGREDIENTS.forEach((ing) => {
+        entries.push({
+          cat: "venenos",
+          catLabel: "Venenos",
+          id: `ven_ing_${ing.id || norm(ing.name)}`,
+          name: ing.name,
+          borderColor: "#4d7c0f",
+          searchText: `veneno ingrediente extracao ${ing.name || ""} ${ing.source || ""} ${ing.crHint || ""} ${(ing.creatures || []).join(" ")} ${ing.desc || ""}`,
+          raw: ing
+        });
+      });
+    }
+
+    // 5. Pólvoras Unificadas (Armas de Fogo + Bombas, sem duplicatas)
+    const regApi = getRegras();
+    const bombApi = getBombas();
+    const gpList = (regApi && Array.isArray(regApi.GUNPOWDER_DB)) ? regApi.GUNPOWDER_DB : [];
+    const bpList = (bombApi && Array.isArray(bombApi.BOMB_POWDERS)) ? bombApi.BOMB_POWDERS : [];
+    const bpByNormId = {};
+    bpList.forEach((bp) => {
+      const k = norm(bp.id || bp.name);
+      bpByNormId[k] = bp;
+      if (k === "poderosa") bpByNormId["potente"] = bp;
+    });
+    const usedBombIds = new Set();
+    gpList.forEach((gp) => {
+      const k = norm(gp.id || gp.name);
+      const matchBp = bpByNormId[k] || bpByNormId[norm((gp.name || "").replace(/^polvora\s+/i, ""))] || null;
+      if (matchBp) usedBombIds.add(norm(matchBp.id || matchBp.name));
+      entries.push({
+        cat: "polvoras",
+        catLabel: "Pólvoras",
+        id: `polv_${gp.id || k}`,
+        name: gp.name,
+        borderColor: "var(--wax)",
+        searchText: `polvora bomba arma de fogo ${gp.name || ""} ${gp.summary || ""} ${matchBp ? matchBp.effect || "" : ""}`,
+        raw: Object.assign({}, gp, { bombEffect: matchBp ? matchBp.effect : "" })
+      });
+    });
+    bpList.forEach((bp) => {
+      const k = norm(bp.id || bp.name);
+      if (usedBombIds.has(k)) return;
+      entries.push({
+        cat: "polvoras",
+        catLabel: "Pólvoras",
+        id: `polv_b_${bp.id || k}`,
+        name: bp.name,
+        borderColor: "var(--wax)",
+        searchText: `polvora bomba ${bp.name || ""} ${bp.effect || ""}`,
+        raw: { id: bp.id, name: bp.name, bombEffect: bp.effect || "" }
+      });
+    });
+
+    // 6. Temperos Metamágicos da Cozinha
+    const cozApi = getCozinha();
+    if (cozApi && Array.isArray(cozApi.METAMAGIC_SPICES)) {
+      cozApi.METAMAGIC_SPICES.forEach((sp) => {
+        entries.push({
+          cat: "cozinha",
+          catLabel: "Cozinha",
+          id: `coz_sp_${sp.id || norm(sp.name)}`,
+          name: sp.name,
+          borderColor: "#d97706",
+          searchText: `tempero cozinha metamagico ${sp.name || ""} ${sp.ingredients || ""} ${sp.effect || ""}`,
+          raw: sp
+        });
+      });
+    }
+
+    // 7. Insumos do Cervejeiro (Frutas & Despensa)
+    const cervApi = getCervejeiro();
+    if (cervApi && Array.isArray(cervApi.PANTRY_LIST)) {
+      cervApi.PANTRY_LIST.forEach((item) => {
+        entries.push({
+          cat: "cervejeiro",
+          catLabel: "Cervejeiro",
+          id: `cerv_${item.id || norm(item.name)}`,
+          name: item.name,
+          borderColor: "#b45309",
+          searchText: `cervejeiro insumo fruta despensa bebida ${item.name || ""} ${item.kind || ""} ${item.desc || ""}`,
+          raw: item
+        });
+      });
+    }
+
+    // 8. Materiais de Extração & Manutenção (Campanha + Óleo de Linhaça)
+    const oil = regApi && regApi.OIL_ITEM ? regApi.OIL_ITEM : null;
+    if (oil) {
+      entries.push({
+        cat: "extracao",
+        catLabel: "Extração",
+        id: `ext_${oil.id || "oleo_linhaca"}`,
+        name: oil.name,
+        borderColor: "var(--steel)",
+        searchText: `oleo linhaca manutencao forja dureza ${oil.name || ""} ${oil.description || ""}`,
+        raw: {
+          id: oil.id,
+          name: oil.name,
+          valuePo: oil.costPo,
+          desc: oil.description || "",
+          source: "Manutenção de Equipamentos"
+        }
+      });
+    }
+    const mundApi = getMundanos();
+    const allMund = (mundApi && typeof mundApi.getAll === "function") ? mundApi.getAll() : [];
+    allMund.forEach((it) => {
+      if (it && it.group === "Material de Extração") {
+        entries.push({
+          cat: "extracao",
+          catLabel: "Extração",
+          id: `ext_${it.id || norm(it.name)}`,
+          name: it.name,
+          borderColor: "var(--steel)",
+          searchText: `extracao campanha material ${it.name || ""} ${it.rarity || ""} ${it.source || ""} ${it.desc || ""}`,
+          raw: it
+        });
+      }
+    });
+
+    return { entries, hiddenForgeCount };
+  }
+
+  function renderUnifiedMaterialCard(entry) {
+    const r = entry.raw || {};
+
+    if (entry.cat === "forja") {
+      const m = r;
+      const effTxt = (m.effects || []).map((ef) => `${ef.scope}: ${ef.text}`).join("\n");
+      const thumb = renderThumb({ name: m.name, subType: "raw_material", materialId: m.id, desc: m.shortDesc || m.description || "" }, { size: 40 });
+      const bmBtn = makeBookmarkBtnHtml({
+        id: `mat_${m.id || norm(m.name)}`,
+        tab: "materiais",
+        badge: `Forja • Tier ${m.tier} ${fmtMod(m.bonus)}`,
+        icon: "",
+        title: m.name,
+        subtitle: `${m.family} • Dureza ${m.hardness} • ${m.costMult}× PDE`,
+        body: `${m.description || m.shortDesc || ""}${effTxt ? `\n${effTxt}` : ""}`
+      });
+      return `
+        <article class="feature-card" style="border-left-color:${esc(entry.borderColor)};">
+          <div style="display:flex; gap:0.5rem; align-items:flex-start;">
+            ${thumb}
+            <div style="flex:1; min-width:0;">
+              <div class="spell-card-head">
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(m.name)}</strong></div>
+                <span class="tier-ribbon tier-${esc(m.tier)}">T${esc(m.tier)} ${fmtMod(m.bonus)}</span>
+              </div>
+              <div class="tag-list">
+                <span class="tag-chip">${esc(m.family)}</span>
+                <span class="tag-chip">Dureza: ${esc(m.hardness)}</span>
+                <span class="tag-chip">${esc(m.costMult)}× PDE</span>
+                ${m.isLiving ? `<span class="badge badge-emerald">Vivo</span>` : ""}
+              </div>
+              <p style="font-size:0.79rem;">${esc(m.description || m.shortDesc)}</p>
+              <div style="font-size:0.76rem; margin-top:0.2rem;">
+                ${(m.effects || []).map((ef) => `<div><strong>${esc(ef.scope)}:</strong> ${esc(ef.text)}</div>`).join("")}
+              </div>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    if (entry.cat === "orbes") {
+      if (entry.orbKind === "rarity") {
+        const bmBtn = makeBookmarkBtnHtml({
+          id: entry.id,
+          tab: "materiais",
+          badge: `Orbe • ${r.rarity || "Essência"}`,
+          title: entry.name,
+          subtitle: `Grau ${r.tier || "—"} • Ref. ${fmtPrice(r.refPo || 0)}`,
+          body: `Orbe de Essência de raridade ${r.rarity || ""}. Usado na Oficina para encantamento (1× em vez de 3× o custo em moedas) e evolução de equipamentos.`
+        });
+        return `
+          <article class="feature-card" style="border-left-color:var(--arcane);">
+            <div class="spell-card-head">
+              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+              <span class="badge ${esc(r.badgeClass || "badge-arcane")}">${esc(r.rarity || "Orbe")}</span>
+            </div>
+            <div class="tag-list">
+              <span class="tag-chip">Orbe de Essência</span>
+              ${r.tier ? `<span class="tag-chip">Escala ${esc(r.tier)}</span>` : ""}
+              ${r.refPo ? `<span class="badge badge-gold">${esc(fmtPrice(r.refPo))}</span>` : ""}
+            </div>
+            <p style="font-size:0.79rem;">Catalisador arcano de raridade <strong>${esc(r.rarity || "")}</strong> usado para encantamentos na Oficina e aprimoramentos de itens mágicos.</p>
+          </article>`;
+      }
+      const bmBtn = makeBookmarkBtnHtml({
+        id: entry.id,
+        tab: "materiais",
+        badge: "Essência de Orbe",
+        title: entry.name,
+        subtitle: r.d12 ? `Tabela d12: ${r.d12}` : "Essência Universal",
+        body: r.desc || ""
+      });
+      return `
+        <article class="feature-card" style="border-left-color:var(--arcane);">
+          <div class="spell-card-head">
+            <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+            <span class="badge badge-arcane">${r.d12 ? `d12: ${esc(r.d12)}` : "Universal"}</span>
+          </div>
+          <div class="tag-list">
+            <span class="tag-chip">Orbe de Essência</span>
+            ${r.requiresMetalTier ? `<span class="tag-chip">Requer Liga Superior</span>` : ""}
+          </div>
+          <p style="font-size:0.79rem;">${esc(r.desc || "")}</p>
+        </article>`;
+    }
+
+    if (entry.cat === "ramos") {
+      const d20Txt = (r.d20Min && r.d20Max) ? (r.d20Min === r.d20Max ? `d20: ${r.d20Min}` : `d20: ${r.d20Min}–${r.d20Max}`) : "";
+      const bmBtn = makeBookmarkBtnHtml({
+        id: entry.id,
+        tab: "materiais",
+        badge: "Herbalismo",
+        title: entry.name,
+        subtitle: [d20Txt, r.pricePo ? fmtPrice(r.pricePo) : ""].filter(Boolean).join(" • "),
+        body: r.desc || ""
+      });
+      return `
+        <article class="feature-card" style="border-left-color:${esc(entry.borderColor)};">
+          <div class="spell-card-head">
+            <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+            <span class="badge badge-emerald">Herbalismo</span>
+          </div>
+          <div class="tag-list">
+            ${d20Txt ? `<span class="tag-chip">${esc(d20Txt)}</span>` : ""}
+            ${r.pricePo ? `<span class="badge badge-gold">${esc(fmtPrice(r.pricePo))}</span>` : ""}
+            ${r.wildcard ? `<span class="badge badge-arcane">Coringa</span>` : ""}
+          </div>
+          <p style="font-size:0.79rem;">${esc(r.desc || "")}</p>
+        </article>`;
+    }
+
+    if (entry.cat === "venenos") {
+      const bmBtn = makeBookmarkBtnHtml({
+        id: entry.id,
+        tab: "materiais",
+        badge: "Venenos",
+        title: entry.name,
+        subtitle: [r.source || "", r.crHint ? `ND ${r.crHint}` : "", r.costPo != null ? fmtPrice(r.costPo) : ""].filter(Boolean).join(" • "),
+        body: `${r.desc || ""}${Array.isArray(r.creatures) && r.creatures.length ? `\nCriaturas: ${r.creatures.join(", ")}` : ""}`
+      });
+      return `
+        <article class="feature-card" style="border-left-color:#4d7c0f;">
+          <div class="spell-card-head">
+            <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+            ${r.costPo != null ? `<span class="badge badge-gold">${esc(fmtPrice(r.costPo))}</span>` : `<span class="badge badge-ink">Venenos</span>`}
+          </div>
+          <div class="tag-list">
+            <span class="tag-chip">Ingrediente de Veneno</span>
+            ${r.source ? `<span class="tag-chip">${esc(r.source)}</span>` : ""}
+            ${r.crHint ? `<span class="tag-chip">ND ${esc(r.crHint)}</span>` : ""}
+          </div>
+          <p style="font-size:0.79rem;">${esc(r.desc || "")}</p>
+          ${(Array.isArray(r.creatures) && r.creatures.length) ? `<div class="muted-note" style="font-size:0.74rem; margin-top:0.15rem;"><strong>Extração:</strong> ${esc(r.creatures.join(", "))}</div>` : ""}
+        </article>`;
+    }
+
+    if (entry.cat === "polvoras") {
+      const bmBtn = makeBookmarkBtnHtml({
+        id: entry.id,
+        tab: "materiais",
+        badge: "Pólvoras",
+        title: entry.name,
+        subtitle: r.costPo10 != null ? `${fmtPrice(r.costPo10)} / 10 cargas` : "Pólvora de Bancada",
+        body: [r.summary ? `Armas de Fogo: ${r.summary}` : "", r.bombEffect ? `Bombas: ${r.bombEffect}` : ""].filter(Boolean).join("\n")
+      });
+      return `
+        <article class="feature-card" style="border-left-color:var(--wax);">
+          <div class="spell-card-head">
+            <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+            ${r.costPo10 != null ? `<span class="badge badge-gold">${esc(fmtPrice(r.costPo10))} / 10</span>` : `<span class="badge badge-wax">Pólvora</span>`}
+          </div>
+          <div class="tag-list">
+            <span class="tag-chip">Armas de Fogo &amp; Bombas</span>
+            ${r.atkBonus ? `<span class="tag-chip">Ataque ${fmtMod(r.atkBonus)}</span>` : ""}
+            ${r.extraDmgDice ? `<span class="tag-chip">+${esc(r.extraDmgDice)} dano</span>` : ""}
+            ${r.silent ? `<span class="badge badge-steel">Silenciosa</span>` : ""}
+            ${r.underwater ? `<span class="badge badge-steel">Subaquática</span>` : ""}
+          </div>
+          ${r.summary ? `<p style="font-size:0.79rem; margin:0.15rem 0;"><strong>Armas de Fogo:</strong> ${esc(r.summary)}</p>` : ""}
+          ${r.bombEffect ? `<p style="font-size:0.79rem; margin:0.15rem 0 0;"><strong>Bombas:</strong> ${esc(r.bombEffect)}</p>` : ""}
+        </article>`;
+    }
+
+    if (entry.cat === "cozinha") {
+      const bmBtn = makeBookmarkBtnHtml({
+        id: entry.id,
+        tab: "materiais",
+        badge: "Cozinha",
+        title: entry.name,
+        subtitle: `CD ${r.craftDC || "—"} • ${r.ingredients || ""}`,
+        body: r.effect || ""
+      });
+      return `
+        <article class="feature-card" style="border-left-color:#d97706;">
+          <div class="spell-card-head">
+            <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+            ${r.craftDC ? `<span class="badge badge-gold">CD ${esc(r.craftDC)}</span>` : `<span class="badge badge-gold">Cozinha</span>`}
+          </div>
+          <div class="tag-list">
+            <span class="tag-chip">Tempero Metamágico</span>
+            ${r.d12 ? `<span class="tag-chip">d12: ${esc(r.d12)}</span>` : ""}
+          </div>
+          ${r.ingredients ? `<div class="muted-note" style="font-size:0.75rem; margin-bottom:0.15rem;"><strong>Ingredientes:</strong> ${esc(r.ingredients)}</div>` : ""}
+          <p style="font-size:0.79rem;">${esc(r.effect || "")}</p>
+        </article>`;
+    }
+
+    if (entry.cat === "cervejeiro") {
+      const kindLabel = r.kind === "fruit" ? "Fruta" : "Insumo Comum";
+      const bmBtn = makeBookmarkBtnHtml({
+        id: entry.id,
+        tab: "materiais",
+        badge: `Cervejeiro • ${kindLabel}`,
+        title: entry.name,
+        subtitle: r.costPo != null ? fmtPrice(r.costPo) : "",
+        body: r.desc || ""
+      });
+      return `
+        <article class="feature-card" style="border-left-color:#b45309;">
+          <div class="spell-card-head">
+            <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+            ${r.costPo != null ? `<span class="badge badge-gold">${esc(fmtPrice(r.costPo))}</span>` : `<span class="badge badge-ink">Cervejeiro</span>`}
+          </div>
+          <div class="tag-list">
+            <span class="tag-chip">Cervejeiro</span>
+            <span class="tag-chip">${esc(kindLabel)}</span>
+          </div>
+          <p style="font-size:0.79rem;">${esc(r.desc || "")}</p>
+        </article>`;
+    }
+
+    // extracao
+    const thumb = renderThumb({ name: entry.name, subType: "raw_material", desc: r.desc || "" }, { size: 38 });
+    const bmBtn = makeBookmarkBtnHtml({
+      id: entry.id,
+      tab: "materiais",
+      badge: r.rarity ? `Extração • ${r.rarity}` : "Extração",
+      title: entry.name,
+      subtitle: [r.valuePo != null ? fmtPrice(r.valuePo) : "", r.weightKg != null ? `${r.weightKg} kg` : "", r.source || ""].filter(Boolean).join(" • "),
+      body: r.desc || ""
+    });
+    return `
+      <article class="feature-card" style="border-left-color:var(--steel);">
+        <div style="display:flex; gap:0.5rem; align-items:flex-start;">
+          ${thumb}
+          <div style="flex:1; min-width:0;">
+            <div class="spell-card-head">
+              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(entry.name)}</strong></div>
+              ${r.valuePo != null ? `<span class="badge badge-gold">${esc(fmtPrice(r.valuePo))}</span>` : ""}
+            </div>
+            <div class="tag-list">
+              <span class="tag-chip">Material de Extração</span>
+              ${r.rarity ? `<span class="badge badge-steel">${esc(r.rarity)}</span>` : ""}
+              ${r.weightKg != null ? `<span class="tag-chip">${esc(r.weightKg)} kg</span>` : ""}
+            </div>
+            <p style="font-size:0.79rem;">${esc(r.desc || "")}</p>
+            ${r.source ? `<div class="muted-note" style="font-size:0.73rem; margin-top:0.15rem;">${esc(r.source)}</div>` : ""}
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function renderMateriaisHtml(prof) {
+    const { entries, hiddenForgeCount } = buildUnifiedMaterialsCatalog(prof);
     const q = norm(ui.query);
-    const list = (access.visible || []).filter((m) => {
-      if (ui.matFamily !== "all" && m.family !== ui.matFamily) return false;
-      if (ui.matTier !== "all" && m.tier !== ui.matTier) return false;
-      if (q && !norm(`${m.name} ${m.shortDesc} ${m.description} ${m.family}`).includes(q)) return false;
+
+    const list = entries.filter((entry) => {
+      if (ui.matCategory !== "all" && entry.cat !== ui.matCategory) return false;
+      if (entry.cat === "forja") {
+        if (ui.matFamily !== "all" && entry.family !== ui.matFamily) return false;
+        if (ui.matTier !== "all" && entry.tier !== ui.matTier) return false;
+      }
+      if (q && !norm(entry.searchText).includes(q)) return false;
       return true;
     });
 
@@ -853,67 +1337,51 @@
       selector: "#cdx-materiais-grid",
       items: list,
       batchSize: CODEX_BATCH_SIZE,
-      emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum material visível encontrado para estes filtros.</div>`,
-      renderItemHtml: (m) => {
-        const effTxt = (m.effects || []).map((ef) => `${ef.scope}: ${ef.text}`).join("\n");
-        const thumb = renderThumb({ name: m.name, subType: "raw_material", materialId: m.id, desc: m.shortDesc || m.description || "" }, { size: 40 });
-        const bmBtn = makeBookmarkBtnHtml({
-          id: `mat_${m.id || norm(m.name)}`,
-          tab: "materiais",
-          badge: `Tier ${m.tier} ${fmtMod(m.bonus)}`,
-          icon: "",
-          title: m.name,
-          subtitle: `${m.family} • Dureza ${m.hardness} • ${m.costMult}× PDE`,
-          body: `${m.description || m.shortDesc || ""}${effTxt ? `\n${effTxt}` : ""}`
-        });
-        return `
-          <article class="feature-card" style="border-left-color:${(m.palette && m.palette.base) || "var(--gold)"};">
-            <div style="display:flex; gap:0.5rem; align-items:flex-start;">
-              ${thumb}
-              <div style="flex:1; min-width:0;">
-                <div class="spell-card-head">
-                  <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(m.name)}</strong></div>
-                  <span class="tier-ribbon tier-${esc(m.tier)}">T${esc(m.tier)} ${fmtMod(m.bonus)}</span>
-                </div>
-                <div class="tag-list">
-                  <span class="tag-chip">${esc(m.family)}</span>
-                  <span class="tag-chip">Dureza: ${esc(m.hardness)}</span>
-                  <span class="tag-chip">${esc(m.costMult)}× PDE</span>
-                  ${m.isLiving ? `<span class="badge badge-emerald">Vivo</span>` : ""}
-                </div>
-                <p style="font-size:0.79rem;">${esc(m.description || m.shortDesc)}</p>
-                <div style="font-size:0.76rem; margin-top:0.2rem;">
-                  ${(m.effects || []).map((ef) => `<div><strong>${esc(ef.scope)}:</strong> ${esc(ef.text)}</div>`).join("")}
-                </div>
-              </div>
-            </div>
-          </article>`;
-      }
+      emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhum material ou insumo encontrado para estes filtros.</div>`,
+      renderItemHtml: renderUnifiedMaterialCard
     });
 
+    const catButtons = [
+      { id: "all",        label: "Todos" },
+      { id: "forja",      label: "Forja" },
+      { id: "orbes",      label: "Orbes" },
+      { id: "ramos",      label: "Ramos" },
+      { id: "venenos",    label: "Venenos" },
+      { id: "polvoras",   label: "Pólvoras" },
+      { id: "cozinha",    label: "Cozinha" },
+      { id: "cervejeiro", label: "Cervejeiro" },
+      { id: "extracao",   label: "Extração" }
+    ];
+    const showForgeSelects = ui.matCategory === "all" || ui.matCategory === "forja";
+
     return `
-      ${!isGm() && access.hiddenCount > 0 ? `
+      ${!isGm() && hiddenForgeCount > 0 && showForgeSelects ? `
         <div class="feature-card no-glossary" style="border-left-color:var(--steel); margin-bottom:0.55rem;">
-          <strong>Modo Zero-Spoiler Ativo:</strong> exibindo <strong>${access.visible.length}</strong> material(is) conhecido(s) ou já forjado(s) pelo personagem (${access.hiddenCount} materiais exóticos ainda por descobrir na campanha).
+          <strong>Modo Zero-Spoiler Ativo:</strong> ligas exóticas de Forja ainda não descobertas permanecem ocultas (${hiddenForgeCount} a revelar na campanha).
         </div>` : ""}
+
+      <div class="segmented wrap no-glossary" style="margin-bottom:0.5rem;">
+        ${catButtons.map((cb) => `<button type="button" class="seg-btn ${ui.matCategory === cb.id ? "active" : ""}" data-cdx-matcat="${cb.id}">${cb.label}</button>`).join("")}
+      </div>
 
       <div class="la-filter-strip no-glossary">
         <div class="la-bar-left">
-          <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar materiais por nome ou efeito..." value="${esc(ui.query)}">
-          <select id="cdx-mat-fam" name="codexMatFamily" aria-label="Filtrar família">
-            <option value="all">Todas Famílias</option>
-            <option value="Metal" ${ui.matFamily === "Metal" ? "selected" : ""}>Metal</option>
-            <option value="Vegetal" ${ui.matFamily === "Vegetal" ? "selected" : ""}>Vegetal</option>
-            <option value="Geológico" ${ui.matFamily === "Geológico" ? "selected" : ""}>Geológico</option>
-            <option value="Orgânico" ${ui.matFamily === "Orgânico" ? "selected" : ""}>Orgânico</option>
-          </select>
-          <select id="cdx-mat-tier" name="codexMatTier" aria-label="Filtrar tier">
-            <option value="all">Todos Tiers</option>
-            ${["D", "C", "B", "A", "S", "SS", "SA"].map((t) => `<option value="${t}" ${ui.matTier === t ? "selected" : ""}>Tier ${t}</option>`).join("")}
-          </select>
+          <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar materiais, orbes, ramos, pólvoras e ingredientes..." value="${esc(ui.query)}">
+          ${showForgeSelects ? `
+            <select id="cdx-mat-fam" name="codexMatFamily" aria-label="Filtrar família de forja">
+              <option value="all">Todas Famílias</option>
+              <option value="Metal" ${ui.matFamily === "Metal" ? "selected" : ""}>Metal</option>
+              <option value="Vegetal" ${ui.matFamily === "Vegetal" ? "selected" : ""}>Vegetal</option>
+              <option value="Geológico" ${ui.matFamily === "Geológico" ? "selected" : ""}>Geológico</option>
+              <option value="Orgânico" ${ui.matFamily === "Orgânico" ? "selected" : ""}>Orgânico</option>
+            </select>
+            <select id="cdx-mat-tier" name="codexMatTier" aria-label="Filtrar tier de forja">
+              <option value="all">Todos Tiers</option>
+              ${["D", "C", "B", "A", "S", "SS", "SA"].map((t) => `<option value="${t}" ${ui.matTier === t ? "selected" : ""}>Tier ${t}</option>`).join("")}
+            </select>` : ""}
         </div>
         <div class="la-bar-right">
-          <span class="badge badge-ink">${list.length} material(is)</span>
+          <span class="badge badge-ink">${list.length} item(ns)</span>
         </div>
       </div>
 
@@ -922,7 +1390,11 @@
 
   function renderEquipamentosHtml() {
     const armApi = getArmas();
-    const all = (armApi && typeof armApi.getAll === "function") ? armApi.getAll() : [];
+    const rawAll = (armApi && typeof armApi.getAll === "function") ? armApi.getAll() : [];
+    const all = rawAll.filter((w) => {
+      const grp = norm(w && w.group);
+      return grp !== "material de extracao" && grp !== "material" && grp !== "materiais" && grp !== "orbe" && grp !== "orbes";
+    });
     const groups = Array.from(new Set(all.map((w) => w.group).filter(Boolean))).sort();
     const q = norm(ui.query);
 
@@ -943,7 +1415,7 @@
         const bmBtn = makeBookmarkBtnHtml({
           id: `eq_${w.id || norm(w.name)}`,
           tab: "equipamentos",
-          badge: `${w.group || "Equip."} • ${price} po`,
+          badge: `${w.group || "Equip."} • ${fmtPrice(price)}`,
           icon: "",
           title: w.name,
           subtitle: [
@@ -964,7 +1436,7 @@
               <div style="flex:1; min-width:0;">
                 <div class="spell-card-head">
                   <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(w.name)}</strong></div>
-                  <span class="badge badge-gold">${price} po</span>
+                  <span class="badge badge-gold">${esc(fmtPrice(price))}</span>
                 </div>
                 <div class="tag-list">
                   <span class="tag-chip">${esc(w.group || "Equip.")}</span>
@@ -986,7 +1458,7 @@
         <div class="la-bar-left">
           <input type="text" id="cdx-search" name="codexSearch" placeholder="Filtrar armas, armas de fogo, armaduras, escudos e focos..." value="${esc(ui.query)}">
           <select id="cdx-eq-grp" name="codexEquipGroup" aria-label="Filtrar grupo de equipamento">
-            <option value="all">Todos Grupos (${all.length})</option>
+            <option value="all">Todos Grupos</option>
             ${groups.map((g) => `<option value="${esc(g)}" ${ui.equipGroup === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
           </select>
         </div>
@@ -1098,7 +1570,24 @@
       });
     } else if (ui.consultaMode === "maestrias") {
       const masteries = (regApi && regApi.MASTERIES_DB) ? regApi.MASTERIES_DB : {};
-      const keys = Object.keys(masteries).filter((k) => !q || norm(`${k} ${typeof masteries[k] === "string" ? masteries[k] : JSON.stringify(masteries[k])}`).includes(q));
+      const armApi = getArmas();
+      const allWeapons = (armApi && typeof armApi.getAll === "function") ? armApi.getAll() : [];
+      const weaponsByMastery = {};
+      allWeapons.forEach((w) => {
+        if (!w || !w.baseMastery) return;
+        const resolved = regApi && typeof regApi.resolveMastery === "function" ? regApi.resolveMastery(w.baseMastery) : null;
+        const mKey = resolved ? resolved.id : w.baseMastery;
+        if (!weaponsByMastery[mKey]) weaponsByMastery[mKey] = [];
+        weaponsByMastery[mKey].push(w.name);
+      });
+
+      const keys = Object.keys(masteries)
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+        .filter((k) => {
+          const obj = masteries[k];
+          const wList = (weaponsByMastery[k] || []).join(" ");
+          return !q || norm(`${k} ${typeof obj === "string" ? obj : `${obj.name || ""} ${(obj.aliases || []).join(" ")} ${obj.trigger || ""} ${obj.summary || ""} ${obj.fullText || ""}`} ${wList}`).includes(q);
+        });
       countLabel = `${keys.length} maestria(s)`;
 
       queueProgressiveMount({
@@ -1107,19 +1596,132 @@
         batchSize: CODEX_BATCH_SIZE,
         emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhuma maestria encontrada.</div>`,
         renderItemHtml: (k) => {
-          const text = typeof masteries[k] === "string" ? masteries[k] : (masteries[k].desc || masteries[k].summary || "");
+          const m = masteries[k];
+          const isObj = m && typeof m === "object";
+          const fullText = isObj ? (m.fullText || m.desc || m.summary || "") : String(m || "");
+          const trigger = isObj && m.trigger ? m.trigger : "";
+          const aliases = isObj && Array.isArray(m.aliases) && m.aliases.length ? m.aliases : [];
+          const wNames = weaponsByMastery[k] || [];
+          const previewWeapons = wNames.slice(0, 8);
+          const extraWeapons = Math.max(0, wNames.length - previewWeapons.length);
           const bmBtn = makeBookmarkBtnHtml({
             id: `mst_${norm(k)}`,
             tab: "consultas",
-            badge: "Maestria",
+            badge: trigger ? `Maestria • ${trigger}` : "Maestria",
             icon: "",
             title: `Maestria: ${k}`,
-            body: text
+            subtitle: aliases.length ? `Também: ${aliases.join(", ")}` : "",
+            body: fullText
           });
           return `
             <article class="feature-card" style="border-left-color:var(--wax);">
-              <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>Maestria: ${esc(k)}</strong></div>
-              <p style="font-size:0.8rem; margin-top:0.2rem;">${esc(text)}</p>
+              <div class="spell-card-head">
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(k)}</strong></div>
+                ${trigger ? `<span class="badge badge-wax">${esc(trigger)}</span>` : ""}
+              </div>
+              <div class="tag-list" style="margin-bottom:0.2rem;">
+                ${aliases.length ? `<span class="tag-chip">Também: ${esc(aliases.join(", "))}</span>` : ""}
+                ${isObj && m.isReaction ? `<span class="badge badge-gold">Reação</span>` : ""}
+                ${isObj && m.requiresSave && m.saveAttr ? `<span class="badge badge-steel">TR ${esc(m.saveAttr)}</span>` : ""}
+              </div>
+              <p style="font-size:0.8rem; margin:0.18rem 0 0;">${esc(fullText)}</p>
+              ${previewWeapons.length ? `
+                <div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">
+                  <strong>Armas:</strong> ${esc(previewWeapons.join(", "))}${extraWeapons > 0 ? ` e mais ${extraWeapons}` : ""}
+                </div>` : ""}
+            </article>`;
+        }
+      });
+    } else if (ui.consultaMode === "propriedades") {
+      const propsDb = (regApi && regApi.PROPERTIES_DB) ? regApi.PROPERTIES_DB : {};
+      const keys = Object.keys(propsDb)
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+        .filter((k) => {
+          const p = propsDb[k];
+          return !q || norm(`${k} ${p && p.name || ""} ${p && p.category || ""} ${p && p.summary || ""} ${p && p.fullText || ""}`).includes(q);
+        });
+      countLabel = `${keys.length} propriedade(s)`;
+
+      queueProgressiveMount({
+        selector: "#cdx-consultas-grid",
+        items: keys,
+        batchSize: CODEX_BATCH_SIZE,
+        emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhuma propriedade encontrada.</div>`,
+        renderItemHtml: (k) => {
+          const p = propsDb[k] || {};
+          const text = p.fullText || p.summary || "";
+          const bmBtn = makeBookmarkBtnHtml({
+            id: `prop_${norm(k)}`,
+            tab: "consultas",
+            badge: p.category || "Propriedade",
+            icon: "",
+            title: p.name || k,
+            body: text
+          });
+          return `
+            <article class="feature-card" style="border-left-color:var(--steel);">
+              <div class="spell-card-head">
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(p.name || k)}</strong></div>
+                ${p.category ? `<span class="badge badge-steel">${esc(p.category)}</span>` : ""}
+              </div>
+              <p style="font-size:0.8rem; margin:0.2rem 0 0;">${esc(text)}</p>
+            </article>`;
+        }
+      });
+    } else if (ui.consultaMode === "classes") {
+      const clsApi = getClassesApi();
+      const allClasses = (clsApi && typeof clsApi.getAllClasses === "function") ? clsApi.getAllClasses() : [];
+      const filtered = allClasses
+        .filter((c) => {
+          if (!q) return true;
+          const subTxt = (c.subclasses || []).map((s) => (typeof s === "string" ? s : s.name || "")).join(" ");
+          return norm(`${c.name} ${c.source || ""} ${(c.primaryAttrs || []).join(" ")} ${(c.saves || []).join(" ")} ${subTxt}`).includes(q);
+        })
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+      countLabel = `${filtered.length} classe(s)`;
+
+      const casterLabels = {
+        full: "Conjurador Pleno",
+        half: "Meio Conjurador",
+        pact: "Magia de Pacto",
+        third: "Conjurador Parcial",
+        none: "Marcial"
+      };
+
+      queueProgressiveMount({
+        selector: "#cdx-consultas-grid",
+        items: filtered,
+        batchSize: CODEX_BATCH_SIZE,
+        emptyHtml: `<div class="muted-note" style="grid-column:1/-1;">Nenhuma classe encontrada.</div>`,
+        renderItemHtml: (c) => {
+          const subs = (c.subclasses || []).map((s) => (typeof s === "string" ? s : (s && s.name) || "")).filter(Boolean);
+          const casterLbl = casterLabels[c.casterType] || "Marcial";
+          const bmBtn = makeBookmarkBtnHtml({
+            id: `cls_${c.id || norm(c.name)}`,
+            tab: "consultas",
+            badge: `Classe • d${c.hitDie || 8}`,
+            title: c.name,
+            subtitle: `TR: ${(c.saves || []).join(", ")} • ${casterLbl}`,
+            body: [
+              c.primaryAttrs && c.primaryAttrs.length ? `Atributos principais: ${c.primaryAttrs.join(", ")}` : "",
+              subs.length ? `Subclasses: ${subs.join(", ")}` : ""
+            ].filter(Boolean).join("\n")
+          });
+          return `
+            <article class="feature-card" style="border-left-color:var(--gold);">
+              <div class="spell-card-head">
+                <div class="inline-controls" style="gap:0.25rem;">${bmBtn}<strong>${esc(c.name)}</strong></div>
+                <span class="badge badge-gold">d${esc(c.hitDie || 8)}</span>
+              </div>
+              <div class="tag-list" style="margin-bottom:0.2rem;">
+                <span class="tag-chip">${esc(casterLbl)}</span>
+                ${(c.primaryAttrs && c.primaryAttrs.length) ? `<span class="tag-chip">Atrib.: ${esc(c.primaryAttrs.join(" / "))}</span>` : ""}
+                ${(c.saves && c.saves.length) ? `<span class="tag-chip">TR: ${esc(c.saves.join(" / "))}</span>` : ""}
+                ${c.spellAttr ? `<span class="badge badge-arcane">Magia: ${esc(c.spellAttr)}</span>` : ""}
+              </div>
+              ${(c.armorProf && c.armorProf.length) ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Armaduras:</strong> ${esc(c.armorProf.join(", "))}</div>` : ""}
+              ${(c.weaponProf && c.weaponProf.length) ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Armas:</strong> ${esc(c.weaponProf.join(", "))}</div>` : ""}
+              ${subs.length ? `<div class="muted-note" style="font-size:0.74rem; margin-top:0.18rem;"><strong>Subclasses:</strong> ${esc(subs.join(" • "))}</div>` : ""}
             </article>`;
         }
       });
@@ -1224,7 +1826,7 @@
                   <div class="tag-list" style="margin-bottom:0.25rem;">
                     ${(o.attrs && o.attrs.length) ? `<span class="tag-chip">${esc(o.attrs.join(" / "))}</span>` : ""}
                     ${o.originFeat ? `<span class="badge badge-gold">${esc(o.originFeat)}</span>` : ""}
-                    ${o.gold ? `<span class="tag-chip">${esc(o.gold)} po</span>` : ""}
+                    ${o.gold ? `<span class="tag-chip">${esc(fmtPrice(o.gold))}</span>` : ""}
                   </div>
                   <p style="font-size:0.79rem; margin:0 0 0.2rem;">${esc(o.flavor || "")}</p>
                   ${(o.skills && o.skills.length) ? `<div class="muted-note" style="font-size:0.75rem;"><strong>Perícias:</strong> ${esc(o.skills.join(", "))}</div>` : ""}
@@ -1240,18 +1842,20 @@
       <div class="la-split-bar no-glossary" style="margin-bottom:0.45rem;">
         <div class="la-bar-left">
           <div class="segmented wrap">
-            <button type="button" class="seg-btn ${ui.consultaMode === "magias" ? "active" : ""}" data-cdx-cm="magias">Magias (${allSp.length})</button>
-            <button type="button" class="seg-btn ${ui.consultaMode === "talentos" ? "active" : ""}" data-cdx-cm="talentos">Talentos (${allF.length})</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "magias" ? "active" : ""}" data-cdx-cm="magias">Magias</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "talentos" ? "active" : ""}" data-cdx-cm="talentos">Talentos</button>
             <button type="button" class="seg-btn ${ui.consultaMode === "maestrias" ? "active" : ""}" data-cdx-cm="maestrias">Maestrias</button>
-            <button type="button" class="seg-btn ${ui.consultaMode === "especies" ? "active" : ""}" data-cdx-cm="especies">Espécies (${allSpecies.length})</button>
-            <button type="button" class="seg-btn ${ui.consultaMode === "origens" ? "active" : ""}" data-cdx-cm="origens">Origens (${allOrigins.length})</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "propriedades" ? "active" : ""}" data-cdx-cm="propriedades">Propriedades</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "classes" ? "active" : ""}" data-cdx-cm="classes">Classes</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "especies" ? "active" : ""}" data-cdx-cm="especies">Espécies</button>
+            <button type="button" class="seg-btn ${ui.consultaMode === "origens" ? "active" : ""}" data-cdx-cm="origens">Origens</button>
           </div>
         </div>
         <div class="la-bar-right">
           ${ui.consultaMode === "magias" ? `
             <select id="cdx-sp-circ" name="codexSpellCircle" aria-label="Filtrar círculo de magia">
               <option value="all">Todos Círculos</option>
-              <option value="0" ${ui.spellCircle === "0" ? "selected" : ""}>Truques (0)</option>
+              <option value="0" ${ui.spellCircle === "0" ? "selected" : ""}>Truques</option>
               ${[1,2,3,4,5,6,7,8,9].map((c) => `<option value="${c}" ${ui.spellCircle === String(c) ? "selected" : ""}>${c}º Círculo</option>`).join("")}
             </select>` : ""}
           ${ui.consultaMode === "talentos" ? `
@@ -1259,7 +1863,7 @@
               <option value="all" ${ui.featCategory === "all" ? "selected" : ""}>Todas Categorias</option>
               <option value="origem" ${ui.featCategory === "origem" ? "selected" : ""}>Origem</option>
               <option value="estilo" ${ui.featCategory === "estilo" ? "selected" : ""}>Estilos de Luta</option>
-              <option value="geral" ${ui.featCategory === "geral" ? "selected" : ""}>Gerais (Nv. 4+)</option>
+              <option value="geral" ${ui.featCategory === "geral" ? "selected" : ""}>Gerais</option>
               <option value="epica" ${ui.featCategory === "epica" ? "selected" : ""}>Dádivas Épicas</option>
             </select>` : ""}
         </div>
@@ -1280,15 +1884,13 @@
      -------------------------------------------------------------------------- */
   function syncBookmarksTabBadge(root) {
     const btn = root && root.querySelector('[data-cdx-tab="marcadores"]');
-    if (btn) btn.innerHTML = `${ico("bookmark", 14)} <span>Marcadores (${loadBookmarks().length})</span>`;
+    if (btn) btn.innerHTML = `${ico("bookmark", 14)} <span>Marcadores</span>`;
   }
 
   function render(profOverride) {
     const root = global.document.getElementById("codex-root");
     const st = getStore();
     const sh = getShell();
-    const gl = getGloss();
-    const mats = getMats();
     const prof = profOverride || (st && st.getActiveProfile ? st.getActiveProfile() : null);
     if (!root) return;
 
@@ -1296,20 +1898,15 @@
     pendingProgressiveMounts = [];
     currentRenderBmMap = {};
 
-    const verShort = sh && typeof sh.getVersionShort === "function" ? sh.getVersionShort() : "v8.3";
-    const glossCount = (gl && Array.isArray(gl.LIST)) ? gl.LIST.length : 0;
-    const matCount = (mats && Array.isArray(mats.LIST)) ? mats.LIST.length : 0;
-    const bmCount = loadBookmarks().length;
-
     const tabs = [
-      { id: "glossario",    icon: "codex",    label: glossCount ? `Glossário (${glossCount})` : "Glossário" },
-      { id: "phb",          icon: "scroll",   label: "Regras & Economia" },
-      { id: "campanha",     icon: "sparkle",  label: "Guias & Sistemas" },
-      { id: "combate",      icon: "swords",   label: "Combate & Condições" },
-      { id: "materiais",    icon: "anvil",    label: matCount ? `Materiais (${matCount})` : "Materiais" },
-      { id: "equipamentos", icon: "shield",   label: "Armas & Defesas" },
+      { id: "glossario",    icon: "codex",    label: "Glossário" },
+      { id: "phb",          icon: "scroll",   label: "Regras" },
+      { id: "campanha",     icon: "sparkle",  label: "Sistemas" },
+      { id: "combate",      icon: "swords",   label: "Combate" },
+      { id: "materiais",    icon: "anvil",    label: "Materiais" },
+      { id: "equipamentos", icon: "shield",   label: "Equipamentos" },
       { id: "consultas",    icon: "magic",    label: "Acervo" },
-      { id: "marcadores",   icon: "bookmark", label: `Marcadores (${bmCount})` }
+      { id: "marcadores",   icon: "bookmark", label: "Marcadores" }
     ];
 
     let bodyHtml = "";
@@ -1325,8 +1922,8 @@
     root.innerHTML = `
       <div class="la-split-bar no-glossary" style="margin-bottom:0.6rem;">
         <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.15rem;">
-          <h2 style="display:inline-flex; align-items:center; gap:0.4rem; margin:0;">${ico("codex", 20)} Códex Vivo</h2>
-          <p class="muted-note" style="margin:0;">Consulta rápida de regras, condições, críticos, espécies, origens, materiais, equipamentos e marcadores.</p>
+          <h2 style="display:inline-flex; align-items:center; gap:0.4rem; margin:0;">${ico("codex", 20)} Códex</h2>
+          <p class="muted-note" style="margin:0;">Consulta rápida de regras, sistemas, combate, materiais, equipamentos, acervo e marcadores.</p>
         </div>
         <div class="la-bar-right">
           <button type="button" id="btn-cdx-open-omni" class="btn btn-gold btn-sm" title="Busca Global (Ctrl+K)">${ico("search", 13)} Busca Global</button>
@@ -1395,6 +1992,14 @@
     bindSel("#cdx-eq-grp", "equipGroup");
     bindSel("#cdx-sp-circ", "spellCircle");
     bindSel("#cdx-ft-cat", "featCategory");
+
+    root.querySelectorAll("[data-cdx-matcat]").forEach((b) => {
+      b.onclick = () => {
+        ui.matCategory = b.dataset.cdxMatcat || "all";
+        playSfx("click");
+        render(prof);
+      };
+    });
 
     root.querySelectorAll("[data-cdx-cm]").forEach((b) => {
       b.onclick = () => {

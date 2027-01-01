@@ -178,7 +178,7 @@
     const cozApi = global.LIVRO_ALMA_COZINHA;
     const herbApi = global.LIVRO_ALMA_HERBALISMO;
 
-    if (rightTitleEl) rightTitleEl.textContent = "Temperos Metamágicos Conhecidos (11)";
+    if (rightTitleEl) rightTitleEl.textContent = "Temperos Metamágicos Conhecidos";
     if (!hubData || !cozApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor da Cozinha não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -210,7 +210,7 @@
     const totalStockChk = Object.keys(totalSpiceReq).length
       ? hubData.checkHerbStockForRecipe(herbsBag, totalSpiceReq, prof, { useBrownWildcard: canBrown && useBrownWildcard })
       : { ok: true, missing: [] };
-    const canCookNow = access.ok && totalStockChk.ok;
+    const canCookNow = Boolean(access.ok && totalStockChk.ok && String(creatureName || "").trim().length > 0);
 
     const chaosVal = chaosLookupD12 !== "" ? Math.max(1, Math.min(12, parseInt(chaosLookupD12, 10) || 0)) : 0;
     const chaosHit = chaosVal >= 1 && chaosVal <= 11
@@ -275,10 +275,12 @@
           ${pickedSpices.length ? ` • ${pickedSpices.length} tempero(s) (${hub.esc(fmtIng(totalSpiceReq))})` : ""}
         </div>
         ${!totalStockChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.3rem;">Faltam ramos p/ os temperos: ${hub.esc(totalStockChk.missing.join(", "))}</div>` : ""}
-        <div class="inline-controls wrap" style="gap:0.38rem;">
-          <button type="button" id="btn-coz-ok" class="btn btn-emerald btn-sm" style="flex:1;" ${!canCookNow ? "disabled" : ""}>Êxito (Cozinhar)</button>
-          <button type="button" id="btn-coz-fail" class="btn btn-wax btn-sm" style="flex:1;" ${!canCookNow ? "disabled" : ""}>Fracasso</button>
-        </div>
+        ${!String(creatureName || "").trim() ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.3rem;">Informe o ingrediente principal antes de cozinhar.</div>` : ""}
+        ${canCookNow ? `
+          <div class="inline-controls wrap" style="gap:0.38rem;">
+            <button type="button" id="btn-coz-ok" class="btn btn-emerald btn-sm" style="flex:1;">Êxito (Cozinhar)</button>
+            <button type="button" id="btn-coz-fail" class="btn btn-wax btn-sm" style="flex:1;">Fracasso</button>
+          </div>` : (!access.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax);">Utensílios de Cozinheiro necessários no inventário.</div>` : "")}
       </div>
 
       <!-- MENU DO CAOS (CONSULTA FÍSICA 1d12) & TABELAS DE REFERÊNCIA -->
@@ -328,8 +330,10 @@
       };
     });
 
-    leftEl.querySelector("#btn-coz-ok").onclick = () => handleCookOutcome("success", prof, hubData, cozApi, tastingDC, hub);
-    leftEl.querySelector("#btn-coz-fail").onclick = () => handleCookOutcome("fail", prof, hubData, cozApi, tastingDC, hub);
+    const btnCozOk = leftEl.querySelector("#btn-coz-ok");
+    if (btnCozOk) btnCozOk.onclick = () => handleCookOutcome("success", prof, hubData, cozApi, tastingDC, hub);
+    const btnCozFail = leftEl.querySelector("#btn-coz-fail");
+    if (btnCozFail) btnCozFail.onclick = () => handleCookOutcome("fail", prof, hubData, cozApi, tastingDC, hub);
 
     const chInp = leftEl.querySelector("#coz-chaos-d12");
     if (chInp) {
@@ -351,11 +355,11 @@
           </select>
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-coz-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknownSpice ? hub.renderOutcomeButtons({
+            ${selUnknownSpice && access.ok ? hub.renderOutcomeButtons({
               dcText: `Estudo CD ${selUnknownSpice.craftDC}`,
               successAttr: `id="btn-coz-study-ok"`,
               failAttr: `id="btn-coz-study-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
           </div>
         </div>` : ""}
@@ -364,16 +368,19 @@
         ${knownSpices.map((sp) => {
           const on = pickedSpices.includes(sp.id);
           const stock = hubData.checkHerbStockForRecipe(herbsBag, sp.ingredients, prof, { useBrownWildcard: canBrown && useBrownWildcard });
+          const canToggle = stock.ok || on;
           return `
             <div class="feature-card" style="border-left-color:${on ? "var(--wax)" : (stock.ok ? "var(--gold)" : "var(--border-strong)")};">
               <div class="box-header" style="margin-bottom:0.15rem;">
-                <label class="inline-field" for="coz-sp-${hub.esc(sp.id)}" style="cursor:pointer;">
-                  <input type="checkbox" id="coz-sp-${hub.esc(sp.id)}" data-coz-sp="${hub.esc(sp.id)}" ${on ? "checked" : ""} ${!stock.ok && !on ? "disabled" : ""}>
-                  <strong>[${sp.d12}] ${hub.esc(sp.name)}</strong>
-                </label>
+                ${canToggle ? `
+                  <label class="inline-field" for="coz-sp-${hub.esc(sp.id)}" style="cursor:pointer;">
+                    <input type="checkbox" id="coz-sp-${hub.esc(sp.id)}" data-coz-sp="${hub.esc(sp.id)}" ${on ? "checked" : ""}>
+                    <strong>[${sp.d12}] ${hub.esc(sp.name)}</strong>
+                  </label>` : `<strong>[${sp.d12}] ${hub.esc(sp.name)}</strong>`}
                 <span class="badge ${stock.ok ? "badge-emerald" : "badge-wax"}">${stock.ok ? "Ramos OK" : "Sem Ramos"}</span>
               </div>
               <div class="muted-note" style="font-size:0.75rem;">${hub.esc(fmtIng(sp.ingredients))}</div>
+              ${!stock.ok && stock.missing && stock.missing.length ? `<div class="muted-note" style="font-size:0.73rem; color:var(--wax);">Faltam: ${hub.esc(stock.missing.join(", "))}</div>` : ""}
               <p style="font-size:0.79rem; margin-top:0.12rem; margin-bottom:0;">${hub.esc(sp.effect)}</p>
             </div>`;
         }).join("")}

@@ -754,35 +754,33 @@
           </div>
         </div>
 
-        <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-          <label for="enc-terrain" class="inline-field">Terreno:
-            <select id="enc-terrain">
+        <div class="la-gm-filter-stack" style="margin-bottom:0.45rem;">
+          <div class="la-gm-filter-selects">
+            <select id="enc-terrain" title="Terreno">
               ${TERRAINS.map((t) => `<option value="${t.id}" ${ui.terrainId === t.id ? "selected" : ""}>${hub.esc(t.name)}</option>`).join("")}
             </select>
-          </label>
-          <div class="segmented">
-            <button type="button" class="seg-btn ${ui.balanceMode === "party" ? "active" : ""}" data-enc-bm="party">Grupo (XP)</button>
-            <button type="button" class="seg-btn ${ui.balanceMode === "cr" ? "active" : ""}" data-enc-bm="cr">ND Alvo</button>
-          </div>
+            <div class="segmented">
+              <button type="button" class="seg-btn ${ui.balanceMode === "party" ? "active" : ""}" data-enc-bm="party">Grupo</button>
+              <button type="button" class="seg-btn ${ui.balanceMode === "cr" ? "active" : ""}" data-enc-bm="cr">ND Alvo</button>
+            </div>
 
-          ${ui.balanceMode === "party" ? `
-            <label for="enc-psize" class="inline-field">Jogadores:<input type="number" id="enc-psize" min="1" max="8" value="${ui.partySize}" style="width:58px;"></label>
-            <label for="enc-plvl" class="inline-field">Nível:<input type="number" id="enc-plvl" min="1" max="20" value="${ui.partyLevel}" style="width:58px;"></label>
-            <select id="enc-diff">
-              <option value="low" ${ui.difficulty === "low" ? "selected" : ""}>Baixa</option>
-              <option value="mod" ${ui.difficulty === "mod" ? "selected" : ""}>Moderada</option>
-              <option value="high" ${ui.difficulty === "high" ? "selected" : ""}>Alta</option>
-            </select>
-          ` : `
-            <label for="enc-cr" class="inline-field">ND Alvo:
-              <select id="enc-cr">
+            ${ui.balanceMode === "party" ? `
+              <label for="enc-psize" class="inline-field">Jog.:<input type="number" id="enc-psize" min="1" max="8" value="${ui.partySize}" style="width:52px;"></label>
+              <label for="enc-plvl" class="inline-field">Nv.:<input type="number" id="enc-plvl" min="1" max="20" value="${ui.partyLevel}" style="width:52px;"></label>
+              <select id="enc-diff" title="Dificuldade">
+                <option value="low" ${ui.difficulty === "low" ? "selected" : ""}>Baixa</option>
+                <option value="mod" ${ui.difficulty === "mod" ? "selected" : ""}>Moderada</option>
+                <option value="high" ${ui.difficulty === "high" ? "selected" : ""}>Alta</option>
+              </select>
+            ` : `
+              <select id="enc-cr" title="ND Alvo">
                 ${Object.keys(CR_XP_MAP).map((cr) => `<option value="${cr}" ${String(ui.targetCr) === cr ? "selected" : ""}>ND ${cr} (${CR_XP_MAP[cr].toLocaleString("pt-BR")} XP)</option>`).join("")}
               </select>
-            </label>
-          `}
+            `}
 
-          <button type="button" id="btn-enc-roll" class="btn btn-wax btn-sm">${ico("sparkle", 14)} Rolar 1d100</button>
-          <button type="button" id="btn-enc-tbl" class="btn btn-ink btn-sm">${ui.showFullTable ? "Ocultar d100" : "Ver Tabela d100"}</button>
+            <button type="button" id="btn-enc-roll" class="btn btn-wax btn-sm">${ico("sparkle", 14)} Rolar 1d100</button>
+            <button type="button" id="btn-enc-tbl" class="btn btn-ink btn-sm">${ui.showFullTable ? "Ocultar d100" : "Tabela d100"}</button>
+          </div>
         </div>
 
         <div class="la-nar-toolbar" style="margin:0; padding:0.45rem 0.6rem;">

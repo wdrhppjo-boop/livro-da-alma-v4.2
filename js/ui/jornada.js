@@ -1690,7 +1690,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       edges,
       lostCount,
       fogBannerText: !isOpen && maxLvl < 20
-        ? `Névoa da Jornada — Níveis ${maxLvl + 1}–20 ocultos (ative "1–20" para explorar tudo)`
+        ? `Névoa ativa — Níveis ${maxLvl + 1}–20 ocultos`
         : ""
     };
   }
@@ -1747,17 +1747,17 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           </div>
         </div>`;
     } else if (act && act.kind === "open_talentos") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-gold btn-sm" id="btn-st-goto-talentos">Abrir Talentos &amp; ASI</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-gold btn-sm" id="btn-st-goto-talentos">Abrir Talentos</button></div></div>`;
     } else if (act && act.kind === "open_grimorio") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-grimorio">Abrir Grimório Completo</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-grimorio">Abrir Grimório</button></div></div>`;
     } else if (act && act.kind === "open_companheiros") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-emerald btn-sm" id="btn-st-goto-companheiros">Abrir Companheiros &amp; Vínculos</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-emerald btn-sm" id="btn-st-goto-companheiros">Abrir Companheiros</button></div></div>`;
     } else if (act && act.kind === "open_relics") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-wax btn-sm" id="btn-st-goto-relics">Ir para Despertar &amp; Relíquias</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-wax btn-sm" id="btn-st-goto-relics">Abrir Relíquias</button></div></div>`;
     } else if (act && act.kind === "open_cronica") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">Abrir Crônica &amp; Diário</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-arcane btn-sm" id="btn-st-goto-cronica">Abrir Crônica</button></div></div>`;
     } else if (act && act.kind === "open_bench") {
-      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-steel btn-sm" id="btn-st-goto-bench" data-bench-id="${esc(act.benchId || "forja")}">Abrir Bancada: ${esc(act.benchName || "Bancadas")}</button></div></div>`;
+      actionHtml = `<div class="la-card-footer-split"><span></span><div class="la-bar-right"><button type="button" class="btn btn-steel btn-sm" id="btn-st-goto-bench" data-bench-id="${esc(act.benchId || "forja")}">Abrir ${esc(act.benchName || "Bancadas")}</button></div></div>`;
     }
 
     return `
@@ -2003,7 +2003,6 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
       <div class="parchment-box" style="margin-bottom:0.75rem;">
         <div class="la-split-bar" style="margin-bottom:0.45rem;">
           <div class="la-bar-left" style="flex-direction:column; align-items:flex-start; gap:0.25rem;">
-            <h2 style="margin:0;">Árvore da Alma &amp; Evolução</h2>
             <div class="tag-list">
               <span class="badge badge-gold">Nível ${totalLvl} / 20</span>
               <span class="badge badge-steel">BP +${bp}</span>
@@ -2018,7 +2017,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
             ${xpProg.canLevelUp
               ? `<button type="button" id="btn-jn-ascend" class="btn btn-gold btn-ascend-pulse">Ascender para o Nível ${xpProg.nextLevel}</button>`
               : (gmMode && totalLvl < 20
-                  ? `<button type="button" id="btn-jn-gm-milestone" class="btn btn-gold btn-sm">+1 Marco de Nível (GM)</button>`
+                  ? `<button type="button" id="btn-jn-gm-milestone" class="btn btn-gold btn-sm">+1 Marco de Nível</button>`
                   : "")}
           </div>
         </div>
@@ -2042,9 +2041,9 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         <div class="la-split-bar">
           <div class="la-bar-left">
             <div class="segmented wrap">
-              <button type="button" class="seg-btn ${ui.activeSection === "arvore" ? "active" : ""}" data-jn-sec="arvore">Árvore da Alma (6 Ramos)</button>
-              <button type="button" class="seg-btn ${ui.activeSection === "talentos" ? "active" : ""}" data-jn-sec="talentos">Talentos (${ch.feats.length}) &amp; ASI</button>
-              <button type="button" class="seg-btn ${ui.activeSection === "proficiencias" ? "active" : ""}" data-jn-sec="proficiencias">Proficiências &amp; Idiomas</button>
+              <button type="button" class="seg-btn ${ui.activeSection === "arvore" ? "active" : ""}" data-jn-sec="arvore">Árvore da Alma</button>
+              <button type="button" class="seg-btn ${ui.activeSection === "talentos" ? "active" : ""}" data-jn-sec="talentos">Talentos</button>
+              <button type="button" class="seg-btn ${ui.activeSection === "proficiencias" ? "active" : ""}" data-jn-sec="proficiencias">Proficiências</button>
             </div>
           </div>
 
@@ -2154,13 +2153,10 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           <div class="la-split-bar">
             <div class="la-bar-left">
               <div class="segmented">
-                <button type="button" class="seg-btn" data-tree-layout="arvore">Árvore Frondosa</button>
-                <button type="button" class="seg-btn active" data-tree-layout="lista">Lista Vertical</button>
+                <button type="button" class="seg-btn" data-tree-layout="arvore">Árvore</button>
+                <button type="button" class="seg-btn active" data-tree-layout="lista">Lista</button>
               </div>
-              <div class="segmented">
-                <button type="button" class="seg-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">Névoa</button>
-                <button type="button" class="seg-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">Completo (1–20)</button>
-              </div>
+              <button type="button" class="seg-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="${ui.treeViewMode === "fog" ? "open" : "fog"}">Névoa</button>
             </div>
             ${classes.length > 1 ? `
               <div class="la-bar-right">
@@ -2230,11 +2226,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           <button type="button" class="st-hud-btn active" data-tree-layout="arvore">Árvore</button>
           <button type="button" class="st-hud-btn" data-tree-layout="lista">Lista</button>
           <span style="opacity:0.35;">|</span>
-          <button type="button" class="st-hud-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="fog">Névoa</button>
-          <button type="button" class="st-hud-btn ${ui.treeViewMode === "open" ? "active" : ""}" data-tree-mode="open">1–20</button>
-          <button type="button" class="st-hud-btn ${ui.showLostBranches ? "active" : ""}" data-st-toggle-lost="1" title="Mostra ou oculta galhos perdidos por suas escolhas">
-            ⊘ Perdidos${built.lostCount ? ` (${built.lostCount})` : ""}
-          </button>`,
+          <button type="button" class="st-hud-btn ${ui.treeViewMode === "fog" ? "active" : ""}" data-tree-mode="${ui.treeViewMode === "fog" ? "open" : "fog"}" title="Alternar névoa de níveis futuros">Névoa</button>`,
         renderInspector: (node) => renderInspectorHtml(node),
         bindInspector: (inspEl) => {
           const btnDraftSub = inspEl.querySelector("#btn-st-draft-sub");
@@ -2325,7 +2317,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           if (btnComp && sh) btnComp.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-companheiros"); };
 
           const btnRel = inspEl.querySelector("#btn-st-goto-relics");
-          if (btnRel && sh) btnRel.onclick = () => { sh.switchView("view-arsenal"); sh.switchArsenalSub("sub-arsenal-forja"); };
+          if (btnRel && sh) btnRel.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-arsenal-forja"); };
 
           const btnCro = inspEl.querySelector("#btn-st-goto-cronica");
           if (btnCro && sh) btnCro.onclick = () => { sh.switchView("view-ficha"); sh.switchFichaSub("sub-ficha-cronica"); };
@@ -2334,8 +2326,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           if (btnBench && sh) {
             btnBench.onclick = () => {
               const bid = btnBench.dataset.benchId || "forja";
-              sh.switchView("view-arsenal");
-              sh.switchArsenalSub("sub-arsenal-bancada");
+              sh.switchView("view-ficha");
+              sh.switchFichaSub("sub-arsenal-bancada");
               if (global.LIVRO_ALMA_BANCADAS_UI && typeof global.LIVRO_ALMA_BANCADAS_UI.setActiveBench === "function") {
                 global.LIVRO_ALMA_BANCADAS_UI.setActiveBench(bid);
               }
@@ -2766,13 +2758,13 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
             </div>
           </div>
           <div class="la-bar-right">
-            <button type="button" id="btn-jn-open-asi" class="btn btn-gold btn-sm" ${!canSpendAsi ? "disabled" : ""} title="${canSpendAsi ? "Gasta 1 Ponto de Evolução para +2 ou +1/+1" : "Sem Pontos de Evolução disponíveis"}">+2 ASI (Atributos)</button>
+            <button type="button" id="btn-jn-open-asi" class="btn btn-gold btn-sm" ${!canSpendAsi ? "disabled" : ""} title="${canSpendAsi ? "Gasta 1 Ponto de Evolução para +2 ou +1/+1" : "Sem Pontos de Evolução disponíveis"}">+2 ASI</button>
             <button type="button" id="btn-jn-toggle-feats" class="btn ${ui.showFeatPicker ? "btn-ink" : (canPickAny ? "btn-wax" : "btn-ink")} btn-sm">
               ${ui.showFeatPicker
                 ? "✕ Fechar Catálogo"
                 : (canPickAny
-                    ? (gmMode ? `+ Gerenciar Talentos (GM • ${allFeats.length})` : `+ Escolher Talento (${totalPending} disp.)`)
-                    : `Consultar Talentos (${favIds.length} ★)`)}
+                    ? (gmMode ? "+ Gerenciar Talentos" : "+ Escolher Talento")
+                    : "Consultar Talentos")}
             </button>
           </div>
         </div>
@@ -2807,13 +2799,13 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
         <div class="parchment-box">
           <div class="la-split-bar" style="margin-bottom:0.55rem;">
             <div class="la-bar-left">
-              <h3 style="margin:0;">Catálogo de Talentos (${visibleEntries.length} exibidos de ${allFeats.length})${!canPickAny ? " — Planejamento" : ""}</h3>
+              <h3 style="margin:0;">Catálogo de Talentos</h3>
             </div>
             <div class="la-bar-right">
-              <button type="button" id="btn-jn-feat-fav-only" class="btn btn-sm ${ui.featFavoritesOnly ? "btn-gold" : "btn-ink"}">★ Favoritos (${favIds.length})</button>
+              <button type="button" id="btn-jn-feat-fav-only" class="btn btn-sm ${ui.featFavoritesOnly ? "btn-gold" : "btn-ink"}" title="${favIds.length} favorito(s)">★ Favoritos</button>
               <label class="check-pill" for="jn-feat-show-locked" style="font-size:0.78rem;">
                 <input type="checkbox" id="jn-feat-show-locked" name="jornadaShowLockedFeats" ${ui.showLockedFeats ? "checked" : ""}>
-                <span>Bloqueados (${filteredRes.hiddenCount || 0})</span>
+                <span>Bloqueados</span>
               </label>
             </div>
           </div>
@@ -2854,7 +2846,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
                     <div class="la-bar-right">
                       ${isOwnedLocked
                         ? `<span class="badge badge-emerald">Já Possui</span>`
-                        : `<button type="button" class="btn btn-sm ${gate.canPick ? "btn-gold" : "btn-ink"}" data-add-feat="${esc(ft.id)}" ${!gate.canPick ? "disabled" : ""}>${gate.canPick ? (gmMode && !gate.costsBudget && !gate.usesStyleSlot ? "+ Conceder (GM)" : "+ Selecionar") : "Travado"}</button>`}
+                        : `<button type="button" class="btn btn-sm ${gate.canPick ? "btn-gold" : "btn-ink"}" data-add-feat="${esc(ft.id)}" ${!gate.canPick ? "disabled" : ""}>${gate.canPick ? (gmMode && !gate.costsBudget && !gate.usesStyleSlot ? "+ Conceder" : "+ Selecionar") : "Travado"}</button>`}
                     </div>
                   </div>
                 </article>`;
@@ -2966,7 +2958,7 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
               <select id="jn-add-tool-sel" name="jornadaAddTool" style="flex:1;">
                 ${allTools.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}
               </select>
-              <button type="button" id="btn-jn-add-tool" class="btn btn-gold btn-sm">+ Conceder (GM)</button>
+              <button type="button" id="btn-jn-add-tool" class="btn btn-gold btn-sm">+ Conceder</button>
             </div>` : `
             <div class="lock-notice" style="font-size:0.78rem;">
               <strong>Edição bloqueada para jogadores:</strong> novas proficiências em ferramentas e instrumentos só são obtidas na <strong>Criação do Personagem</strong>, ao selar um <strong>Talento/Marco de evolução</strong> que conceda a ferramenta, ou por concessão do <strong>Mestre</strong>.
@@ -2975,8 +2967,8 @@ function setTreeLayoutMode(mode, prof, rootContainer) {
           <div style="margin-top:0.65rem; padding-top:0.45rem; border-top:1px dashed var(--border); font-size:0.8rem;">
             ${ch.armorWeaponProfs ? `<div><strong>Armaduras &amp; Armas:</strong> ${esc(ch.armorWeaponProfs)}</div>` : ""}
             <div style="margin-top:0.35rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.35rem;">
-              <span class="badge ${hasFirearms ? "badge-emerald" : "badge-ink"}">🔫 Armas de Fogo: ${hasFirearms ? "Proficiente (soma BP e Maestrias)" : "Sem Proficiência"}</span>
-              ${gmMode && !hasFirearms ? `<button type="button" id="btn-jn-gm-grant-firearm" class="btn btn-gold btn-sm">+ Conceder Armas de Fogo (GM)</button>` : ""}
+              <span class="badge ${hasFirearms ? "badge-emerald" : "badge-ink"}">🔫 Armas de Fogo: ${hasFirearms ? "Proficiente" : "Sem Proficiência"}</span>
+              ${gmMode && !hasFirearms ? `<button type="button" id="btn-jn-gm-grant-firearm" class="btn btn-gold btn-sm">+ Conceder Armas de Fogo</button>` : ""}
             </div>
           </div>
         </div>

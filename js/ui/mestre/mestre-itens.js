@@ -29,21 +29,21 @@
   const HOMEBREW_STORAGE_KEY = "livro_alma_v7_homebrew_magic_items";
 
   const CATEGORIES = {
-    all:         { id: "all",         label: "Todas Categorias",             icon: "📦" },
-    magico:      { id: "magico",      label: "Itens Mágicos & Poções",       icon: "✨" },
-    orbe:        { id: "orbe",        label: "Orbes de Essência (65)",       icon: "🔮" },
-    arma:        { id: "arma",        label: "Armas & Fogo",                 icon: "⚔️" },
-    defesa:      { id: "defesa",      label: "Armaduras, Esc. & Focos",      icon: "🛡️" },
-    roupa:       { id: "roupa",       label: "Roupas & Vestes",              icon: "🧥" },
-    ferramenta:  { id: "ferramenta",  label: "Ferram. & Instrumentos",       icon: "🛠️" },
-    material:    { id: "material",    label: "Materiais (68)",               icon: "💎" },
-    modificacao: { id: "modificacao", label: "Modificações (25)",            icon: "⚙️" },
-    veneno:      { id: "veneno",      label: "Venenos (60) & Ingred. (60)",  icon: "☠️" },
-    herbalismo:  { id: "herbalismo",  label: "Herbalismo (44) & Ramos",      icon: "🌿" },
-    cervejeiro:  { id: "cervejeiro",  label: "Cervejeiro (50 Bebidas)",      icon: "🍺" },
-    bomba:       { id: "bomba",       label: "Bombas, Pólvoras & Mun.",      icon: "💣" },
-    aventura:    { id: "aventura",    label: "Aventura, Pacotes & Serv.",    icon: "🎒" },
-    tesouro:     { id: "tesouro",     label: "Gemas, Arte & Mercad.",        icon: "👑" }
+    all:         { id: "all",         label: "Todas Categorias",          icon: "📦" },
+    magico:      { id: "magico",      label: "Itens Mágicos & Poções",    icon: "✨" },
+    orbe:        { id: "orbe",        label: "Orbes de Essência",         icon: "🔮" },
+    arma:        { id: "arma",        label: "Armas & Fogo",              icon: "⚔️" },
+    defesa:      { id: "defesa",      label: "Armaduras, Esc. & Focos",   icon: "🛡️" },
+    roupa:       { id: "roupa",       label: "Roupas & Vestes",           icon: "🧥" },
+    ferramenta:  { id: "ferramenta",  label: "Ferram. & Instrumentos",    icon: "🛠️" },
+    material:    { id: "material",    label: "Materiais",                 icon: "💎" },
+    modificacao: { id: "modificacao", label: "Modificações",              icon: "⚙️" },
+    veneno:      { id: "veneno",      label: "Venenos & Ingredientes",    icon: "☠️" },
+    herbalismo:  { id: "herbalismo",  label: "Herbalismo & Ramos",        icon: "🌿" },
+    cervejeiro:  { id: "cervejeiro",  label: "Cervejeiro & Bebidas",      icon: "🍺" },
+    bomba:       { id: "bomba",       label: "Bombas, Pólvoras & Mun.",   icon: "💣" },
+    aventura:    { id: "aventura",    label: "Aventura, Pacotes & Serv.", icon: "🎒" },
+    tesouro:     { id: "tesouro",     label: "Gemas, Arte & Mercad.",     icon: "👑" }
   };
 
   const CATEGORY_ORDER = [
@@ -475,7 +475,9 @@
 
       if (it.craftable) {
         const bName = it.benchId === "alquimia" ? "Alquimia" : (it.benchId === "herbalismo" ? "Herbalismo" : it.benchId);
-        details.push(`🛠️ Produzível na Bancada de ${bName} (CD ${it.craftDC || 12} • ${it.craftTime || "1 hora"}${it.craftCostPo ? ` • Reagentes: ${it.craftCostPo} po` : ""})`);
+        const econ = global.LIVRO_ALMA_ECONOMY;
+        const costLbl = it.craftCostPo ? (econ && typeof econ.formatPo === "function" ? econ.formatPo(it.craftCostPo) : `${it.craftCostPo} po`) : "";
+        details.push(`🛠️ Produzível na Bancada de ${bName} (CD ${it.craftDC || 12} • ${it.craftTime || "1 hora"}${costLbl ? ` • Reagentes: ${costLbl}` : ""})`);
         if (it.requiresFormulaScroll) details.push("📜 Fórmula Rara Zero-Spoiler: exige Amostra Física ou Pergaminho QR do Mestre.");
       }
       if (Array.isArray(it.treatsConditions) && it.treatsConditions.length) {
@@ -1615,10 +1617,10 @@
 
     bodyEl.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--gold); margin-bottom:0.55rem;">
-        <div class="box-header" style="margin-bottom:0.2rem;">
+        <div class="box-header" style="margin-bottom:0.4rem;">
           <div>
-            <strong>Compêndio Universal de Itens (${allItems.length} itens • ${filtered.length} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Itens mágicos, poções, orbes de essência, armas, ferramentas, materiais, venenos, bebidas, tesouros e criações do Mestre.</div>
+            <strong>Compêndio Universal de Itens</strong>
+            <div class="muted-note" style="font-size:0.76rem;">${filtered.length.toLocaleString("pt-BR")} de ${allItems.length.toLocaleString("pt-BR")} itens exibidos • Mágicos, orbes, armas, materiais, venenos, bebidas e criações do Mestre.</div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-mi-new-hb" class="btn btn-emerald btn-sm">+ Novo Item</button>
@@ -1629,53 +1631,55 @@
           </div>
         </div>
 
-        <div class="shelf-controls-row" style="margin-top:0.35rem;">
-          <input type="text" id="gm-ui-q" placeholder="Buscar em todos os itens (nome, efeito, essência, subtipo)..." value="${hub.esc(ui.query)}">
-          <select id="gm-ui-cat">
-            <option value="all">Todas Categorias (${allItems.length})</option>
-            ${CATEGORY_ORDER.map((cid) => {
-              const cnt = allItems.filter((x) => x.category === cid).length;
-              return `<option value="${cid}" ${ui.category === cid ? "selected" : ""}>${CATEGORIES[cid].icon} ${CATEGORIES[cid].label} (${cnt})</option>`;
-            }).join("")}
-          </select>
-          <select id="gm-ui-orb">
-            <option value="all">🔮 Todas Essências</option>
-            <option value="enchantable" ${ui.orbCategory === "enchantable" ? "selected" : ""}>✨ Encantáveis c/ Orbe</option>
-            <option value="ineligible" ${ui.orbCategory === "ineligible" ? "selected" : ""}>🚫 Sem Orbe (Cons./Art.)</option>
-            ${orbCats.map((cid) => {
-              const cm = orbCatMeta[cid];
-              if (!cm) return "";
-              const tag = cm.d12 ? `${cm.d12}. ` : "";
-              return `<option value="${cid}" ${ui.orbCategory === cid ? "selected" : ""}>${cm.icon} ${tag}${hub.esc(cm.short)}</option>`;
-            }).join("")}
-          </select>
-          <select id="gm-ui-rar">
-            <option value="all">Todas Raridades</option>
-            ${HB_RARITIES.map((r) => `<option value="${r}" ${ui.rarity === r ? "selected" : ""}>${r}</option>`).join("")}
-          </select>
-          <select id="gm-ui-src">
-            <option value="all">Todas Fontes</option>
-            ${sources.map((s) => `<option value="${hub.esc(s)}" ${ui.source === s ? "selected" : ""}>${hub.esc(s)}</option>`).join("")}
-          </select>
-        </div>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-filter-search">
+            <input type="text" id="gm-ui-q" placeholder="Buscar por nome, efeito, essência ou subtipo..." value="${hub.esc(ui.query)}">
+          </div>
 
-        <div class="tactical-checks" style="margin-top:0.35rem;">
-          <label class="check-pill" for="gm-ui-fav">
-            <input type="checkbox" id="gm-ui-fav" ${ui.favoritesOnly ? "checked" : ""}>
-            <span id="gm-ui-fav-lbl">⭐ Favoritos (${favSet.size})</span>
-          </label>
-          <label class="check-pill" for="gm-ui-hb">
-            <input type="checkbox" id="gm-ui-hb" ${ui.homebrewOnly ? "checked" : ""}>
-            <span>✨ Só Homebrew (${hbCount})</span>
-          </label>
-          <label class="check-pill" for="gm-ui-craft">
-            <input type="checkbox" id="gm-ui-craft" ${ui.craftableOnly ? "checked" : ""}>
-            <span>🛠️ Produzíveis nas Bancadas (${craftableCount})</span>
-          </label>
-          <label class="check-pill" for="gm-ui-att">
-            <input type="checkbox" id="gm-ui-att" ${ui.attunementOnly ? "checked" : ""}>
-            <span>🔮 Requer Sintonização</span>
-          </label>
+          <div class="la-gm-filter-selects">
+            <select id="gm-ui-cat" title="Categoria">
+              <option value="all">Todas Categorias</option>
+              ${CATEGORY_ORDER.map((cid) => `<option value="${cid}" ${ui.category === cid ? "selected" : ""}>${CATEGORIES[cid].label}</option>`).join("")}
+            </select>
+            <select id="gm-ui-orb" title="Essência de Orbe">
+              <option value="all">Todas Essências</option>
+              <option value="enchantable" ${ui.orbCategory === "enchantable" ? "selected" : ""}>Encantáveis c/ Orbe</option>
+              <option value="ineligible" ${ui.orbCategory === "ineligible" ? "selected" : ""}>Sem Orbe</option>
+              ${orbCats.map((cid) => {
+                const cm = orbCatMeta[cid];
+                if (!cm) return "";
+                const tag = cm.d12 ? `${cm.d12}. ` : "";
+                return `<option value="${cid}" ${ui.orbCategory === cid ? "selected" : ""}>${tag}${hub.esc(cm.short)}</option>`;
+              }).join("")}
+            </select>
+            <select id="gm-ui-rar" title="Raridade">
+              <option value="all">Todas Raridades</option>
+              ${HB_RARITIES.map((r) => `<option value="${r}" ${ui.rarity === r ? "selected" : ""}>${r}</option>`).join("")}
+            </select>
+            <select id="gm-ui-src" title="Fonte / Campanha">
+              <option value="all">Todas Fontes</option>
+              ${sources.map((s) => `<option value="${hub.esc(s)}" ${ui.source === s ? "selected" : ""}>${hub.esc(s)}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="la-gm-filter-toggles">
+            <label class="check-pill" for="gm-ui-fav">
+              <input type="checkbox" id="gm-ui-fav" ${ui.favoritesOnly ? "checked" : ""}>
+              <span id="gm-ui-fav-lbl">Favoritos</span>
+            </label>
+            <label class="check-pill" for="gm-ui-hb">
+              <input type="checkbox" id="gm-ui-hb" ${ui.homebrewOnly ? "checked" : ""}>
+              <span>Homebrew</span>
+            </label>
+            <label class="check-pill" for="gm-ui-craft">
+              <input type="checkbox" id="gm-ui-craft" ${ui.craftableOnly ? "checked" : ""}>
+              <span>Produzíveis</span>
+            </label>
+            <label class="check-pill" for="gm-ui-att">
+              <input type="checkbox" id="gm-ui-att" ${ui.attunementOnly ? "checked" : ""}>
+              <span>Sintonização</span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -1699,7 +1703,7 @@
       if (sel) {
         bindDetailButtons(detailEl, sel, prof, hub, () => {
           const favLbl = bodyEl.querySelector("#gm-ui-fav-lbl");
-          if (favLbl) favLbl.textContent = `⭐ Favoritos (${loadFavoritesSet().size})`;
+          if (favLbl) favLbl.textContent = "Favoritos";
           if (ui.favoritesOnly) {
             rootRender();
             return;

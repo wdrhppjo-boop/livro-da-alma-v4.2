@@ -54,17 +54,17 @@
 
   const INFLUENCE_CATS = [
     { id: "arma",       icon: "⚔️", label: "Armas & Fogo" },
-    { id: "defesa",     icon: "🛡️", label: "Armaduras/Esc./Focos" },
+    { id: "defesa",     icon: "🛡️", label: "Armaduras & Focos" },
     { id: "roupa",      icon: "🧥", label: "Roupas & Vestes" },
-    { id: "magico",     icon: "✨", label: "Mágicos (800+)" },
-    { id: "orbe",       icon: "🔮", label: "65 Orbes (12+1)" },
-    { id: "ferramenta", icon: "🛠️", label: "Ferram. & Inst." },
+    { id: "magico",     icon: "✨", label: "Itens Mágicos" },
+    { id: "orbe",       icon: "🔮", label: "Orbes" },
+    { id: "ferramenta", icon: "🛠️", label: "Ferramentas" },
     { id: "material",   icon: "💎", label: "Materiais" },
     { id: "herbalismo", icon: "🌿", label: "Herbalismo" },
-    { id: "cervejeiro", icon: "🍺", label: "Bebidas (50) & Desp." },
+    { id: "cervejeiro", icon: "🍺", label: "Bebidas" },
     { id: "veneno",     icon: "☠️", label: "Venenos" },
-    { id: "bomba",      icon: "💣", label: "Bombas/Pólv./Mun." },
-    { id: "aventura",   icon: "🎒", label: "Aventura/Pacotes" },
+    { id: "bomba",      icon: "💣", label: "Bombas & Mun." },
+    { id: "aventura",   icon: "🎒", label: "Aventura" },
     { id: "tesouro",    icon: "👑", label: "Gemas & Arte" }
   ];
 
@@ -696,22 +696,24 @@
           </div>
         </div>
 
-        <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-          <select id="sh-type">
-            ${SHOP_TYPES.map((t) => `<option value="${t.id}" ${ui.shopType === t.id ? "selected" : ""}>${hub.esc(t.name)}</option>`).join("")}
-          </select>
-          <select id="sh-size">
-            ${SHOP_SIZES.map((s) => `<option value="${s.id}" ${ui.shopSize === s.id ? "selected" : ""}>${hub.esc(s.name)} (${s.minItems}–${s.maxItems} itens)</option>`).join("")}
-          </select>
-          <div class="segmented">
-            <button type="button" class="seg-btn ${ui.pricePct === 80 ? "active" : ""}" data-sh-pr="80">Desconto (−20%)</button>
-            <button type="button" class="seg-btn ${ui.pricePct === 100 ? "active" : ""}" data-sh-pr="100">Normal (100%)</button>
-            <button type="button" class="seg-btn ${ui.pricePct === 130 ? "active" : ""}" data-sh-pr="130">Caro (+30%)</button>
+        <div class="la-gm-filter-stack" style="margin-bottom:0.45rem;">
+          <div class="la-gm-filter-selects">
+            <select id="sh-type" title="Tipo de Loja">
+              ${SHOP_TYPES.map((t) => `<option value="${t.id}" ${ui.shopType === t.id ? "selected" : ""}>${hub.esc(t.name)}</option>`).join("")}
+            </select>
+            <select id="sh-size" title="Porte do Estabelecimento">
+              ${SHOP_SIZES.map((s) => `<option value="${s.id}" ${ui.shopSize === s.id ? "selected" : ""}>${hub.esc(s.name)}</option>`).join("")}
+            </select>
+            <div class="segmented">
+              <button type="button" class="seg-btn ${ui.pricePct === 80 ? "active" : ""}" data-sh-pr="80">Desconto</button>
+              <button type="button" class="seg-btn ${ui.pricePct === 100 ? "active" : ""}" data-sh-pr="100">Normal</button>
+              <button type="button" class="seg-btn ${ui.pricePct === 130 ? "active" : ""}" data-sh-pr="130">Caro</button>
+            </div>
+            <label for="sh-pct" class="inline-field">Ajuste:
+              <input type="number" id="sh-pct" min="25" max="300" step="5" value="${ui.pricePct}" style="width:62px;">
+            </label>
+            <label class="check-pill" for="sh-allow-mag"><input type="checkbox" id="sh-allow-mag" ${ui.allowMagic ? "checked" : ""}><span>Mágicos</span></label>
           </div>
-          <label for="sh-pct" class="inline-field">Ajuste (%):
-            <input type="number" id="sh-pct" min="25" max="300" step="5" value="${ui.pricePct}" style="width:70px;">
-          </label>
-          <label class="check-pill" for="sh-allow-mag"><input type="checkbox" id="sh-allow-mag" ${ui.allowMagic ? "checked" : ""}><span>Incluir Mágicos</span></label>
         </div>
 
         <div class="la-nar-toolbar" style="margin-bottom:0.45rem; padding:0.45rem 0.6rem;">
@@ -735,8 +737,8 @@
           </div>
         </div>
 
-        <div class="mini-label" style="margin-bottom:0.25rem;">Influenciar Estoque por Categorias (marque o que deseja ver nesta loja):</div>
-        <div class="tactical-checks">
+        <div class="mini-label" style="margin-bottom:0.25rem;">Influenciar Estoque por Categorias:</div>
+        <div class="la-gm-filter-toggles is-grid">
           ${INFLUENCE_CATS.map((c) => `
             <label class="check-pill" for="sh-cat-${c.id}">
               <input type="checkbox" id="sh-cat-${c.id}" data-sh-cat="${c.id}" ${ui.influenceCats.includes(c.id) ? "checked" : ""}>

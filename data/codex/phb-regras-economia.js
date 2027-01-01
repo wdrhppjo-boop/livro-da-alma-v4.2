@@ -159,7 +159,7 @@
     { kind: "Serviço",  name: "Refeição Quente",       costPo: 0.3,  note: "3 pp (Modesta) a 2 po (Banquete)." },
     { kind: "Serviço",  name: "Estábulo & Ração (dia)",costPo: 0.5,  note: "5 pp por montaria/dia." },
     { kind: "Serviço",  name: "Trabalhador / Guia (dia)",costPo: 2,  note: "2 pp (não qualificado) ou 2 po/dia (qualificado / mercenário)." },
-    { kind: "Serviço",  name: "Passagem de Navio",     costPo: 0.1,  note: "1 pp por quilômetro (0,1 po/km)." }
+    { kind: "Serviço",  name: "Passagem de Navio",     costPo: 0.1,  note: "1 pp por quilômetro." }
   ];
 
   const API = {

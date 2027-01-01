@@ -82,11 +82,12 @@
   const THEME_MODES = ["parchment", "night-vellum", "ivory-royal", "class-light", "class-dark"];
   const BOOK_TIER_ROMAN = ["I", "I", "II", "III", "IV"];
   const PROGRESSIVE_CHAPTERS = [
-    { key: "grimorio",     label: "Grimório de Magias" },
-    { key: "companheiros", label: "Companheiros & Montarias" },
-    { key: "arsenal",      label: "Arsenal, Relíquias & Bancadas" },
-    { key: "jornada",      label: "Jornada & Ascensão" },
-    { key: "cronica",      label: "Crônica & Diário" }
+    { key: "grimorio",     label: "Grimório" },
+    { key: "companheiros", label: "Companheiros" },
+    { key: "bancadas",     label: "Bancadas" },
+    { key: "reliquias",    label: "Relíquias" },
+    { key: "jornada",      label: "Árvore da Alma" },
+    { key: "cronica",      label: "Crônica" }
   ];
 
   const uiState = {
@@ -801,8 +802,16 @@
   function fmtPo(val) {
     const econ = getEconomy();
     if (econ && typeof econ.formatPo === "function") return econ.formatPo(val);
-    const n = Math.round((Number(val) || 0) * 100) / 100;
-    return `${n.toLocaleString("pt-BR")} po`;
+    const totalPc = Math.max(0, Math.round((Number(val) || 0) * 100));
+    if (totalPc === 0) return "0 pc";
+    const po = Math.floor(totalPc / 100);
+    const pp = Math.floor((totalPc % 100) / 10);
+    const pc = totalPc % 10;
+    const parts = [];
+    if (po > 0) parts.push(`${po.toLocaleString("pt-BR")} po`);
+    if (pp > 0) parts.push(`${pp} pp`);
+    if (pc > 0) parts.push(`${pc} pc`);
+    return parts.length <= 1 ? (parts[0] || "0 pc") : `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}`;
   }
 
   /* --------------------------------------------------------------------------
@@ -2106,6 +2115,13 @@
       ? prereq.getProgressiveUnlockMap(activeProf)
       : { gmBypass: isGm, ficha: Boolean(activeProf), grimorio: false, companheiros: false, arsenal: false, reliquias: false, bancadas: false, titulos: false, codex: true, mestre: isGm };
 
+    const relBud = (activeProf && st && typeof st.getRelicAwakeningBudget === "function")
+      ? st.getRelicAwakeningBudget(activeProf)
+      : { purchasedCredits: 0, usedGraus: 0, ascensionRemaining: 0 };
+    const showRelicsSmart = Boolean(
+      map.reliquias || relBud.purchasedCredits > 0 || relBud.usedGraus > 0 || relBud.ascensionRemaining > 0
+    );
+
     const chapMode = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
     const chapHidden = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
     const allowChapter = (key, smartDefault) => {
@@ -2120,6 +2136,8 @@
       "sub-ficha-companheiros": Boolean(activeProf) && allowChapter("companheiros", Boolean(map.companheiros)),
       "sub-ficha-inventario":   true,
       "sub-ficha-jornada":      allowChapter("jornada", true),
+      "sub-arsenal-bancada":    Boolean(activeProf) && allowChapter("bancadas", Boolean(map.bancadas)),
+      "sub-arsenal-forja":      Boolean(activeProf) && allowChapter("reliquias", showRelicsSmart),
       "sub-ficha-cronica":      allowChapter("cronica", true)
     };
   }
@@ -2178,7 +2196,7 @@
     playSfx("click");
 
     const mesaTiles = [
-      ...(prof ? [{ id: "gold",         iconName: "coins",   label: `Bolsa (${fmtPo(getProfileTotalGoldPo(prof))})` }] : []),
+      ...(prof ? [{ id: "gold",         iconName: "coins",   label: "Bolsa" }] : []),
       ...(prof ? [{ id: "living_clock", iconName: "compass", label: "Relógio Vivo" }] : []),
       ...(prof ? [{ id: "short_rest",   iconName: "camp",    label: "Descanso Curto" }] : []),
       ...(prof ? [{ id: "long_rest",    iconName: "moon",    label: "Descanso Longo" }] : []),
@@ -2188,27 +2206,24 @@
       ...(prof ? [{ id: "hero_photo", iconName: "shield", label: "Retrato e Brasão" }] : [])
     ];
 
-    const chapModeMenu = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
-    const chapHiddenMenu = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
-    const showArsenalMenu = Boolean(prof) && (
-      chapModeMenu === "all" ? true : (chapModeMenu === "custom" ? !chapHiddenMenu.arsenal : Boolean(map.arsenal))
-    );
+    const fichaRulesMenu = getFichaSubRules(prof);
 
     const grimorioTiles = [
-      { id: "home", iconName: "book", label: "Início (Perfis)" },
-      ...(showArsenalMenu ? [{ id: "arsenal", iconName: "anvil", label: "Arsenal e Ofícios" }] : []),
+      { id: "home", iconName: "book", label: "Início" },
+      ...(fichaRulesMenu["sub-arsenal-bancada"] ? [{ id: "bancadas", iconName: "anvil", label: "Bancadas" }] : []),
+      ...(fichaRulesMenu["sub-arsenal-forja"] ? [{ id: "reliquias", iconName: "sparkle", label: "Relíquias" }] : []),
       ...(isGm ? [{ id: "homebrew_ws", iconName: "quill", label: "Oficina Homebrew" }] : []),
-      { id: "codex", iconName: "codex", label: "Códex de Regras" },
+      { id: "codex", iconName: "codex", label: "Códex" },
       { id: "qr", iconName: "qr", label: "Central QR" },
       { id: "drive_sync", iconName: "download", label: "Google Drive" },
       isGm
         ? { id: "mestre", iconName: "crown", label: "Hub do Mestre" }
-        : { id: "gm_unlock", iconName: "lock", label: "Modo Mestre (PIN)" }
+        : { id: "gm_unlock", iconName: "lock", label: "Modo Mestre" }
     ];
 
     const touchApi = global.LIVRO_ALMA_TOUCH;
     const prefTiles = [
-      { id: "theme", iconName: "palette", label: `Temas (${getThemeLabel(uiState.themeMode).split(" ")[0]})` },
+      { id: "theme", iconName: "palette", label: "Temas" },
       ...(touchApi && touchApi.isWakeLockSupported() ? [{ id: "wakelock", iconName: "sun", label: touchApi.isWakeLockActive() ? "Tela Acesa: ON" : "Manter Tela Acesa" }] : []),
       ...(touchApi && touchApi.canShowInstallAction() ? [{ id: "install_pwa", iconName: "download", label: "Instalar App" }] : []),
       ...(prof ? [{ id: "print_sheet", iconName: "print", label: "Imprimir Ficha" }] : []),
@@ -2257,6 +2272,8 @@
               else openHeroPhotoModal(prof);
             }
             else if (act === "gold") openGoldModal();
+            else if (act === "bancadas") { switchView("view-ficha"); switchFichaSub("sub-arsenal-bancada"); }
+            else if (act === "reliquias") { switchView("view-ficha"); switchFichaSub("sub-arsenal-forja"); }
             else if (act === "arsenal") switchView("view-arsenal");
             else if (act === "codex") switchView("view-codex");
             else if (act === "mestre") switchView("view-mestre");
@@ -2324,31 +2341,13 @@
       ? prereq.getProgressiveUnlockMap(prof)
       : { gmBypass: isGm, ficha: Boolean(prof), grimorio: true, companheiros: true, arsenal: true, reliquias: true, bancadas: true, codex: true, mestre: isGm };
 
-    const relBud = (prof && st && typeof st.getRelicAwakeningBudget === "function")
-      ? st.getRelicAwakeningBudget(prof)
-      : { purchasedCredits: 0, usedGraus: 0, ascensionRemaining: 0 };
-    const showRelicsSub = Boolean(
-      map.reliquias || relBud.purchasedCredits > 0 || relBud.usedGraus > 0 || relBud.ascensionRemaining > 0
-    );
-
-    const chapMode = (uiState.chapterPrefs && uiState.chapterPrefs.mode) || "smart";
-    const chapHidden = (uiState.chapterPrefs && uiState.chapterPrefs.hidden) || {};
-    const allowChapter = (key, smartDefault) => {
-      if (chapMode === "all") return true;
-      if (chapMode === "custom") return !chapHidden[key];
-      return Boolean(smartDefault);
-    };
-
-    const showArsenal = allowChapter("arsenal", Boolean(map.arsenal || showRelicsSub));
-    const showRelicsFinal = chapMode === "all" || (chapMode === "custom" ? !chapHidden.arsenal : showRelicsSub);
-    const showBancadasFinal = chapMode === "all" || (chapMode === "custom" ? !chapHidden.arsenal : Boolean(map.bancadas));
+    const fichaSubRules = getFichaSubRules(prof);
 
     const navRules = {
-      "view-home":    true,
-      "view-ficha":   Boolean(prof),
-      "view-arsenal": Boolean(prof && showArsenal),
-      "view-codex":   Boolean(map.codex !== false),
-      "view-mestre":  Boolean(isGm)
+      "view-home":   true,
+      "view-ficha":  Boolean(prof),
+      "view-codex":  Boolean(map.codex !== false),
+      "view-mestre": Boolean(isGm)
     };
 
     global.document.querySelectorAll("#main-nav .nav-tab").forEach((tab) => {
@@ -2368,33 +2367,12 @@
       }
     });
 
-    const fichaSubRules = {
-      "sub-ficha-status":       true,
-      "sub-ficha-grimorio":     Boolean(prof) && allowChapter("grimorio", Boolean(map.grimorio)),
-      "sub-ficha-companheiros": Boolean(prof) && allowChapter("companheiros", Boolean(map.companheiros)),
-      "sub-ficha-inventario":   true,
-      "sub-ficha-jornada":      allowChapter("jornada", true),
-      "sub-ficha-cronica":      allowChapter("cronica", true)
-    };
-
     global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((btn) => {
       const sid = btn.dataset.fichaSub;
       if (sid in fichaSubRules) btn.classList.toggle("hidden", !fichaSubRules[sid]);
       const unseen = prof && st && typeof st.isBadgeUnseen === "function" && st.isBadgeUnseen(prof, `sub:${sid}`);
       const allowBadge = sid === "sub-ficha-cronica" ? Boolean(map.titulos) : Boolean(fichaSubRules[sid]);
       setBadgeOnButton(btn, Boolean(unseen && allowBadge));
-    });
-
-    const arsenalSubRules = {
-      "sub-arsenal-forja":   showRelicsFinal,
-      "sub-arsenal-bancada": showBancadasFinal
-    };
-
-    global.document.querySelectorAll("#arsenal-subtabs .char-subtab").forEach((btn) => {
-      const sid = btn.dataset.arsenalSub;
-      if (sid in arsenalSubRules) btn.classList.toggle("hidden", !arsenalSubRules[sid]);
-      const unseen = prof && st && typeof st.isBadgeUnseen === "function" && st.isBadgeUnseen(prof, `sub:${sid}`);
-      setBadgeOnButton(btn, Boolean(unseen && arsenalSubRules[sid]));
     });
 
     if (uiState.activeView !== "view-wizard" && navRules[uiState.activeView] === false) {
@@ -2409,15 +2387,6 @@
       );
       global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((pan) =>
         pan.classList.toggle("active", pan.id === "sub-ficha-status")
-      );
-    }
-    if (uiState.activeView === "view-arsenal" && arsenalSubRules[uiState.activeArsenalSub] === false) {
-      uiState.activeArsenalSub = showRelicsFinal ? "sub-arsenal-forja" : "sub-arsenal-bancada";
-      global.document.querySelectorAll("#arsenal-subtabs .char-subtab").forEach((b) =>
-        b.classList.toggle("active", b.dataset.arsenalSub === uiState.activeArsenalSub)
-      );
-      global.document.querySelectorAll("#view-arsenal .char-subpanel").forEach((pan) =>
-        pan.classList.toggle("active", pan.id === uiState.activeArsenalSub)
       );
     }
 
@@ -3139,8 +3108,8 @@
     if (btnRel) {
       btnRel.onclick = () => {
         closeDialog();
-        switchView("view-arsenal");
-        switchArsenalSub("sub-arsenal-forja");
+        switchView("view-ficha");
+        switchFichaSub("sub-arsenal-forja");
       };
     }
     const btnNext = body.querySelector("#btn-cel-next-lvl");
@@ -3701,7 +3670,6 @@
       "view-home":    "Início",
       "view-wizard":  "Criação de Personagem",
       "view-ficha":   "Ficha",
-      "view-arsenal": "Arsenal & Ofícios",
       "view-codex":   "Códex",
       "view-mestre":  "Hub do Mestre"
     };
@@ -3710,12 +3678,10 @@
       "sub-ficha-grimorio":     "Grimório",
       "sub-ficha-companheiros": "Companheiros",
       "sub-ficha-inventario":   "Mochila",
-      "sub-ficha-jornada":      "Jornada",
+      "sub-ficha-jornada":      "Árvore da Alma",
+      "sub-arsenal-bancada":    "Bancadas",
+      "sub-arsenal-forja":      "Relíquias",
       "sub-ficha-cronica":      "Crônica"
-    };
-    const arsenalSubTitles = {
-      "sub-arsenal-forja":   "Relíquias",
-      "sub-arsenal-bancada": "Bancadas"
     };
 
     if (tbSection) tbSection.textContent = viewTitles[uiState.activeView] || "Livro da Alma";
@@ -3753,8 +3719,6 @@
         let subPart = "";
         if (uiState.activeView === "view-ficha") {
           subPart = ` — ${fichaSubTitles[uiState.activeFichaSub] || "Status"}`;
-        } else if (uiState.activeView === "view-arsenal") {
-          subPart = ` — ${arsenalSubTitles[uiState.activeArsenalSub] || ""}`;
         }
         tbContext.textContent = `${prof.character.name || "Herói"} · ${clsSum}${subPart}`;
       }
@@ -3775,7 +3739,8 @@
           ? global.LIVRO_ALMA_SEALED.getUnreadCount(prof)
           : 0;
         const lbl = sbSealedBtn.querySelector(".la-sb-label");
-        if (lbl) lbl.textContent = unread > 0 ? `Cartas Seladas (${unread})` : "Cartas Seladas";
+        if (lbl) lbl.textContent = "Cartas Seladas";
+        setBadgeOnButton(sbSealedBtn, unread > 0);
       }
       if (tbAscBtn) {
         tbAscBtn.classList.toggle("hidden", !ready);
@@ -4499,17 +4464,13 @@
     else if (sub === "sub-ficha-companheiros" && global.LIVRO_ALMA_COMPANHEIROS) global.LIVRO_ALMA_COMPANHEIROS.render(prof, container);
     else if (sub === "sub-ficha-inventario" && global.LIVRO_ALMA_INVENTARIO) global.LIVRO_ALMA_INVENTARIO.render(prof, container);
     else if (sub === "sub-ficha-jornada" && global.LIVRO_ALMA_JORNADA) global.LIVRO_ALMA_JORNADA.render(prof, container);
+    else if (sub === "sub-arsenal-bancada" && global.LIVRO_ALMA_BANCADAS_UI && typeof global.LIVRO_ALMA_BANCADAS_UI.render === "function") global.LIVRO_ALMA_BANCADAS_UI.render(prof);
+    else if (sub === "sub-arsenal-forja" && global.LIVRO_ALMA_RELIQUIAS_UI && typeof global.LIVRO_ALMA_RELIQUIAS_UI.render === "function") global.LIVRO_ALMA_RELIQUIAS_UI.render(prof);
     else if (sub === "sub-ficha-cronica" && global.LIVRO_ALMA_CRONICA) global.LIVRO_ALMA_CRONICA.render(prof, container);
   }
 
   function renderArsenalSubpanel(prof) {
-    if (uiState.activeArsenalSub === "sub-arsenal-forja") {
-      if (global.LIVRO_ALMA_RELIQUIAS_UI && typeof global.LIVRO_ALMA_RELIQUIAS_UI.render === "function") {
-        global.LIVRO_ALMA_RELIQUIAS_UI.render(prof);
-      }
-    } else if (global.LIVRO_ALMA_BANCADAS_UI && typeof global.LIVRO_ALMA_BANCADAS_UI.render === "function") {
-      global.LIVRO_ALMA_BANCADAS_UI.render(prof);
-    }
+    renderFichaSubpanel(prof);
   }
 
   function openFichaInMode(compactCombat) {
@@ -4531,6 +4492,16 @@
 
   function switchView(viewId) {
     const st = getStore();
+    if (viewId === "view-arsenal") {
+      const profCur = st && st.getActiveProfile ? st.getActiveProfile() : null;
+      const rules = getFichaSubRules(profCur);
+      const preferred = (uiState.activeArsenalSub === "sub-arsenal-bancada" && rules["sub-arsenal-bancada"])
+        ? "sub-arsenal-bancada"
+        : (rules["sub-arsenal-forja"] ? "sub-arsenal-forja" : (rules["sub-arsenal-bancada"] ? "sub-arsenal-bancada" : "sub-ficha-status"));
+      switchView("view-ficha");
+      switchFichaSub(preferred);
+      return;
+    }
     if (viewId === "view-mestre" && !(st && st.isGmUnlocked && st.isGmUnlocked())) {
       openGmPinModal();
       return;
@@ -4567,6 +4538,10 @@
         toast("O Grimório desabrocha assim que o personagem aprende a conjurar magias ou truques.");
       } else if (subId === "sub-ficha-companheiros") {
         toast("A aba Companheiros desabrocha ao adquirir um animal/montaria ou habilidade de invocação.");
+      } else if (subId === "sub-arsenal-bancada") {
+        toast("Bancadas desabrocha ao possuir proficiência e o kit físico da ferramenta na Mochila.");
+      } else if (subId === "sub-arsenal-forja") {
+        toast("Relíquias desabrocha a partir do Nível 4 ou ao despertar seu primeiro item.");
       }
       subId = "sub-ficha-status";
     }
@@ -4577,6 +4552,9 @@
     }
 
     uiState.activeFichaSub = subId;
+    if (subId === "sub-arsenal-bancada" || subId === "sub-arsenal-forja") {
+      uiState.activeArsenalSub = subId;
+    }
     global.document.querySelectorAll("#ficha-subtabs .char-subtab").forEach((btn) => btn.classList.toggle("active", btn.dataset.fichaSub === subId));
     let activePan = null;
     global.document.querySelectorAll("#view-ficha .char-subpanel").forEach((pan) => {
@@ -4594,25 +4572,11 @@
   }
 
   function switchArsenalSub(subId) {
-    const st = getStore();
-    const prof = st && st.getActiveProfile ? st.getActiveProfile() : null;
-    if (prof && st && typeof st.markBadgeSeen === "function") st.markBadgeSeen(prof, `sub:${subId}`);
-
     uiState.activeArsenalSub = subId;
-    global.document.querySelectorAll("#arsenal-subtabs .char-subtab").forEach((btn) => btn.classList.toggle("active", btn.dataset.arsenalSub === subId));
-    let activePan = null;
-    global.document.querySelectorAll("#view-arsenal .char-subpanel").forEach((pan) => {
-      const isTarget = pan.id === subId;
-      pan.classList.toggle("active", isTarget);
-      if (isTarget) activePan = pan;
-    });
-    playSfx("page");
-    triggerPageTurn(activePan);
-    renderHeaderAndChrome();
-    renderActiveView();
-    if (global.LIVRO_ALMA_TOUCH && typeof global.LIVRO_ALMA_TOUCH.recordNavigation === "function") {
-      global.LIVRO_ALMA_TOUCH.recordNavigation();
+    if (uiState.activeView !== "view-ficha") {
+      switchView("view-ficha");
     }
+    switchFichaSub(subId);
   }
 
   function renderAll() {

@@ -365,7 +365,7 @@
     "Afligir": {
       id: "Afligir",
       name: "Afligir",
-      aliases: ["Aflingir", "Vex"],
+      aliases: ["Aflingir", "Vex", "Vexar"],
       trigger: "Acerto com Dano",
       isReaction: false,
       requiresSave: false,

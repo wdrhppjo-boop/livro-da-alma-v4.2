@@ -1484,10 +1484,10 @@
 
     bodyEl.innerHTML = `
       <div class="feature-card no-glossary" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
-        <div class="box-header" style="margin-bottom:0.3rem;">
+        <div class="box-header" style="margin-bottom:0.4rem;">
           <div>
-            <strong>Bestiário do Mestre (${totalAll.toLocaleString("pt-BR")} criaturas • ${filtered.length.toLocaleString("pt-BR")} no filtro)</strong>
-            <div class="muted-note" style="font-size:0.76rem;">Clique no retrato para ampliar aos jogadores, faça rolagens rápidas, realize <strong>Extração &amp; Colheita</strong> ou envie direto ao <strong>Gerador de Loot</strong>.</div>
+            <strong>Bestiário do Mestre</strong>
+            <div class="muted-note" style="font-size:0.76rem;">${filtered.length.toLocaleString("pt-BR")} de ${totalAll.toLocaleString("pt-BR")} criaturas exibidas • Extração, Colheita e Loot integrados.</div>
           </div>
           <div class="inline-controls wrap">
             <button type="button" id="btn-mb-dice" class="btn btn-emerald btn-sm" title="Abrir Central de Rolagens & Histórico">Dados</button>
@@ -1496,40 +1496,45 @@
           </div>
         </div>
 
-        <div class="shelf-controls-row" style="margin-bottom:0.4rem;">
-          <input type="text" id="mb-q" placeholder="Buscar por nome, traço ou ação..." value="${hub.esc(ui.query)}">
-          <select id="mb-mincr" title="ND Mínimo">
-            <option value="all">ND Mín.</option>
-            ${monApi.CR_ORDER.map((c) => `<option value="${c}" ${ui.minCr === c ? "selected" : ""}>ND ${c}+</option>`).join("")}
-          </select>
-          <select id="mb-maxcr" title="ND Máximo">
-            <option value="all">ND Máx.</option>
-            ${monApi.CR_ORDER.map((c) => `<option value="${c}" ${ui.maxCr === c ? "selected" : ""}>até ND ${c}</option>`).join("")}
-          </select>
-          <select id="mb-type">
-            <option value="all">Todos Tipos</option>
-            ${monApi.CREATURE_TYPES.map((t) => `<option value="${t}" ${ui.type === t ? "selected" : ""}>${t}</option>`).join("")}
-          </select>
-          <select id="mb-size">
-            <option value="all">Tamanhos</option>
-            ${monApi.CREATURE_SIZES.map((s) => `<option value="${s}" ${ui.size === s ? "selected" : ""}>${s}</option>`).join("")}
-          </select>
-          <select id="mb-hab">
-            <option value="all">Habitats</option>
-            ${monApi.HABITATS.map((h) => `<option value="${h}" ${ui.habitat === h ? "selected" : ""}>${h}</option>`).join("")}
-          </select>
-          <select id="mb-src" title="Filtrar por Fonte / Campanha">
-            <option value="all">Todas Fontes</option>
-            ${allSources.map((s) => `<option value="${hub.esc(s)}" ${ui.source === s ? "selected" : ""}>${hub.esc(s)}</option>`).join("")}
-          </select>
-        </div>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-filter-search">
+            <input type="text" id="mb-q" placeholder="Buscar por nome, traço ou ação..." value="${hub.esc(ui.query)}">
+          </div>
 
-        <div class="tactical-checks">
-          <label class="check-pill" for="mb-f-fav"><input type="checkbox" id="mb-f-fav" ${ui.favoritesOnly ? "checked" : ""}><span>⭐ Favoritos (${favSet.size})</span></label>
-          <label class="check-pill" for="mb-f-leg"><input type="checkbox" id="mb-f-leg" ${ui.legendaryOnly ? "checked" : ""}><span>👑 Lendário</span></label>
-          <label class="check-pill" for="mb-f-spl"><input type="checkbox" id="mb-f-spl" ${ui.spellcasterOnly ? "checked" : ""}><span>🔮 Conjurador</span></label>
-          <label class="check-pill" for="mb-f-cmp"><input type="checkbox" id="mb-f-cmp" ${ui.companionOnly ? "checked" : ""}><span>🐾 Companheiro</span></label>
-          <label class="check-pill" for="mb-f-cam"><input type="checkbox" id="mb-f-cam" ${ui.campaignOrCustomOnly ? "checked" : ""}><span>✦ Campanha / Homebrew</span></label>
+          <div class="la-gm-filter-selects">
+            <select id="mb-mincr" title="ND Mínimo">
+              <option value="all">ND Mín.</option>
+              ${monApi.CR_ORDER.map((c) => `<option value="${c}" ${ui.minCr === c ? "selected" : ""}>ND ${c}+</option>`).join("")}
+            </select>
+            <select id="mb-maxcr" title="ND Máximo">
+              <option value="all">ND Máx.</option>
+              ${monApi.CR_ORDER.map((c) => `<option value="${c}" ${ui.maxCr === c ? "selected" : ""}>até ND ${c}</option>`).join("")}
+            </select>
+            <select id="mb-type" title="Tipo de criatura">
+              <option value="all">Todos Tipos</option>
+              ${monApi.CREATURE_TYPES.map((t) => `<option value="${t}" ${ui.type === t ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+            <select id="mb-size" title="Tamanho">
+              <option value="all">Tamanhos</option>
+              ${monApi.CREATURE_SIZES.map((s) => `<option value="${s}" ${ui.size === s ? "selected" : ""}>${s}</option>`).join("")}
+            </select>
+            <select id="mb-hab" title="Habitat">
+              <option value="all">Habitats</option>
+              ${monApi.HABITATS.map((h) => `<option value="${h}" ${ui.habitat === h ? "selected" : ""}>${h}</option>`).join("")}
+            </select>
+            <select id="mb-src" title="Filtrar por Fonte / Campanha">
+              <option value="all">Todas Fontes</option>
+              ${allSources.map((s) => `<option value="${hub.esc(s)}" ${ui.source === s ? "selected" : ""}>${hub.esc(s)}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="la-gm-filter-toggles">
+            <label class="check-pill" for="mb-f-fav"><input type="checkbox" id="mb-f-fav" ${ui.favoritesOnly ? "checked" : ""}><span>Favoritos</span></label>
+            <label class="check-pill" for="mb-f-leg"><input type="checkbox" id="mb-f-leg" ${ui.legendaryOnly ? "checked" : ""}><span>Lendário</span></label>
+            <label class="check-pill" for="mb-f-spl"><input type="checkbox" id="mb-f-spl" ${ui.spellcasterOnly ? "checked" : ""}><span>Conjurador</span></label>
+            <label class="check-pill" for="mb-f-cmp"><input type="checkbox" id="mb-f-cmp" ${ui.companionOnly ? "checked" : ""}><span>Companheiro</span></label>
+            <label class="check-pill" for="mb-f-cam"><input type="checkbox" id="mb-f-cam" ${ui.campaignOrCustomOnly ? "checked" : ""}><span>Campanha / HB</span></label>
+          </div>
         </div>
       </div>
 

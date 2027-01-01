@@ -974,43 +974,45 @@
             <button type="button" id="btn-lt-seed-apply" class="btn btn-ink btn-sm">Aplicar</button>
           </div>` : ""}
 
-        <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-          <div class="segmented">
-            <button type="button" class="seg-btn ${ui.scale === "hoard" ? "active" : ""}" data-lt-scale="hoard">Covil / Baú</button>
-            <button type="button" class="seg-btn ${ui.scale === "individual" ? "active" : ""}" data-lt-scale="individual">Individual</button>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-filter-selects">
+            <div class="segmented">
+              <button type="button" class="seg-btn ${ui.scale === "hoard" ? "active" : ""}" data-lt-scale="hoard">Covil / Baú</button>
+              <button type="button" class="seg-btn ${ui.scale === "individual" ? "active" : ""}" data-lt-scale="individual">Individual</button>
+            </div>
+            <select id="lt-tier" title="Patamar de ND">
+              ${ND_TIERS.map((t) => `<option value="${t.id}" ${ui.tierId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+            </select>
+            <select id="lt-theme" title="Tema">
+              ${THEMES.map((t) => `<option value="${t.id}" ${ui.theme === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+            </select>
+            <select id="lt-rar" title="Raridade">
+              <option value="auto" ${ui.rarityFilter === "auto" ? "selected" : ""}>Raridade: Automática</option>
+              ${["Comum", "Incomum", "Raro", "Muito Raro", "Lendário"].map((r) => `<option value="${r}" ${ui.rarityFilter === r ? "selected" : ""}>Forçar: ${r}</option>`).join("")}
+            </select>
+            <select id="lt-orb-cat" title="Define o sorteio de Orbes">
+              <option value="auto" ${ui.orbCatFilter === "auto" ? "selected" : ""}>Orbe: Automático</option>
+              ${orbCats.map((cid) => {
+                const cm = orbCatMeta[cid] || { icon: "", label: cid, d12: 0 };
+                const tag = cm.d12 ? `${cm.d12}. ` : "";
+                return `<option value="${cid}" ${ui.orbCatFilter === cid ? "selected" : ""}>${tag}${hub.esc(cm.short || cm.label)}</option>`;
+              }).join("")}
+            </select>
           </div>
-          <select id="lt-tier">
-            ${ND_TIERS.map((t) => `<option value="${t.id}" ${ui.tierId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
-          </select>
-          <select id="lt-theme">
-            ${THEMES.map((t) => `<option value="${t.id}" ${ui.theme === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
-          </select>
-          <select id="lt-rar">
-            <option value="auto" ${ui.rarityFilter === "auto" ? "selected" : ""}>Raridade: Automática (ND)</option>
-            ${["Comum", "Incomum", "Raro", "Muito Raro", "Lendário"].map((r) => `<option value="${r}" ${ui.rarityFilter === r ? "selected" : ""}>Forçar: ${r}</option>`).join("")}
-          </select>
-          <select id="lt-orb-cat" title="Define o sorteio de Orbes (1d12 + 12% Universal ou categoria fixa)">
-            <option value="auto" ${ui.orbCatFilter === "auto" ? "selected" : ""}>Orbe: 1d12 Automático</option>
-            ${orbCats.map((cid) => {
-              const cm = orbCatMeta[cid] || { icon: "", label: cid, d12: 0 };
-              const tag = cm.d12 ? `${cm.d12}. ` : "";
-              return `<option value="${cid}" ${ui.orbCatFilter === cid ? "selected" : ""}>${tag}${hub.esc(cm.short || cm.label)}</option>`;
-            }).join("")}
-          </select>
-        </div>
 
-        <div class="tactical-checks">
-          <label class="check-pill" for="lt-c-coins"><input type="checkbox" id="lt-c-coins" ${ui.incCoins ? "checked" : ""}><span>Moedas</span></label>
-          <label class="check-pill" for="lt-c-gems"><input type="checkbox" id="lt-c-gems" ${ui.incGemsArt ? "checked" : ""}><span>Gemas &amp; Arte</span></label>
-          <label class="check-pill" for="lt-c-mag"><input type="checkbox" id="lt-c-mag" ${ui.incMagic ? "checked" : ""}><span>Mágicos &amp; Poções</span></label>
-          <label class="check-pill" for="lt-c-orb"><input type="checkbox" id="lt-c-orb" ${ui.incOrbs ? "checked" : ""}><span>65 Orbes (12+1)</span></label>
-          <label class="check-pill" for="lt-c-herb"><input type="checkbox" id="lt-c-herb" ${ui.incHerbs ? "checked" : ""}><span>Ramos</span></label>
-          <label class="check-pill" for="lt-c-mat"><input type="checkbox" id="lt-c-mat" ${ui.incMaterials ? "checked" : ""}><span>Materiais B–S</span></label>
-          <label class="check-pill" for="lt-c-ven"><input type="checkbox" id="lt-c-ven" ${ui.incPoisons ? "checked" : ""}><span>Venenos/Ing.</span></label>
-          <label class="check-pill" for="lt-c-drk"><input type="checkbox" id="lt-c-drk" ${ui.incDrinks ? "checked" : ""}><span>Bebidas (50)</span></label>
-          <label class="check-pill" for="lt-c-rec"><input type="checkbox" id="lt-c-rec" ${ui.incRecipes ? "checked" : ""}><span>Fórmulas</span></label>
-          <label class="check-pill" for="lt-c-trinket"><input type="checkbox" id="lt-c-trinket" ${ui.incTrinkets ? "checked" : ""}><span>Bugiganga com História</span></label>
-          <label class="check-pill" for="lt-c-book"><input type="checkbox" id="lt-c-book" ${ui.incBooks ? "checked" : ""}><span>Livro / Grimório</span></label>
+          <div class="la-gm-filter-toggles is-grid">
+            <label class="check-pill" for="lt-c-coins"><input type="checkbox" id="lt-c-coins" ${ui.incCoins ? "checked" : ""}><span>Moedas</span></label>
+            <label class="check-pill" for="lt-c-gems"><input type="checkbox" id="lt-c-gems" ${ui.incGemsArt ? "checked" : ""}><span>Gemas &amp; Arte</span></label>
+            <label class="check-pill" for="lt-c-mag"><input type="checkbox" id="lt-c-mag" ${ui.incMagic ? "checked" : ""}><span>Mágicos &amp; Poções</span></label>
+            <label class="check-pill" for="lt-c-orb"><input type="checkbox" id="lt-c-orb" ${ui.incOrbs ? "checked" : ""}><span>Orbes</span></label>
+            <label class="check-pill" for="lt-c-herb"><input type="checkbox" id="lt-c-herb" ${ui.incHerbs ? "checked" : ""}><span>Ramos</span></label>
+            <label class="check-pill" for="lt-c-mat"><input type="checkbox" id="lt-c-mat" ${ui.incMaterials ? "checked" : ""}><span>Materiais</span></label>
+            <label class="check-pill" for="lt-c-ven"><input type="checkbox" id="lt-c-ven" ${ui.incPoisons ? "checked" : ""}><span>Venenos</span></label>
+            <label class="check-pill" for="lt-c-drk"><input type="checkbox" id="lt-c-drk" ${ui.incDrinks ? "checked" : ""}><span>Bebidas</span></label>
+            <label class="check-pill" for="lt-c-rec"><input type="checkbox" id="lt-c-rec" ${ui.incRecipes ? "checked" : ""}><span>Fórmulas</span></label>
+            <label class="check-pill" for="lt-c-trinket"><input type="checkbox" id="lt-c-trinket" ${ui.incTrinkets ? "checked" : ""}><span>Bugigangas</span></label>
+            <label class="check-pill" for="lt-c-book"><input type="checkbox" id="lt-c-book" ${ui.incBooks ? "checked" : ""}><span>Livros</span></label>
+          </div>
         </div>
       </div>
 

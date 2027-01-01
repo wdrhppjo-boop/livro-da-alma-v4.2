@@ -23,144 +23,152 @@
   "use strict";
 
   /* --------------------------------------------------------------------------
-     1. 9 CAPÍTULOS OFICIAIS DA CAMPANHA & REGRAS ADICIONAIS (v4.3)
+     1. CAPÍTULOS OFICIAIS DE SISTEMAS DO APLICATIVO & DA CAMPANHA
      -------------------------------------------------------------------------- */
   const CAMPAIGN_RULE_CHAPTERS = [
     {
-      id: "cap_reliquias",
-      codexKey: "reliquias",
-      icon: "✨",
-      title: "Sistema de Despertar de Relíquias (Graus I–V)",
+      id: "cap_desabrochar_arvore",
+      codexKey: "base",
+      icon: "🌳",
+      title: "Desabrochar Progressivo & Árvore da Alma",
       tag: "Evolução",
-      summary: "Armas, Armaduras, Escudos e Focos proficientes do seu Inventário evoluem nos marcos de Talento/ASI (Nv. 4, 8, 12, 16 e 19).",
+      summary: "O Livro da Alma se revela gradualmente conforme o personagem adquire habilidades, ferramentas, magias, vínculos e feitos em mesa.",
       rules: [
-        "Vínculo Individual por Item: cada peça física no Inventário guarda seu próprio Grau (0 a V), Trilha irreversível, Elemento, Cargas e Durabilidade.",
-        "Terminologia Oficial: títulos de poder em equipamentos chamam-se 'Patente de Maestria' (o termo 'Título' é exclusivo dos 150 Títulos de personagem).",
-        "Grande Ordem Anti-Combo: cada personagem pode manter no máximo 1 equipamento desperto em Grau II ou superior (equipamentos em Grau I são livres, respeitando Sintonização).",
-        "Modo High Loot (Padrão da Campanha): nos Graus II e IV, o bônus +1 de Atributo da Relíquia fica desativado para preservar o equilíbrio com itens mágicos de campanha.",
-        "Trilhas Evolutivas: escolhidas ao atingir o Grau II e seladas de forma irreversível (apenas o Mestre pode destravar via PIN)."
+        "Desabrochar por Pré-Requisitos: abas como Grimório, Companheiros, Bancadas, Relíquias e Títulos só aparecem quando o personagem cumpre os requisitos reais para usá-las.",
+        "Árvore da Alma Interativa: visualize sua progressão em ramos (Linhagem, Grimório, Companheiros, Classe, Bancadas e Relíquias) e toque em qualquer nó para abrir seus detalhes em janela flutuante.",
+        "Talentos & Proficiências: gerencie escolhas de Talento, aumentos de atributo, perícias, idiomas e ferramentas diretamente nas abas da Árvore da Alma."
       ]
     },
     {
-      id: "cap_materiais_forja",
+      id: "cap_mesa_rolagens",
       codexKey: "base",
-      icon: "🔨",
-      title: "68 Materiais, Dureza, Forja do Jogador & Oficina NPC v4.3",
-      tag: "Forja & Oficina",
-      summary: "Distinção estrita entre a Bancada do Jogador (Tiers D/C, sem modificações) e a Oficina de Artesãos NPC (Tiers D–SS, 25 Modificações, Encantamentos, Ajudante e Entregador).",
+      icon: "🎲",
+      title: "Foco na Mesa Presencial & Rolagens Inteligentes Opcionais",
+      tag: "Mesa Presencial",
+      summary: "O aplicativo é um complemento para a mesa ao vivo: dados físicos continuam sendo prioridade, com rolagens digitais opcionais na ficha.",
       rules: [
-        "4 Famílias × Ferramentas: Metal (Ferreiro), Vegetal (Carpinteiro ou Entalhador), Geológico (Joalheiro) e Orgânico (Coureiro).",
-        "Bancada do Jogador: forja apenas materiais Tier D (CD 12) e Tier C (CD 15), exigindo proficiência E posse física da ferramenta no Inventário. O teste de êxito é obrigatório (Artífice reduz a CD pelo próprio BP).",
-        "Proibição de Modificações por Jogadores: todas as 25 Modificações estruturais, ligas Tier B/A/S/SS/SA e Encantamentos são 100% exclusivos dos Artesãos NPC na Oficina.",
-        "Artesãos NPC: possuem sucesso garantido dentro das famílias e Tiers dominados, trabalham por PDE × Multiplicador de Material e aceitam matéria-prima do Inventário (−50% custo) ou Orbe de Essência (1× no encantamento em vez de 3× em moedas).",
-        "Ajudante na Oficina: reduz o tempo de produção pela metade (−50% tempo) e acrescenta +50% UNICAMENTE sobre o valor cobrado pelo artesão (taxa de serviço do NPC, nunca sobre o custo do material).",
-        "Entregador (+15%): permite despachar pedido, matéria-prima e pagamento ao artesão à distância e receber o item finalizado (+15% sobre o valor total do pedido).",
-        "Obra-Prima: rolar 20 natural na forja (sem Pressa) concede +1 no bônus do material (teto +3) e marca o item com ★.",
-        "Durabilidade & Óleo de Linhaça: testes de Dureza (d4 a d100; ∞ indestrutível) reduzem de 0 até −5 (Quebrado). Óleo de Linhaça Fervido protege por 7 dias e anula o 1º desgaste por crítico da semana.",
-        "Ferramentas & Instrumentos: 18 Ferramentas aceitam somente Metais; 10 Instrumentos Musicais (PDE base 75 po) aceitam qualquer família de material (ambos somam o bônus do material nos testes, sem Graus)."
+        "Rolagens Inteligentes na Ficha: clicar em atributos, testes de resistência, perícias, ataques ou magias executa o teste automaticamente com todos os bônus, proficiências e modificadores da ficha.",
+        "Magias Inteligentes: apenas magias que causam dano, cura ou exigem jogada de ataque exibem botões de rolagem apropriados; magias puramente utilitárias mantêm foco na leitura de efeitos.",
+        "Bancadas 100% Presenciais: todas as 9 Bancadas utilizam exclusivamente os botões de Êxito e Fracasso para acompanhar o resultado dos dados físicos rolados na mesa."
+      ]
+    },
+    {
+      id: "cap_relogio_vivo",
+      codexKey: "base",
+      icon: "🕰️",
+      title: "Relógio Vivo & Passagem do Tempo",
+      tag: "Tempo",
+      summary: "Um relógio analógico animado sincronizado ao tema ativo permite aos jogadores acompanhar horas, dias e avanços narrativos na campanha.",
+      rules: [
+        "Descanso Curto (1 hora): gira os ponteiros de forma animada e restaura recursos de descanso curto, espaços de Pacto e recuperação de Dados de Vida.",
+        "Descanso Longo (8 horas): avança o período completo, restaura PV, espaços de magia, recursos diários e limpa fadiga conforme as regras da mesa.",
+        "Salto Temporal (Timeskip): escolha qualquer quantidade e unidade de tempo (minutos, horas, dias, semanas ou meses) para avançar o calendário e o ponteiro do relógio."
+      ]
+    },
+    {
+      id: "cap_concentracao_condicoes",
+      codexKey: "base",
+      icon: "🧠",
+      title: "Concentração & Condições Inteligentes",
+      tag: "Combate",
+      summary: "A ficha monitora automaticamente magias em Concentração e aplica os efeitos mecânicos das condições ativas.",
+      rules: [
+        "Concentração Automática: ao sofrer dano enquanto mantém uma magia de Concentração, a ficha calcula imediatamente a CD do Teste de Resistência de Constituição (mínimo 10 ou metade do dano) e alerta o jogador.",
+        "Condições Inteligentes: marcar condições padrão ou expandidas atualiza automaticamente deslocamento, alertas de Vantagem/Desvantagem, bloqueio de ações e penalidades de Exaustão."
+      ]
+    },
+    {
+      id: "cap_cartas_tesouros",
+      codexKey: "base",
+      icon: "✉️",
+      title: "Cartas Seladas & Entrega de Tesouros",
+      tag: "Crônica",
+      summary: "Correspondências lacradas enviadas pelo Mestre chegam à Crônica do personagem com selos de cera e anexos de moedas ou itens.",
+      rules: [
+        "Abertura Narrativa: cartas seladas exibem remetente, selo e mensagem secreta, podendo ser recebidas diretamente pelo Hub do Mestre ou por código/QR.",
+        "Entrega Direta de Tesouros: moedas, itens mundanos, itens mágicos ou recompensas anexados a uma carta são resgatados diretamente para a Mochila do personagem ao romper o selo."
       ]
     },
     {
       id: "cap_mercado_economia",
       codexKey: "base",
       icon: "💰",
-      title: "5 Moedas, Loja Inicial (100%) & Mercado de Viagem (±50%)",
+      title: "5 Moedas, Loja Inicial & Mercado de Viagem",
       tag: "Economia",
-      summary: "Sistema de 5 moedas com troco automático real (PC/PP/PE/PO/PL), Loja Inicial da criação e Mercado de Viagem durante a campanha.",
+      summary: "Sistema completo de 5 moedas (PC, PP, PE, PO e PL) com troco automático, Loja Inicial na criação e Mercado de Viagem emergencial.",
       rules: [
-        "5 Moedas Oficiais: 1 PL = 10 PO = 20 PE = 100 PP = 1.000 PC. A compactação automática preserva peças de Electro (PE) intactas.",
-        "Loja Mundana Inicial (Passo 7 da Criação): durante a criação do personagem, itens recebidos da Classe/Origem podem ser vendidos por 100% do valor de tabela e qualquer equipamento mundano básico (incluindo kits físicos das 6 Bancadas) pode ser comprado por 100%.",
-        "Mercado de Viagem (Durante a Campanha): conveniência de compra/venda rápida na ficha com taxas fixas — compra por +50% do valor de tabela e venda por −50%. Comércio em grandes centros urbanos é interpretado presencialmente com o Mestre.",
-        "Peso de Moedas (Opcional): quando ativada pelo Mestre, cada 50 moedas somam 0,5 kg à carga carregada."
+        "5 Moedas Oficiais: 1 PL = 10 PO = 20 PE = 100 PP = 1.000 PC. A conversão automática preserva peças de Electro (PE) intactas.",
+        "Loja Inicial (Criação): durante a criação do personagem, equipamentos iniciais podem ser vendidos e itens mundanos comprados por 100% do valor de tabela.",
+        "Mercado de Viagem (Emergencial): disponível na Mochila para emergências em campo, com cotações próprias para compras e vendas rápidas.",
+        "Comércio Regular: compras e vendas em cidades, guildas e mercados comuns continuam sendo negociadas presencialmente com o Mestre."
       ]
     },
     {
       id: "cap_bancadas_receitas",
       codexKey: "bancadas",
-      icon: "🌿",
-      title: "As 6 Bancadas, Trava Dupla & Receitas Conhecidas",
-      tag: "Ofícios",
-      summary: "Toda bancada exige proficiência na ferramenta, posse física do kit na Mochila e conhecimento prévio da receita.",
+      icon: "⚒️",
+      title: "As 9 Bancadas Presenciais & Trava Dupla",
+      tag: "Bancadas",
+      summary: "Nove bancadas especializadas desbloqueadas individualmente por proficiência, posse física da ferramenta ou característica de classe.",
       rules: [
-        "Trava Dupla: possuir proficiência em uma ferramenta não entrega o kit físico automaticamente. A bancada só desabrocha quando você tem proficiência E porta o kit físico no Inventário.",
-        "Herbalismo: 8 cores de Ramos coletáveis em 1d20 + 44 receitas. Curandeiro Nv. 1+ conhece automaticamente todas as receitas gerais/elegíveis; demais proficientes aprendem por estudo ou recompensas.",
-        "Ramo Marrom (Raiz Coringa): EXCLUSIVO da classe Curandeiro Nv. 10+! Encontrado (+1) em todo forrageio bem-sucedido e substitui qualquer cor de ramo; invisível e inutilizável por outras classes.",
-        "Bombas & 11 Pólvoras: exige Suprimentos de Alquimista proficientes e no Inventário (tentar montar sem o kit gera Falha Crítica e detonação imediata!).",
-        "Cozinha Monstruosa: aproveita criaturas abatidas por porte (Miúdo 1 a Imenso incontável), 11 Temperos Metamágicos e 21 Mutações. Todos os pratos e petiscos expiram em 24h pelo Relógio.",
-        "Artífice & Xamã: Artífice gere seus Planos de Replicação 5.5e (com Mochila de Carga 450 kg) e Elixires; Xamã prepara suas 30 Conjurações Herbáceas, puxa cartas do Tarô (22 Arcanos) e rola Possessão Orixá (1d6)."
+        "Trava Dupla Individual: a aba Bancadas só aparece quando o personagem desbloqueia ao menos uma bancada, e somente as bancadas efetivamente desbloqueadas ficam visíveis.",
+        "As 9 Bancadas: Forja, Herbalismo, Venenos, Bombas, Cozinha, Alquimia, Cervejeiro, Artífice e Xamã — todas operam no fluxo presencial de Êxito ou Fracasso.",
+        "Forja do Jogador vs. Oficina NPC: jogadores forjam materiais comuns (Tiers D e C) com proficiência e ferramenta física; modificações estruturais, ligas superiores e encantamentos são serviços de Artesãos NPC na Oficina.",
+        "Venenos & Cautela Penal: destilações ilegais geram alerta preventivo na Mochila para vistoria da guarda em mesa.",
+        "Catálogo Unificado de Insumos: todos os materiais de forja, Orbes de Essência, Ramos Herbais, ingredientes de venenos, pólvoras, temperos, insumos de cervejeiro e materiais de extração estão centralizados na aba Códex → Materiais."
       ]
     },
     {
-      id: "cap_venenos_lei",
-      codexKey: "bancadas",
-      icon: "☠️",
-      title: "30 Venenos, Toxicologia & Cautela Penal (8 Ilegais)",
-      tag: "Venenos",
-      summary: "Sistema de destilação (Ramos + Ingrediente Especial), Engenharia Reversa, Extração pós-combate e alerta preventivo de substâncias proibidas.",
+      id: "cap_reliquias",
+      codexKey: "reliquias",
+      icon: "✨",
+      title: "Sistema de Relíquias (Graus I–V)",
+      tag: "Relíquias",
+      summary: "Armas, armaduras, escudos e focos proficientes da Mochila evoluem em poder nos marcos de nível 4, 8, 12, 16 e 19.",
       rules: [
-        "Destilação: exige Kit de Venenos (proficiência + posse física), fórmula conhecida, Ramos e 1 Ingrediente Especial (comprado ou extraído de criaturas abatidas).",
-        "20 Natural (Destilação Pura): rende 2 doses OU 1 dose concentrada (+1 na CD). 1 Natural: Vazamento Tóxico no criador!",
-        "8 Venenos Ilegais (Grau I e Grau II): portar substâncias proibidas gera alerta preventivo na mochila. Se pego em vistoria da guarda na mesa presencial, sujeita-se a confisco, prisão e multa de 10× o valor por dose.",
-        "Curandeiro Toxicologia: altera o tipo de aplicação (1 ramo), dilui 1 dose em 2 (½ dano), sintetiza veneno contra imunidade específica (Nv. 8) e satura dobrando dados (Nv. 15)."
+        "Desbloqueio Progressivo: a aba Relíquias surge após a aba Bancadas assim que o personagem atinge os pré-requisitos de nível (Nv. 4+) ou recebe uma Relíquia do Mestre.",
+        "Vínculo Individual: cada peça física guarda seu próprio Grau (0 a V), Trilha evolutiva, Elemento, Cargas e Durabilidade.",
+        "Regra Anti-Combo & High Loot: no máximo 1 equipamento desperto em Grau II ou superior por personagem (Grau I é livre, respeitando Sintonização), preservando o equilíbrio com itens mágicos.",
+        "Trilhas Irreversíveis: escolhidas no Grau II e seladas na peça (destravamento apenas pelo Mestre)."
       ]
     },
     {
       id: "cap_titulos_150",
       codexKey: "titulos",
       icon: "👑",
-      title: "Sistema Oficial de 150 Títulos (Harpia → Marut)",
+      title: "Sistema de 150 Títulos (Harpia → Marut)",
       tag: "Títulos",
-      summary: "Concedidos ou revogados exclusivamente pelo Mestre pelas ações marcantes da mesa — sem limite numérico de quantidade.",
+      summary: "Honrarias, marcos e infâmias concedidos exclusivamente pelo Mestre em resposta às ações marcantes do grupo.",
       rules: [
-        "6 Patamares de Escala de Poder: Harpia (30), Balgura (28), Abolete (26), Verme Púrpura (24), Leviatã (22) e Marut (20).",
-        "3 Naturezas: Recompensa (bônus puros), Misto / Risco (ganhos com contrapartida) e Punição / Infâmia (consequências narrativas e mecânicas).",
-        "Zero-Spoiler: jogadores visualizam apenas os Títulos que já conquistaram; a biblioteca completa de 150 Títulos fica sob custódia do Mestre.",
-        "Concessão Presencial: pode ser feita diretamente pelo Hub do Mestre ou por leitura de QR Code (LA4:TITL), removendo automaticamente Títulos opostos."
+        "6 Patamares de Poder: Harpia, Balgura, Abolete, Verme Púrpura, Leviatã e Marut, divididos entre Recompensa, Misto/Risco e Punição/Infâmia.",
+        "Zero-Spoiler & Desabrochar: a aba Títulos na Crônica só aparece após o personagem conquistar seu primeiro Título; o acervo completo permanece sob custódia do Mestre.",
+        "Brasão Sincronizado: a heráldica exibida na Crônica reflete o mesmo brasão oficial do topo da ficha do personagem."
+      ]
+    },
+    {
+      id: "cap_homebrew_campanha",
+      codexKey: "base",
+      icon: "📖",
+      title: "Oficina Homebrew & Compêndio da Campanha",
+      tag: "Campanha",
+      summary: "Criação de conteúdo personalizado exclusiva do Mestre e integração completa das criaturas e itens oficiais da campanha.",
+      rules: [
+        "Oficina Homebrew (Exclusiva do Mestre): o Mestre pode criar itens, armas, magias, criaturas e receitas personalizadas dentro do Hub do Mestre e distribuí-los à mesa.",
+        "Compêndio \"Campanha: Onde dorme o Criador\": todas as criaturas, extrações, armas de fogo e magitec, itens mágicos, relíquias, materiais e receitas da campanha estão integrados ao Bestiário, Itens, Bancadas e Busca Global com filtro dedicado de fonte.",
+        "Sincronização em Nuvem (Google Drive): backup opcional da ficha e dados da campanha em pasta dedicada na conta Google do usuário."
       ]
     },
     {
       id: "cap_combate_tatico",
       codexKey: "combate",
       icon: "⚔️",
-      title: "Regras Adicionais — Combate Tático & Ações Opcionais",
-      tag: "Combate Tático",
-      summary: "Manobras e regras opcionais de combate de alta tensão: Regra dos 50%, Ataque de Raspão, Empréstimo de Poder, Último Suspiro, Escudo Vivo e mais.",
+      title: "Combate Tático, Condições Expandidas & Críticos Brutais",
+      tag: "Combate",
+      summary: "Regras modulares de combate de alta tensão ativáveis pelo Mestre: Regra dos 50%, Ataque de Raspão, Condições Humanoides e Tabelas d100 de Críticos Brutais.",
       rules: [
-        "Regra dos 50% (Vulnerável): ao encerrar um dano com 50% ou menos dos PV Máximos, a criatura fica marcada (Ensanguentada) e, a partir da rodada seguinte, pode receber a condição Vulnerável conforme a regra da mesa.",
-        "Ataque de Raspão: quando uma jogada de ataque iguala EXATAMENTE a CA do alvo, o golpe acerta de raspão causando metade do dano total.",
-        "Empréstimo de Poder: força conjurar uma magia sem espaço ou reutilizar uma habilidade gasta pagando 1 Inspiração + níveis de Exaustão (ou +1 Exaustão adicional se não tiver Inspiração).",
-        "Último Suspiro: ao cair a 0 PV, paga 1 Inspiração + 1 Exaustão (ou 2 Exaustões) para agir de pé por mais 1 rodada completa, acumulando dano negativo até o fim dela.",
-        "Escudo Vivo: usa uma criatura agarrada, incapacitada ou morta como cobertura (Menor = Meia Cobertura +2 CA; Igual = Três-Quartos +5 CA; Maior = Cobertura Total).",
-        "Oportunidades Extras: rolar 1 natural em ataque CaC ou tentar pegar um item caído no chão pode liberar Ataque de Oportunidade para inimigos adjacentes.",
-        "Testes contra a Morte Secretos: o Mestre pode rolar os Testes contra a Morte atrás do Escudo do Mestre para manter a tensão real até alguém verificar o aliado caído."
-      ]
-    },
-    {
-      id: "cap_condicoes_humanoides",
-      codexKey: "combate",
-      icon: "🩸",
-      title: "11 Condições Humanoides Opcionais (Regras Adicionais)",
-      tag: "Condições",
-      summary: "Ferimentos e estados físicos detalhados ativáveis pela campanha (Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno e Vulnerável).",
-      rules: [
-        "Ativação Modular: o Mestre controla no Hub do Mestre se as 11 Condições Humanoides estão ativas na campanha atual.",
-        "Interações Elementais: Ensopado dobra o próximo dano de Frio ou Elétrico e reduz Fogo pela metade; Inflamável converte qualquer dano de Fogo/Elétrico/Radiante em Queimando imediato.",
-        "Lesões Localizadas: Braço Inutilizado impede armas de duas mãos; Perna Inutilizada reduz deslocamento à metade e impõe Desvantagem em TR DES; Manco tira −1,5 m e arrisca queda ao usar Disparada.",
-        "Tratamento em Campo: Hemorragia estanca com Medicina CD 12 ou Kit de Primeiros Socorros; Ferimento Interno exige cura mágica ou 10 dias de repouso."
-      ]
-    },
-    {
-      id: "cap_criticos_brutais",
-      codexKey: "combate",
-      icon: "💥",
-      title: "Críticos Brutais — Efeitos Neutros & 13 Tabelas d100",
-      tag: "Críticos",
-      summary: "Em um 20 natural, além de dobrar os dados de dano, o atacante escolhe 1 Efeito Crítico Neutro OU rola 1d100 na tabela do tipo de dano causado.",
-      rules: [
-        "Gatilho: qualquer 20 natural em uma jogada de ataque (ou margem expandida de Crítico Brutal aprovada pela mesa) ativa o sistema quando habilitado pelo Mestre.",
-        "Escolha Tática: após dobrar os dados de dano do crítico, o atacante decide entre aplicar 1 dos 5 Efeitos Críticos Neutros (garantidos) OU rolar 1d100 na tabela específica do tipo de dano.",
-        "Regra do Triplo 20: obter três 20 naturais consecutivos na mesma sequência de ataque derruba instantaneamente alvos comuns a 0 PV (ou aplica dano massivo + efeito 97–100 em Chefes Lendários).",
-        "13 Tabelas Completas: Cortante, Perfurante, Concussão, Fogo, Frio, Elétrico, Ácido, Veneno, Trovejante, Necrótico, Radiante, Psíquico e Energia (Força)."
+        "Manobras Táticas: inclui Regra dos 50% (Ensanguentado/Vulnerável), Ataque de Raspão, Empréstimo de Poder, Último Suspiro, Escudo Vivo e Oportunidades Extras.",
+        "11 Condições Humanoides: ferimentos localizados e interações elementais (Hemorragia, Queimando, Ensopado, Inflamável, Membros Inutilizados, Ferimento Interno) consultáveis na aba Combate.",
+        "Críticos Brutais: em um 20 natural, escolha 1 Efeito Crítico Neutro ou consulte o d100 físico nas 13 tabelas por tipo de dano na aba Combate."
       ]
     }
   ];

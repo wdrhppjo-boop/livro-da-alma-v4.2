@@ -358,7 +358,7 @@
     const hubData = global.LIVRO_ALMA_BANCADAS;
     const cervApi = getCervApi();
 
-    if (rightTitleEl) rightTitleEl.textContent = "Receitas de Cervejeiro Conhecidas (Fermentação em Lote)";
+    if (rightTitleEl) rightTitleEl.textContent = "Receitas de Cervejeiro Conhecidas";
     if (!hubData || !cervApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor de Suprimentos de Cervejeiro não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -393,7 +393,11 @@
       !pq || hubData.norm(`${ing.name} ${ing.desc} ${ing.kind === "fruit" ? "fruta" : "comum"}`).includes(pq)
     );
     if (visiblePantry.length && !visiblePantry.some((i) => i.id === selectedPantryId)) selectedPantryId = visiblePantry[0].id;
+    const invApi = global.LIVRO_ALMA_INVENTARIO;
+    const curGold = invApi && typeof invApi.getTotalGoldPo === "function" ? invApi.getTotalGoldPo(prof) : null;
     const selPantryObj = cervApi.getPantryById(selectedPantryId) || cervApi.PANTRY_LIST[0];
+    const pantryTotalCost = selPantryObj ? Math.round((Number(selPantryObj.costPo) || 0) * pantryBuyQty * 100) / 100 : 0;
+    const canAffordPantry = Boolean(selPantryObj && (curGold == null || curGold + 0.0001 >= pantryTotalCost));
 
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
@@ -471,23 +475,23 @@
           ${selUnknown ? `<div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;"><em>${hub.esc(selUnknown.surfaceDesc)}</em></div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-cerv-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknown ? hub.renderOutcomeButtons({
+            ${selUnknown && access.ok ? hub.renderOutcomeButtons({
               dcText: `Estudo CD ${selUnknown.craftDC}`,
               successAttr: `id="btn-cerv-study-ok"`,
               failAttr: `id="btn-cerv-study-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
           </div>
-        </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">Você já domina todas as 50 receitas de Cervejeiro!</div>`}
+        </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">Você já domina todas as receitas de Cervejeiro!</div>`}
 
       <div class="feature-card" style="border-left-color:var(--emerald);">
         <div class="box-header" style="margin-bottom:0.2rem;">
-          <strong>Despensa: Frutas &amp; Insumos (${cervApi.PANTRY_LIST.length})</strong>
+          <strong>Despensa: Frutas &amp; Insumos</strong>
           <span class="badge badge-ink">×${selPantryObj ? cervApi.getPantryStockCount(selPantryObj.id, prof) : 0}</span>
         </div>
         <input type="text" id="cerv-pantry-filter" name="cervPantryFilter" placeholder="Filtrar fruta ou insumo (uva, malte, mel, pimenta)..." value="${hub.esc(pantrySearch)}" style="width:100%; margin-bottom:0.35rem;">
         <div class="field-pair">
-          <label for="cerv-pantry-sel">Insumo (${visiblePantry.length})
+          <label for="cerv-pantry-sel">Insumo
             <select id="cerv-pantry-sel" name="cervPantrySelect">
               ${visiblePantry.map((ing) => `<option value="${hub.esc(ing.id)}" ${ing.id === selectedPantryId ? "selected" : ""}>${hub.esc(ing.name)} (${hub.fmtPo(ing.costPo)} • ×${cervApi.getPantryStockCount(ing.id, prof)})</option>`).join("") || `<option value="">Nenhum encontrado</option>`}
             </select>
@@ -498,7 +502,9 @@
         </div>
         ${selPantryObj ? `<div class="muted-note" style="font-size:0.73rem; margin-top:0.2rem;">${hub.esc(selPantryObj.desc)}</div>` : ""}
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
-          <button type="button" id="btn-cerv-buy-pantry" class="btn btn-gold btn-sm" ${!visiblePantry.length ? "disabled" : ""}>Comprar ${pantryBuyQty}× (${selPantryObj ? hub.fmtPo(Math.round(selPantryObj.costPo * pantryBuyQty * 100) / 100) : "—"})</button>
+          ${visiblePantry.length && selPantryObj && canAffordPantry
+            ? `<button type="button" id="btn-cerv-buy-pantry" class="btn btn-gold btn-sm">Comprar ${pantryBuyQty}× (${hub.fmtPo(pantryTotalCost)})</button>`
+            : (visiblePantry.length && selPantryObj ? `<span class="muted-note" style="font-size:0.74rem; color:var(--wax);">Saldo insuficiente (${hub.fmtPo(pantryTotalCost)}).</span>` : "")}
           <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa</button>
         </div>
       </div>`;
@@ -532,7 +538,8 @@
     hub.bindSearchKeepFocus(leftEl, "#cerv-pantry-filter", (v) => { pantrySearch = v; }, prof);
     leftEl.querySelector("#cerv-pantry-sel").onchange = (e) => { selectedPantryId = e.target.value; hub.render(prof); };
     leftEl.querySelector("#cerv-pantry-qty").onchange = (e) => { pantryBuyQty = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); hub.render(prof); };
-    leftEl.querySelector("#btn-cerv-buy-pantry").onclick = () => doBuyPantry(selectedPantryId, pantryBuyQty, prof, cervApi, hub);
+    const btnBuyPantry = leftEl.querySelector("#btn-cerv-buy-pantry");
+    if (btnBuyPantry) btnBuyPantry.onclick = () => doBuyPantry(selectedPantryId, pantryBuyQty, prof, cervApi, hub);
 
     const filteredKnown = cervApi.filterDrinks({
       query: searchQuery,
@@ -570,13 +577,15 @@
             const effDC = Math.max(8, d.saveDC + matObj.dcMod);
             const condBadges = getConditionBadges(d.conditionsRisk);
 
+            const canAffordBundle = !chk.pantryChk.ok && (curGold == null || curGold + 0.0001 >= (Number(chk.pantryChk.missingCostPo) || 0));
+
             return `
               <div class="feature-card" style="border-left-color:${canBrew ? "var(--emerald)" : "var(--gold)"};">
                 <div class="box-header" style="margin-bottom:0.15rem;">
                   <strong>${hub.esc(d.name)} <small class="muted-note">(${hub.esc(d.craftTimeLabel)})</small></strong>
                   <div class="inline-controls">
                     <span class="badge badge-steel">CD ${d.craftDC}</span>
-                    ${!chk.pantryChk.ok ? `<button type="button" class="btn btn-gold btn-sm" data-cerv-bundle="${hub.esc(d.id)}" title="Comprar frutas e insumos comuns faltantes">${hub.fmtPo(chk.pantryChk.missingCostPo)}</button>` : ""}
+                    ${canAffordBundle ? `<button type="button" class="btn btn-gold btn-sm" data-cerv-bundle="${hub.esc(d.id)}" title="Comprar frutas e insumos comuns faltantes">${hub.fmtPo(chk.pantryChk.missingCostPo)}</button>` : ""}
                   </div>
                 </div>
                 <div class="tag-list">
@@ -592,11 +601,12 @@
                   <div style="margin-top:0.12rem;"><strong style="color:var(--wax);">Consequência:</strong> ${hub.esc(d.consequence)}</div>
                 </div>
                 ${!chk.ok ? `<div class="muted-note" style="font-size:0.73rem; color:var(--wax); margin-top:0.15rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
-                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-cerv-ok="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>Êxito (+${dosesOut})</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-cerv-crit="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural (Safra Prima): +2 doses extras e promove Jovem → Maturado">20 Nat. (+${dosesOut + 2})</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-cerv-fail="${hub.esc(d.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
-                </div>
+                ${canBrew ? `
+                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
+                    <button type="button" class="btn btn-emerald btn-sm" data-cerv-ok="${hub.esc(d.id)}">Êxito (+${dosesOut})</button>
+                    <button type="button" class="btn btn-gold btn-sm" data-cerv-crit="${hub.esc(d.id)}" title="20 Natural (Safra Prima): +2 doses extras e promove Jovem → Maturado">20 Nat. (+${dosesOut + 2})</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-cerv-fail="${hub.esc(d.id)}">Fracasso</button>
+                  </div>` : ""}
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhuma receita de bebida conhecida corresponde aos filtros atuais.</div>`}`;

@@ -306,7 +306,7 @@
               <div class="mini-label" style="margin-bottom:0.3rem;">Foco do Retrato Procedural</div>
               <div class="segmented wrap">
                 <button type="button" class="seg-btn ${focus === "auto" ? "active" : ""}" data-hero-pfocus="auto">Automático</button>
-                <button type="button" class="seg-btn ${focus === "species" ? "active" : ""}" data-hero-pfocus="species">Espécie (${esc(spName)})</button>
+                <button type="button" class="seg-btn ${focus === "species" ? "active" : ""}" data-hero-pfocus="species">Espécie</button>
                 <button type="button" class="seg-btn ${focus === "class" ? "active" : ""}" data-hero-pfocus="class">Classe</button>
               </div>
             </div>` : ""}
@@ -445,7 +445,7 @@
             <div class="box-header" style="margin-bottom:0.35rem;">
               <strong>Marcações Manuais (Fúria, Magias, Itens)</strong>
               <div class="inline-controls wrap">
-                <button type="button" id="btn-def-rage" class="btn btn-gold btn-sm">Fúria (Físico)</button>
+                <button type="button" id="btn-def-rage" class="btn btn-gold btn-sm">Fúria</button>
                 <button type="button" id="btn-def-clear" class="btn btn-ink btn-sm">Limpar</button>
               </div>
             </div>
@@ -1258,7 +1258,7 @@
               <div class="la-manuscript-subhead">
                 <span>Perícias</span>
                 <button type="button" id="btn-st-skill-filter" class="btn btn-ink btn-sm" style="min-height:24px; padding:0.08rem 0.45rem; font-size:0.68rem;">
-                  ${skillsFilterProfOnly ? `Proficientes (${profSkillsCount})` : `Todas (${snap.skills.length})`}
+                  ${skillsFilterProfOnly ? "Proficientes" : "Todas"}
                 </button>
               </div>
 
@@ -1519,7 +1519,7 @@
 
               <details style="margin-top:0.12rem; border-top:1px solid rgba(154,120,62,0.3); padding-top:0.42rem;" ${activeCondNames.length > 0 ? "open" : ""}>
                 <summary style="cursor:pointer; font-family:var(--la-font-display); font-size:0.72rem; font-weight:700; letter-spacing:0.04em; color:var(--la-ink-muted); list-style:none;">
-                  Alterar Condições (${activeCondNames.length ? `${activeCondNames.length} ativa(s)` : "Nenhuma"}) ▾
+                  Alterar Condições ▾
                 </summary>
                 <div class="tactical-checks" style="margin-top:0.45rem;">
                   ${(() => {

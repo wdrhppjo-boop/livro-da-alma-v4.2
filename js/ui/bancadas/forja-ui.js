@@ -147,9 +147,15 @@
     if (!matsToShow.some((m) => m.id === selectedMatId) && matsToShow[0]) selectedMatId = matsToShow[0].id;
 
     const preview = forjaApi.canPlayerForgeItem(selectedWeaponId, selectedMatId, prof);
-    const canExecute = Boolean(preview && preview.ok);
     const dcInfo = (preview && preview.dcInfo) || forjaApi.getForgeDC(selectedMatId, prof);
     const curGold = invApi && typeof invApi.getTotalGoldPo === "function" ? invApi.getTotalGoldPo(prof) : null;
+    const rawCostPo = Math.max(0, Number(preview && preview.rawMaterialCostPo) || 0);
+    const canAffordForge = curGold == null || curGold + 0.0001 >= rawCostPo;
+    const canExecute = Boolean(preview && preview.ok && canAffordForge);
+    const missingReasons = [
+      ...((preview && Array.isArray(preview.reasons)) ? preview.reasons : []),
+      ...(!canAffordForge ? [`Saldo insuficiente para matéria-prima (precisa de ${hub.fmtPo(rawCostPo)}).`] : [])
+    ];
 
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
@@ -164,11 +170,11 @@
       </div>
 
       <div class="shelf-controls-row" style="margin-bottom:0.45rem;">
-        <input type="text" id="bf-weapon-search" name="bancadaForjaWeaponSearch" placeholder="Filtrar equipamento base (${allWeapons.length})..." value="${hub.esc(weaponSearch)}">
+        <input type="text" id="bf-weapon-search" name="bancadaForjaWeaponSearch" placeholder="Filtrar equipamento base..." value="${hub.esc(weaponSearch)}">
       </div>
 
       <div class="field-pair">
-        <label for="bf-weapon-sel">Equipamento Base (${weaponsToShow.length})
+        <label for="bf-weapon-sel">Equipamento Base
           <select id="bf-weapon-sel" name="bancadaForjaWeapon">
             ${weaponsToShow.map((w) => `<option value="${hub.esc(w.id)}" ${w.id === selectedWeaponId ? "selected" : ""}>[${hub.esc(w.group)}] ${hub.esc(w.name)} (${hub.fmtPo(w.costPo || w.pricePo || 5)})</option>`).join("")}
           </select>
@@ -181,31 +187,33 @@
       </div>
 
       <div class="tag-list" style="margin:0.5rem 0;">
-        <span class="badge badge-gold">Matéria-Prima (50%): ${hub.fmtPo((preview && preview.rawMaterialCostPo) || 0)}</span>
+        <span class="badge badge-gold">Matéria-Prima: ${hub.fmtPo(rawCostPo)}</span>
         <span class="badge badge-steel">${hub.esc(dcInfo.summary)}</span>
         <span class="badge badge-ink">${(preview && preview.craftHours) || 8}h de trabalho</span>
       </div>
 
-      ${!canExecute && preview && preview.reasons && preview.reasons.length ? `<div class="lock-notice" style="margin-bottom:0.45rem;">${hub.esc(preview.reasons.join(" • "))}</div>` : ""}
-
+      ${canExecute ? `
       <div class="parchment-box" style="padding:0.5rem 0.6rem; border-color:var(--steel);">
         <div class="muted-note" style="font-size:0.76rem; margin-bottom:0.4rem;">
           Role o teste de ferramenta fisicamente na mesa contra a <strong>${hub.esc(dcInfo.summary)}</strong> e registre o resultado:
         </div>
         <div class="inline-controls wrap" style="gap:0.38rem;">
-          <button type="button" id="btn-bf-forge-ok" class="btn btn-emerald btn-sm" style="flex:1;" ${!canExecute ? "disabled" : ""}>Êxito (${hub.fmtPo((preview && preview.rawMaterialCostPo) || 0)})</button>
-          <button type="button" id="btn-bf-forge-crit" class="btn btn-gold btn-sm" ${!canExecute ? "disabled" : ""} title="20 Natural no dado físico: forja como Obra-Prima (★)">★ 20 Nat.</button>
-          <button type="button" id="btn-bf-forge-fail" class="btn btn-wax btn-sm" style="flex:1;" ${!canExecute ? "disabled" : ""}>Fracasso</button>
+          <button type="button" id="btn-bf-forge-ok" class="btn btn-emerald btn-sm" style="flex:1;">Êxito (${hub.fmtPo(rawCostPo)})</button>
+          <button type="button" id="btn-bf-forge-crit" class="btn btn-gold btn-sm" title="20 Natural no dado físico: forja como Obra-Prima (★)">★ 20 Nat.</button>
+          <button type="button" id="btn-bf-forge-fail" class="btn btn-wax btn-sm" style="flex:1;">Fracasso</button>
         </div>
-      </div>`;
+      </div>` : `<div class="lock-notice" style="margin-bottom:0.45rem;">${hub.esc(missingReasons.join(" • ") || "Requisitos ou materiais insuficientes no inventário.")}</div>`}`;
 
     hub.bindSearchKeepFocus(leftEl, "#bf-weapon-search", (v) => { weaponSearch = v; }, prof);
     leftEl.querySelector("#bf-weapon-sel").onchange = (e) => { selectedWeaponId = e.target.value; hub.render(prof); };
     leftEl.querySelector("#bf-mat-sel").onchange = (e) => { selectedMatId = e.target.value; hub.render(prof); };
 
-    leftEl.querySelector("#btn-bf-forge-ok").onclick = () => executeManualForgeOutcome("success", selectedWeaponId, selectedMatId, prof, forjaApi, hub);
-    leftEl.querySelector("#btn-bf-forge-crit").onclick = () => executeManualForgeOutcome("crit", selectedWeaponId, selectedMatId, prof, forjaApi, hub);
-    leftEl.querySelector("#btn-bf-forge-fail").onclick = () => executeManualForgeOutcome("fail", selectedWeaponId, selectedMatId, prof, forjaApi, hub);
+    const btnOk = leftEl.querySelector("#btn-bf-forge-ok");
+    if (btnOk) btnOk.onclick = () => executeManualForgeOutcome("success", selectedWeaponId, selectedMatId, prof, forjaApi, hub);
+    const btnCrit = leftEl.querySelector("#btn-bf-forge-crit");
+    if (btnCrit) btnCrit.onclick = () => executeManualForgeOutcome("crit", selectedWeaponId, selectedMatId, prof, forjaApi, hub);
+    const btnFail = leftEl.querySelector("#btn-bf-forge-fail");
+    if (btnFail) btnFail.onclick = () => executeManualForgeOutcome("fail", selectedWeaponId, selectedMatId, prof, forjaApi, hub);
 
     const items = (prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : [];
     const damaged = items.filter((it) => {
@@ -213,20 +221,22 @@
       const rec = st && typeof st.getRelicRecord === "function" ? st.getRelicRecord(it.id, prof) : null;
       return Number((rec && rec.durabilityPenalty) || it.durabilityPenalty || 0) < 0;
     });
+    const canAffordRepair = curGold == null || curGold + 0.0001 >= 2;
 
     rightEl.innerHTML = `
-      <p class="muted-note" style="margin-bottom:0.5rem;">Remove <strong>−1 de Desgaste</strong> de um equipamento acessível por <strong>2 po</strong>.</p>
+      <p class="muted-note" style="margin-bottom:0.5rem;">Remove <strong>−1 de Desgaste</strong> de um equipamento acessível por <strong>${hub.fmtPo(2)}</strong>.</p>
       ${damaged.length ? damaged.map((it) => {
         const rec = st && typeof st.getRelicRecord === "function" ? st.getRelicRecord(it.id, prof) : null;
         const pen = Number((rec && rec.durabilityPenalty) || it.durabilityPenalty || 0);
         const isDropped = Boolean(invApi && typeof invApi.isItemInDroppedPack === "function" && invApi.isItemInDroppedPack(prof, it));
+        const canRepair = Boolean(access.ok && !isDropped && canAffordRepair);
         return `
           <div class="vault-item" style="${isDropped ? "opacity:0.65;" : ""}">
             <div>
-              <strong>${isDropped ? "" : ""}${hub.esc(it.name)}</strong>
-              <div class="muted-note">Desgaste: <strong style="color:var(--wax);">${pen}</strong>${isDropped ? " • Inacessível (mochila largada)" : ""}</div>
+              <strong>${hub.esc(it.name)}</strong>
+              <div class="muted-note">Desgaste: <strong style="color:var(--wax);">${pen}</strong>${isDropped ? " • Inacessível (mochila largada)" : (!canAffordRepair ? ` • Requer ${hub.fmtPo(2)}` : "")}</div>
             </div>
-            <button type="button" class="btn btn-emerald btn-sm" data-bf-repair="${hub.esc(it.id)}" ${!access.ok || isDropped ? "disabled" : ""}>+1 (2 po)</button>
+            ${canRepair ? `<button type="button" class="btn btn-emerald btn-sm" data-bf-repair="${hub.esc(it.id)}">+1 (${hub.fmtPo(2)})</button>` : ""}
           </div>`;
       }).join("") : `<div class="feature-card" style="border-left-color:var(--emerald);"><strong>Todos os equipamentos intactos</strong></div>`}`;
 

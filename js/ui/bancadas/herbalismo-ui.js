@@ -367,6 +367,18 @@
         : "Receitas de Herbalismo Conhecidas";
     }
 
+    const invApi = global.LIVRO_ALMA_INVENTARIO;
+    const isDroppedItem = (it) => Boolean(invApi && typeof invApi.isItemInDroppedPack === "function" && invApi.isItemInDroppedPack(prof, it));
+    const hasPotionSample = Boolean(
+      selUnknownPotion && selUnknownPotion.requiresFormulaScroll &&
+      ((prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : []).some((x) =>
+        x && (Number(x.qty) || 0) > 0 && !isDroppedItem(x) && hub.norm(x.name).includes(hub.norm(selUnknownPotion.name))
+      )
+    );
+    const canStudySelPotion = Boolean(
+      access.ok && selUnknownPotion && (!selUnknownPotion.requiresFormulaScroll || hasPotionSample || hub.isGm())
+    );
+
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
@@ -393,7 +405,7 @@
             ${visibleBranches.map((b) => `<option value="${hub.esc(b.id)}" ${b.id === forageBranchId ? "selected" : ""}>${hub.esc(b.name)}</option>`).join("")}
           </select>
           <input type="number" id="inp-herb-forage-qty" min="1" max="20" value="${forageQty}" style="width:58px; text-align:center;" title="Quantidade colhida">
-          <button type="button" id="btn-herb-forage-add" class="btn btn-emerald btn-sm" ${!access.ok ? "disabled" : ""}>+ Coletar</button>
+          ${access.ok ? `<button type="button" id="btn-herb-forage-add" class="btn btn-emerald btn-sm">+ Coletar</button>` : `<span class="muted-note" style="font-size:0.74rem; color:var(--wax);">Requer Kit de Herbalismo acessível.</span>`}
         </div>
         <div class="inline-controls wrap" style="margin-top:0.35rem;">
           <button type="button" class="btn btn-ink btn-sm" data-bench-nav="inv">Bolsa no Inventário</button>
@@ -412,13 +424,13 @@
           </select>
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-herb-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknownHerbal ? hub.renderOutcomeButtons({
+            ${selUnknownHerbal && access.ok ? hub.renderOutcomeButtons({
               dcText: `Estudo CD ${selUnknownHerbal.craftDC}`,
               successLabel: "Êxito",
               failLabel: "Fracasso",
               successAttr: `id="btn-herb-study-ok"`,
               failAttr: `id="btn-herb-study-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
           </div>
         </div>` : (isCur ? `<div class="muted-note" style="margin-bottom:0.5rem;">Como <strong>Curandeiro</strong>, você conhece todas as receitas herbais elegíveis!</div>` : "")}
@@ -426,7 +438,7 @@
       ${pocApi && unknownPotions.length ? `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
           <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>Fórmulas de Poções &amp; Bálsamos (Zero-Spoiler)</strong>
+            <strong>Fórmulas de Poções &amp; Bálsamos</strong>
             <span class="badge ${potionAllowance.remainingFreePicks > 0 ? "badge-emerald" : "badge-ink"}">Livres: ${potionAllowance.remainingFreePicks}</span>
           </div>
           <select id="sel-herb-poc-learn" name="herbalPotionLearnSelect" style="width:100%; margin-top:0.2rem;">
@@ -436,16 +448,17 @@
             <div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">
               <em>${hub.esc(selUnknownPotion.surfaceDesc)}</em>${selUnknownPotion.requiresFormulaScroll ? " <strong>(Rara: exige amostra física ou QR do Mestre)</strong>" : ""}
             </div>` : ""}
+          ${selUnknownPotion && selUnknownPotion.requiresFormulaScroll && !hasPotionSample && !hub.isGm() ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-top:0.2rem;">Falta 1 amostra física de ${hub.esc(selUnknownPotion.name)} no inventário.</div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${selUnknownPotion && ((!selUnknownPotion.requiresFormulaScroll && potionAllowance.remainingFreePicks > 0) || hub.isGm())
               ? `<button type="button" id="btn-herb-poc-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknownPotion ? hub.renderOutcomeButtons({
+            ${canStudySelPotion ? hub.renderOutcomeButtons({
               dcText: selUnknownPotion.requiresFormulaScroll ? `Amostra CD ${selUnknownPotion.craftDC}` : `Estudo CD ${selUnknownPotion.craftDC}`,
               successLabel: "Êxito",
               failLabel: "Fracasso",
               successAttr: `id="btn-herb-poc-study-ok"`,
               failAttr: `id="btn-herb-poc-study-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
             <button type="button" class="btn btn-ink btn-sm" data-bench-nav="qr">Ler Fórmula QR</button>
           </div>
@@ -464,7 +477,8 @@
 
     leftEl.querySelector("#sel-herb-forage-branch").onchange = (e) => { forageBranchId = e.target.value; };
     leftEl.querySelector("#inp-herb-forage-qty").onchange = (e) => { forageQty = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)); };
-    leftEl.querySelector("#btn-herb-forage-add").onclick = () => registerForagedHerbs(prof, visibleBranches, hasColhedor, canBrown, hub);
+    const btnForage = leftEl.querySelector("#btn-herb-forage-add");
+    if (btnForage) btnForage.onclick = () => registerForagedHerbs(prof, visibleBranches, hasColhedor, canBrown, hub);
 
     const chkBr = leftEl.querySelector("#chk-herb-brown");
     if (chkBr) chkBr.onchange = (e) => { useBrownWildcard = e.target.checked; hub.render(prof); };
@@ -493,8 +507,8 @@
 
     const switcherHtml = pocApi ? `
       <div class="segmented" style="margin-bottom:0.5rem;">
-        <button type="button" class="seg-btn ${blockRightTab === "herbalismo" ? "active" : ""}" data-herb-rtab="herbalismo">Herbalismo Clássico (${knownRecipes.length})</button>
-        <button type="button" class="seg-btn ${blockRightTab === "pocoes" ? "active" : ""}" data-herb-rtab="pocoes">Poções &amp; Bálsamos (${knownPotions.length}/${benchPotions.length})</button>
+        <button type="button" class="seg-btn ${blockRightTab === "herbalismo" ? "active" : ""}" data-herb-rtab="herbalismo">Herbalismo</button>
+        <button type="button" class="seg-btn ${blockRightTab === "pocoes" ? "active" : ""}" data-herb-rtab="pocoes">Poções &amp; Bálsamos</button>
       </div>` : "";
 
     if (blockRightTab === "pocoes" && pocApi) {
@@ -540,17 +554,18 @@
                     ${condLabels.map((c) => `<span class="badge badge-wax">${hub.esc(c)}</span>`).join("")}
                   </div>
                   <p style="font-size:0.8rem; margin:0.2rem 0;">${hub.esc(it.effect)}</p>
-                  ${!chk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.25rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
-                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
-                    <button type="button" class="btn btn-emerald btn-sm" data-herb-poc-ok="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Êxito</button>
-                    <button type="button" class="btn btn-gold btn-sm" data-herb-poc-crit="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural no dado físico: produz 2 doses">20 Nat. (×2)</button>
-                    <button type="button" class="btn btn-wax btn-sm" data-herb-poc-fail="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
-                  </div>
+                  ${!chk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
+                  ${canBrew ? `
+                    <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.25rem;">
+                      <button type="button" class="btn btn-emerald btn-sm" data-herb-poc-ok="${hub.esc(it.id)}">Êxito</button>
+                      <button type="button" class="btn btn-gold btn-sm" data-herb-poc-crit="${hub.esc(it.id)}" title="20 Natural no dado físico: produz 2 doses">20 Nat. (×2)</button>
+                      <button type="button" class="btn btn-wax btn-sm" data-herb-poc-fail="${hub.esc(it.id)}">Fracasso</button>
+                    </div>` : ""}
                 </div>`;
             }).join("")}
           </div>` : `
           <div class="feature-card" style="border-left-color:var(--arcane);">
-            <p class="muted-note" style="margin:0;">Nenhuma fórmula de Poção ou Bálsamo conhecida neste filtro (<strong>Modo Zero-Spoiler</strong>). Use o painel à esquerda para registrar suas escolhas livres, estudar novas fórmulas ou escanear um Pergaminho QR do Mestre.</p>
+            <p class="muted-note" style="margin:0;">Nenhuma fórmula de Poção ou Bálsamo conhecida neste filtro. Use o painel à esquerda para registrar suas escolhas livres, estudar novas fórmulas ou escanear um Pergaminho QR do Mestre.</p>
           </div>`}`;
 
       rightEl.querySelectorAll("[data-herb-rtab]").forEach((b) => {
@@ -594,11 +609,12 @@
                   <span class="badge badge-ink">Ref. ${hub.fmtPo(r.pricePo)}</span>
                 </div>
                 <p style="font-size:0.8rem; margin:0.2rem 0;">${hub.esc(r.effect)}</p>
-                ${!stockChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.25rem;">Faltam: ${hub.esc(stockChk.missing.join(", "))}</div>` : ""}
-                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-herb-ok="${hub.esc(r.id)}" ${!canBrew ? "disabled" : ""}>Êxito</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-herb-fail="${hub.esc(r.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
-                </div>
+                ${!stockChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">Faltam: ${hub.esc(stockChk.missing.join(", "))}</div>` : ""}
+                ${canBrew ? `
+                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                    <button type="button" class="btn btn-emerald btn-sm" data-herb-ok="${hub.esc(r.id)}">Êxito</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-herb-fail="${hub.esc(r.id)}">Fracasso</button>
+                  </div>` : ""}
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhuma receita encontrada neste filtro.</div>`}`;

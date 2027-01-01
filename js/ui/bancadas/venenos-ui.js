@@ -296,7 +296,7 @@
     const venApi = global.LIVRO_ALMA_VENENOS;
     const st = global.LIVRO_ALMA_STORE;
 
-    if (rightTitleEl) rightTitleEl.textContent = "Fórmulas de Venenos Conhecidas (Destilação • 60 Catálogo)";
+    if (rightTitleEl) rightTitleEl.textContent = "Fórmulas de Venenos Conhecidas";
     if (!hubData || !venApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor de Venenos não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -329,10 +329,17 @@
     const selIngObj = venApi.getIngredientById(selectedExtractIngId) || venApi.SPECIAL_INGREDIENTS[0];
     const extDc = Math.max(12, 10 + Math.floor(extractCr / 2));
 
+    const invApi = global.LIVRO_ALMA_INVENTARIO;
+    const curGold = invApi && typeof invApi.getTotalGoldPo === "function" ? invApi.getTotalGoldPo(prof) : null;
     const doseItems = ((prof.inventory && prof.inventory.items) || []).filter((it) =>
       it && it.subType === "poison_dose" && (Number(it.qty) || 0) > 0 && !isDroppedItem(prof, it)
     );
     if (doseItems.length && !doseItems.some((it) => it.id === selectedToxItemId)) selectedToxItemId = doseItems[0].id;
+    const hasAnalyzeSample = Boolean(
+      selUnknown && doseItems.some((it) => it.poisonId === selUnknown.id || hub.norm(it.name).includes(hub.norm(selUnknown.name)))
+    );
+    const canAnalyzeSel = Boolean(access.ok && selUnknown && (hasAnalyzeSample || hub.isGm()));
+    const canAffordIng = Boolean(selIngObj && (curGold == null || curGold + 0.0001 >= (Number(selIngObj.costPo) || 0)));
 
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
@@ -363,25 +370,26 @@
           <select id="ven-learn-sel" name="venenoLearnSelect" style="width:100%; margin-top:0.2rem;">
             ${unknownList.map((v) => `<option value="${hub.esc(v.id)}" ${v.id === selectedLearnId ? "selected" : ""}>[P${v.tier || 1}] ${v.isIllegal ? "[ILEGAL] " : ""}${hub.esc(v.name)} (CD ${v.craftDC})</option>`).join("")}
           </select>
+          ${selUnknown && !hasAnalyzeSample && !hub.isGm() ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-top:0.25rem;">Engenharia Reversa exige 1 dose física de ${hub.esc(selUnknown.name)} no inventário.</div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${(allowance.remainingFreePicks > 0 || hub.isGm()) ? `<button type="button" id="btn-ven-learn-free" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknown ? hub.renderOutcomeButtons({
+            ${canAnalyzeSel ? hub.renderOutcomeButtons({
               dcText: `Amostra CD ${selUnknown.craftDC}`,
               successAttr: `id="btn-ven-an-ok"`,
               failAttr: `id="btn-ven-an-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
           </div>
         </div>` : ""}
 
       <div class="feature-card" style="border-left-color:var(--wax); margin-bottom:0.55rem;">
         <div class="box-header" style="margin-bottom:0.2rem;">
-          <strong>Extração Pós-Combate &amp; Boticário (${venApi.SPECIAL_INGREDIENTS.length})</strong>
+          <strong>Extração Pós-Combate &amp; Boticário</strong>
           <span class="badge badge-ink">×${venApi.getSpecialIngredientStockCount(selectedExtractIngId, prof)}</span>
         </div>
         <input type="text" id="ven-ing-filter" name="venenoIngFilter" placeholder="Filtrar ingrediente ou criatura (ex.: wyvern, lich, troll)..." value="${hub.esc(ingFilterQuery)}" style="width:100%; margin-bottom:0.35rem;">
         <div class="three-col-layout" style="gap:0.35rem;">
-          <label for="ven-ing-sel" style="grid-column:span 2;">Ingrediente (${visibleIngredients.length})
+          <label for="ven-ing-sel" style="grid-column:span 2;">Ingrediente
             <select id="ven-ing-sel" name="venenoIngredientSelect">
               ${visibleIngredients.map((ing) => `<option value="${hub.esc(ing.id)}" ${ing.id === selectedExtractIngId ? "selected" : ""}>${hub.esc(ing.name)} (${hub.fmtPo(ing.costPo)})</option>`).join("") || `<option value="">Nenhum encontrado</option>`}
             </select>
@@ -396,15 +404,19 @@
           <label for="ven-ext-qty" class="inline-field" style="font-size:0.76rem;">1d4 obtido:
             <input type="number" id="ven-ext-qty" min="1" max="10" value="${extractQty}" style="width:52px; text-align:center;">
           </label>
-          <button type="button" id="btn-ven-ext-ok" class="btn btn-emerald btn-sm" ${!access.ok || !visibleIngredients.length ? "disabled" : ""}>Êxito</button>
-          <button type="button" id="btn-ven-ext-fail" class="btn btn-wax btn-sm" ${!access.ok || !visibleIngredients.length ? "disabled" : ""}>Fracasso</button>
-          <button type="button" id="btn-ven-buy-ing" class="btn btn-gold btn-sm" ${!visibleIngredients.length ? "disabled" : ""}>Comprar (${selIngObj ? hub.fmtPo(selIngObj.costPo) : "—"})</button>
+          ${access.ok && visibleIngredients.length ? `
+            <button type="button" id="btn-ven-ext-ok" class="btn btn-emerald btn-sm">Êxito</button>
+            <button type="button" id="btn-ven-ext-fail" class="btn btn-wax btn-sm">Fracasso</button>
+          ` : ""}
+          ${visibleIngredients.length && selIngObj && canAffordIng
+            ? `<button type="button" id="btn-ven-buy-ing" class="btn btn-gold btn-sm">Comprar (${hub.fmtPo(selIngObj.costPo)})</button>`
+            : (visibleIngredients.length && selIngObj ? `<span class="muted-note" style="font-size:0.74rem; color:var(--wax);">Saldo insuficiente (${hub.fmtPo(selIngObj.costPo)}).</span>` : "")}
         </div>
       </div>
 
       ${(curLvl >= 1 || hub.isGm()) ? `
         <details class="feature-card" style="border-left-color:var(--arcane);">
-          <summary style="cursor:pointer; font-weight:700; font-size:0.82rem;">Toxicologia do Curandeiro (${doseItems.length} dose[s] acessível[is])</summary>
+          <summary style="cursor:pointer; font-weight:700; font-size:0.82rem;">Toxicologia do Curandeiro</summary>
           <div style="margin-top:0.4rem;">
             ${doseItems.length ? `
               <select id="ven-tox-item" name="venenoToxDose" style="width:100%;">${doseItems.map((it) => `<option value="${hub.esc(it.id)}" ${it.id === selectedToxItemId ? "selected" : ""}>${hub.esc(it.name)} (×${it.qty})</option>`).join("")}</select>
@@ -446,10 +458,13 @@
     };
     leftEl.querySelector("#ven-ing-cr").onchange = (e) => { extractCr = Math.max(0, Math.min(30, parseInt(e.target.value, 10) || 0)); hub.render(prof); };
     leftEl.querySelector("#ven-ext-qty").onchange = (e) => { extractQty = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)); };
-    leftEl.querySelector("#btn-ven-ext-ok").onclick = () => handleExtractOutcome("success", selectedExtractIngId, prof, venApi, hub);
-    leftEl.querySelector("#btn-ven-ext-fail").onclick = () => handleExtractOutcome("fail", selectedExtractIngId, prof, venApi, hub);
+    const btnExtOk = leftEl.querySelector("#btn-ven-ext-ok");
+    if (btnExtOk) btnExtOk.onclick = () => handleExtractOutcome("success", selectedExtractIngId, prof, venApi, hub);
+    const btnExtFail = leftEl.querySelector("#btn-ven-ext-fail");
+    if (btnExtFail) btnExtFail.onclick = () => handleExtractOutcome("fail", selectedExtractIngId, prof, venApi, hub);
 
-    leftEl.querySelector("#btn-ven-buy-ing").onclick = () => {
+    const btnBuyIng = leftEl.querySelector("#btn-ven-buy-ing");
+    if (btnBuyIng) btnBuyIng.onclick = () => {
       const ing = venApi.getIngredientById(selectedExtractIngId);
       if (!ing || !st) return;
       const pay = hub.spendGold(ing.costPo, prof, "venenos:buy-ingredient", `Ingrediente: ${ing.name}`);
@@ -511,7 +526,7 @@
                 </div>
                 <div class="tag-list">
                   <span class="badge badge-ink">P${ps.tier || 1}</span>
-                  ${ps.isIllegal ? `<span class="badge badge-wax">Ilegal G${ps.illegalDegree} (Multa ${ps.finePo.toLocaleString("pt-BR")} po)</span>` : ""}
+                  ${ps.isIllegal ? `<span class="badge badge-wax">Ilegal G${ps.illegalDegree} (Multa ${hub.fmtPo(ps.finePo)})</span>` : ""}
                   <span class="tag-chip">${hub.esc(venApi.formatHerbsText(ps.herbs))}</span>
                   <span class="tag-chip">${hub.esc(ps.specialIngredientName)} (×${venApi.getSpecialIngredientStockCount(ps.specialIngredientId, prof)})</span>
                   <span class="badge badge-gold">${hub.fmtPo(ps.pricePo)}</span>
@@ -519,11 +534,12 @@
                 </div>
                 <p style="font-size:0.79rem; margin:0.2rem 0;">${hub.esc(ps.effect)}</p>
                 ${!craftChk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">${hub.esc(craftChk.reasons.join(" • "))}</div>` : ""}
-                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-ven-ok="${hub.esc(ps.id)}" ${!canDistill ? "disabled" : ""}>Êxito</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-ven-crit="${hub.esc(ps.id)}" ${!canDistill ? "disabled" : ""}>20 Nat.</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-ven-fail="${hub.esc(ps.id)}" ${!canDistill ? "disabled" : ""}>Fracasso</button>
-                </div>
+                ${canDistill ? `
+                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                    <button type="button" class="btn btn-emerald btn-sm" data-ven-ok="${hub.esc(ps.id)}">Êxito</button>
+                    <button type="button" class="btn btn-gold btn-sm" data-ven-crit="${hub.esc(ps.id)}">20 Nat.</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-ven-fail="${hub.esc(ps.id)}">Fracasso</button>
+                  </div>` : ""}
               </div>`;
           }).join("")}
         </div>` : `<div class="muted-note">Nenhuma fórmula conhecida corresponde aos filtros atuais.</div>`}`;

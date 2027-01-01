@@ -226,7 +226,7 @@
     const hubData = global.LIVRO_ALMA_BANCADAS;
     const alqApi = getAlqApi();
     const pocApi = getPocApi();
-    if (rightTitleEl) rightTitleEl.textContent = "Fórmulas Alquímicas Conhecidas (Elixires, Resistências & Óleos)";
+    if (rightTitleEl) rightTitleEl.textContent = "Fórmulas Alquímicas Conhecidas";
     if (!hubData || !alqApi || !pocApi) {
       leftEl.innerHTML = `<div class="muted-note">Motor de Alquimia não carregado.</div>`;
       rightEl.innerHTML = "";
@@ -256,6 +256,16 @@
     const d100Val = miscLookupD100 !== "" ? Math.max(1, Math.min(100, parseInt(miscLookupD100, 10) || 0)) : 0;
     const miscHit = d100Val > 0 ? miscTable.find((r) => d100Val >= r.min && d100Val <= r.max) || null : null;
 
+    const hasAlqSample = Boolean(
+      selUnknown && selUnknown.requiresFormulaScroll &&
+      ((prof.inventory && Array.isArray(prof.inventory.items)) ? prof.inventory.items : []).some((x) =>
+        x && (Number(x.qty) || 0) > 0 && !isDroppedItem(prof, x) && hub.norm(x.name).includes(hub.norm(selUnknown.name))
+      )
+    );
+    const canStudySel = Boolean(
+      access.ok && selUnknown && (!selUnknown.requiresFormulaScroll || hasAlqSample || hub.isGm())
+    );
+
     leftEl.innerHTML = `
       ${hub.renderLockNotice(access)}
       <div class="box-header">
@@ -275,7 +285,7 @@
       ${unknownPotions.length ? `
         <div class="feature-card" style="border-left-color:var(--arcane); margin-bottom:0.55rem;">
           <div class="box-header" style="margin-bottom:0.2rem;">
-            <strong>Aprender / Estudar Fórmula (Zero-Spoiler)</strong>
+            <strong>Aprender / Estudar Fórmula</strong>
             <span class="badge ${allowance.remainingFreePicks > 0 ? "badge-emerald" : "badge-ink"}">Livres: ${allowance.remainingFreePicks}</span>
           </div>
           <select id="alq-learn-sel" name="alquimiaLearnSelect" style="width:100%; margin-top:0.2rem;">
@@ -285,14 +295,15 @@
             <div class="muted-note" style="font-size:0.74rem; margin-top:0.25rem;">
               <em>${hub.esc(selUnknown.surfaceDesc)}</em>${selUnknown.requiresFormulaScroll ? " <strong>(Rara: exige amostra física ou QR do Mestre)</strong>" : ""}
             </div>` : ""}
+          ${selUnknown && selUnknown.requiresFormulaScroll && !hasAlqSample && !hub.isGm() ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-top:0.2rem;">Falta 1 amostra física de ${hub.esc(selUnknown.name)} no inventário.</div>` : ""}
           <div class="inline-controls wrap" style="margin-top:0.4rem;">
             ${selUnknown && ((!selUnknown.requiresFormulaScroll && allowance.remainingFreePicks > 0) || hub.isGm())
               ? `<button type="button" id="btn-alq-learn" class="btn btn-gold btn-sm">+ Registrar Livre</button>` : ""}
-            ${selUnknown ? hub.renderOutcomeButtons({
+            ${canStudySel ? hub.renderOutcomeButtons({
               dcText: selUnknown.requiresFormulaScroll ? `Amostra CD ${selUnknown.craftDC}` : `Estudo CD ${selUnknown.craftDC}`,
               successAttr: `id="btn-alq-study-ok"`,
               failAttr: `id="btn-alq-study-fail"`,
-              disabled: !access.ok
+              disabled: false
             }) : ""}
           </div>
         </div>` : `<div class="muted-note" style="margin-bottom:0.5rem;">Você já domina todas as fórmulas alquímicas desta bancada!</div>`}
@@ -383,11 +394,12 @@
                 </div>
                 <p style="font-size:0.8rem; margin:0.2rem 0;">${hub.esc(it.effect)}</p>
                 ${!chk.ok ? `<div class="muted-note" style="font-size:0.74rem; color:var(--wax); margin-bottom:0.2rem;">${hub.esc(chk.reasons.join(" • "))}</div>` : ""}
-                <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
-                  <button type="button" class="btn btn-emerald btn-sm" data-alq-ok="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Êxito</button>
-                  <button type="button" class="btn btn-gold btn-sm" data-alq-crit="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""} title="20 Natural no dado físico: produz 2 doses">20 Nat. (×2)</button>
-                  <button type="button" class="btn btn-wax btn-sm" data-alq-fail="${hub.esc(it.id)}" ${!canBrew ? "disabled" : ""}>Fracasso</button>
-                </div>
+                ${canBrew ? `
+                  <div class="inline-controls wrap" style="justify-content:flex-end; margin-top:0.2rem;">
+                    <button type="button" class="btn btn-emerald btn-sm" data-alq-ok="${hub.esc(it.id)}">Êxito</button>
+                    <button type="button" class="btn btn-gold btn-sm" data-alq-crit="${hub.esc(it.id)}" title="20 Natural no dado físico: produz 2 doses">20 Nat. (×2)</button>
+                    <button type="button" class="btn btn-wax btn-sm" data-alq-fail="${hub.esc(it.id)}">Fracasso</button>
+                  </div>` : ""}
               </div>`;
           }).join("")}
         </div>` : `

@@ -1081,18 +1081,20 @@
           </div>
         </div>
 
-        <div class="shelf-controls-row" style="margin-bottom:0.4rem;">
-          <select id="tv-tier">
-            ${Object.values(TIERS).map((t) => `<option value="${t.id}" ${ui.tierId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
-          </select>
-          <select id="tv-loc">
-            ${Object.values(LOCATIONS).map((l) => `<option value="${l.id}" ${ui.locId === l.id ? "selected" : ""}>${hub.esc(l.label)}</option>`).join("")}
-          </select>
-          <label class="check-pill" for="tv-rest-stay">
-            <input type="checkbox" id="tv-rest-stay" ${ui.advanceRestOnStay ? "checked" : ""}>
-            <span>Hospedar avança +8h</span>
-          </label>
-          ${intox ? `<span class="badge ${intox.stage.badgeClass}" title="Estado etílico do personagem ativo">${hub.esc(prof.character.name)}: ${hub.esc(intox.stage.name)} (${intox.level}/4)</span>` : ""}
+        <div class="la-gm-filter-stack" style="margin-bottom:0.4rem;">
+          <div class="la-gm-filter-selects">
+            <select id="tv-tier" title="Padrão da Taverna">
+              ${Object.values(TIERS).map((t) => `<option value="${t.id}" ${ui.tierId === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+            </select>
+            <select id="tv-loc" title="Localização">
+              ${Object.values(LOCATIONS).map((l) => `<option value="${l.id}" ${ui.locId === l.id ? "selected" : ""}>${hub.esc(l.label)}</option>`).join("")}
+            </select>
+            <label class="check-pill" for="tv-rest-stay">
+              <input type="checkbox" id="tv-rest-stay" ${ui.advanceRestOnStay ? "checked" : ""}>
+              <span>Hospedar +8h</span>
+            </label>
+            ${intox ? `<span class="badge ${intox.stage.badgeClass}" title="Estado etílico do personagem ativo">${hub.esc(prof.character.name)}: ${hub.esc(intox.stage.name)}</span>` : ""}
+          </div>
         </div>
 
         <div class="la-nar-toolbar" style="margin-bottom:0.35rem; padding:0.45rem 0.6rem;">

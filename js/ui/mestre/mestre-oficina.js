@@ -1592,7 +1592,7 @@
               <button type="button" class="service-card ${ui.selectedModId === m.id ? "selected" : ""} ${!compat.ok ? "locked" : ""}" data-gmof-mod="${esc(m.id)}">
                 <div class="service-card-head">
                   <strong>${esc(m.name)}</strong>
-                  <span class="badge badge-gold">${m.costPo > 0 ? `+${m.costPo} po` : "Grátis"}</span>
+                  <span class="badge badge-gold">${m.costPo > 0 ? `+${fmtPo(m.costPo)}` : "Grátis"}</span>
                 </div>
                 <p style="font-size:0.76rem; margin:0.15rem 0;">${esc(m.effect)}</p>
                 <div class="inline-controls wrap" style="font-size:0.71rem; justify-content:space-between;">

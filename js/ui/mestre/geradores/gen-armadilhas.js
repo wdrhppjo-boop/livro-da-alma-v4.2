@@ -918,43 +918,47 @@
             ${lockCount ? `<button type="button" id="btn-tr-unlock" class="btn btn-ink btn-sm" title="Destravar todos os blocos">${nar.icon("unlock", 14)} Destravar</button>` : ""}
           </div>` : ""}
 
-        <div class="shelf-controls-row" style="margin-bottom:0.38rem;">
-          <input type="text" id="tr-search" placeholder="Buscar #número, nome, dano, gatilho ou condição..." value="${hub.esc(ui.query)}">
-          <select id="tr-tier">
-            ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
-          </select>
-          <button type="button" id="btn-tr-random" class="btn btn-wax btn-sm">${nar ? nar.icon("dice", 14) : ""} Sortear (${filtered.length})</button>
-          <button type="button" id="btn-tr-reset" class="btn btn-ink btn-sm" title="Limpar filtros">Limpar</button>
-        </div>
+        <div class="la-gm-filter-stack">
+          <div class="la-gm-filter-search">
+            <input type="text" id="tr-search" placeholder="Buscar #número, nome, dano, gatilho ou condição..." value="${hub.esc(ui.query)}">
+            <button type="button" id="btn-tr-random" class="btn btn-wax btn-sm">${nar ? nar.icon("dice", 14) : ""} Sortear</button>
+            <button type="button" id="btn-tr-reset" class="btn btn-ink btn-sm" title="Limpar filtros">Limpar</button>
+          </div>
 
-        <div class="shelf-controls-row">
-          <select id="tr-sev">
-            <option value="all">Todos Teores</option>
-            ${Object.values(db.SEVERITIES).map((s) => `<option value="${s.id}" ${ui.severity === s.id ? "selected" : ""}>${s.icon} ${hub.esc(s.label)}</option>`).join("")}
-          </select>
-          <select id="tr-loc">
-            <option value="all">Todas Localizações (${Object.keys(db.LOCATIONS).length})</option>
-            ${Object.values(db.LOCATIONS).map((l) => `<option value="${l.id}" ${ui.location === l.id ? "selected" : ""}>${l.icon} ${hub.esc(l.label)}</option>`).join("")}
-          </select>
-          <select id="tr-type">
-            <option value="all">Todos Tipos (4)</option>
-            ${Object.values(db.TYPES).map((t) => `<option value="${t.id}" ${ui.type === t.id ? "selected" : ""}>${t.icon} ${hub.esc(t.label)}</option>`).join("")}
-          </select>
-          <select id="tr-comp">
-            <option value="all" ${ui.complexity === "all" ? "selected" : ""}>Simples &amp; Complexas</option>
-            <option value="simple" ${ui.complexity === "simple" ? "selected" : ""}>Apenas Simples</option>
-            <option value="complex" ${ui.complexity === "complex" ? "selected" : ""}>⏱️ Apenas Complexas (${complexTotal})</option>
-          </select>
-          <select id="tr-cond">
-            <option value="all">Condições (11)</option>
-            ${Object.keys(COND_LABELS).map((cid) => `<option value="${cid}" ${ui.conditionId === cid ? "selected" : ""}>${hub.esc(COND_LABELS[cid])}</option>`).join("")}
-          </select>
+          <div class="la-gm-filter-selects">
+            <select id="tr-tier" title="Patamar">
+              ${db.TIERS.map((ti) => `<option value="${ti.num}" ${Number(ui.tierNum) === ti.num ? "selected" : ""}>${hub.esc(ti.label)}</option>`).join("")}
+            </select>
+            <select id="tr-sev" title="Teor">
+              <option value="all">Todos Teores</option>
+              ${Object.values(db.SEVERITIES).map((s) => `<option value="${s.id}" ${ui.severity === s.id ? "selected" : ""}>${hub.esc(s.label)}</option>`).join("")}
+            </select>
+            <select id="tr-loc" title="Localização">
+              <option value="all">Localizações</option>
+              ${Object.values(db.LOCATIONS).map((l) => `<option value="${l.id}" ${ui.location === l.id ? "selected" : ""}>${hub.esc(l.label)}</option>`).join("")}
+            </select>
+            <select id="tr-type" title="Tipo">
+              <option value="all">Todos Tipos</option>
+              ${Object.values(db.TYPES).map((t) => `<option value="${t.id}" ${ui.type === t.id ? "selected" : ""}>${hub.esc(t.label)}</option>`).join("")}
+            </select>
+            <select id="tr-comp" title="Complexidade">
+              <option value="all" ${ui.complexity === "all" ? "selected" : ""}>Todas</option>
+              <option value="simple" ${ui.complexity === "simple" ? "selected" : ""}>Simples</option>
+              <option value="complex" ${ui.complexity === "complex" ? "selected" : ""}>Complexas</option>
+            </select>
+            <select id="tr-cond" title="Condição">
+              <option value="all">Condições</option>
+              ${Object.keys(COND_LABELS).map((cid) => `<option value="${cid}" ${ui.conditionId === cid ? "selected" : ""}>${hub.esc(COND_LABELS[cid])}</option>`).join("")}
+            </select>
+          </div>
+
           ${savedTraps.length ? `
-            <label class="check-pill" for="tr-only-saved">
-              <input type="checkbox" id="tr-only-saved" ${ui.onlySaved ? "checked" : ""}>
-              <span>⭐ Salvas (${savedTraps.length})</span>
-            </label>` : ""}
-          <span class="badge badge-ink">${filtered.length}</span>
+            <div class="la-gm-filter-toggles">
+              <label class="check-pill" for="tr-only-saved">
+                <input type="checkbox" id="tr-only-saved" ${ui.onlySaved ? "checked" : ""}>
+                <span>Salvas</span>
+              </label>
+            </div>` : ""}
         </div>
       </div>
 

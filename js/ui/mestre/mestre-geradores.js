@@ -24,21 +24,21 @@
 
   const GEN_TABS = [
     // Aventura
-    { id: "encontros",  category: "aventura",  icon: "swords",  label: "Encontros (d100)",  pendingNote: "Módulo gen-encontros.js não carregado." },
+    { id: "encontros",  category: "aventura",  icon: "swords",  label: "Encontros",         pendingNote: "Módulo gen-encontros.js não carregado." },
     { id: "dungeon",    category: "aventura",  icon: "map",     label: "Masmorras",         pendingNote: "Módulo gen-dungeon-svg.js não carregado." },
     { id: "armadilhas", category: "aventura",  icon: "trap",    label: "Armadilhas",        pendingNote: "Módulo gen-armadilhas.js não carregado." },
-    { id: "puzzles",    category: "aventura",  icon: "puzzle",  label: "Puzzles & Enigmas", pendingNote: "Módulo gen-puzzles.js não carregado." },
-    { id: "bounty",     category: "aventura",  icon: "poster",  label: "Quadro de Missões", pendingNote: "Módulo gen-bounty.js não carregado." },
+    { id: "puzzles",    category: "aventura",  icon: "puzzle",  label: "Puzzles",           pendingNote: "Módulo gen-puzzles.js não carregado." },
+    { id: "bounty",     category: "aventura",  icon: "poster",  label: "Missões",           pendingNote: "Módulo gen-bounty.js não carregado." },
     // Mundo
-    { id: "lojas",      category: "mundo",     icon: "store",   label: "Lojas & Estoque",   pendingNote: "Módulo gen-lojas.js não carregado." },
-    { id: "tavernas",   category: "mundo",     icon: "mug",     label: "Tavernas & Menus",  pendingNote: "Módulo gen-tavernas.js não carregado." },
+    { id: "lojas",      category: "mundo",     icon: "store",   label: "Lojas",             pendingNote: "Módulo gen-lojas.js não carregado." },
+    { id: "tavernas",   category: "mundo",     icon: "mug",     label: "Tavernas",          pendingNote: "Módulo gen-tavernas.js não carregado." },
     { id: "loot",       category: "mundo",     icon: "coins",   label: "Loot & Tesouros",   pendingNote: "Módulo gen-loot.js não carregado." },
-    { id: "livros",     category: "mundo",     icon: "book",    label: "Livros & Grimórios", pendingNote: "Módulo gen-livros.js não carregado." },
+    { id: "livros",     category: "mundo",     icon: "book",    label: "Livros",            pendingNote: "Módulo gen-livros.js não carregado." },
     // Improviso
-    { id: "misterios",  category: "improviso", icon: "clue",    label: "Crime & Mistérios",  pendingNote: "Módulo gen-misterios.js não carregado." },
-    { id: "npcs",       category: "improviso", icon: "npc",     label: "NPCs Instantâneos",  pendingNote: "Módulo gen-npcs.js não carregado." },
-    { id: "trinkets",   category: "improviso", icon: "trinket", label: "Bugigangas",         pendingNote: "Módulo gen-trinkets.js não carregado." },
-    { id: "maldicoes",  category: "improviso", icon: "curse",   label: "Maldições & Cicatrizes", pendingNote: "Módulo gen-maldicoes.js não carregado." }
+    { id: "misterios",  category: "improviso", icon: "clue",    label: "Mistérios",         pendingNote: "Módulo gen-misterios.js não carregado." },
+    { id: "npcs",       category: "improviso", icon: "npc",     label: "NPCs",              pendingNote: "Módulo gen-npcs.js não carregado." },
+    { id: "trinkets",   category: "improviso", icon: "trinket", label: "Bugigangas",        pendingNote: "Módulo gen-trinkets.js não carregado." },
+    { id: "maldicoes",  category: "improviso", icon: "curse",   label: "Maldições",         pendingNote: "Módulo gen-maldicoes.js não carregado." }
   ];
 
   const registry = {};
@@ -378,24 +378,20 @@
     const visibleTabs = GEN_TABS.filter((t) => t.category === ui.activeCategory);
 
     bodyEl.innerHTML = `
-      <div class="no-glossary" style="display:flex; flex-direction:column; gap:0.42rem; margin-bottom:0.65rem;">
-        <div class="segmented wrap" role="tablist" aria-label="Categorias de Geradores">
-          ${GEN_CATEGORIES.map((cat) => {
-            const count = GEN_TABS.filter((t) => t.category === cat.id).length;
-            return `
+      <div class="no-glossary la-gm-filter-stack" style="margin-bottom:0.65rem;">
+        <div class="segmented la-gm-seg-row" role="tablist" aria-label="Categorias de Geradores">
+          ${GEN_CATEGORIES.map((cat) => `
               <button type="button" class="seg-btn ${ui.activeCategory === cat.id ? "active" : ""}" data-gm-cat="${cat.id}" style="display:inline-flex; align-items:center; gap:0.32rem;">
                 ${ico(cat.icon, 14)} <span>${hub.esc(cat.label)}</span>
-                <span class="tabular-nums" style="opacity:0.78; font-size:0.7rem;">(${count})</span>
-              </button>`;
-          }).join("")}
+              </button>`).join("")}
         </div>
 
-        <div class="segmented wrap" role="tablist" aria-label="Geradores da Categoria">
+        <div class="segmented la-gm-seg-row" role="tablist" aria-label="Geradores da Categoria">
           ${visibleTabs.map((t) => {
             const loaded = Boolean(resolveGenerator(t.id));
             return `
               <button type="button" class="seg-btn ${ui.activeGen === t.id ? "active" : ""}" data-gm-gen="${t.id}" style="display:inline-flex; align-items:center; gap:0.32rem; ${!loaded ? "opacity:0.72;" : ""}">
-                ${ico(t.icon, 14)} <span>${hub.esc(t.label)}${getTabSuffix(t.id)}</span>
+                ${ico(t.icon, 14)} <span>${hub.esc(t.label)}</span>
               </button>`;
           }).join("")}
         </div>
